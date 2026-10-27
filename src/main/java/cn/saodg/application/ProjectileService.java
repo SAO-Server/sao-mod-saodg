@@ -37,7 +37,8 @@ public final class ProjectileService {
     public ProjectileService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; }
     private ServerLevel level() { return server.getLevel(InstanceServiceDimension.KEY); }
     private static boolean known(Projectile projectile) {
-        return projectile.getClass() == Arrow.class || projectile.getClass() == SpectralArrow.class || projectile.getClass() == ThrownTrident.class || projectile.getClass() == Snowball.class;
+        return projectile.getClass() == Arrow.class || projectile.getClass() == SpectralArrow.class || projectile.getClass() == ThrownTrident.class || projectile.getClass() == Snowball.class
+                || cn.saodg.integration.tacz.TaczHooks.known(projectile);
     }
     private static String type(Entity entity) { return String.valueOf(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())); }
     public static String capabilityHash(Entity entity) { return caps(entity); }
@@ -55,7 +56,7 @@ public final class ProjectileService {
     }
     private static boolean disposable(Projectile projectile) {
         if (!known(projectile) || !emptyInventory(projectile) || projectile instanceof ThrownTrident) { return false; }
-        return projectile instanceof AbstractArrow arrow ? arrow.pickup != AbstractArrow.Pickup.ALLOWED : projectile.getClass() == Snowball.class;
+        return projectile instanceof AbstractArrow arrow ? arrow.pickup != AbstractArrow.Pickup.ALLOWED : projectile.getClass() == Snowball.class || cn.saodg.integration.tacz.TaczHooks.known(projectile);
     }
     private InstanceService.RuntimeRun run(UUID projectile) {
         return instances.runs().stream().filter(candidate -> candidate.record.projectiles.containsKey(projectile)).findFirst().orElse(null);
@@ -152,16 +153,26 @@ public final class ProjectileService {
         if (projectile instanceof AbstractArrow arrow && arrow.pickup == AbstractArrow.Pickup.ALLOWED) { cn.saodg.platform.forge.ProjectileDebits.enlist(lease); }
     }
     private boolean path(InstanceService.RuntimeRun run, ProjectileLease lease, Vec3 to) {
-        if (!Double.isFinite(to.x) || !Double.isFinite(to.y) || !Double.isFinite(to.z) || lease.position.distanceToSqr(to) > 256 * 256) { return false; }
-        int steps = Math.max(1, (int) Math.ceil(lease.position.distanceTo(to))); int previous = lease.room;
+        return path(run, lease.position, lease.room, to);
+    }
+    private boolean path(InstanceService.RuntimeRun run, Vec3 from, int previous, Vec3 to) {
+        if (!Double.isFinite(to.x) || !Double.isFinite(to.y) || !Double.isFinite(to.z) || from.distanceToSqr(to) > 256 * 256) { return false; }
+        int steps = Math.max(1, (int) Math.ceil(from.distanceTo(to)));
         for (int step = 0; step <= steps; step++) {
-            var point = lease.position.lerp(to, step / (double) steps); var pos = BlockPos.containing(point);
+            var point = from.lerp(to, step / (double) steps); var pos = BlockPos.containing(point);
             if (!instances.inside(run, pos)) { return false; }
             var room = instances.encounters().roomAt(run, pos);
             if (room == null || room.index() != previous && !instances.encounters().canMoveBetween(run, previous, room.index())) { return false; }
             previous = room.index();
         }
         return true;
+    }
+    public boolean canAffectAt(Projectile projectile, Entity target, Vec3 center) {
+        var run = run(projectile.getUUID()); if (run == null || !canHit(projectile, target)) { return false; }
+        var lease = run.record.projectiles.get(projectile.getUUID());
+        if (!path(run, lease, center)) { return false; }
+        var room = instances.encounters().roomAt(run, BlockPos.containing(center));
+        return room != null && path(run, center, room.index(), target.position());
     }
     public boolean canImpact(Projectile projectile, HitResult hit) {
         var run = run(projectile.getUUID()); if (run == null) { return false; } var lease = run.record.projectiles.get(projectile.getUUID());

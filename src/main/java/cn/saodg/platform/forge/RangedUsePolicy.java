@@ -8,9 +8,10 @@ import net.minecraft.world.item.Items;
 
 /** Match the concrete projectile types whose lifecycle is implemented; checking ammunition never consumes it. */
 public final class RangedUsePolicy {
-    public static boolean ranged(ItemStack item) { return item.is(Items.BOW) || item.is(Items.CROSSBOW) || item.is(Items.TRIDENT); }
+    public static boolean ranged(ItemStack item) { return item.is(Items.BOW) || item.is(Items.CROSSBOW) || item.is(Items.TRIDENT) || cn.saodg.integration.tacz.TaczHooks.gun(item); }
     private static boolean arrow(ItemStack item) { return item.is(Items.ARROW) || item.is(Items.TIPPED_ARROW) || item.is(Items.SPECTRAL_ARROW); }
     public static boolean ammunition(Player player, ItemStack weapon) {
+        if (cn.saodg.integration.tacz.TaczHooks.gun(weapon)) { return true; } // TACZ validates and consumes its own magazine/inventory ammunition.
         if (weapon.is(Items.TRIDENT)) { return true; }
         if (weapon.is(Items.CROSSBOW) && CrossbowItem.isCharged(weapon)) {
             var tag = weapon.getTag(); if (tag == null || !tag.contains("ChargedProjectiles", Tag.TAG_LIST)) { return false; }

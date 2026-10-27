@@ -1,0 +1,10 @@
+{
+    "required": false,
+    "minVersion": "0.8",
+    "package": "cn.saodg.integration.tacz.mixin",
+    "plugin": "cn.saodg.integration.tacz.TaczMixinPlugin",
+    "compatibilityLevel": "JAVA_17",
+    "refmap": "saodg.refmap.json",
+    "mixins": ["TaczBulletMixin", "TaczScriptMixin", "TaczGunMixin", "TaczExplosionMixin", "TaczExplodeUtilMixin"],
+    "injectors": {"defaultRequire": 0}
+}

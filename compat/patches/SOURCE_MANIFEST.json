@@ -86,5 +86,19 @@
         "purpose": "Gate native sword cast/release, per-target effects and movement; bind native scar/lock writes to their instance and dimension. No upstream code or formulas copied.",
         "runtime_verified": false,
         "installed": false
+    },
+    "tacz_projectile_hooks": {
+        "source_jar": "tacz-1.20.1-1.1.8-hotfix.jar",
+        "classes": {
+            "com/tacz/guns/entity/EntityKineticBullet.class": "ea003f88189835df0e95aacbd75b5805d2f9ff8def48ddc15f98756f078ea016",
+            "com/tacz/guns/item/ModernKineticGunScriptAPI.class": "79a8bee06638f7f33230bd9e26e9d4d3fa3acbf91ac678225cc179af85ec09da",
+            "com/tacz/guns/item/ModernKineticGunItem.class": "396d1af17b8a945533a636ea109ead553dd24b3148084b9141ae333238aea99f",
+            "com/tacz/guns/util/ExplodeUtil.class": "1a758218cef1fef3acb79edbfedf1a454fd976cc584d1401c8f572097ce87057",
+            "com/tacz/guns/util/block/ProjectileExplosion.class": "d93401d788bd838622e29fe68f8d70134551752e24cbb9c4b4849bb94ced134b",
+            "com/tacz/guns/entity/EntityKineticBullet$MaybeMultipartEntity.class": "01e4b02a11a956749346cf9743acac52f0e1e3fc73703c262ee9cb9cdd84f54f"
+        },
+        "purpose": "Optional native burst origin binding, observed projectile lifecycle and actual hit/explosion target isolation; preserve native ammunition and damage formulas. No upstream code or assets copied. Reload origins, script direct writers and runtime behavior remain unaudited.",
+        "runtime_verified": false,
+        "installed": false
     }
 }

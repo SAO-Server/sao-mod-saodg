@@ -14,6 +14,7 @@ mixin {
     add sourceSets.main, 'saodg.refmap.json'
     config 'saodg.mixins.json'
     config 'saodg.sao.mixins.json'
+    config 'saodg.tacz.mixins.json'
 }
 
 version = mod_version
@@ -93,6 +94,6 @@ tasks.withType(Jar).configureEach {
 }
 
 tasks.named('jar', Jar) {
-    manifest.attributes('Implementation-Version': mod_version, 'MixinConfigs': 'saodg.mixins.json,saodg.sao.mixins.json')
+    manifest.attributes('Implementation-Version': mod_version, 'MixinConfigs': 'saodg.mixins.json,saodg.sao.mixins.json,saodg.tacz.mixins.json')
     finalizedBy 'reobfJar'
 }

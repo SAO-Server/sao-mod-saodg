@@ -140,6 +140,7 @@ public final class SaodgCommands {
         if (service != null) {
             source.sendSuccess(() -> Component.literal(service.status()), false);
             source.sendSuccess(() -> Component.literal("SAO: " + service.profiles().health()), false);
+            source.sendSuccess(() -> Component.literal("TACZ: " + cn.saodg.integration.tacz.TaczMixinPlugin.health()), false);
             source.sendSuccess(() -> Component.literal("KubeJS: " + cn.saodg.integration.kubejs.BridgeRegistry.health(source.getServer())), false);
         }
         for (String blocker : CompatibilityService.admissionBlockers()) {
