@@ -106,5 +106,14 @@
         "purpose": "Optional native operation origins across reload/bolt APIs and delayed Lua callbacks, per-accessor item NBT/self damage guards, native burst/projectile/explosion isolation. No upstream code or assets copied; all runtime behavior and third-party direct Java writers remain unverified.",
         "runtime_verified": false,
         "installed": false
+    },
+    "void_skill_hooks": {
+        "source_jar": "mod_1cab0b39_1cab0b39-1.2.0-r234.jar",
+        "classes": {
+            "cn/blockforge/generated/mod1cab0b39/VoidArts.class": "d4ef2f8214d92ac4abb85775648141c5a23a18f57159aaafa9aa44b961901a71"
+        },
+        "purpose": "Bind actual void cast activation and guard strike, per-target effects, successful delayed blessing grant and blink paths; preserve the native cooldown and existing personal blessing lifecycle. No upstream code or formulas copied.",
+        "runtime_verified": false,
+        "installed": false
     }
 }

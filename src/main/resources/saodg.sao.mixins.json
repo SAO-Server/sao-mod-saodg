@@ -18,7 +18,8 @@
         "SaoBreathMovesMixin",
         "SaoCombatMixin",
         "SaoBladeArtsMixin",
-        "SaoBlueRoseMixin"
+        "SaoBlueRoseMixin",
+        "SaoVoidArtsMixin"
     ],
     "injectors": {
         "defaultRequire": 0
