@@ -123,7 +123,7 @@ public final class ItemReturnService {
         if (entry.state == ItemReturnRecord.State.CONFLICT || receiptConflicts.contains(player.getUUID())) { return new Result(false, "saodg.item_return.conflict"); }
         UUID other = AssetGuard.owner(server, player.getUUID());
         if (applicationTick != server.getTickCount()) { applicationTick = server.getTickCount(); applicationsThisTick = 0; }
-        if (applicationsThisTick >= 2 || other != null && !other.equals(id) || !deliveryAllowed.test(player.getUUID()) || !inFlight.add(player.getUUID())) { return new Result(false, "saodg.reward.busy"); }
+        if (applicationsThisTick >= 2 || AssetGuard.writing(player) || other != null && !other.equals(id) || !deliveryAllowed.test(player.getUUID()) || !inFlight.add(player.getUUID())) { return new Result(false, "saodg.reward.busy"); }
         applicationsThisTick++;
         boolean applied = false;
         try {
@@ -132,6 +132,7 @@ public final class ItemReturnService {
             if (receipt == NativeItemReturnPort.Receipt.NONE) {
                 if (entry.state != ItemReturnRecord.State.ESCROWED && (!recovered.contains(id) || !assets.freshBefore(player, entry))) { return conflict(player, entry); }
                 var plan = assets.prepare(player, entry);
+                if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
                 if (entry.state == ItemReturnRecord.State.ESCROWED) {
                     if (!assets.saveBaseline(player, plan.before())) { AssetGuard.unlock(server, player.getUUID(), id); return new Result(false, "saodg.item_return.unconfirmed"); }
                     entry.beforeHash = plan.before(); entry.afterHash = plan.after(); entry.state = ItemReturnRecord.State.INTENT; persist(entry);

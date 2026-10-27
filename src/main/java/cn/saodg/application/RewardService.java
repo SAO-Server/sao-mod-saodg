@@ -159,7 +159,7 @@ public final class RewardService {
             assets = assetResolver.get();
             if (assets == null || !original.transactionPort().equals(assets.id())) { return new Result(Status.RETRY, "saodg.reward.adapter_unavailable"); }
         } catch (RuntimeException error) { return new Result(Status.RETRY, "saodg.reward.adapter_unavailable"); }
-        if (!inFlight.add(player.getUUID())) { return rejected("saodg.reward.busy"); }
+        if (AssetGuard.writing(player) || !inFlight.add(player.getUUID())) { return rejected("saodg.reward.busy"); }
         RewardOperation selected;
         try { selected = original.select(choice, revision); }
         catch (RuntimeException error) { inFlight.remove(player.getUUID()); return rejected("saodg.reward.selection_conflict"); }
@@ -188,6 +188,7 @@ public final class RewardService {
                 try { plan = assets.prepare(player, selected); }
                 catch (Exception error) { return rejected(reason(error, "saodg.reward.rejected")); }
                 if (plan == null) { return rejected("saodg.reward.adapter_unavailable"); }
+                if (player.isUsingItem()) { return rejected("saodg.reward.finish_item_use"); }
             }
             AssetGuard.lock(server, player.getUUID(), operationId);
             if (original.state() == RewardOperation.State.OFFERED || !durableIntents.contains(operationId)) {

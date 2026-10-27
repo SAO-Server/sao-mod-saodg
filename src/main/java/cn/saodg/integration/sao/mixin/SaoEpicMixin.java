@@ -37,6 +37,8 @@ public abstract class SaoEpicMixin {
     private static void saodg$cast(ServerPlayer source, CallbackInfo callback) { if (!SaoSkillHooks.cast(source)) { callback.cancel(); } }
     @Inject(method = "select", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private static void saodg$select(ServerPlayer source, CallbackInfo callback) { if (AssetGuard.frozen(source)) { callback.cancel(); } }
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    private static void saodg$assetPause(ServerPlayer source, CallbackInfo callback) { if (AssetGuard.frozen(source)) { callback.cancel(); } }
     @Inject(method = "consumeEnergy", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private static void saodg$beforePayment(ServerPlayer source, int amount, CallbackInfoReturnable<Boolean> callback) { if (!SaoSkillHooks.cast(source) || !SaoSkillHooks.queueCapacity(source.server)) { callback.setReturnValue(false); } }
     @Inject(method = "consumeEnergy", at = @At("RETURN"), cancellable = true, remap = false, require = 0)

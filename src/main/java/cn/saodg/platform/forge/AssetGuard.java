@@ -11,8 +11,31 @@ import java.util.*;
 /** Server-scoped transaction leases; read by packet and pre-drop hooks before mutation. */
 public final class AssetGuard {
     private static final Map<MinecraftServer, Map<UUID, UUID>> LOCKS = new WeakHashMap<>();
+    private static final ThreadLocal<IdentityHashMap<ServerPlayer, Integer>> WRITERS = ThreadLocal.withInitial(IdentityHashMap::new);
+
+    /** A synchronous native writer must finish before a nested request can capture an asset baseline. */
+    public static boolean writing(Player player) { return player instanceof ServerPlayer source && writing(source.server, source.getUUID()); }
+    public static boolean writing(MinecraftServer server, UUID player) {
+        return WRITERS.get().keySet().stream().anyMatch(source -> source.server == server && source.getUUID().equals(player));
+    }
+
+    /** Pause at the callback boundary; never interrupt a native write after it has started. */
+    public static boolean runAutomatic(Player player, Runnable action) {
+        if (!(player instanceof ServerPlayer source)) { action.run(); return true; }
+        if (!source.server.isSameThread() || frozen(source)) { return false; }
+        var writers = WRITERS.get(); int depth = writers.getOrDefault(source, 0);
+        if (depth >= 32) { throw new IllegalStateException("saodg.reward.busy"); }
+        writers.put(source, depth + 1);
+        try { action.run(); return true; }
+        finally {
+            if (depth == 0) { writers.remove(source); } else { writers.put(source, depth); }
+            if (writers.isEmpty()) { WRITERS.remove(); }
+        }
+    }
+
     public static void lock(MinecraftServer server, UUID player, UUID operation) {
         if (!server.isSameThread()) { throw new IllegalStateException("asset guard must run on server thread"); }
+        if (writing(server, player)) { throw new IllegalStateException("saodg.reward.busy"); }
         UUID existing = LOCKS.computeIfAbsent(server, ignored -> new HashMap<>()).putIfAbsent(player, operation);
         if (existing != null && !existing.equals(operation)) { throw new IllegalStateException("player has an unconfirmed asset operation"); }
     }

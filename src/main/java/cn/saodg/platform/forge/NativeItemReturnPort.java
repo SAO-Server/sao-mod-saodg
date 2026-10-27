@@ -45,6 +45,7 @@ public final class NativeItemReturnPort {
     }
     private static String unit(ItemStack item) { var copy = item.copy(); copy.setCount(1); return RewardPayload.sha256(RewardCodec.canonical(copy.save(new CompoundTag()))); }
     public Plan prepare(ServerPlayer player, ItemReturnRecord entry) {
+        if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
         if (player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()) { throw new IllegalStateException("saodg.reward.close_container"); }
         CompoundTag payload = entry.item(); ItemReturnRecord.validatePayload(payload, entry.itemHash);
         ItemStack item = ItemStack.of(payload.copy());
@@ -68,6 +69,7 @@ public final class NativeItemReturnPort {
         receipt.putString("fingerprint", entry.fingerprint); receipt.putString("before", before); receipt.putString("after", after);
         var nextReceipts = receipts.copy(); nextReceipts.put(entry.id.toString(), receipt); var next = old.copy(); next.put("item_return_receipts", nextReceipts);
         return new Plan(before, after, () -> {
+            if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
             if (!before.equals(inventoryHash(player)) || receipt(player, entry) != Receipt.NONE) { throw new IllegalStateException("saodg.item_return.conflict"); }
             for (int slot = 0; slot < 36; slot++) { player.getInventory().items.set(slot, staged.items.get(slot).copy()); }
             put(player, next.copy()); player.getInventory().setChanged();

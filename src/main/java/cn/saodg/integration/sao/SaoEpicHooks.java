@@ -4,6 +4,7 @@ import cn.saodg.api.SaodgApi;
 import cn.saodg.application.SkillAreaPolicy;
 import cn.saodg.application.InstanceService;
 import cn.saodg.platform.forge.InstanceServiceDimension;
+import cn.saodg.platform.forge.AssetGuard;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
@@ -66,7 +67,7 @@ public final class SaoEpicHooks {
     private static void invoke(ServerPlayer source, String method, Epoch epoch) {
         var calls = CALLS.get(); if (calls.size() >= 32) { throw new IllegalStateException("saodg.skill.epic_depth"); }
         var call = new Call(source, epoch); calls.push(call);
-        try { SaoAreaHooks.invokeNative(EPIC, method, new Class<?>[] {ServerPlayer.class}, source); }
+        try { AssetGuard.runAutomatic(source, () -> SaoAreaHooks.invokeNative(EPIC, method, new Class<?>[] {ServerPlayer.class}, source)); }
         finally {
             calls.pop(); if (calls.isEmpty()) { CALLS.remove(); }
             if (data(source).getInt("acgSkillActive") == 0) { remove(source, call.epoch); }
@@ -75,6 +76,8 @@ public final class SaoEpicHooks {
     }
     public static void cast(ServerPlayer source) { invoke(source, "cast", null); }
     public static void tick(ServerPlayer source) {
+        // Preserve the exact native age, cooldown and pending finish until the asset owner releases its lock.
+        if (AssetGuard.frozen(source)) { return; }
         prune(source.server);
         var data = data(source); var epoch = epochs(source).get(source.getUUID());
         if (data.getInt("acgSkillActive") > 0 && epoch == null && legacyOutside(source)) { epoch = new Epoch(true, null); epochs(source).put(source.getUUID(), epoch); }

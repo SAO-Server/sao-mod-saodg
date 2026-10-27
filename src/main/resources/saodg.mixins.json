@@ -8,6 +8,8 @@
         "ServerPlayerDropMixin",
         "ContainerAssetMixin",
         "ServerAssetPacketMixin",
+        "InventoryAssetTickMixin",
+        "LivingItemUseAssetMixin",
         "ProjectileOwnerMixin",
         "ArrowPickupAccess",
         "PlayerSaveAccess",

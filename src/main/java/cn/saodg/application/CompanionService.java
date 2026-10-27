@@ -53,6 +53,7 @@ public final class CompanionService implements AutoCloseable {
         for (var lease : run.record.companions.values()) {
             if (lease.state != CompanionLease.State.RETURN_INTENT && lease.state != CompanionLease.State.CONFLICT) { continue; }
             UUID owner = AssetGuard.owner(server, lease.binding.owner());
+            if (AssetGuard.writing(server, lease.binding.owner())) { continue; }
             if (owner == null || owner.equals(run.record.id)) { AssetGuard.lock(server, lease.binding.owner(), run.record.id); }
         }
     }
@@ -230,6 +231,7 @@ public final class CompanionService implements AutoCloseable {
     private boolean recall(InstanceService.RuntimeRun run, CompanionLease lease) throws Exception {
         retryAfter.put(lease.id, (long) server.getTickCount() + 20);
         UUID lock = AssetGuard.owner(server, lease.binding.owner());
+        if (AssetGuard.writing(server, lease.binding.owner())) { return false; }
         if (lock != null && !lock.equals(run.record.id)) { return false; }
         if (lease.state != CompanionLease.State.RETURN_INTENT) { lease.state = CompanionLease.State.RETURN_INTENT; instances.checkpoint(); }
         AssetGuard.lock(server, lease.binding.owner(), run.record.id);
