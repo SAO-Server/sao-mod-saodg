@@ -338,7 +338,7 @@ public final class EncounterService {
         if (source == null || !canDamage(source, event.getEntity())) { return; }
         UUID actor = null; String proof = "";
         UUID sourcePlayer = playerOwner(source);
-        if (registration != null && sourcePlayer != null && instances.effectAllowed(source)) {
+        if (registration != null && sourcePlayer != null && (instances.effectAllowed(source) || Boolean.TRUE.equals(SkillAreaPolicy.permission(source, event.getEntity())))) {
             actor = sourcePlayer; proof = "combat:" + event.getEntity().getUUID();
         } else if (event.getEntity() instanceof ServerPlayer player && run.record.managed.containsKey(source.getUUID()) && instances.canAct(player.getUUID())) {
             actor = player.getUUID(); proof = "defend:" + source.getUUID();
@@ -454,11 +454,12 @@ public final class EncounterService {
         var run = instances.run(instances.ownerOf(target));
         UUID actor = instances.contributingPlayer(source);
         if (run == null || !run.record.phase.isCombatTimed() || source.level() != level() || target.level() != level()
-                || !instances.effectAllowed(source) || !legalPosition(run, source) || !legalPosition(run, target)
+                || !legalPosition(run, source) || !legalPosition(run, target)
                 || !instances.inside(run, source.blockPosition()) || !instances.inside(run, target.blockPosition())
                 || !run.record.id.equals(instances.ownerOf(source))) { return false; }
         Boolean area = SkillAreaPolicy.permission(source, target);
         if (area != null) { return area; }
+        if (!instances.effectAllowed(source)) { return false; }
         Layout.PlacedRoom from = roomAt(run, source.blockPosition()), to = roomAt(run, target.blockPosition());
         return from != null && to != null && (from.index() == to.index() || canCross(run, from.index(), to.index()));
     }

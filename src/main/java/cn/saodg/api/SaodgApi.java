@@ -31,6 +31,7 @@ public final class SaodgApi {
     }
     public static boolean canCast(Entity source) {
         if (source == null || !(source.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) { return false; }
+        if (!cn.saodg.application.SkillAreaPolicy.permitsNewAction(source)) { return false; }
         var effectSource = cn.saodg.application.ProjectileEffectScope.source(source);
         if (effectSource != source && !sameInstance(effectSource, source)) { return false; }
         if (source instanceof net.minecraft.world.entity.player.Player player && assetsFrozen(player)) { return false; }
@@ -44,6 +45,8 @@ public final class SaodgApi {
     public static boolean canHarm(Entity source, Entity target) {
         source = cn.saodg.application.ProjectileEffectScope.source(source);
         if (source == null || target == null || !(source.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) { return false; }
+        Boolean area = cn.saodg.application.SkillAreaPolicy.permission(source, target);
+        if (area != null) { var service = InstanceService.find(level.getServer()); return area && service != null && service.contributingPlayer(target) == null; }
         if (source instanceof net.minecraft.world.entity.player.Player player && assetsFrozen(player)) { return false; }
         if (!scoped(source) && !scoped(target)) { return true; }
         UUID from = runId(source), to = runId(target);
@@ -60,6 +63,8 @@ public final class SaodgApi {
         var effectSource = cn.saodg.application.ProjectileEffectScope.source(source);
         if (effectSource != source && !sameInstance(effectSource, source)) { return false; }
         if (!(source.level() instanceof ServerLevel level) || target.level() != source.level() || !level.getServer().isSameThread()) { return false; }
+        Boolean area = cn.saodg.application.SkillAreaPolicy.permission(source, target);
+        if (area != null) { var service = InstanceService.find(level.getServer()); return area && service != null && service.contributingPlayer(source) != null && service.contributingPlayer(target) != null; }
         if (source instanceof net.minecraft.world.entity.player.Player player && assetsFrozen(player)) { return false; }
         UUID from = runId(source), to = runId(target);
         if (from == null && to == null) { return !level.dimension().equals(cn.saodg.platform.forge.InstanceServiceDimension.KEY); }

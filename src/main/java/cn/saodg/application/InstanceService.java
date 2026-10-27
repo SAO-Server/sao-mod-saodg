@@ -803,6 +803,7 @@ public final class InstanceService {
         SERVICES.remove(server);
         cn.saodg.platform.forge.ProjectileDebits.stopped(server);
         cn.saodg.integration.sao.SaoSkillHooks.stopped(server);
+        cn.saodg.integration.sao.SaoProfessionAreaHooks.stopped(server);
         cn.saodg.integration.sao.SaoIceBowHooks.stopped(server);
         cn.saodg.integration.tacz.TaczOrigins.stopped(server);
         companions.close();

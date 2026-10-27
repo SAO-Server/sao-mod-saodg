@@ -78,7 +78,7 @@ public final class InstanceEvents {
         if (source == null) { return; }
         InstanceService runtime = source.level() instanceof net.minecraft.server.level.ServerLevel sourceLevel ? InstanceService.find(sourceLevel.getServer()) : null;
         var actor = runtime == null ? null : runtime.contributingPlayer(source);
-        if (actor != null && !runtime.effectAllowed(source)) { event.setCanceled(true); return; }
+        if (actor != null && !runtime.effectAllowed(source) && !Boolean.TRUE.equals(cn.saodg.application.SkillAreaPolicy.permission(source, target))) { event.setCanceled(true); return; }
         var victimRun = SaodgApi.runId(target); var attackerRun = SaodgApi.runId(source);
         if ((victimRun != null || attackerRun != null) && (victimRun == null || !victimRun.equals(attackerRun))) { event.setCanceled(true); }
         else if (victimRun != null && actor != null && runtime.contributingPlayer(target) != null) { event.setCanceled(true); }

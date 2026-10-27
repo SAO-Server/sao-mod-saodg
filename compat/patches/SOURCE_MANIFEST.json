@@ -64,9 +64,10 @@
             "cn/blockforge/generated/mod1cab0b39/ProfessionExpansion.class": "155c7a458ca3c071fb4b2204194e333fbe3d3f6c0a74a9a09b7768ebf7de3f67",
             "cn/blockforge/generated/mod1cab0b39/BreathArts.class": "cd8f7dcc50faf98cd851b9cc3ad10f5b04faddc59c975c652b7d2fb974a37788",
             "cn/blockforge/generated/mod1cab0b39/BreathMoves.class": "d449c3f6a074800882c3a0151f7591520bfe110f61abd4887c39b0f616aa0300",
-            "cn/blockforge/generated/mod1cab0b39/Professions$FireShot.class": "1347bbda20201c57c47f1ee2303736b53a9fe4380e78a43437446d77d302e101"
+            "cn/blockforge/generated/mod1cab0b39/Professions$FireShot.class": "1347bbda20201c57c47f1ee2303736b53a9fe4380e78a43437446d77d302e101",
+            "cn/blockforge/generated/mod1cab0b39/ProfessionExpansion$Totem.class": "c6a175e7fa13f2e2cf3ffaeb56a64fb4f775c43666f22af9850eecad8fab163a"
         },
-        "purpose": "Binary-gated per-target profession/breath effects and movement, persistent active-cast origins, and transient fire/totem source binding. No upstream skill formulas or code copied.",
+        "purpose": "Binary-gated profession/breath effects and movement, persistent active-cast origins, exact-record fire/totem birth positions, support-area paths and following guardian origins. Released effects retain native health/cooldown checks without gaining new-cast authority. No upstream formulas or code copied.",
         "runtime_verified": false,
         "installed": false
     },

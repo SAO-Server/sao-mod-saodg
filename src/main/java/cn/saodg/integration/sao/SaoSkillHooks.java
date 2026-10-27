@@ -20,7 +20,7 @@ import java.util.*;
 /** Instance-specific effect gates. Native professions remain the owners of costs, cooldowns and social selection. */
 public final class SaoSkillHooks {
     private record Origin(UUID run, String dimension) {}
-    private record Queued(UUID caster, Origin origin, String family) {}
+    private record Queued(UUID caster, Origin origin, String family, Vec3 point, cn.saodg.application.SkillAreaPolicy.Anchor anchor) {}
     private static final Map<MinecraftServer, Map<String, Map<UUID, Origin>>> ACTIVE = new WeakHashMap<>();
     private static final Map<MinecraftServer, IdentityHashMap<Object, Queued>> QUEUES = new WeakHashMap<>();
     private static final Map<MinecraftServer, Set<String>> OBSERVED = new WeakHashMap<>();
@@ -70,9 +70,13 @@ public final class SaoSkillHooks {
         return value == null ? !scoped(player) : same(value, player);
     }
     public static boolean queued(ServerPlayer player, Object record, String family) {
+        return queuedAt(player, record, family, null);
+    }
+    public static boolean queuedAt(ServerPlayer player, Object record, String family, Vec3 point) {
+        if (!cast(player)) { return false; }
         var entries = QUEUES.computeIfAbsent(player.server, ignored -> new IdentityHashMap<>());
         if (entries.size() >= 4096) { return !scoped(player); }
-        entries.put(record, new Queued(player.getUUID(), origin(player), family)); return true;
+        entries.put(record, new Queued(player.getUUID(), origin(player), family, point, point == null ? null : cn.saodg.application.SkillAreaPolicy.captureContact(player, point))); return true;
     }
     public static void replaced(MinecraftServer server, Object previous, Object next) {
         var entries = QUEUES.get(server); if (entries == null) { return; }
@@ -82,7 +86,33 @@ public final class SaoSkillHooks {
     public static boolean queuedAllowed(MinecraftServer server, Object record, ServerPlayer fallback) {
         var entry = QUEUES.getOrDefault(server, new IdentityHashMap<>()).get(record);
         var player = entry == null ? fallback : server.getPlayerList().getPlayer(entry.caster());
-        return player != null && (entry == null ? !scoped(player) : same(entry.origin(), player));
+        boolean knownRecord = record instanceof cn.saodg.integration.sao.mixin.SaoFireShotAccess || record instanceof cn.saodg.integration.sao.mixin.SaoTotemAccess;
+        return player != null && (entry == null ? !scoped(player) && !knownRecord : player.server.isSameThread()
+                && player.server.getPlayerList().getPlayer(player.getUUID()) == player && player.isAlive() && !player.isSpectator()
+                && Objects.equals(entry.origin().run(), SaodgApi.runId(player)) && entry.origin().dimension().equals(player.level().dimension().location().toString())
+                && (entry.origin().run() == null ? !scoped(player) : entry.anchor() != null && cn.saodg.application.SkillAreaPolicy.usableReleased(player, entry.anchor())));
+    }
+    public static void selectQueued(ServerPlayer player, Object record, Vec3 nativePoint, boolean supportTargets) {
+        var entry = QUEUES.getOrDefault(player.server, new IdentityHashMap<>()).get(record);
+        var anchor = queuedPointAllowed(player, record, nativePoint) ? entry.anchor() : null;
+        cn.saodg.application.SkillAreaPolicy.selectReleased(player, anchor, supportTargets);
+    }
+    public static boolean queuedPointAllowed(ServerPlayer player, Object record, Vec3 point) {
+        var entry = QUEUES.getOrDefault(player.server, new IdentityHashMap<>()).get(record);
+        return entry != null && entry.caster().equals(player.getUUID()) && queuedAllowed(player.server, record, player)
+                && entry.point() != null && entry.point().distanceToSqr(point) < .000001;
+    }
+    public static boolean queuedOwnerAllowed(ServerPlayer player, Object record) {
+        var entry = QUEUES.getOrDefault(player.server, new IdentityHashMap<>()).get(record);
+        return entry != null && entry.caster().equals(player.getUUID()) && queuedAllowed(player.server, record, player);
+    }
+    public static boolean followingQueuedAllowed(ServerPlayer player, Object record) {
+        var entry = QUEUES.getOrDefault(player.server, new IdentityHashMap<>()).get(record);
+        if (entry == null || !entry.family().equals("guardian") || !entry.caster().equals(player.getUUID()) || entry.point() != null || !player.server.isSameThread()
+                || player.server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive() || player.isSpectator()) { return false; }
+        if (!Objects.equals(entry.origin().run(), SaodgApi.runId(player))) { return false; }
+        return entry.origin().run() == null ? !scoped(player) : entry.origin().dimension().equals(player.level().dimension().location().toString())
+                && cn.saodg.application.SkillAreaPolicy.captureReleased(player, player.position()) != null;
     }
     public static void prune(MinecraftServer server, String family, Collection<?> live) {
         var entries = QUEUES.get(server); if (entries == null) { return; }
@@ -90,6 +120,7 @@ public final class SaoSkillHooks {
         entries.entrySet().removeIf(entry -> entry.getValue().family().equals(family) && !retained.contains(entry.getKey()));
     }
     private static boolean self(ServerPlayer player) {
+        if (!cn.saodg.application.SkillAreaPolicy.permitsNewAction(player)) { return false; }
         var actual = cn.saodg.application.ProjectileEffectScope.source(player);
         if (actual != player && !SaodgApi.sameInstance(actual, player)) { return false; }
         if (!scoped(player)) { return true; }
@@ -106,7 +137,7 @@ public final class SaoSkillHooks {
     /** Bind only at the native effect write, never from a later owner UUID lookup. */
     public static boolean bindEffect(ServerPlayer source, LivingEntity target, String family) {
         var actual = cn.saodg.application.ProjectileEffectScope.source(source);
-        if (actual == source && !cast(source) || !SaodgApi.canHarm(actual, target)) { return false; }
+        if (actual == source && !cast(source) && !Boolean.TRUE.equals(cn.saodg.application.SkillAreaPolicy.permission(source, target)) || !SaodgApi.canHarm(actual, target)) { return false; }
         var data = target.getPersistentData();
         if (data.contains("saodg_skill_effects") && !data.contains("saodg_skill_effects", Tag.TAG_COMPOUND)) { return false; }
         var effects = data.getCompound("saodg_skill_effects"); var marker = new CompoundTag();

@@ -27,7 +27,8 @@
         "SaoIceTrailAccess",
         "SaoIceBowMixin",
         "SaoIceHitMixin",
-        "SaoProjectileFxMixin"
+        "SaoProjectileFxMixin",
+        "SaoTotemAccess"
     ],
     "injectors": {
         "defaultRequire": 0

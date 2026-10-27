@@ -35,7 +35,8 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
             Map.entry("cn.blockforge.generated.mod1cab0b39.IceBowArts", "e20e1f388696ec21280a3a93ec07b50520a9f9a131441540efc531d24cf391e9"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.IceBowArts$Cast", "9a0be64ce58ef7f9a40e730d3e433872c9c46504cb971dbf34c5a13887f8972e"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.IceBowArts$Trail", "63fa22dfb637219b2bfe344050543aa152a2bc201b21248490f460255592d907"),
-            Map.entry("cn.blockforge.generated.mod1cab0b39.SaoNetwork", "e69db1a1e158a3443a947400b51012bd7f88d6c9a4c79da2304d31fa06130af1"));
+            Map.entry("cn.blockforge.generated.mod1cab0b39.SaoNetwork", "e69db1a1e158a3443a947400b51012bd7f88d6c9a4c79da2304d31fa06130af1"),
+            Map.entry("cn.blockforge.generated.mod1cab0b39.ProfessionExpansion$Totem", "c6a175e7fa13f2e2cf3ffaeb56a64fb4f775c43666f22af9850eecad8fab163a"));
     @Override public void onLoad(String mixinPackage) { HASHES.keySet().forEach(target -> SaoHookStatus.binary(target, "PENDING_BINARY_MATCH")); }
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
