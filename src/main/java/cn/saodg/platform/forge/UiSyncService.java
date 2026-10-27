@@ -95,10 +95,19 @@ public final class UiSyncService {
         if (lobby != null) {
             CompoundTag view = new CompoundTag(); view.putUUID("id", lobby.id()); view.putLong("revision", lobby.revision());
             view.putBoolean("owner", lobby.owner().equals(player.getUUID())); view.putString("difficulty", lobby.selection().difficulty());
+            boolean contentCurrent = lobby.selection().contentVersion().equals(instances.content().hash()); view.putBoolean("content_current", contentCurrent);
+            if (!contentCurrent) { root.putString("notice", "saodg.ui.content_changed_guide"); }
+            var definition = instances.content().dungeons().get(lobby.selection().dungeonId());
+            boolean progressionReady = definition != null;
             ListTag members = new ListTag();
             for (UUID id : lobby.members()) {
-                CompoundTag entry = member(id); entry.putBoolean("ready", lobby.ready().contains(id)); members.add(entry);
+                CompoundTag entry = member(id); entry.putBoolean("ready", lobby.ready().contains(id));
+                var online = server.getPlayerList().getPlayer(id);
+                String rejection = definition == null ? "saodg.error.content" : online == null ? "saodg.integration.member_unavailable"
+                        : instances.progression().rejection(online, definition, lobby.selection().difficulty());
+                entry.putString("admission", rejection); progressionReady &= rejection.isEmpty(); members.add(entry);
             }
+            view.putBoolean("progression_ready", progressionReady); view.putBoolean("all_ready", lobby.ready().size() == lobby.members().size());
             view.put("members", members); root.put("lobby", view);
             if (lobby.owner().equals(player.getUUID())) {
                 ListTag nearby = new ListTag();
@@ -180,8 +189,7 @@ public final class UiSyncService {
             offer.put("choices", choices); rewards.add(offer);
         }
         root.put("rewards", rewards);
-        CompoundTag progress = NativeRewardTransactionPort.dungeonData(player).getCompound("progress");
-        CompoundTag profile = new CompoundTag(); profile.putLong("xp", progress.getLong("dungeon_xp")); profile.putInt("level", Math.max(1, progress.getInt("level"))); root.put("profile", profile);
+        root.put("profile", progressionProfile(player)); root.put("guide", guide(player));
         root.put("results", instances.resultSummaries(player.getUUID(), 10));
         root.put("sao_profile", instances.profiles().profileTag(player.getUUID()));
         int pendingCompanions = instances.companions().pendingFor(player.getUUID());
@@ -194,6 +202,45 @@ public final class UiSyncService {
         if (pendingItems > 0 && pendingCompanions == 0) { root.putString("notice", "saodg.item_return.pending"); }
         if (StateUpdate.size(root) > 192 * 1024) { root.remove("rewards"); root.putString("notice", "saodg.ui.use_command_preview"); }
         return root;
+    }
+    private CompoundTag progressionProfile(ServerPlayer player) {
+        var value = instances.progression().profile(player); CompoundTag tag = new CompoundTag(); tag.putBoolean("known", value.known()); tag.putString("reason", value.reason());
+        if (value.known()) {
+            var level = value.level(); tag.putLong("xp", level.xp()); tag.putInt("level", level.level()); tag.putBoolean("capped", level.capped());
+            tag.putLong("remaining", level.remaining()); tag.putLong("within", level.withinLevel()); tag.putLong("span", level.span());
+        }
+        return tag;
+    }
+    private CompoundTag guide(ServerPlayer player) {
+        var run = instances.runForPlayer(player.getUUID()); var lobby = instances.lobbyFor(player.getUUID());
+        var snapshot = run != null && run.snapshot != null ? run.snapshot : instances.content();
+        String dungeonId = run != null ? run.record.dungeonId : lobby != null ? lobby.selection().dungeonId() : "saodg:ruins_01";
+        var definition = snapshot.dungeons().get(dungeonId); CompoundTag guide = new CompoundTag(); if (definition == null) { return guide; }
+        guide.putString("dungeon", definition.id()); guide.putString("name", definition.displayName());
+        guide.putInt("minimum_players", definition.minimumPlayers()); guide.putInt("maximum_players", definition.maximumPlayers());
+        guide.putInt("server_maximum_players", SaodgConfig.MAX_PLAYERS.get());
+        guide.putString("selected", run != null ? run.record.difficulty : lobby != null ? lobby.selection().difficulty() : "trial");
+        guide.putBoolean("rewards_enabled", run != null ? run.record.rewardsEnabled : SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get());
+        ListTag difficulties = new ListTag();
+        for (String id : definition.sequences().keySet().stream().sorted(Comparator.comparingInt((String value) -> switch (value) {
+            case "trial" -> 0; case "standard" -> 1; case "elite" -> 2; default -> 3;
+        }).thenComparing(value -> value)).toList()) {
+            var access = definition.access().get(id); CompoundTag difficulty = new CompoundTag(); difficulty.putString("id", id);
+            difficulty.putLong("target", definition.targets().get(id)); difficulty.putLong("limit", definition.limits().get(id));
+            difficulty.putString("overview", access.overview()); difficulty.putString("preparation", access.preparation()); difficulty.putString("rewards", access.rewards());
+            String rejection = instances.progression().rejection(player, definition, id); difficulty.putBoolean("unlocked", rejection.isEmpty()); difficulty.putString("reason", rejection);
+            difficulty.putInt("minimum_level", access.requirements().minimumLevel());
+            difficulty.putInt("clear_count", instances.progression().clears(player.getUUID(), new cn.saodg.domain.progression.AdmissionRequirements.Route(definition.id(), id)));
+            ListTag requirements = new ListTag();
+            for (var clear : access.requirements().clears()) {
+                CompoundTag requirement = new CompoundTag(); requirement.putString("dungeon", clear.route().dungeon()); requirement.putString("difficulty", clear.route().difficulty());
+                var requiredDungeon = snapshot.dungeons().get(clear.route().dungeon());
+                requirement.putString("name", requiredDungeon == null ? "saodg.guide.unknown" : requiredDungeon.displayName());
+                requirement.putInt("required", clear.count()); requirement.putInt("completed", instances.progression().clears(player.getUUID(), clear.route())); requirements.add(requirement);
+            }
+            difficulty.put("requires_clears", requirements); difficulties.add(difficulty);
+        }
+        guide.put("difficulties", difficulties); return guide;
     }
     private CompoundTag member(UUID id) {
         CompoundTag tag = new CompoundTag(); tag.putUUID("id", id); var player = server.getPlayerList().getPlayer(id);

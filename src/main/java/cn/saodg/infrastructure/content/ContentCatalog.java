@@ -5,6 +5,7 @@ import cn.saodg.domain.layout.*;
 import cn.saodg.domain.reward.RewardProfile;
 import cn.saodg.domain.encounter.EncounterDefinition;
 import cn.saodg.domain.encounter.BossDefinition;
+import cn.saodg.domain.progression.AdmissionRequirements;
 import cn.saodg.infrastructure.persistence.AtomicNbtStore;
 import com.google.gson.*;
 import net.minecraft.nbt.Tag;
@@ -36,14 +37,16 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             if (files.isEmpty()) { throw new IllegalArgumentException("no saodg dungeon definitions"); }
             for (ResourceLocation file : files.keySet()) {
                 JsonObject json = readJson(resources, file);
-                schema(json);
+                dungeonSchema(json);
                 String id = file.getNamespace() + ":" + file.getPath().substring(9, file.getPath().length() - 5);
                 List<String> pool = new ArrayList<>();
                 json.getAsJsonObject("layout").getAsJsonArray("room_pool").forEach(v -> pool.add(v.getAsString()));
                 if (pool.isEmpty() || pool.size() > 256 || new HashSet<>(pool).size() != pool.size()) { throw new IllegalArgumentException("invalid room pool"); }
                 Map<String, List<Layout.Kind>> sequences = new TreeMap<>();
                 Map<String, Long> targets = new TreeMap<>(), limits = new TreeMap<>();
+                Map<String, DungeonContent.Access> access = new TreeMap<>();
                 for (var difficulty : json.getAsJsonObject("difficulties").entrySet()) {
+                    if (!Set.of("trial", "standard", "elite").contains(difficulty.getKey())) { throw new IllegalArgumentException("unsupported difficulty: " + difficulty.getKey()); }
                     JsonObject settings = difficulty.getValue().getAsJsonObject();
                     List<Layout.Kind> sequence = new ArrayList<>();
                     settings.getAsJsonArray("sequence").forEach(v -> sequence.add(Layout.Kind.valueOf(v.getAsString().toUpperCase(Locale.ROOT))));
@@ -56,8 +59,9 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                     }
                     sequences.put(difficulty.getKey(), List.copyOf(sequence));
                     targets.put(difficulty.getKey(), target); limits.put(difficulty.getKey(), limit);
+                    access.put(difficulty.getKey(), parseAccess(settings));
                 }
-                if (sequences.isEmpty()) { throw new IllegalArgumentException("no difficulties"); }
+                if (sequences.isEmpty() || sequences.size() > 8) { throw new IllegalArgumentException("invalid difficulty count"); }
                 String canonical = canonical(json);
                 String rewardId = json.get("reward_profile").getAsString();
                 if (!rewards.containsKey(rewardId)) {
@@ -66,7 +70,9 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                     schema(rewardJson); rewards.put(rewardId, parseRewards(rewardJson));
                     digest.update((rewardId + canonical(rewardJson)).getBytes(StandardCharsets.UTF_8));
                 }
-                dungeons.put(id, new DungeonContent.Definition(id, json.get("content_version").getAsString(), pool, sequences, targets, limits, rewardId, canonical));
+                var party = json.getAsJsonObject("party");
+                dungeons.put(id, new DungeonContent.Definition(id, json.get("content_version").getAsString(), pool, sequences, targets, limits,
+                        rewardId, access, integer(party, "min", 1), integer(party, "max", 4), translation(json, "display_name", "saodg.guide.unknown"), canonical));
                 digest.update((id + canonical).getBytes(StandardCharsets.UTF_8));
                 for (String roomId : pool) {
                     if (rooms.containsKey(roomId)) { continue; }
@@ -91,6 +97,10 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                     new LayoutGenerator().generate(0, "validation", sequence, pool.stream().map(rooms::get).map(DungeonContent.Room::template).toList());
                 }
             }
+            Map<AdmissionRequirements.Route, AdmissionRequirements> rules = new HashMap<>();
+            dungeons.values().forEach(dungeon -> dungeon.access().forEach((difficulty, value) -> rules.put(
+                    new AdmissionRequirements.Route(dungeon.id(), difficulty), value.requirements())));
+            AdmissionRequirements.validateGraph(rules);
             return new DungeonContent.Snapshot(HexFormat.of().formatHex(digest.digest()), rooms, dungeons, rewards, encounters, bosses);
         } catch (Exception error) {
             lastError = error.getMessage();
@@ -261,6 +271,55 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             chests.add(new RewardProfile.Chest(chest.get("id").getAsString(), chest.get("minimum_score").getAsInt(), delta, drops(chest.getAsJsonArray("items"))));
         }
         return new RewardProfile(json.get("content_version").getAsString(), base, chests);
+    }
+    private static void dungeonSchema(JsonObject json) {
+        int version = integer(json, "schema_version", -1);
+        if (version != 1 && version != 2) { throw new IllegalArgumentException("unsupported dungeon schema"); }
+        if (version == 1) {
+            for (var value : json.getAsJsonObject("difficulties").entrySet()) {
+                var settings = value.getValue().getAsJsonObject();
+                if (settings.has("admission") || settings.has("guide")) {
+                    throw new IllegalArgumentException("admission/guide require dungeon schema 2");
+                }
+            }
+        }
+    }
+    private static DungeonContent.Access parseAccess(JsonObject settings) {
+        var rules = settings.has("admission") ? settings.getAsJsonObject("admission") : new JsonObject();
+        requireKeys(rules, Set.of("minimum_dungeon_level", "requires_clears"));
+        List<AdmissionRequirements.Clear> clears = new ArrayList<>();
+        if (rules.has("requires_clears")) {
+            for (var value : rules.getAsJsonArray("requires_clears")) {
+                var clear = value.getAsJsonObject();
+                requireKeys(clear, Set.of("dungeon", "difficulty", "count"));
+                clears.add(new AdmissionRequirements.Clear(new AdmissionRequirements.Route(clear.get("dungeon").getAsString(),
+                        clear.get("difficulty").getAsString()), integer(clear, "count", 1)));
+            }
+        }
+        var guide = settings.has("guide") ? settings.getAsJsonObject("guide") : new JsonObject();
+        requireKeys(guide, Set.of("overview", "preparation", "rewards"));
+        return new DungeonContent.Access(new AdmissionRequirements(integer(rules, "minimum_dungeon_level", 1), clears),
+                translation(guide, "overview", "saodg.guide.overview_default"), translation(guide, "preparation", "saodg.guide.preparation_default"),
+                translation(guide, "rewards", "saodg.guide.rewards_default"));
+    }
+    private static void requireKeys(JsonObject object, Set<String> allowed) {
+        if (!allowed.containsAll(object.keySet())) {
+            throw new IllegalArgumentException("unknown admission/guide fields: " + object.keySet().stream().filter(key -> !allowed.contains(key)).sorted().toList());
+        }
+    }
+    private static int integer(JsonObject object, String key, int fallback) {
+        if (!object.has(key)) { return fallback; }
+        var value = object.get(key);
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) { throw new IllegalArgumentException("integer required: " + key); }
+        return value.getAsBigDecimal().intValueExact();
+    }
+    private static String translation(JsonObject object, String key, String fallback) {
+        if (!object.has(key)) { return fallback; }
+        var value = object.get(key);
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString() || !value.getAsString().matches("[a-z0-9_.-]{1,128}")) {
+            throw new IllegalArgumentException("translation key required: " + key);
+        }
+        return value.getAsString();
     }
     private static EncounterDefinition parseEncounter(JsonObject json) {
         List<EncounterDefinition.Wave> waves = new ArrayList<>();

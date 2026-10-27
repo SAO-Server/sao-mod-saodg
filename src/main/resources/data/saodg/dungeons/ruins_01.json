@@ -1,6 +1,6 @@
 {
-    "schema_version": 1,
-    "content_version": "ruins-dev-3",
+    "schema_version": 2,
+    "content_version": "ruins-dev-4",
     "display_name": "dungeon.saodg.ruins_01",
     "party": {
         "min": 1,
@@ -60,7 +60,16 @@
                 "boss"
             ],
             "target_ticks": 14400,
-            "limit_ticks": 30000
+            "limit_ticks": 30000,
+            "admission": {
+                "minimum_dungeon_level": 1,
+                "requires_clears": []
+            },
+            "guide": {
+                "overview": "saodg.guide.ruins.trial",
+                "preparation": "saodg.guide.ruins.preparation",
+                "rewards": "saodg.guide.rewards_default"
+            }
         },
         "standard": {
             "sequence": [
@@ -81,7 +90,22 @@
                 "boss"
             ],
             "target_ticks": 21600,
-            "limit_ticks": 36000
+            "limit_ticks": 36000,
+            "admission": {
+                "minimum_dungeon_level": 1,
+                "requires_clears": [
+                    {
+                        "dungeon": "saodg:ruins_01",
+                        "difficulty": "trial",
+                        "count": 1
+                    }
+                ]
+            },
+            "guide": {
+                "overview": "saodg.guide.ruins.standard",
+                "preparation": "saodg.guide.ruins.preparation",
+                "rewards": "saodg.guide.rewards_default"
+            }
         },
         "elite": {
             "sequence": [
@@ -104,7 +128,22 @@
                 "boss"
             ],
             "target_ticks": 26400,
-            "limit_ticks": 42000
+            "limit_ticks": 42000,
+            "admission": {
+                "minimum_dungeon_level": 1,
+                "requires_clears": [
+                    {
+                        "dungeon": "saodg:ruins_01",
+                        "difficulty": "standard",
+                        "count": 1
+                    }
+                ]
+            },
+            "guide": {
+                "overview": "saodg.guide.ruins.elite",
+                "preparation": "saodg.guide.ruins.preparation",
+                "rewards": "saodg.guide.rewards_default"
+            }
         }
     }
 }

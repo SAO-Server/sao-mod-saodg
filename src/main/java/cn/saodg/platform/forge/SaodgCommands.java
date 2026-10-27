@@ -48,6 +48,7 @@ public final class SaodgCommands {
                         .executes(c -> execute(c, ctx -> runtime(ctx).encounters().readyBoss(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
                 .then(Commands.literal("puzzlereset").executes(c -> execute(c, ctx -> runtime(ctx).encounters().resetPuzzle(ctx.getSource().getPlayerOrException()))))
                 .then(Commands.literal("rewards").executes(c -> execute(c, ctx -> showRewards(ctx.getSource()))))
+                .then(Commands.literal("progression").executes(c -> execute(c, ctx -> showProgression(ctx.getSource()))))
                 .then(Commands.literal("itemreturns").executes(c -> execute(c, ctx -> showItemReturns(ctx.getSource(), false)))
                         .then(Commands.literal("retry").executes(c -> execute(c, ctx -> showItemReturns(ctx.getSource(), true)))))
                 .then(Commands.literal("claim").then(Commands.argument("operation", StringArgumentType.word())
@@ -154,6 +155,20 @@ public final class SaodgCommands {
         return execute(context, ctx -> runtime(ctx).startLobby(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"), seed));
     }
     private static UUID actor(CommandSourceStack source) { var player = source.getPlayer(); return player == null ? new UUID(0, 0) : player.getUUID(); }
+    private static void showProgression(CommandSourceStack source) throws Exception {
+        var player = source.getPlayerOrException(); var runtime = InstanceService.require(source.getServer()); var profile = runtime.progression().profile(player);
+        if (!profile.known()) { source.sendFailure(Component.translatable(profile.reason())); return; }
+        source.sendSuccess(() -> Component.translatable("saodg.progression.summary", profile.level().level(), profile.level().xp()), false);
+        source.sendSuccess(() -> Component.translatable(profile.level().capped() ? "saodg.progression.capped" : "saodg.progression.next", profile.level().remaining()), false);
+        for (var definition : runtime.content().dungeons().values().stream().sorted(java.util.Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Definition::id)).toList()) {
+            for (String difficulty : definition.access().keySet().stream().sorted().toList()) {
+                int clears = runtime.progression().clears(player.getUUID(), new cn.saodg.domain.progression.AdmissionRequirements.Route(definition.id(), difficulty));
+                String reason = runtime.progression().rejection(player, definition, difficulty);
+                source.sendSuccess(() -> Component.translatable("saodg.progression.route", Component.translatable(definition.displayName()),
+                        Component.translatable("saodg.difficulty." + difficulty), clears, Component.translatable(reason.isEmpty() ? "saodg.progression.unlocked" : reason)), false);
+            }
+        }
+    }
     private static void showRewards(CommandSourceStack source) throws Exception {
         var player = source.getPlayerOrException(); var service = InstanceService.require(source.getServer()).rewards();
         var offers = service.offers(player.getUUID()).stream().filter(o -> o.state() != cn.saodg.domain.reward.RewardOperation.State.CONFIRMED).toList();

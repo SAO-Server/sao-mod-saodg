@@ -1,6 +1,6 @@
 # 开发与构建
 
-当前源码：`0.24.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
+当前源码：`0.25.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
 新增界面、协议与多格房间尚未构建，已有 JAR 不代表当前源码。
 范围见[实现状态](IMPLEMENTATION_STATUS.md)与[内容清单](CONTENT_CATALOG.md)。
 [战斗记录](validation/M2_COMBAT_2026-10-27.md)只证明对应历史版本，不覆盖本轮新增部分。
@@ -29,7 +29,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 历史构建通过不等于本轮源码已通过，普通客户端与目标整合包也仍待统一验收。
 普通专服首次启动会要求开服者自行阅读并接受 Minecraft EULA 后再启动。
 
-本轮没有生成 `0.24.0-dev` 产物。开发运行目录按配置隔离：
+本轮没有生成 `0.25.0-dev` 产物。开发运行目录按配置隔离：
 `run/client`、`run/server`、`run/gameTestServer`，均不应纳入版本控制。
 测试使用独立生成的世界，不指向现有客户端存档或实际服务器目录。
 
@@ -186,3 +186,44 @@ OP 2 的 `/saodg admin recoveritem <id>` 仅重试原收件人和原 payload，�
 不会读取参考资产；后续人工制作的房间应另建 ID，避免被生成器覆盖。
 当前模板导入策略只接受无方块实体、无实体、单 palette、完整显式体积的原版方块模板，
 并拒绝命令方块、结构方块、刷怪笼、传送门等；复杂模组方块/容器需独立审核后扩展，不能静默放入。
+
+
+## 地牢成长、解锁与指南（新增源码，未运行）
+
+`ruins-dev-4` 的地牢定义使用 `schema_version=2`，为各难度增加可选 `admission` 与 `guide`。
+新读取器仍接受不含新字段的 schema 1 定义，保持等级 1、无首通前置；schema 1 中写新字段会明确拒绝。
+旧版 SAODG 不支持 schema 2，不能把新前置当成可忽略字段而加载。房间、波次、Boss 与奖励格式保持原 schema。
+本轮遗迹回廊数据明确设置试炼起点、一次合格试炼解锁标准、一次合格标准解锁精锐；不以 OP、队长或队友的通关代替其他成员。
+这些只作用于开发预设，`SAO_SERVER` 门槛保持；现有 FTB/SAO 任务条件仍由已注册脚本额外校验，不杜撰原任务 ID。
+
+```json
+"admission": {
+    "minimum_dungeon_level": 1,
+    "requires_clears": [
+        {"dungeon": "saodg:ruins_01", "difficulty": "trial", "count": 1}
+    ]
+},
+"guide": {
+    "overview": "saodg.guide.ruins.standard",
+    "preparation": "saodg.guide.ruins.preparation",
+    "rewards": "saodg.guide.rewards_default"
+}
+```
+
+每条前置使用确切地牢/难度，最多 8 条并同时满足；次数为 1～10000，等级为 1～20。
+新字段中的未知键、非整数数值/字符串整数、缺失引用、重复前置、自环/多节点循环、无可起步难度都会拒绝本次数据加载，保留先前有效目录。
+当前奖励公式只支持 trial/standard/elite，内容加载也明确限制这三个难度 ID；不能借指南暴露不可结算的新难度。
+人数读取 dungeon.party 的 min/max（1～4），开局实际人数仍同时受服务器 maxPlayers 限制。
+
+新合格通关在现有 prototype_results 中写 progression_schema=1 和逐成员 progression_eligible；由最终在场/有效目标计算，与结果在同一 checkpoint 保存。
+检查点确认后才加入内存索引，重启从明确凭证重建，同一 runId 的相同凭证不双计，冲突保留并拒绝加载/计入。
+计数独立于领奖与开发奖励开关，不改变地牢 XP 事务、SAO XP、珂尔或 FTB 任务；旧记录缺少 schema 不重新判定或补证。
+升级前的通关不会自动解锁新版标准/精锐；开发者需要重新完成前置，或明确修改开发数据包的 admission，不能隐式以管理员身份绕过。
+
+地牢等级从玩家保存的 long 型 dungeon_xp 推导，累计阈值 100*(L-1)^2、上限 20；不信任旧 level 缓存，不叠加战斗属性。
+资产待确认、日志不可用或格式错误给未知状态，不能用尚未确认的经验入场。准备、脚本入场回调前后、实际传送前复查，活动局使用其快照规则。
+指南是第五个页面并作为默认入口，可滚动阅读时限、推荐准备、死亡继承、奖励是否开启与个人前置次数；大厅显示未解锁成员并限制准备/开始按钮。
+/saodg progression 提供本人只读文字查询。新增 profile/guide 投影不包含奖励随机源、未发现坐标或他人经验明细。
+
+本轮没有执行 Gradle、JUnit、GameTest 或客户端。
+新增 DungeonLevelTest、AdmissionRequirementsTest、ProgressionGameTest 只是待运行夹具；凭证编码测试不代替真实 Boss 结算、保存故障、重启和多人入场验收。

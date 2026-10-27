@@ -79,7 +79,7 @@ public class NativeRewardTransactionPort implements RewardTransactionPort {
             if (remaining > 0) { throw new IllegalStateException("saodg.reward.inventory_full"); }
         }
         String beforeHash = assetHash(player.getInventory().save(new ListTag()), progress, extraBefore);
-        progress.putLong("dungeon_xp", afterXp); progress.putInt("level", Math.min(20, 1 + (int) Math.floor(Math.sqrt(afterXp / 100.0))));
+        progress.putLong("dungeon_xp", afterXp); progress.putInt("level", cn.saodg.domain.progression.DungeonLevel.of(afterXp).level());
         CompoundTag receipt = new CompoundTag(); receipt.putInt("schema", 1); receipt.putUUID("operation", operation.id());
         receipt.putUUID("run", operation.runId()); receipt.putUUID("player", player.getUUID()); receipt.putUUID("commit", UUID.randomUUID());
         receipt.putString("hash", operation.payload().hash()); receipt.putString("choice", operation.selected()); receipt.putString("version", operation.payload().version());

@@ -13,14 +13,16 @@ import java.util.Locale;
 import java.util.UUID;
 
 public final class DungeonScreen extends Screen {
-    private enum Tab { LOBBY, MAP, REWARDS, RESULTS }
-    private Tab tab = Tab.LOBBY;
+    private enum Tab { GUIDE, LOBBY, MAP, REWARDS, RESULTS }
+    private Tab tab = Tab.GUIDE;
     private UUID offer = ClientState.EMPTY;
     private String choice = "";
     private int page;
     private int x, y, panelWidth, panelHeight;
     private String widgetSignature = "";
     private boolean confirmLeave;
+    private String previewDifficulty = "";
+    private int guideScroll;
 
     public DungeonScreen() { super(Component.translatable("saodg.ui.title")); }
     @Override protected void init() {
@@ -44,12 +46,13 @@ public final class DungeonScreen extends Screen {
         return new CompoundTag();
     }
     private void rebuild() {
-        clearWidgets(); int tabWidth = (panelWidth - 16) / 4;
+        clearWidgets(); int tabWidth = (panelWidth - 16) / Tab.values().length;
         for (Tab value : Tab.values()) {
             button("saodg.ui.tab." + value.name().toLowerCase(Locale.ROOT), x + 8 + value.ordinal() * tabWidth, y + 26, tabWidth - 3,
                     () -> { tab = value; page = 0; confirmLeave = false; rebuild(); });
         }
         button("gui.done", x + panelWidth - 82, y + panelHeight - 25, 74, this::onClose);
+        if (tab == Tab.GUIDE) { guideButtons(); }
         if (tab == Tab.LOBBY) { lobbyButtons(); }
         if (tab == Tab.REWARDS) { rewardButtons(); }
         if (tab == Tab.RESULTS) {
@@ -61,9 +64,89 @@ public final class DungeonScreen extends Screen {
     private String signature() {
         return tab + ":" + root().getCompound("lobby") + ":" + root().getList("nearby", Tag.TAG_COMPOUND)
                 + ":" + root().getList("rewards", Tag.TAG_COMPOUND) + ":" + root().getCompound("run").getString("phase")
-                + ":" + root().getInt("pending_item_returns") + ":" + root().getBoolean("item_returns_available");
+                + ":" + root().getInt("pending_item_returns") + ":" + root().getBoolean("item_returns_available")
+                + ":" + root().getCompound("profile") + ":" + root().getCompound("guide");
     }
     @Override public void tick() { if (!signature().equals(widgetSignature)) { rebuild(); } }
+
+    private CompoundTag guideDifficulty() {
+        var guide = root().getCompound("guide"); var difficulties = guide.getList("difficulties", Tag.TAG_COMPOUND);
+        String selected = previewDifficulty.isEmpty() ? guide.getString("selected") : previewDifficulty;
+        for (Tag value : difficulties) { var difficulty = (CompoundTag) value; if (difficulty.getString("id").equals(selected)) { return difficulty; } }
+        return difficulties.isEmpty() ? new CompoundTag() : difficulties.getCompound(0);
+    }
+    private void guideButtons() {
+        var difficulties = root().getCompound("guide").getList("difficulties", Tag.TAG_COMPOUND);
+        int count = Math.min(8, difficulties.size()), columns = Math.min(4, Math.max(1, count)), buttonWidth = (panelWidth - 24) / columns;
+        for (int i = 0; i < count; i++) {
+            String id = difficulties.getCompound(i).getString("id");
+            button("saodg.difficulty." + id, x + 12 + i % columns * buttonWidth, y + 96 + i / columns * 23, buttonWidth - 3,
+                    () -> { previewDifficulty = id; guideScroll = 0; rebuild(); });
+        }
+        var select = button(root().contains("lobby") ? "saodg.guide.select" : "saodg.guide.create", x + 12, y + panelHeight - 50, 150, () -> {
+            String id = guideDifficulty().getString("id");
+            if (root().contains("lobby")) { ClientState.action(ClientAction.Kind.DIFFICULTY, ClientState.uuid(lobby(), "id"), lobby().getLong("revision"), id); }
+            else { ClientState.action(ClientAction.Kind.CREATE, ClientState.EMPTY, 0, id); }
+            tab = Tab.LOBBY; rebuild();
+        });
+        select.active = !guideDifficulty().isEmpty() && !root().contains("run")
+                && (root().contains("lobby") ? lobby().getBoolean("owner")
+                : root().getBoolean("operator") && root().getBoolean("development_enabled") && guideDifficulty().getBoolean("unlocked"));
+    }
+    private int guideTop() {
+        int count = Math.min(8, root().getCompound("guide").getList("difficulties", Tag.TAG_COMPOUND).size());
+        return y + 99 + (count > 4 ? 2 : 1) * 23;
+    }
+    private java.util.List<net.minecraft.util.FormattedCharSequence> guideLines() {
+        java.util.List<Component> paragraphs = new java.util.ArrayList<>();
+        var guide = root().getCompound("guide"); var difficulty = guideDifficulty();
+        if (difficulty.isEmpty()) { paragraphs.add(Component.translatable("saodg.error.content")); }
+        else {
+            paragraphs.add(Component.translatable("saodg.guide.heading", Component.translatable(guide.getString("name")), Component.translatable("saodg.difficulty." + difficulty.getString("id"))));
+            paragraphs.add(Component.translatable(difficulty.getString("overview")));
+            paragraphs.add(Component.translatable("saodg.guide.times", ClientState.time(difficulty.getLong("target")), ClientState.time(difficulty.getLong("limit")), guide.getInt("minimum_players"), guide.getInt("maximum_players")));
+            if (guide.getInt("server_maximum_players") < guide.getInt("maximum_players")) { paragraphs.add(Component.translatable("saodg.guide.server_party_limit", guide.getInt("server_maximum_players"))); }
+            paragraphs.add(Component.translatable(difficulty.getBoolean("unlocked") ? "saodg.progression.unlocked" : difficulty.getString("reason")));
+            paragraphs.add(Component.translatable("saodg.guide.minimum_level", difficulty.getInt("minimum_level")));
+            for (Tag value : difficulty.getList("requires_clears", Tag.TAG_COMPOUND)) {
+                var requirement = (CompoundTag) value;
+                paragraphs.add(Component.translatable("saodg.guide.clear_requirement", Component.translatable(requirement.getString("name")),
+                        Component.translatable("saodg.difficulty." + requirement.getString("difficulty")), requirement.getInt("completed"), requirement.getInt("required")));
+            }
+            paragraphs.add(Component.translatable("saodg.guide.clear_count", difficulty.getInt("clear_count")));
+            paragraphs.add(Component.translatable(difficulty.getString("preparation")));
+            paragraphs.add(Component.translatable("saodg.guide.death_inherit"));
+            paragraphs.add(Component.translatable(guide.getBoolean("rewards_enabled") ? difficulty.getString("rewards") : "saodg.guide.rewards_disabled"));
+            paragraphs.add(Component.translatable("saodg.guide.qualification"));
+            paragraphs.add(Component.translatable("saodg.ui.development_gate"));
+        }
+        java.util.List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
+        for (Component paragraph : paragraphs) { lines.addAll(font.split(paragraph, Math.max(40, panelWidth - 26))); }
+        return lines;
+    }
+    private void renderGuide(GuiGraphics graphics) {
+        var profile = root().getCompound("profile");
+        if (profile.getBoolean("known")) {
+            wrapped(graphics, Component.translatable("saodg.progression.summary", profile.getInt("level"), profile.getLong("xp")), x + 12, y + 59, panelWidth - 24, 1, 0xDCEAF0);
+            double fraction = profile.getBoolean("capped") ? 1 : profile.getLong("span") <= 0 ? 0 : profile.getLong("within") / (double) profile.getLong("span");
+            graphics.fill(x + 12, y + 76, x + panelWidth - 12, y + 82, 0xFF263B4D);
+            graphics.fill(x + 12, y + 76, x + 12 + (int) ((panelWidth - 24) * Math.max(0, Math.min(1, fraction))), y + 82, 0xFF66BAA4);
+            graphics.drawString(font, profile.getBoolean("capped") ? Component.translatable("saodg.progression.capped")
+                    : Component.translatable("saodg.progression.next", profile.getLong("remaining")), x + 12, y + 84, 0x93ACBD);
+        } else { wrapped(graphics, Component.translatable(profile.getString("reason").isEmpty() ? "saodg.progression.unavailable" : profile.getString("reason")), x + 12, y + 62, panelWidth - 24, 2, 0xEFB978); }
+        var lines = guideLines(); int top = guideTop(), visible = Math.max(1, (y + panelHeight - 100 - top) / 11);
+        guideScroll = Math.max(0, Math.min(guideScroll, Math.max(0, lines.size() - visible)));
+        graphics.enableScissor(x + 10, top, x + panelWidth - 10, Math.max(top + 1, y + panelHeight - 100));
+        for (int i = 0; i < visible && guideScroll + i < lines.size(); i++) { graphics.drawString(font, lines.get(guideScroll + i), x + 12, top + i * 11, 0xDCEAF0); }
+        graphics.disableScissor();
+        if (lines.size() > visible) { graphics.drawString(font, Component.translatable("saodg.guide.scroll", guideScroll + 1, lines.size()), x + 12, y + panelHeight - 95, 0x93ACBD); }
+    }
+    @Override public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+        if (tab == Tab.GUIDE && mouseX >= x && mouseX <= x + panelWidth && mouseY >= guideTop() && mouseY <= y + panelHeight - 90) {
+            guideScroll = Math.max(0, guideScroll + (amount > 0 ? -3 : amount < 0 ? 3 : 0)); return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, amount);
+    }
 
     private void lobbyButtons() {
         int bottom = y + panelHeight - 50;
@@ -72,14 +155,20 @@ public final class DungeonScreen extends Screen {
                 String difficulty = new String[] {"trial", "standard", "elite"}[i];
                 var create = button("saodg.difficulty." + difficulty, x + 12 + i * (panelWidth - 24) / 3, y + 100, (panelWidth - 30) / 3,
                         () -> ClientState.action(ClientAction.Kind.CREATE, ClientState.EMPTY, 0, difficulty));
-                create.active = root().getBoolean("operator") && root().getBoolean("development_enabled");
+                create.active = root().getBoolean("operator") && root().getBoolean("development_enabled")
+                        && root().getCompound("guide").getList("difficulties", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
+                        .anyMatch(value -> value.getString("id").equals(difficulty) && value.getBoolean("unlocked"));
             }
             return;
         }
         if (root().contains("lobby")) {
-            button("saodg.ui.ready", x + 12, bottom, 76, () -> request(ClientAction.Kind.READY));
+            var ready = button("saodg.ui.ready", x + 12, bottom, 76, () -> request(ClientAction.Kind.READY));
+            ready.active = lobby().getBoolean("content_current") && lobby().getList("members", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
+                    .filter(value -> minecraft != null && minecraft.player != null && ClientState.uuid(value, "id").equals(minecraft.player.getUUID()))
+                    .anyMatch(value -> value.getString("admission").isEmpty());
             var start = button("saodg.ui.start", x + 94, bottom, 76, () -> request(ClientAction.Kind.START));
-            start.active = lobby().getBoolean("owner") && root().getBoolean("operator") && root().getBoolean("development_enabled");
+            start.active = lobby().getBoolean("owner") && root().getBoolean("operator") && root().getBoolean("development_enabled")
+                    && lobby().getBoolean("content_current") && lobby().getBoolean("progression_ready") && lobby().getBoolean("all_ready");
             if (lobby().getBoolean("owner")) {
                 for (int i = 0; i < 3; i++) {
                     String difficulty = new String[] {"trial", "standard", "elite"}[i];
@@ -143,6 +232,7 @@ public final class DungeonScreen extends Screen {
         graphics.renderOutline(x, y, panelWidth, panelHeight, 0xFF4D8CAB);
         graphics.drawCenteredString(font, title, x + panelWidth / 2, y + 9, 0xEAF8FF);
         switch (tab) {
+            case GUIDE -> renderGuide(graphics);
             case LOBBY -> renderLobby(graphics);
             case MAP -> renderMapTab(graphics);
             case REWARDS -> renderRewards(graphics, mouseX, mouseY);
@@ -162,7 +252,7 @@ public final class DungeonScreen extends Screen {
             for (int i = 0; i < members.size(); i++) {
                 CompoundTag member = members.getCompound(i);
                 graphics.drawString(font, Component.translatable("saodg.ui.member", member.getString("name"),
-                        Component.translatable(member.getBoolean("ready") ? "saodg.ui.ready_yes" : "saodg.ui.ready_no")), x + 12, y + 100 + i * 22, member.getBoolean("ready") ? 0x8BE3AF : 0xDCEAF0);
+                        Component.translatable(!member.getString("admission").isEmpty() ? "saodg.progression.locked" : member.getBoolean("ready") ? "saodg.ui.ready_yes" : "saodg.ui.ready_no")), x + 12, y + 100 + i * 22, member.getBoolean("ready") ? 0x8BE3AF : 0xDCEAF0);
             }
         } else {
             graphics.drawString(font, Component.translatable("saodg.ui.phase." + run().getString("phase").toLowerCase(Locale.ROOT)), x + 12, y + 65, 0x8DD9F2);
@@ -243,6 +333,7 @@ public final class DungeonScreen extends Screen {
         if (results.isEmpty()) { graphics.drawString(font, Component.translatable("saodg.ui.no_results"), x + 12, y + 65, 0xDCEAF0); return; }
         page = Math.min(page, results.size() - 1); CompoundTag result = results.getCompound(page);
         graphics.drawCenteredString(font, Component.translatable("saodg.ui.result_title", result.getInt("score"), result.getString("grade")), x + panelWidth / 2, y + 67, 0xF4D483);
+        graphics.drawCenteredString(font, Component.translatable(result.getBoolean("clear_certified") ? "saodg.progression.certified" : "saodg.progression.not_certified"), x + panelWidth / 2, y + 83, 0x93ACBD);
         String[] keys = {"combat_score", "exploration_score", "time_score", "teamwork_score"};
         for (int i = 0; i < keys.length; i++) { graphics.drawString(font, Component.translatable("saodg.ui.score." + keys[i], result.getInt(keys[i])), x + 20, y + 100 + i * 18, 0xDCEAF0); }
         graphics.drawString(font, Component.translatable("saodg.ui.result_time", ClientState.time(result.getLong("elapsed")), result.getInt("deaths")), x + 20, y + 177, 0x93ACBD);

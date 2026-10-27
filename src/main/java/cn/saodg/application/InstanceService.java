@@ -45,6 +45,7 @@ public final class InstanceService {
     private final DungeonWorldData data;
     private final EncounterService encounters;
     private final RewardService rewards;
+    private final ProgressionService progression;
     private final cn.saodg.platform.forge.UiSyncService ui;
     private final cn.saodg.integration.sao.SaoProviders profiles;
     private final CompanionService companions;
@@ -94,6 +95,7 @@ public final class InstanceService {
 
     private InstanceService(MinecraftServer server, ContentCatalog catalog) throws IOException {
         this.server = server; this.catalog = catalog; this.data = new DungeonWorldData(server);
+        this.progression = new ProgressionService(data.state(), data::healthy);
         this.profiles = new cn.saodg.integration.sao.SaoProviders(server);
         this.encounters = new EncounterService(server, this);
         this.companions = new CompanionService(server, this, new cn.saodg.platform.forge.CompanionPorts(List.of(
@@ -168,6 +170,8 @@ public final class InstanceService {
     public boolean healthy() { return data.healthy(); }
     public EncounterService encounters() { return encounters; }
     public RewardService rewards() { return rewards; }
+    public ProgressionService progression() { return progression; }
+    public DungeonContent.Snapshot content() { return catalog.snapshot(); }
     public cn.saodg.platform.forge.UiSyncService ui() { return ui; }
     public cn.saodg.integration.sao.SaoProviders profiles() { return profiles; }
     public CompanionService companions() { return companions; }
@@ -201,6 +205,8 @@ public final class InstanceService {
             for (String key : new String[] {"score", "combat_score", "exploration_score", "time_score", "teamwork_score", "deaths"}) { summary.putInt(key, record.getInt(key)); }
             summary.putLong("elapsed", record.getLong("elapsed")); summary.putString("grade", record.getString("grade"));
             summary.putString("reward_status", record.getString("reward_status"));
+            summary.putString("dungeon", record.getString("dungeon")); summary.putString("difficulty", record.getString("difficulty"));
+            summary.putBoolean("clear_certified", record.getInt("progression_schema") == 1 && member.getBoolean("progression_eligible"));
             summary.put("participation", participation(member.getLong("present"), member.getInt("actions"), record.getLong("elapsed"), record.getInt("participation_version"), true));
             result.add(summary);
         }
@@ -255,7 +261,15 @@ public final class InstanceService {
         if (data.state().contains("prototype_results") && !data.state().contains("prototype_results", Tag.TAG_LIST)) { throw new IOException("corrupt prototype result ledger"); }
         if (results.size() >= 10000) { throw new IOException("prototype result ledger capacity reached; no records overwritten"); }
         boolean exists = results.stream().map(value -> (CompoundTag) value).anyMatch(value -> value.hasUUID("id") && value.getUUID("id").equals(run.record.id));
+        ProgressionService.Completion certified = null;
         if (!exists) {
+            CompoundTag result = run.record.save();
+            result.remove("projectiles"); result.putInt("projectile_count", run.record.projectiles.size());
+            result.putString("result_type", "prototype_completed"); result.putString("reward_status", run.record.rewardsEnabled ? "OFFERS_PREPARED" : "NOT_IMPLEMENTED");
+            result.putInt("score", score.total()); result.putString("grade", score.grade());
+            result.putInt("combat_score", score.combat()); result.putInt("exploration_score", score.exploration());
+            result.putInt("time_score", score.time()); result.putInt("teamwork_score", score.teamwork());
+            certified = ProgressionService.certify(result);
             if (run.record.rewardsEnabled) {
                 Map<UUID, RewardService.Evidence> evidence = new LinkedHashMap<>();
                 for (UUID member : run.record.members) {
@@ -267,15 +281,11 @@ public final class InstanceService {
                             run.record.contentHash, score.total(), run.record.elapsed, evidence), run.snapshot.rewards().get(definition.rewardProfile()), run.record.rewardPort, false);
                 } catch (Exception error) { throw new IOException("reward plan preparation failed", error); }
             }
-            CompoundTag result = run.record.save();
-            result.remove("projectiles"); result.putInt("projectile_count", run.record.projectiles.size());
-            result.putString("result_type", "prototype_completed"); result.putString("reward_status", run.record.rewardsEnabled ? "OFFERS_PREPARED" : "NOT_IMPLEMENTED");
-            result.putInt("score", score.total()); result.putString("grade", score.grade());
-            result.putInt("combat_score", score.combat()); result.putInt("exploration_score", score.exploration());
-            result.putInt("time_score", score.time()); result.putInt("teamwork_score", score.teamwork()); results.add(result);
+            results.add(result);
             data.state().put("prototype_results", results);
         }
         run.record.phase = RunPhase.SETTLING; run.record.revision++; checkpoint();
+        if (certified != null) { progression.index(certified); }
         broadcast(run.record.members, run.record.rewardsEnabled ? "saodg.run.rewards_prepared" : "saodg.run.prototype_completed", score.total(), score.grade());
         run.record.phase = RunPhase.RETURNING; run.record.revision++; checkpoint();
     }
@@ -342,6 +352,8 @@ public final class InstanceService {
 
     public void confirm(ServerPlayer actor, long revision) {
         Lobby lobby = requireLobby(actor.getUUID());
+        if (!lobby.selection().contentVersion().equals(catalog.snapshot().hash())) { throw new IllegalStateException("saodg.error.content_changed"); }
+        requireProgressionMembers(actor, List.of(actor.getUUID()), catalog.snapshot().dungeons().get(lobby.selection().dungeonId()), lobby.selection().difficulty());
         Lobby confirmed = lobby.confirm(actor.getUUID(), revision); lobbies.put(lobby.id(), confirmed);
         broadcast(lobby.members(), "saodg.lobby.ready", actor.getDisplayName(), confirmed.ready().size(), confirmed.members().size(), confirmed.revision());
     }
@@ -351,13 +363,25 @@ public final class InstanceService {
             ServerPlayer player = server.getPlayerList().getPlayer(member);
             if (player == null || !player.isAlive() || player.hasDisconnected() || player.isPassenger() || player.isSleeping()
                     || player.isSpectator() || playerRuns.containsKey(member) || returns.containsKey(member) || pendingRespawns.containsKey(member)
-                    || cn.saodg.platform.forge.AssetGuard.frozen(player)
+                    || cn.saodg.platform.forge.AssetGuard.frozen(player) || cn.saodg.platform.forge.AssetGuard.writing(player)
                     || player.level().dimension().equals(InstanceServiceDimension.KEY)) { throw new IllegalStateException("saodg.error.busy"); }
             var downed = profiles.downed(member);
             if (!downed.known() || downed.value()) { throw new IllegalStateException("saodg.integration.member_unavailable"); }
             // Until a verified death-asset adapter exists, require native inventory retention on every involved world.
             if (!player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)
                     || !dimension().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) { throw new IllegalStateException("saodg.error.death_assets"); }
+        }
+    }
+
+    private void requireProgressionMembers(ServerPlayer requester, List<UUID> members, DungeonContent.Definition definition, String difficulty) {
+        if (definition == null) { throw new IllegalStateException("saodg.error.content"); }
+        for (UUID member : members) {
+            var player = server.getPlayerList().getPlayer(member);
+            String reason = player == null ? "saodg.integration.member_unavailable" : progression.rejection(player, definition, difficulty);
+            if (!reason.isEmpty()) {
+                requester.sendSystemMessage(Component.translatable("saodg.progression.member_blocked", player == null ? member.toString() : player.getGameProfile().getName(), Component.translatable(reason)));
+                throw new IllegalStateException("saodg.progression.team_locked");
+            }
         }
     }
 
@@ -372,7 +396,11 @@ public final class InstanceService {
         var snapshot = catalog.snapshot();
         var definition = snapshot.dungeons().get(roster.selection().dungeonId());
         if (definition == null) { throw new IllegalStateException("saodg.error.content"); }
+        if (roster.members().size() < definition.minimumPlayers() || roster.members().size() > definition.maximumPlayers()) {
+            throw new IllegalStateException("saodg.progression.party_size");
+        }
         requireEntryMembers(roster.members());
+        requireProgressionMembers(actor, roster.members(), definition, roster.selection().difficulty());
         String admission = cn.saodg.integration.kubejs.BridgeRegistry.admission(server,
                 new cn.saodg.api.AdmissionPolicy.Request(lobby.id(), roster.revision(), roster.selection().dungeonId(), roster.selection().difficulty(), roster.members()),
                 SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER);
@@ -382,6 +410,7 @@ public final class InstanceService {
         }
         // Script admission is an external callback. Recheck its possible side effects before reserving a slot.
         requireEntryMembers(roster.members());
+        requireProgressionMembers(actor, roster.members(), definition, roster.selection().difficulty());
         if (data.state().getList("prototype_results", Tag.TAG_COMPOUND).size() + runs.size() >= 10000) { throw new IllegalStateException("saodg.reward.history_capacity"); }
         if (SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get()) {
             int active = runs.values().stream().filter(r -> r.record.rewardsEnabled && r.record.phase != RunPhase.RETURNING && r.record.phase != RunPhase.CLEANING && r.record.phase != RunPhase.CLOSED)
@@ -560,11 +589,13 @@ public final class InstanceService {
     private void requireArrivalMember(RuntimeRun run, ServerPlayer player) throws IOException {
         if (player == null || server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive() || player.hasDisconnected()
                 || player.isPassenger() || player.isSleeping() || player.isSpectator() || pendingRespawns.containsKey(player.getUUID())
-                || cn.saodg.platform.forge.AssetGuard.frozen(player) || run.record.eliminated.contains(player.getUUID())
+                || cn.saodg.platform.forge.AssetGuard.frozen(player) || cn.saodg.platform.forge.AssetGuard.writing(player) || run.record.eliminated.contains(player.getUUID())
                 || !run.record.id.equals(playerRuns.get(player.getUUID())) || !pendingReturn(run, player.getUUID())
                 || player.level().dimension().equals(InstanceServiceDimension.KEY)) { throw new IOException("saodg.error.busy"); }
         var downed = profiles.downed(player.getUUID());
         if (!downed.known() || downed.value()) { throw new IOException("saodg.integration.member_unavailable"); }
+        String reason = progression.rejection(player, run.snapshot.dungeons().get(run.record.dungeonId), run.record.difficulty);
+        if (!reason.isEmpty()) { throw new IOException(reason); }
         if (!player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY) || !dimension().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
             throw new IOException("saodg.error.death_assets");
         }

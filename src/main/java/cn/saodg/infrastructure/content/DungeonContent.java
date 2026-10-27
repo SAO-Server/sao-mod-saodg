@@ -8,6 +8,7 @@ import cn.saodg.domain.layout.RoomShape;
 import cn.saodg.domain.reward.RewardProfile;
 import cn.saodg.domain.encounter.EncounterDefinition;
 import cn.saodg.domain.encounter.BossDefinition;
+import cn.saodg.domain.progression.AdmissionRequirements;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 
@@ -43,12 +44,17 @@ public final class DungeonContent {
         }
         public LayoutGenerator.Template template() { return new LayoutGenerator.Template(id, kind, shape, ports, rotations); }
     }
+    public record Access(AdmissionRequirements requirements, String overview, String preparation, String rewards) {}
     public record Definition(String id, String version, List<String> roomPool, Map<String, List<Layout.Kind>> sequences,
-                             Map<String, Long> targets, Map<String, Long> limits, String rewardProfile, String json) {
+                             Map<String, Long> targets, Map<String, Long> limits, String rewardProfile,
+                             Map<String, Access> access, int minimumPlayers, int maximumPlayers, String displayName, String json) {
         public Definition {
             roomPool = List.copyOf(roomPool);
             sequences = sequences.entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey, e -> List.copyOf(e.getValue())));
-            targets = Map.copyOf(targets); limits = Map.copyOf(limits);
+            targets = Map.copyOf(targets); limits = Map.copyOf(limits); access = Map.copyOf(access);
+            if (minimumPlayers < 1 || maximumPlayers < minimumPlayers || maximumPlayers > 4 || !access.keySet().equals(sequences.keySet())) {
+                throw new IllegalArgumentException("invalid dungeon admission metadata");
+            }
         }
     }
     public record Snapshot(String hash, Map<String, Room> rooms, Map<String, Definition> dungeons, Map<String, RewardProfile> rewards,

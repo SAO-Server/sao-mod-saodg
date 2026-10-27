@@ -174,8 +174,11 @@ write_json(ROOT / "bosses/ruin_sentinel.json", dict(schema_version=1, content_ve
 difficulties = {}
 for difficulty, combats, elites, puzzles, target, limit in [("trial", 4, 1, 1, 12, 25), ("standard", 7, 2, 2, 18, 30), ("elite", 8, 3, 2, 22, 35)]:
     sequence = ["entrance"] + ["combat"] * combats + ["elite"] * elites + ["puzzle"] * puzzles + ["safe", "outpost", "boss"]
-    difficulties[difficulty] = dict(sequence=sequence, target_ticks=target * 1200, limit_ticks=limit * 1200)
-write_json(ROOT / "dungeons/ruins_01.json", dict(schema_version=1, content_version="ruins-dev-3", display_name="dungeon.saodg.ruins_01",
+    prerequisite = {"trial": None, "standard": "trial", "elite": "standard"}[difficulty]
+    admission = dict(minimum_dungeon_level=1, requires_clears=[] if prerequisite is None else [dict(dungeon="saodg:ruins_01", difficulty=prerequisite, count=1)])
+    guide = dict(overview="saodg.guide.ruins." + difficulty, preparation="saodg.guide.ruins.preparation", rewards="saodg.guide.rewards_default")
+    difficulties[difficulty] = dict(sequence=sequence, target_ticks=target * 1200, limit_ticks=limit * 1200, admission=admission, guide=guide)
+write_json(ROOT / "dungeons/ruins_01.json", dict(schema_version=2, content_version="ruins-dev-4", display_name="dungeon.saodg.ruins_01",
            party=dict(min=1, max=4), layout=dict(grid=[6, 6], cell_size=48, attempt_limit=32, room_pool=pool),
            reward_profile="saodg:ruins_01", difficulties=difficulties))
 print(f"Generated {len(pool)} original development rooms")
