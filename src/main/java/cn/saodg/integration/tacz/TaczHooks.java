@@ -15,7 +15,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
 /** The native gun owns ammunition, spread and damage. This adapter grants instance effect permission only. */
@@ -23,7 +22,8 @@ public final class TaczHooks {
     public static final String BULLET = "com.tacz.guns.entity.EntityKineticBullet";
     public static final String SCRIPT = "com.tacz.guns.item.ModernKineticGunScriptAPI";
     public static final String GUN = "com.tacz.guns.item.ModernKineticGunItem";
-    private static final String[] REQUIRED = {BULLET, SCRIPT, GUN, "com.tacz.guns.util.ExplodeUtil", "com.tacz.guns.util.block.ProjectileExplosion"};
+    private static final String[] REQUIRED = {BULLET, SCRIPT, GUN, "com.tacz.guns.util.ExplodeUtil", "com.tacz.guns.util.block.ProjectileExplosion",
+            "com.tacz.guns.api.util.LuaNbtAccessor", "com.tacz.guns.api.util.LuaEntityAccessor", "com.tacz.guns.entity.shooter.LivingEntityFireSelect", "com.tacz.guns.entity.shooter.LivingEntityShoot"};
     private static boolean ready() {
         try {
             for (String name : REQUIRED) { Class.forName(name, false, TaczHooks.class.getClassLoader()); }
@@ -36,7 +36,9 @@ public final class TaczHooks {
     public static boolean scoped(Entity entity) { return entity != null && (entity.level().dimension().equals(InstanceServiceDimension.KEY) || SaodgApi.isManaged(entity)
             || entity.getPersistentData().getCompound("saodg").contains("run_id")); }
     public static boolean mutable(LivingEntity source) {
-        return source != null && (!(source instanceof net.minecraft.world.entity.player.Player player) || !AssetGuard.frozen(player));
+        return source != null && TaczOrigins.taskOwns(source) && (!(source.level() instanceof ServerLevel level) || TaczOrigins.sessionOpen(level.getServer()))
+                && (!(source instanceof ServerPlayer player) || player.server.isSameThread() && player.server.getPlayerList().getPlayer(player.getUUID()) == player)
+                && (!(source instanceof net.minecraft.world.entity.player.Player player) || !AssetGuard.frozen(player));
     }
     public static boolean mayShoot(LivingEntity source, ItemStack weapon) {
         if (!mutable(source)) { return false; }
@@ -46,11 +48,8 @@ public final class TaczHooks {
         var service = InstanceService.find(player.server); return service != null && service.projectiles().mayFire(player, 1);
     }
     /** Each native cycle closes over its original body/run/dimension, including a burst's later rounds. */
-    public static BooleanSupplier burst(BooleanSupplier nativeAction, LivingEntity source, ItemStack weapon) {
-        if (!(source.level() instanceof ServerLevel world)) { return nativeAction; }
-        var run = SaodgApi.runId(source); var dimension = world.dimension();
-        return () -> world.getServer().isSameThread() && source.level() == world && source.level().dimension().equals(dimension)
-                && Objects.equals(run, SaodgApi.runId(source)) && mayShoot(source, weapon) && nativeAction.getAsBoolean();
+    public static BooleanSupplier burst(Object api, BooleanSupplier nativeAction, LivingEntity source, ItemStack weapon) {
+        return TaczOrigins.task(api, nativeAction, source, weapon, true);
     }
     public static boolean impact(Projectile bullet, HitResult hit) {
         if (!scoped(bullet)) { return true; }

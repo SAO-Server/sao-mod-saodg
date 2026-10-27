@@ -3,6 +3,7 @@ package cn.saodg.integration.tacz.mixin;
 import cn.saodg.api.SaodgApi;
 import cn.saodg.application.SkillMovementPolicy;
 import cn.saodg.integration.tacz.TaczHooks;
+import cn.saodg.integration.tacz.TaczOrigins;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -18,6 +19,16 @@ import java.util.function.Supplier;
 @Pseudo
 @Mixin(targets = "com.tacz.guns.item.ModernKineticGunItem", remap = false)
 public abstract class TaczGunMixin {
+    @Redirect(method = "startReload", at = @At(value = "INVOKE", target = "Lcom/tacz/guns/item/ModernKineticGunScriptAPI;setDataHolder(Lcom/tacz/guns/entity/shooter/ShooterDataHolder;)V", remap = false), remap = false, require = 0)
+    private void saodg$reloadStart(@Coerce Object api, @Coerce Object holder) { TaczOrigins.attach(api, holder, "reload", true); }
+    @Redirect(method = {"tickReload", "interruptReload"}, at = @At(value = "INVOKE", target = "Lcom/tacz/guns/item/ModernKineticGunScriptAPI;setDataHolder(Lcom/tacz/guns/entity/shooter/ShooterDataHolder;)V", remap = false), remap = false, require = 0)
+    private void saodg$reloadOrigin(@Coerce Object api, @Coerce Object holder) { TaczOrigins.attach(api, holder, "reload", false); }
+    @Redirect(method = "startBolt", at = @At(value = "INVOKE", target = "Lcom/tacz/guns/item/ModernKineticGunScriptAPI;setDataHolder(Lcom/tacz/guns/entity/shooter/ShooterDataHolder;)V", remap = false), remap = false, require = 0)
+    private void saodg$boltStart(@Coerce Object api, @Coerce Object holder) { TaczOrigins.attach(api, holder, "bolt", true); }
+    @Redirect(method = "tickBolt", at = @At(value = "INVOKE", target = "Lcom/tacz/guns/item/ModernKineticGunScriptAPI;setDataHolder(Lcom/tacz/guns/entity/shooter/ShooterDataHolder;)V", remap = false), remap = false, require = 0)
+    private void saodg$boltOrigin(@Coerce Object api, @Coerce Object holder) { TaczOrigins.attach(api, holder, "bolt", false); }
+    @Redirect(method = {"shoot", "melee", "tickHeat", "modifyProperty", "doBulletSpread"}, at = @At(value = "INVOKE", target = "Lcom/tacz/guns/item/ModernKineticGunScriptAPI;setDataHolder(Lcom/tacz/guns/entity/shooter/ShooterDataHolder;)V", remap = false), remap = false, require = 0)
+    private void saodg$immediate(@Coerce Object api, @Coerce Object holder) { TaczOrigins.attach(api, holder, "immediate", true); }
     @Inject(method = "shoot", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private void saodg$shoot(@Coerce Object data, ItemStack weapon, Supplier<Float> pitch, Supplier<Float> yaw, LivingEntity source, CallbackInfo callback) { if (!TaczHooks.mayShoot(source, weapon)) { callback.cancel(); } }
     @Inject(method = {"startBolt", "startReload"}, at = @At("HEAD"), cancellable = true, remap = false, require = 0)

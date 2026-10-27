@@ -44,7 +44,7 @@ Java 端预检完整物品/成长/余额方案，世界意图落盘后再调用�
 临时灵宠使用独立出生调用、nonce 与原生结束记录，不能因一个 Owner 标签就获准；既有坐骑和未知第三方宠物仍不自动接管。
 `SaoMount`、`SpiritPets` 和 `PetSkills` 也限定已读取的 r234 类散列，新增出生、到期和逐目标效果过滤均尚未运行验收。
 
-基础剑技与 TACZ 1.1.8-hotfix 的可选钩子也已写入源码。枪械连发/弹丸/爆炸与方块点火限制见[实现说明](../docs/INTEGRATION_IMPLEMENTATION.md)；换弹跨局和 Lua 写入尚需继续审计，全部未构建/运行，不是已安装兼容包。
+基础剑技与 TACZ 1.1.8-hotfix 的可选钩子也已写入源码。枪械连发/换弹/拉栓来源、Lua 回调/NBT 写入和弹丸/爆炸限制见[实现说明](../docs/INTEGRATION_IMPLEMENTATION.md)；全部未构建/运行，不是已安装兼容包。第三方直接 Java 资产写入与枪包重载仍待审计，本机 20 份数据端 Lua 的哈希仅记录于[来源清单](tacz/SOURCE_SCRIPT_MANIFEST.json)。
 `global.saoDungeonCanCast` / `global.saoDungeonCanHarm` 提供给其他脚本接入。职业/呼吸法新增实际效果与位移钩子、持续施法/火球/图腾来源绑定；其余剑技、目标枪械及市场直接写入仍需后续处理。
 原版投射物新增真实 setOwner 来源、对象/nonce 和命中/拾取隔离；可回收原物品新增独立托管、发射扣除凭证与固定回执归还。
 这些路径未构建/运行验收，不应据此宣布资产恢复通过；未知数据和旧扣除凭证缺失仍保留实体。

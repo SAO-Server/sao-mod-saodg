@@ -1,0 +1,311 @@
+{
+    "created_on": "2026-10-28",
+    "reference": "Read-only local SAO-server-0.7/tacz installation; not a deployed or runtime verified pack.",
+    "runtime_verified": false,
+    "installed_by_saodg": false,
+    "scope": "Data-side Lua references only. Hashes and API names do not prove behavior or prevent arbitrary Java access.",
+    "files": [
+        {
+            "path": "tacz_default_gun/data/tacz/scripts/db_short_gun_logic.lua",
+            "sha256": "009e89d4549f9d8c3eb4994b57809b8a1774b1bdd767be9105ae3bcb9a4edc60",
+            "api_methods_observed_in_source": [
+                "getFireMode",
+                "isShootingNeedConsumeAmmo",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "tacz_default_gun/data/tacz/scripts/devotion_lmg_logic.lua",
+            "sha256": "bb89a63cc0969c58b1c465ae465eae0696f51c81931e0e52a351b759c9e2d56a",
+            "api_methods_observed_in_source": [
+                "adjustShootInterval",
+                "cacheScriptData",
+                "getCachedScriptData",
+                "getCurrentTimestamp",
+                "getLastShootTimestamp",
+                "getShootInterval",
+                "isShootingNeedConsumeAmmo",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "tacz_default_gun/data/tacz/scripts/hk_mk23_logic.lua",
+            "sha256": "06f2b2109a6a563879f67454b4d9751c2b86d19b68607795ad7c2b11fcf0cd42",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "consumeAmmoFromPlayer",
+                "getAmmoAmount",
+                "getCachedScriptData",
+                "getFireMode",
+                "getMagExtentLevel",
+                "getNeededAmmoAmount",
+                "getReloadTime",
+                "getScriptParams",
+                "hasAmmoInBarrel",
+                "isReloadingNeedConsumeAmmo",
+                "putAmmoInMagazine",
+                "setAmmoInBarrel"
+            ]
+        },
+        {
+            "path": "tacz_default_gun/data/tacz/scripts/kar98_gun_logic.lua",
+            "sha256": "606ac90b1dea48ebe9ef8308145fb87b6f23ba7d92a02bcae9d7321f4816f207",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "consumeAmmoFromPlayer",
+                "getAttachment",
+                "getBoltTime",
+                "getCachedScriptData",
+                "getNeededAmmoAmount",
+                "getReloadStateType",
+                "getReloadTime",
+                "getScriptParams",
+                "hasAmmoInBarrel",
+                "hasAmmoToConsume",
+                "isReloadingNeedConsumeAmmo",
+                "isShootingNeedConsumeAmmo",
+                "putAmmoInMagazine",
+                "removeAmmoFromMagazine",
+                "setAmmoInBarrel",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "tacz_default_gun/data/tacz/scripts/m1014_gun_logic.lua",
+            "sha256": "fd9afadec4d42a861ce6a110bffd782c6cf0321ca2a8321c7848c592ec1f658b",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "consumeAmmoFromPlayer",
+                "getCachedScriptData",
+                "getNeededAmmoAmount",
+                "getReloadStateType",
+                "getReloadTime",
+                "getScriptParams",
+                "hasAmmoToConsume",
+                "isReloadingNeedConsumeAmmo",
+                "putAmmoInMagazine",
+                "setAmmoInBarrel"
+            ]
+        },
+        {
+            "path": "tacz_default_gun/data/tacz/scripts/m870_gun_logic.lua",
+            "sha256": "b3c3c7cabfa9321030918ba93e8c555443bdc6e87d7a29b463100d169698013d",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "consumeAmmoFromPlayer",
+                "getBoltTime",
+                "getCachedScriptData",
+                "getNeededAmmoAmount",
+                "getReloadStateType",
+                "getReloadTime",
+                "getScriptParams",
+                "hasAmmoInBarrel",
+                "hasAmmoToConsume",
+                "isShootingNeedConsumeAmmo",
+                "putAmmoInMagazine",
+                "removeAmmoFromMagazine",
+                "setAmmoInBarrel",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "tacz_default_gun/data/tacz/scripts/spas_12_gun_logic.lua",
+            "sha256": "228531102252d9733f06c717e511f3e917dda476e8d828e12770eff94a0f3ac1",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "consumeAmmoFromPlayer",
+                "getBoltTime",
+                "getCachedScriptData",
+                "getFireMode",
+                "getNeededAmmoAmount",
+                "getReloadStateType",
+                "getReloadTime",
+                "getScriptParams",
+                "hasAmmoInBarrel",
+                "hasAmmoToConsume",
+                "isShootingNeedConsumeAmmo",
+                "putAmmoInMagazine",
+                "removeAmmoFromMagazine",
+                "setAmmoInBarrel",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "tacz_default_gun/data/tacz/scripts/sp_heat.lua",
+            "sha256": "121d4183c2c812c2c8705f1b7a66c64bfcfd9996c46e9aaefef1a963543e80af",
+            "api_methods_observed_in_source": [
+                "calcHeatReduction",
+                "getCoolingDelay",
+                "getCurrentTimestamp",
+                "getHeatAmount",
+                "getHeatMax",
+                "getHeatPerShot",
+                "getOverheatTime",
+                "hasHeatData",
+                "isOverheatLocked",
+                "setHeatAmount",
+                "setOverheatLocked"
+            ]
+        },
+        {
+            "path": "tacz_default_gun/data/tacz/scripts/sp_spread_logic.lua",
+            "sha256": "c267ec50e19838c8bec4b9141209c71fee55ffba1e10c9a0b4a993a622e0f8a8",
+            "api_methods_observed_in_source": []
+        },
+        {
+            "path": "tacz_default_gun/data/tacz/scripts/xmag_reload_logic.lua",
+            "sha256": "5f25d34f7866fa928d2c937d52a2a5e14c47adce1cbf727d5b58114f33755f46",
+            "api_methods_observed_in_source": [
+                "consumeAmmoFromPlayer",
+                "getMagExtentLevel",
+                "getNeededAmmoAmount",
+                "getReloadStateType",
+                "getReloadTime",
+                "getScriptParams",
+                "isReloadingNeedConsumeAmmo",
+                "putAmmoInMagazine",
+                "removeAmmoFromMagazine",
+                "setAmmoInBarrel"
+            ]
+        },
+        {
+            "path": "影武_0.2.9.zip!data/katana/scripts/dark_logic.lua",
+            "sha256": "401a13360a583056f58b86cc667b0534f28d165842e5924e20075b4760b3944b",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "getAimingProgress",
+                "getCachedScriptData",
+                "getCurrentTimestamp",
+                "getLastShootTimestamp",
+                "getShootInterval",
+                "safeAsyncTask",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "影武_0.2.9.zip!data/katana/scripts/hoshimi_logic.lua",
+            "sha256": "b8851f2c592edd1b2f801533d7696fe67109dd8e9db8c187ce45f1e225eb0ad3",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "getAimingProgress",
+                "getCachedScriptData",
+                "getCurrentTimestamp",
+                "getLastShootTimestamp",
+                "getShootInterval",
+                "safeAsyncTask",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "影武_0.2.9.zip!data/katana/scripts/kirito_logic.lua",
+            "sha256": "8a51f1d95d93820fee35220c556005db5ddedfce08a3d36a28cc17836001c77b",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "getAimingProgress",
+                "getCachedScriptData",
+                "getCurrentTimestamp",
+                "getLastShootTimestamp",
+                "getShootInterval",
+                "safeAsyncTask",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "影武_0.2.9.zip!data/katana/scripts/lambentlight_logic.lua",
+            "sha256": "84900ad20389d9a20b6bde0405611e0fe9577fb748d94918cda5db15b5bc6da5",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "getCachedScriptData",
+                "getCurrentTimestamp",
+                "getLastShootTimestamp",
+                "getShootInterval",
+                "safeAsyncTask",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "影武_0.2.9.zip!data/katana/scripts/musou_isshin_logic.lua",
+            "sha256": "bb221a8c28aeb8190d26840763913dc2841bbad4710d1124e9431e92007f6ace",
+            "api_methods_observed_in_source": [
+                "adjustShootInterval",
+                "cacheScriptData",
+                "getAimingProgress",
+                "getCachedScriptData",
+                "getCurrentTimestamp",
+                "getLastShootTimestamp",
+                "getShootInterval",
+                "safeAsyncTask",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "影武_0.2.9.zip!data/katana/scripts/ryuichimonji_1_logic.lua",
+            "sha256": "d91b18108ae042c19af912a451ce4f58069fa199fcf485e69b16c851ba3f47a1",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "getAimingProgress",
+                "getCachedScriptData",
+                "getCurrentTimestamp",
+                "getLastShootTimestamp",
+                "getShootInterval",
+                "safeAsyncTask",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "影武_0.2.9.zip!data/katana/scripts/ryuichimonji_2_logic.lua",
+            "sha256": "cd39003fd1290b5e5b378447a425a5f324cc8097ada6d0d40bcde7383b9b9f5a",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "getAimingProgress",
+                "getCachedScriptData",
+                "getCurrentTimestamp",
+                "getLastShootTimestamp",
+                "getShootInterval",
+                "safeAsyncTask",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "影武_0.2.9.zip!data/katana/scripts/shard_logic.lua",
+            "sha256": "32e9cdc838be1fe8e786ef5705fe91b03a6af75ef08b72ffdbfa8842c0c09b9f",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "getCachedScriptData",
+                "getCurrentTimestamp",
+                "getLastShootTimestamp",
+                "getShootInterval",
+                "safeAsyncTask",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "影武_0.2.9.zip!data/katana/scripts/sword_logic.lua",
+            "sha256": "878da2831d35dc325c3ff60c2937454f6c523ce18df5db9fb56f54c37feb4afa",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "getAimingProgress",
+                "getCachedScriptData",
+                "getCurrentTimestamp",
+                "getLastShootTimestamp",
+                "getShootInterval",
+                "safeAsyncTask",
+                "shootOnce"
+            ]
+        },
+        {
+            "path": "影武_0.2.9.zip!data/katana/scripts/tss_logic.lua",
+            "sha256": "f8054ffc966dfaf1ad5756476aafdac5397356f21ec02667149a033784cc31fe",
+            "api_methods_observed_in_source": [
+                "cacheScriptData",
+                "getAimingProgress",
+                "getCachedScriptData",
+                "getCurrentTimestamp",
+                "getLastShootTimestamp",
+                "getShootInterval",
+                "safeAsyncTask",
+                "shootOnce"
+            ]
+        }
+    ]
+}

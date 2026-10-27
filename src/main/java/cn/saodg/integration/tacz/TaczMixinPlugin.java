@@ -13,13 +13,18 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Optional TACZ 1.1.8-hotfix hooks. Unsupported classes never gain projectile or weapon authority. */
 public final class TaczMixinPlugin implements IMixinConfigPlugin {
-    private static final Map<String, String> HASHES = Map.of(
-            "com.tacz.guns.entity.EntityKineticBullet", "ea003f88189835df0e95aacbd75b5805d2f9ff8def48ddc15f98756f078ea016",
-            "com.tacz.guns.item.ModernKineticGunScriptAPI", "79a8bee06638f7f33230bd9e26e9d4d3fa3acbf91ac678225cc179af85ec09da",
-            "com.tacz.guns.item.ModernKineticGunItem", "396d1af17b8a945533a636ea109ead553dd24b3148084b9141ae333238aea99f",
-            "com.tacz.guns.util.ExplodeUtil", "1a758218cef1fef3acb79edbfedf1a454fd976cc584d1401c8f572097ce87057",
-            "com.tacz.guns.util.block.ProjectileExplosion", "d93401d788bd838622e29fe68f8d70134551752e24cbb9c4b4849bb94ced134b",
-            "com.tacz.guns.entity.EntityKineticBullet$MaybeMultipartEntity", "01e4b02a11a956749346cf9743acac52f0e1e3fc73703c262ee9cb9cdd84f54f");
+    private static final Map<String, String> HASHES = Map.ofEntries(
+            Map.entry("com.tacz.guns.entity.EntityKineticBullet", "ea003f88189835df0e95aacbd75b5805d2f9ff8def48ddc15f98756f078ea016"),
+            Map.entry("com.tacz.guns.item.ModernKineticGunScriptAPI", "79a8bee06638f7f33230bd9e26e9d4d3fa3acbf91ac678225cc179af85ec09da"),
+            Map.entry("com.tacz.guns.item.ModernKineticGunItem", "396d1af17b8a945533a636ea109ead553dd24b3148084b9141ae333238aea99f"),
+            Map.entry("com.tacz.guns.util.ExplodeUtil", "1a758218cef1fef3acb79edbfedf1a454fd976cc584d1401c8f572097ce87057"),
+            Map.entry("com.tacz.guns.util.block.ProjectileExplosion", "d93401d788bd838622e29fe68f8d70134551752e24cbb9c4b4849bb94ced134b"),
+            Map.entry("com.tacz.guns.entity.EntityKineticBullet$MaybeMultipartEntity", "01e4b02a11a956749346cf9743acac52f0e1e3fc73703c262ee9cb9cdd84f54f"),
+            Map.entry("com.tacz.guns.entity.shooter.ShooterDataHolder", "b9b339d912159266c66a429815947a25138c63141f23887eb5ba5d02433c2065"),
+            Map.entry("com.tacz.guns.api.util.LuaNbtAccessor", "e76ddd4c4dc7bd3d404364755b1934b07d84e2ec58d4767299e664f211113221"),
+            Map.entry("com.tacz.guns.api.util.LuaEntityAccessor", "570ca98c5daa95034128410a72e5adffbcb05a5ca1ab12e5d9b8fa2115e85f98"),
+            Map.entry("com.tacz.guns.entity.shooter.LivingEntityFireSelect", "e937510f35aa240dfd1f0bc163cdc4eeff9f1ae6d16efa3bb86569f1a2adad57"),
+            Map.entry("com.tacz.guns.entity.shooter.LivingEntityShoot", "fe7488d58a381d83ff9746c192118a049e8fea2671945aa76cf5596a539940f2"));
     private static final Set<String> APPLIED = ConcurrentHashMap.newKeySet();
     private static final Map<String, String> STATUS = new ConcurrentHashMap<>();
     private static final Map<String, Boolean> BINARY = new ConcurrentHashMap<>();

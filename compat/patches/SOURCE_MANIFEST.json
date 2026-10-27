@@ -95,9 +95,14 @@
             "com/tacz/guns/item/ModernKineticGunItem.class": "396d1af17b8a945533a636ea109ead553dd24b3148084b9141ae333238aea99f",
             "com/tacz/guns/util/ExplodeUtil.class": "1a758218cef1fef3acb79edbfedf1a454fd976cc584d1401c8f572097ce87057",
             "com/tacz/guns/util/block/ProjectileExplosion.class": "d93401d788bd838622e29fe68f8d70134551752e24cbb9c4b4849bb94ced134b",
-            "com/tacz/guns/entity/EntityKineticBullet$MaybeMultipartEntity.class": "01e4b02a11a956749346cf9743acac52f0e1e3fc73703c262ee9cb9cdd84f54f"
+            "com/tacz/guns/entity/EntityKineticBullet$MaybeMultipartEntity.class": "01e4b02a11a956749346cf9743acac52f0e1e3fc73703c262ee9cb9cdd84f54f",
+            "com/tacz/guns/entity/shooter/ShooterDataHolder.class": "b9b339d912159266c66a429815947a25138c63141f23887eb5ba5d02433c2065",
+            "com/tacz/guns/api/util/LuaNbtAccessor.class": "e76ddd4c4dc7bd3d404364755b1934b07d84e2ec58d4767299e664f211113221",
+            "com/tacz/guns/api/util/LuaEntityAccessor.class": "570ca98c5daa95034128410a72e5adffbcb05a5ca1ab12e5d9b8fa2115e85f98",
+            "com/tacz/guns/entity/shooter/LivingEntityFireSelect.class": "e937510f35aa240dfd1f0bc163cdc4eeff9f1ae6d16efa3bb86569f1a2adad57",
+            "com/tacz/guns/entity/shooter/LivingEntityShoot.class": "fe7488d58a381d83ff9746c192118a049e8fea2671945aa76cf5596a539940f2"
         },
-        "purpose": "Optional native burst origin binding, observed projectile lifecycle and actual hit/explosion target isolation; preserve native ammunition and damage formulas. No upstream code or assets copied. Reload origins, script direct writers and runtime behavior remain unaudited.",
+        "purpose": "Optional native operation origins across reload/bolt APIs and delayed Lua callbacks, per-accessor item NBT/self damage guards, native burst/projectile/explosion isolation. No upstream code or assets copied; all runtime behavior and third-party direct Java writers remain unverified.",
         "runtime_verified": false,
         "installed": false
     }
