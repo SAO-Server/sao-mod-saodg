@@ -335,7 +335,7 @@ public final class InstanceService {
         for (UUID member : members) {
             ServerPlayer player = server.getPlayerList().getPlayer(member);
             if (player == null || !player.isAlive() || player.hasDisconnected() || player.isPassenger() || player.isSleeping()
-                    || player.isSpectator() || playerRuns.containsKey(member) || returns.containsKey(member)
+                    || player.isSpectator() || playerRuns.containsKey(member) || returns.containsKey(member) || pendingRespawns.containsKey(member)
                     || cn.saodg.platform.forge.AssetGuard.frozen(player)
                     || player.level().dimension().equals(InstanceServiceDimension.KEY)) { throw new IllegalStateException("saodg.error.busy"); }
             var downed = profiles.downed(member);
@@ -463,9 +463,9 @@ public final class InstanceService {
                 } else if (run.record.phase == RunPhase.RETURNING) {
                     for (UUID member : run.record.members) {
                         ServerPlayer player = server.getPlayerList().getPlayer(member);
-                        if (player != null && player.isAlive() && returns.containsKey(member)) { returnPlayer(player); }
+                        if (player != null && player.isAlive() && pendingReturn(run, member)) { returnPlayer(player); }
                     }
-                    boolean onlinePending = run.record.members.stream().anyMatch(id -> returns.containsKey(id) && server.getPlayerList().getPlayer(id) != null);
+                    boolean onlinePending = run.record.members.stream().anyMatch(id -> pendingReturn(run, id) && server.getPlayerList().getPlayer(id) != null);
                     if (!onlinePending && allocator.snapshot().get(run.record.slot).state() != SlotAllocator.State.QUARANTINED) {
                         run.record.phase = RunPhase.CLEANING; run.record.revision++;
                         if (allocator.snapshot().get(run.record.slot).state() != SlotAllocator.State.CLEANING) {
@@ -512,8 +512,7 @@ public final class InstanceService {
         List<ServerPlayer> players = new ArrayList<>();
         for (UUID member : record.members) {
             ServerPlayer player = server.getPlayerList().getPlayer(member);
-            if (player == null || !player.isAlive() || player.hasDisconnected() || player.isPassenger()
-                    || record.eliminated.contains(member) || !returns.containsKey(member)) { throw new IOException("member unavailable during entry"); }
+            requireArrivalMember(run, player);
             players.add(player);
         }
         companions.prepareEntry(run, players);
@@ -522,6 +521,8 @@ public final class InstanceService {
                 run.snapshot.rooms().get(entrance.definitionId()).arrival());
         if (!ReturnLocation.safe(dimension(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5)) { throw new IOException("unsafe dungeon entrance"); }
         for (ServerPlayer player : players) {
+            // Native companion storage is an integration callback; recheck before changing the player's world/mode.
+            requireArrivalMember(run, player);
             CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
             CompoundTag dungeon = persisted.getCompound("saodg"); dungeon.putUUID("active_run", record.id);
             dungeon.put("return_location", returns.get(player.getUUID()).getCompound("location").copy());
@@ -536,6 +537,19 @@ public final class InstanceService {
         Saodg.LOGGER.info("SAODG run entered: id={}, generationTicks={}, tickets={}", record.id,
                 ticks - run.generationStart, run.placer.ticketCount());
         broadcast(record.members, "saodg.run.entered");
+    }
+
+    private void requireArrivalMember(RuntimeRun run, ServerPlayer player) throws IOException {
+        if (player == null || server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive() || player.hasDisconnected()
+                || player.isPassenger() || player.isSleeping() || player.isSpectator() || pendingRespawns.containsKey(player.getUUID())
+                || cn.saodg.platform.forge.AssetGuard.frozen(player) || run.record.eliminated.contains(player.getUUID())
+                || !run.record.id.equals(playerRuns.get(player.getUUID())) || !pendingReturn(run, player.getUUID())
+                || player.level().dimension().equals(InstanceServiceDimension.KEY)) { throw new IOException("saodg.error.busy"); }
+        var downed = profiles.downed(player.getUUID());
+        if (!downed.known() || downed.value()) { throw new IOException("saodg.integration.member_unavailable"); }
+        if (!player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY) || !dimension().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
+            throw new IOException("saodg.error.death_assets");
+        }
     }
 
     public void abort(UUID runId, String reason) throws IOException {
@@ -609,6 +623,11 @@ public final class InstanceService {
         }
         playerRuns.put(member, run.record.id); reconnectUntil.remove(member);
         encounters.rejoined(run, player);
+    }
+
+    private boolean pendingReturn(RuntimeRun run, UUID member) {
+        CompoundTag marker = returns.get(member);
+        return marker != null && marker.hasUUID("run") && marker.getUUID("run").equals(run.record.id);
     }
 
     public void returnPlayer(ServerPlayer player) throws IOException {
@@ -767,7 +786,7 @@ public final class InstanceService {
     private void emergencyReturn(RuntimeRun run) {
         for (UUID member : run.record.members) {
             ServerPlayer player = server.getPlayerList().getPlayer(member);
-            if (player != null && player.isAlive() && returns.containsKey(member)) {
+            if (player != null && player.isAlive() && pendingReturn(run, member)) {
                 try { returnPlayer(player); } catch (Exception error) { Saodg.LOGGER.error("SAODG return pending for {}", member, error); }
             }
         }

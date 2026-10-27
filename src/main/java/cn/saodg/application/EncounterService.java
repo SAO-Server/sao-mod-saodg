@@ -42,8 +42,9 @@ public final class EncounterService {
     private final MinecraftServer server;
     private final InstanceService instances;
     private final Map<UUID, Map<Integer, RoomRuntime>> rooms = new HashMap<>();
-    private final Map<UUID, Integer> lastRoom = new HashMap<>();
-    private final Map<UUID, Integer> requestTicks = new HashMap<>();
+    private record MemberKey(UUID run, UUID player) {}
+    private final Map<MemberKey, Integer> lastRoom = new HashMap<>();
+    private final Map<MemberKey, Integer> requestTicks = new HashMap<>();
     private final Map<UUID, DeathCandidate> deaths = new LinkedHashMap<>();
     private final Map<String, DamageCandidate> participation = new LinkedHashMap<>();
     private final Map<UUID, RescueCandidate> rescues = new LinkedHashMap<>();
@@ -82,10 +83,10 @@ public final class EncounterService {
 
     public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; }
     public Map<Integer, RoomRuntime> rooms(UUID runId) { return Map.copyOf(rooms.getOrDefault(runId, Map.of())); }
-    public void entered(InstanceService.RuntimeRun run) { run.record.members.forEach(id -> lastRoom.put(id, 0)); }
+    public void entered(InstanceService.RuntimeRun run) { run.record.members.forEach(id -> lastRoom.put(new MemberKey(run.record.id, id), 0)); }
     public void closed(UUID runId, List<UUID> members) {
         rooms.getOrDefault(runId, Map.of()).values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } });
-        rooms.remove(runId); members.forEach(lastRoom::remove); members.forEach(requestTicks::remove);
+        rooms.remove(runId); lastRoom.keySet().removeIf(key -> key.run().equals(runId)); requestTicks.keySet().removeIf(key -> key.run().equals(runId));
         deaths.values().removeIf(candidate -> candidate.runId().equals(runId));
         participation.values().removeIf(candidate -> candidate.run().equals(runId));
         rescues.values().removeIf(candidate -> candidate.run().equals(runId));
@@ -134,16 +135,16 @@ public final class EncounterService {
                 ServerPlayer player = server.getPlayerList().getPlayer(id);
                 if (player == null || !player.isAlive() || run.record.eliminated.contains(id) || !instances.canAct(id)) { continue; }
                 Layout.PlacedRoom current = roomAt(run, player.blockPosition());
-                int previous = lastRoom.getOrDefault(id, 0);
+                MemberKey key = new MemberKey(run.record.id, id); int previous = lastRoom.getOrDefault(key, 0);
                 if (run.record.phase == RunPhase.BOSS_ACTIVE) {
                     int boss = bossRoom(run).index();
                     if (current == null || current.index() != boss) { instances.teleportToRoom(run, player, boss); }
-                    lastRoom.put(id, boss); continue;
+                    lastRoom.put(key, boss); continue;
                 }
                 if (current == null || (current.index() != previous && !canCross(run, previous, current.index()))) {
                     instances.teleportToRoom(run, player, previous); continue;
                 }
-                lastRoom.put(id, current.index());
+                lastRoom.put(key, current.index());
                 discover(run, current, player, tick);
             }
         }
@@ -432,7 +433,7 @@ public final class EncounterService {
         if (entity instanceof Projectile projectile) { return instances.projectiles().legalPosition(run, projectile); }
         var actual = roomAt(run, entity.blockPosition()); if (actual == null) { return false; }
         if (entity instanceof ServerPlayer player) {
-            Integer previous = lastRoom.get(player.getUUID());
+            Integer previous = lastRoom.get(new MemberKey(run.record.id, player.getUUID()));
             return previous != null && canMoveBetween(run, previous, actual.index());
         }
         var registration = run.record.managed.get(entity.getUUID());
@@ -469,8 +470,9 @@ public final class EncounterService {
                 || !instances.canAct(player.getUUID()) || !legalPosition(run, player)
                 || player.distanceToSqr(position.getX() + .5, position.getY() + .5, position.getZ() + .5) > 36) { return false; }
         int tick = server.getTickCount();
-        if (tick - requestTicks.getOrDefault(player.getUUID(), Integer.MIN_VALUE / 2) < 4) { return false; }
-        requestTicks.put(player.getUUID(), tick);
+        MemberKey key = new MemberKey(run.record.id, player.getUUID());
+        if (tick - requestTicks.getOrDefault(key, Integer.MIN_VALUE / 2) < 4) { return false; }
+        requestTicks.put(key, tick);
         Layout.PlacedRoom placed = roomAt(run, player.blockPosition());
         if (placed == null || roomAt(run, position) == null || roomAt(run, position).index() != placed.index()) { return false; }
         var definition = run.snapshot.rooms().get(placed.definitionId());
@@ -551,7 +553,7 @@ public final class EncounterService {
         run.record.keys--; run.record.bossGateOpened = true; run.record.phase = RunPhase.BOSS_ACTIVE; run.record.revision++;
         instances.checkpoint(); updateDoors(run);
         Layout.PlacedRoom boss = bossRoom(run);
-        for (ServerPlayer member : onlineAlive(run)) { instances.teleportToRoom(run, member, boss.index()); lastRoom.put(member.getUUID(), boss.index()); }
+        for (ServerPlayer member : onlineAlive(run)) { instances.teleportToRoom(run, member, boss.index()); lastRoom.put(new MemberKey(run.record.id, member.getUUID()), boss.index()); }
         EncounterProgress encounter = new EncounterProgress(UUID.randomUUID(), 1);
         RoomRuntime room = new RoomRuntime(encounter, null, server.getTickCount()); mutableRooms(run).put(boss.index(), room);
         spawnWave(run, boss.index(), encounter, true);
@@ -562,7 +564,7 @@ public final class EncounterService {
 
     public void rejoined(InstanceService.RuntimeRun run, ServerPlayer player) throws IOException {
         int room = run.record.phase == RunPhase.BOSS_ACTIVE ? bossRoom(run).index() : 0;
-        instances.teleportToRoom(run, player, room); lastRoom.put(player.getUUID(), room);
+        instances.teleportToRoom(run, player, room); lastRoom.put(new MemberKey(run.record.id, player.getUUID()), room);
     }
 
     private void bossTick(InstanceService.RuntimeRun run, int index, RoomRuntime room) throws IOException {
