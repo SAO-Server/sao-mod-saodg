@@ -452,6 +452,8 @@ public final class EncounterService {
                 || !instances.effectAllowed(source) || !legalPosition(run, source) || !legalPosition(run, target)
                 || !instances.inside(run, source.blockPosition()) || !instances.inside(run, target.blockPosition())
                 || !run.record.id.equals(instances.ownerOf(source))) { return false; }
+        Boolean area = SkillAreaPolicy.permission(source, target);
+        if (area != null) { return area; }
         Layout.PlacedRoom from = roomAt(run, source.blockPosition()), to = roomAt(run, target.blockPosition());
         return from != null && to != null && (from.index() == to.index() || canCross(run, from.index(), to.index()));
     }

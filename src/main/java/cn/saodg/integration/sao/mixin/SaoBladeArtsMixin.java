@@ -2,6 +2,7 @@ package cn.saodg.integration.sao.mixin;
 
 import cn.saodg.api.SaodgApi;
 import cn.saodg.integration.sao.SaoSkillHooks;
+import cn.saodg.integration.sao.SaoAreaHooks;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -22,6 +23,10 @@ import java.util.UUID;
 @Pseudo
 @Mixin(targets = "cn.blockforge.generated.mod1cab0b39.BladeArts", remap = false)
 public abstract class SaoBladeArtsMixin {
+    @Redirect(method = "playerTick", at = @At(value = "INVOKE", target = "Lcn/blockforge/generated/mod1cab0b39/BlueRoseArts;tick(Lnet/minecraft/server/level/ServerPlayer;)V", remap = false), remap = false, require = 0)
+    private static void saodg$roseTick(ServerPlayer source) { SaoAreaHooks.tickBlueRose(source); }
+    @Redirect(method = "strike", at = @At(value = "INVOKE", target = "Lcn/blockforge/generated/mod1cab0b39/BlueRoseArts;release(Lnet/minecraft/server/level/ServerPlayer;II)V", remap = false), remap = false, require = 0)
+    private static void saodg$roseRelease(ServerPlayer source, int slot, int age) { SaoAreaHooks.releaseBlueRose(source, slot, age); }
     @Inject(method = "charge", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private static void saodg$charge(ServerPlayer player, int style, CallbackInfo callback) {
         if (!SaoSkillHooks.cast(player)) { callback.cancel(); } else { SaoSkillHooks.started(player, "combat"); }

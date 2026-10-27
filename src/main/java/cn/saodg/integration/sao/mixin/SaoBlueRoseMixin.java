@@ -2,6 +2,8 @@ package cn.saodg.integration.sao.mixin;
 
 import cn.saodg.api.SaodgApi;
 import cn.saodg.integration.sao.SaoSkillHooks;
+import cn.saodg.integration.sao.SaoAreaHooks;
+import cn.saodg.application.SkillAreaPolicy;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -19,6 +21,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "cn.blockforge.generated.mod1cab0b39.BlueRoseArts", remap = false)
 public abstract class SaoBlueRoseMixin {
+    @Redirect(method = "release", at = @At(value = "INVOKE", target = "Lcn/blockforge/generated/mod1cab0b39/BlueRoseArts;store(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/world/phys/Vec3;)V", remap = false), remap = false, require = 0)
+    private static void saodg$store(CompoundTag data, Vec3 point, ServerPlayer source) { SaoAreaHooks.storeBlueRose(source, data, point); }
+    @Inject(method = "center", at = @At("RETURN"), remap = false, require = 0)
+    private static void saodg$center(ServerPlayer source, int slot, CallbackInfoReturnable<Vec3> callback) { SaoAreaHooks.centerBlueRose(source, slot, callback.getReturnValue()); }
+    @Inject(method = "around", at = @At("HEAD"), remap = false, require = 0)
+    private static void saodg$range(ServerPlayer source, Vec3 center, double radius, CallbackInfoReturnable<java.util.List<LivingEntity>> callback) { SkillAreaPolicy.query(source, center, radius); }
+    @Inject(method = "ultTarget", at = @At("HEAD"), remap = false, require = 0)
+    private static void saodg$holdingTarget(ServerPlayer source, CompoundTag data, CallbackInfoReturnable<LivingEntity> callback) { SaoAreaHooks.ultimateTarget(source); }
     private static String saodg$field(String key) {
         return switch (key) { case "roseVineUntil" -> "rose_vine"; case "roseDomainUntil" -> "rose_domain"; case "roseUltUntil" -> "rose_ult"; default -> null; };
     }
@@ -48,7 +58,10 @@ public abstract class SaoBlueRoseMixin {
     @Redirect(method = {"release", "tick"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/nbt/CompoundTag;m_128356_(Ljava/lang/String;J)V", remap = false), remap = false, require = 0)
     private static void saodg$write(CompoundTag data, String key, long until, ServerPlayer source) {
         String field = saodg$field(key);
-        if (field != null && until > 0) { if (!SaoSkillHooks.cast(source)) { return; } SaoSkillHooks.started(source, field); }
+        if (field != null && until > 0) {
+            if (!SaoSkillHooks.cast(source)) { return; }
+            SaoSkillHooks.started(source, field); SaoAreaHooks.startedBlueRose(source, field);
+        }
         String target = key.equals("RoseRootUntil") ? "rose_root" : key.equals("BlueRoseFrozenUntil") ? "rose_freeze" : null;
         if (target == null || SaoSkillHooks.bindTargetTag(source, data, target)) { data.putLong(key, until); }
     }

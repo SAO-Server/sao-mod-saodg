@@ -185,7 +185,8 @@ public final class InstanceService {
     }
     public boolean canAct(UUID player) {
         var online = server.getPlayerList().getPlayer(player);
-        if (online == null || !online.isAlive() || cn.saodg.platform.forge.AssetGuard.frozen(online)) { return false; }
+        if (online == null || !online.isAlive() || online.isSpectator() || cn.saodg.platform.forge.AssetGuard.frozen(online)) { return false; }
+        var run = runForPlayer(player); if (run != null && run.record.eliminated.contains(player)) { return false; }
         var downed = profiles.downed(player); return downed.known() && !downed.value();
     }
     public boolean isDowned(UUID player) { var downed = profiles.downed(player); return downed.known() && downed.value(); }
