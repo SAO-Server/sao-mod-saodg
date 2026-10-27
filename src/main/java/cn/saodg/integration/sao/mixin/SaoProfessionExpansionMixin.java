@@ -3,6 +3,7 @@ package cn.saodg.integration.sao.mixin;
 import cn.saodg.integration.sao.SaoSkillHooks;
 import cn.saodg.integration.sao.SaoProfessionAreaHooks;
 import cn.saodg.application.SkillAreaPolicy;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
@@ -26,6 +27,10 @@ import java.util.UUID;
 public abstract class SaoProfessionExpansionMixin {
     @Shadow(remap = false) @Final private static Map<UUID, Object> TOTEMS;
     @Shadow(remap = false) @Final private static Map<UUID, Long> GUARDIANS;
+    @Redirect(method = "paladin", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getPersistentData()Lnet/minecraft/nbt/CompoundTag;", remap = false), remap = false, require = 0)
+    private static CompoundTag saodg$paladinTarget(LivingEntity target, ServerPlayer source) { return SaoSkillHooks.targetTag(source, target); }
+    @Redirect(method = "paladin", at = @At(value = "INVOKE", target = "Lnet/minecraft/nbt/CompoundTag;m_128356_(Ljava/lang/String;J)V", remap = false), remap = false, require = 0)
+    private static void saodg$paladinFreeze(CompoundTag data, String key, long until, ServerPlayer source) { if (!key.equals("SaoFrozenUntil") || SaoSkillHooks.bindTargetTag(source, data, "profession_freeze")) { data.putLong(key, until); } }
     @Redirect(method = "tick", at = @At(value = "FIELD", target = "Lcn/blockforge/generated/mod1cab0b39/ProfessionExpansion$Totem;position:Lnet/minecraft/world/phys/Vec3;", remap = false), remap = false, require = 0)
     private static Vec3 saodg$totemPoint(@Coerce Object record, ServerPlayer source) { return SaoProfessionAreaHooks.totemPoint(source, record); }
     @Redirect(method = "summoner", at = @At(value = "INVOKE", target = "Ljava/util/Map;put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", remap = false), remap = false, require = 0)

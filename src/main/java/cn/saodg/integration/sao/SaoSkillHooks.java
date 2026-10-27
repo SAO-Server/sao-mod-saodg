@@ -107,13 +107,17 @@ public final class SaoSkillHooks {
         return entry != null && entry.caster().equals(player.getUUID()) && queuedAllowed(player.server, record, player);
     }
     public static boolean followingQueuedAllowed(ServerPlayer player, Object record) {
+        return followingQueuedAllowed(player, record, "guardian");
+    }
+    public static boolean followingQueuedAllowed(ServerPlayer player, Object record, String family) {
         var entry = QUEUES.getOrDefault(player.server, new IdentityHashMap<>()).get(record);
-        if (entry == null || !entry.family().equals("guardian") || !entry.caster().equals(player.getUUID()) || entry.point() != null || !player.server.isSameThread()
+        if (entry == null || !entry.family().equals(family) || !entry.caster().equals(player.getUUID()) || entry.point() != null || !player.server.isSameThread()
                 || player.server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive() || player.isSpectator()) { return false; }
         if (!Objects.equals(entry.origin().run(), SaodgApi.runId(player))) { return false; }
         return entry.origin().run() == null ? !scoped(player) : entry.origin().dimension().equals(player.level().dimension().location().toString())
                 && cn.saodg.application.SkillAreaPolicy.captureReleased(player, player.position()) != null;
     }
+    public static boolean queueCapacity(MinecraftServer server) { return QUEUES.getOrDefault(server, new IdentityHashMap<>()).size() < 4096; }
     public static void prune(MinecraftServer server, String family, Collection<?> live) {
         var entries = QUEUES.get(server); if (entries == null) { return; }
         Set<Object> retained = Collections.newSetFromMap(new IdentityHashMap<>()); retained.addAll(live);
@@ -194,9 +198,13 @@ public final class SaoSkillHooks {
         return effects.getCompound(family).getUUID("caster").equals(source.getUUID());
     }
     public static void teleport(ServerPlayer source, double x, double y, double z) {
+        teleport(source, x, y, z, false);
+    }
+    public static void teleportReleased(ServerPlayer source, double x, double y, double z) { teleport(source, x, y, z, true); }
+    private static void teleport(ServerPlayer source, double x, double y, double z, boolean released) {
         observed(source, "teleport");
         Vec3 destination = new Vec3(x, y, z);
-        if (!cast(source) || !SkillMovementPolicy.allows(source, destination, true)) {
+        if (!(cast(source) || released && cn.saodg.application.SkillAreaPolicy.releasedAction(source)) || !SkillMovementPolicy.allows(source, destination, true)) {
             if (scoped(source)) {
                 var notices = MOVEMENT_NOTICE.computeIfAbsent(source.server, ignored -> new HashMap<>()); int now = source.server.getTickCount();
                 if (now - notices.getOrDefault(source.getUUID(), Integer.MIN_VALUE / 2) >= 40) { notices.put(source.getUUID(), now); source.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.skill.movement_blocked")); }

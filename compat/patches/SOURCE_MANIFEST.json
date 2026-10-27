@@ -67,7 +67,7 @@
             "cn/blockforge/generated/mod1cab0b39/Professions$FireShot.class": "1347bbda20201c57c47f1ee2303736b53a9fe4380e78a43437446d77d302e101",
             "cn/blockforge/generated/mod1cab0b39/ProfessionExpansion$Totem.class": "c6a175e7fa13f2e2cf3ffaeb56a64fb4f775c43666f22af9850eecad8fab163a"
         },
-        "purpose": "Binary-gated profession/breath effects and movement, persistent active-cast origins, exact-record fire/totem birth positions, support-area paths and following guardian origins. Released effects retain native health/cooldown checks without gaining new-cast authority. No upstream formulas or code copied.",
+        "purpose": "Binary-gated profession/breath effects and movement, persistent active-cast origins, exact-record fire/totem birth positions, support-area paths and following guardian origins. Released effects retain native health/cooldown checks without gaining new-cast authority. No upstream formulas or code copied. Native SaoFrozenUntil and paladin writes are origin-bound; expiry burst uses the proven caster and target position.",
         "runtime_verified": false,
         "installed": false
     },
@@ -138,6 +138,15 @@
             "cn/blockforge/generated/mod1cab0b39/SaoNetwork.class": "e69db1a1e158a3443a947400b51012bd7f88d6c9a4c79da2304d31fa06130af1"
         },
         "purpose": "Bind native cast/trail identities and original room positions across record replacement; route already-fired arrow callbacks and attribution through actual projectile proof/world; bind ice frost/freeze writes and native freeze reads. No upstream code or formulas copied. All runtime behavior remains unverified. Native hit FX recipients follow the proven projectile instead of its relocated shooter.",
+        "runtime_verified": false,
+        "installed": false
+    },
+    "epic_acg_hooks": {
+        "source_jar": "mod_1cab0b39_1cab0b39-1.2.0-r234.jar",
+        "classes": {
+            "cn/blockforge/generated/mod1cab0b39/EpicACGWeaponSkills.class": "756e2fedcccc3727322153e3fd9f0b2b44de57dda1800634c0fe70d9d4705191"
+        },
+        "purpose": "Create an identity-based action generation only after native energy payment; gate continuing attacks, movement, invincibility, FX and finish against that generation. Released special arrows use a bounded birth factory and retain native DISALLOWED pickup. Keep native energy/cooldown/normal completion durability semantics; automatic asset writers still need a separate full audit. No upstream code or formulas copied.",
         "runtime_verified": false,
         "installed": false
     }

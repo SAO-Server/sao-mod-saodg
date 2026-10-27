@@ -28,7 +28,9 @@
         "SaoIceBowMixin",
         "SaoIceHitMixin",
         "SaoProjectileFxMixin",
-        "SaoTotemAccess"
+        "SaoTotemAccess",
+        "SaoEpicEntryMixin",
+        "SaoEpicMixin"
     ],
     "injectors": {
         "defaultRequire": 0

@@ -84,7 +84,8 @@ public final class ProjectileService {
         if (!server.isSameThread() || projectile.level() != level() || projectile.tickCount != 0 || !known(projectile)
                 || parent == null || parent == projectile || level().getEntity(projectile.getUUID()) != null || tracked(projectile)) { return; }
         var run = instances.run(instances.ownerOf(parent));
-        if (run == null || run.layout == null || !instances.healthy() || !run.record.phase.isCombatTimed() || !instances.effectAllowed(parent)
+        Boolean factory = SkillAreaPolicy.projectileBirthPermission(parent);
+        if (run == null || run.layout == null || !instances.healthy() || !run.record.phase.isCombatTimed() || (factory == null ? !instances.effectAllowed(parent) : !factory)
                 || !instances.encounters().legalPosition(run, parent)) { return; }
         var room = instances.encounters().roomAt(run, parent.blockPosition()); if (room == null) { return; }
         long now = level().getGameTime(); births.entrySet().removeIf(value -> value.getValue().object().get() == null || now - value.getValue().observed() > 40);
@@ -118,6 +119,12 @@ public final class ProjectileService {
                 && run.record.phase.isCombatTimed() && !run.record.eliminated.contains(player.getUUID()) && instances.canAct(player.getUUID())
                 && run.record.projectiles.size() + reserve <= HISTORY_LIMIT
                 && instances.encounters().legalPosition(run, player) && activeCount(run) + reserve <= ACTIVE_LIMIT;
+    }
+    public boolean mayEmit(ServerPlayer player, int reserve) {
+        var run = instances.runForPlayer(player.getUUID());
+        return Boolean.TRUE.equals(SkillAreaPolicy.projectileBirthPermission(player)) && run != null && instances.healthy()
+                && instances.itemReturnsAvailable() && instances.itemReturns().hasCapacity(ACTIVE_LIMIT * 2) && run.record.phase.isCombatTimed()
+                && run.record.projectiles.size() + reserve <= HISTORY_LIMIT && activeCount(run) + reserve <= ACTIVE_LIMIT;
     }
     private long activeCount(InstanceService.RuntimeRun run) {
         return run.record.projectiles.values().stream().filter(lease -> lease.state != ProjectileLease.State.RETIRED)

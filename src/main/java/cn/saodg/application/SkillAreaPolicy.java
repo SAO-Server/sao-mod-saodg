@@ -25,6 +25,8 @@ public final class SkillAreaPolicy {
         boolean selected;
         boolean supportTargets;
         boolean released;
+        boolean projectileFactory;
+        Anchor projectileAnchor;
         Frame(ServerPlayer source) { this.source = source; }
     }
     private static final ThreadLocal<Deque<Frame>> FRAMES = ThreadLocal.withInitial(ArrayDeque::new);
@@ -42,6 +44,18 @@ public final class SkillAreaPolicy {
         frames.push(new Frame(source));
         try { nativeCall.run(); } finally { frames.pop(); if (frames.isEmpty()) { FRAMES.remove(); } }
     }
+    public static void projectileFactory(ServerPlayer source, Runnable nativeCall) {
+        nativeCall(source, () -> {
+            selectReleased(source, captureReleased(source, source.position()), false);
+            var frame = frame(source); if (frame != null) { frame.projectileFactory = true; frame.projectileAnchor = frame.anchor; }
+            nativeCall.run();
+        });
+    }
+    public static Boolean projectileBirthPermission(Entity source) {
+        var frame = frame(source); if (frame == null || !frame.projectileFactory) { return null; }
+        return run(frame.source, frame.projectileAnchor, true) != null;
+    }
+    public static boolean releasedAction(Entity source) { var frame = frame(source); return frame != null && frame.selected && frame.released && run(frame.source, frame.anchor, true) != null; }
     private static InstanceService.RuntimeRun run(ServerPlayer source, Anchor anchor) {
         return run(source, anchor, false);
     }
