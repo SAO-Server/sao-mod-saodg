@@ -60,7 +60,10 @@ public abstract class SaoBladeArtsMixin {
                 && data == event.getEntity().getPersistentData() && SaoSkillHooks.bindEffect(source, event.getEntity(), "blade_lock")) { data.putLong(key, until); }
     }
     @Redirect(method = "livingTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/nbt/CompoundTag;m_128454_(Ljava/lang/String;)J", remap = false), remap = false, require = 0)
-    private static long saodg$lockTime(CompoundTag data, String key, LivingEntity target) { return key.equals("SaoBladeLock") && !SaoSkillHooks.boundEffect(target, "blade_lock") ? Long.MIN_VALUE : data.getLong(key); }
+    private static long saodg$lockTime(CompoundTag data, String key, LivingEntity target) {
+        String family = switch (key) { case "SaoBladeLock" -> "blade_lock"; case "BlueRoseFrozenUntil" -> "rose_freeze"; case "RoseRootUntil" -> "rose_root"; default -> null; };
+        return family != null && !SaoSkillHooks.boundEffect(target, family) ? Long.MIN_VALUE : data.getLong(key);
+    }
     @Redirect(method = "livingTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/nbt/CompoundTag;m_128451_(Ljava/lang/String;)I", remap = false), remap = false, require = 0)
     private static int saodg$scarCount(CompoundTag data, String key, LivingEntity target) { return key.equals("SaoBlackScar") && !SaoSkillHooks.boundEffect(target, "blade_scar") ? 0 : data.getInt(key); }
 }

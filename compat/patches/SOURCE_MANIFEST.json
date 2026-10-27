@@ -81,9 +81,10 @@
         "source_jar": "mod_1cab0b39_1cab0b39-1.2.0-r234.jar",
         "classes": {
             "cn/blockforge/generated/mod1cab0b39/Combat.class": "4368400624d3fab0125464d4fb1a059d384d1f471b2cdb8da00548e28120cbd1",
-            "cn/blockforge/generated/mod1cab0b39/BladeArts.class": "79081c0db14ea00dc9bfb3b27af15fce9d18d02b969b21a446789cd65840e4c9"
+            "cn/blockforge/generated/mod1cab0b39/BladeArts.class": "79081c0db14ea00dc9bfb3b27af15fce9d18d02b969b21a446789cd65840e4c9",
+            "cn/blockforge/generated/mod1cab0b39/BlueRoseArts.class": "ccd48ec12d38a273cb4722dacfb73881f8ba81303bb3b3c3207d20c0c7a62a19"
         },
-        "purpose": "Gate native sword cast/release, per-target effects and movement; bind native scar/lock writes to their instance and dimension. No upstream code or formulas copied.",
+        "purpose": "Gate native sword cast/release, per-target effects and movement; bind scar/lock and blue-rose frost/freeze/root writes to their actual targets. Separate vine/domain/ultimate origins. No upstream code or formulas copied.",
         "runtime_verified": false,
         "installed": false
     },

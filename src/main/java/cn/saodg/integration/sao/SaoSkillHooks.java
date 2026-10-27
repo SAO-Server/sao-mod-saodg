@@ -25,6 +25,12 @@ public final class SaoSkillHooks {
     private static final Map<MinecraftServer, IdentityHashMap<Object, Queued>> QUEUES = new WeakHashMap<>();
     private static final Map<MinecraftServer, Set<String>> OBSERVED = new WeakHashMap<>();
     private static final Map<MinecraftServer, Map<UUID, Integer>> MOVEMENT_NOTICE = new WeakHashMap<>();
+    private record TargetTag(UUID actor, java.lang.ref.WeakReference<LivingEntity> target) {}
+    private static final class TagBatch {
+        int tick; final IdentityHashMap<CompoundTag, TargetTag> targets = new IdentityHashMap<>();
+        TagBatch(int tick) { this.tick = tick; }
+    }
+    private static final Map<MinecraftServer, TagBatch> TARGET_TAGS = new WeakHashMap<>();
     private static void observed(ServerPlayer player, String action) { OBSERVED.computeIfAbsent(player.server, ignored -> new HashSet<>()).add(action); }
     public static String health(MinecraftServer server) { return OBSERVED.getOrDefault(server, Set.of()).isEmpty() ? "UNOBSERVED" : "OBSERVED_UNVERIFIED:" + new TreeSet<>(OBSERVED.get(server)); }
     private static boolean scoped(Entity entity) { return entity.level().dimension().equals(InstanceServiceDimension.KEY) || SaodgApi.isManaged(entity); }
@@ -106,6 +112,21 @@ public final class SaoSkillHooks {
         if (value.run() != null) { marker.putUUID("run", value.run()); }
         effects.put(family, marker); data.put("saodg_skill_effects", effects); return true;
     }
+    /** Native loops expose the exact recipient here; a later NBT write must match this same object and tick. */
+    public static CompoundTag targetTag(ServerPlayer source, LivingEntity target) {
+        var data = target.getPersistentData();
+        if (!SaodgApi.canHarm(source, target)) { return data.copy(); }
+        var batch = TARGET_TAGS.computeIfAbsent(source.server, ignored -> new TagBatch(source.server.getTickCount()));
+        if (batch.tick != source.server.getTickCount()) { batch.targets.clear(); batch.tick = source.server.getTickCount(); }
+        if (batch.targets.size() >= 4096 && !batch.targets.containsKey(data)) { return data.copy(); }
+        batch.targets.put(data, new TargetTag(source.getUUID(), new java.lang.ref.WeakReference<>(target))); return data;
+    }
+    public static boolean bindTargetTag(ServerPlayer source, CompoundTag data, String family) {
+        var batch = TARGET_TAGS.get(source.server);
+        var proof = batch == null || batch.tick != source.server.getTickCount() ? null : batch.targets.get(data);
+        var target = proof == null ? null : proof.target().get();
+        return target != null && proof.actor().equals(source.getUUID()) && target.getPersistentData() == data && bindEffect(source, target, family);
+    }
     public static boolean boundEffect(LivingEntity target, String family) {
         var data = target.getPersistentData();
         if (!data.contains("saodg_skill_effects")) { return !scoped(target); }
@@ -143,7 +164,7 @@ public final class SaoSkillHooks {
         if (source.position().distanceToSqr(destination) < .01) { SkillMovementPolicy.arrived(source); }
     }
     public static void stopped(MinecraftServer server) {
-        ACTIVE.remove(server); QUEUES.remove(server); OBSERVED.remove(server); MOVEMENT_NOTICE.remove(server);
+        ACTIVE.remove(server); QUEUES.remove(server); OBSERVED.remove(server); MOVEMENT_NOTICE.remove(server); TARGET_TAGS.remove(server);
         if (SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.Professions").startsWith("BINARY_MATCH")) {
             try { Class.forName("cn.blockforge.generated.mod1cab0b39.Professions", false, SaoSkillHooks.class.getClassLoader()).getMethod("clear").invoke(null); }
             catch (ReflectiveOperationException | LinkageError ignored) { /* Optional native lifecycle; unavailable is never reported as verified. */ }
