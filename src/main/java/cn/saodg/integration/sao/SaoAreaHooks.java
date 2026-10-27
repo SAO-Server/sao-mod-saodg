@@ -46,17 +46,30 @@ public final class SaoAreaHooks {
         var anchor = raw(source, family); return anchor != null && SkillAreaPolicy.usable(source, anchor) ? anchor : null;
     }
     private static void call(String name, Class<?>[] types, Object... args) {
+        invokeNative(ROSE, name, types, args);
+    }
+    public static Object invokeNative(String owner, String name, Class<?>[] types, Object... args) {
         try {
-            var method = METHODS.get(name);
+            String key = owner + "#" + name + java.util.Arrays.toString(types); var method = METHODS.get(key);
             if (method == null) {
-                method = Class.forName(ROSE, false, SaoAreaHooks.class.getClassLoader()).getDeclaredMethod(name, types); method.setAccessible(true); METHODS.put(name, method);
+                method = Class.forName(owner, false, SaoAreaHooks.class.getClassLoader()).getDeclaredMethod(name, types); method.setAccessible(true); METHODS.put(key, method);
             }
-            method.invoke(null, args);
+            return method.invoke(null, args);
         } catch (InvocationTargetException error) {
             if (error.getCause() instanceof RuntimeException runtime) { throw runtime; }
             if (error.getCause() instanceof Error fatal) { throw fatal; }
             throw new IllegalStateException("saodg.skill.native_area_failed", error.getCause());
         } catch (ReflectiveOperationException error) { throw new IllegalStateException("saodg.skill.native_area_unavailable", error); }
+    }
+    public static void captured(ServerPlayer source, String family, Vec3 point) {
+        if (SaoSkillHooks.active(source, family)) { save(source, family, SkillAreaPolicy.capture(source, point)); }
+    }
+    public static void atSaved(ServerPlayer source, String family, Vec3 nativePoint, Runnable nativeCall) {
+        SkillAreaPolicy.nativeCall(source, () -> {
+            var anchor = SaoSkillHooks.active(source, family) ? load(source, family) : null;
+            if (anchor != null && anchor.position().distanceToSqr(nativePoint) > .000001) { anchor = null; }
+            SkillAreaPolicy.select(source, anchor); nativeCall.run();
+        });
     }
     public static void tickBlueRose(ServerPlayer source) { SkillAreaPolicy.nativeCall(source, () -> call("tick", new Class<?>[] {ServerPlayer.class}, source)); }
     public static void releaseBlueRose(ServerPlayer source, int slot, int age) { SkillAreaPolicy.nativeCall(source, () -> call("release", new Class<?>[] {ServerPlayer.class, int.class, int.class}, source, slot, age)); }

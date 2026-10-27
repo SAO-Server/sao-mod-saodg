@@ -19,7 +19,10 @@
         "SaoCombatMixin",
         "SaoBladeArtsMixin",
         "SaoBlueRoseMixin",
-        "SaoVoidArtsMixin"
+        "SaoVoidArtsMixin",
+        "SaoElementalMixin",
+        "SaoElementalStatusMixin",
+        "SaoWeaponPresentationMixin"
     ],
     "injectors": {
         "defaultRequire": 0

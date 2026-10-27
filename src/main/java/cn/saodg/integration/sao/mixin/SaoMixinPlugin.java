@@ -27,7 +27,11 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
             Map.entry("cn.blockforge.generated.mod1cab0b39.Combat", "4368400624d3fab0125464d4fb1a059d384d1f471b2cdb8da00548e28120cbd1"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.BladeArts", "79081c0db14ea00dc9bfb3b27af15fce9d18d02b969b21a446789cd65840e4c9"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.BlueRoseArts", "ccd48ec12d38a273cb4722dacfb73881f8ba81303bb3b3c3207d20c0c7a62a19"),
-            Map.entry("cn.blockforge.generated.mod1cab0b39.VoidArts", "d4ef2f8214d92ac4abb85775648141c5a23a18f57159aaafa9aa44b961901a71"));
+            Map.entry("cn.blockforge.generated.mod1cab0b39.VoidArts", "d4ef2f8214d92ac4abb85775648141c5a23a18f57159aaafa9aa44b961901a71"),
+            Map.entry("cn.blockforge.generated.mod1cab0b39.ElementalArts", "ae80272be01e87bb43fc2dd27f61c0468bd55b0a58bab2f731f2c892cef7bd85"),
+            Map.entry("cn.blockforge.generated.mod1cab0b39.WeaponPresentation", "39f7d7ff417baa11c57d0a7aea21e224b5d47fc2922e557f2ad3d4c78b570290"),
+            Map.entry("cn.blockforge.generated.mod1cab0b39.SaoEvents", "6daf0eb184452b7520d54b1624c063cb06e14edcedc3223b88edc05d59164691"),
+            Map.entry("cn.blockforge.generated.mod1cab0b39.KubeJsCompat", "d2e2e9feb7ddf7afadf162c515d67292d7e86bbb31447c2959cce7871c4a4f72"));
     @Override public void onLoad(String mixinPackage) { HASHES.keySet().forEach(target -> SaoHookStatus.binary(target, "PENDING_BINARY_MATCH")); }
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {

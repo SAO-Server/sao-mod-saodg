@@ -127,6 +127,12 @@ public final class SaoSkillHooks {
         var target = proof == null ? null : proof.target().get();
         return target != null && proof.actor().equals(source.getUUID()) && target.getPersistentData() == data && bindEffect(source, target, family);
     }
+    public static boolean boundTargetTag(ServerPlayer source, CompoundTag data, String family) {
+        var batch = TARGET_TAGS.get(source.server);
+        var proof = batch == null || batch.tick != source.server.getTickCount() ? null : batch.targets.get(data);
+        var target = proof == null ? null : proof.target().get();
+        return target == null ? !scoped(source) : proof.actor().equals(source.getUUID()) && target.getPersistentData() == data && boundEffect(target, family);
+    }
     public static boolean boundEffect(LivingEntity target, String family) {
         var data = target.getPersistentData();
         if (!data.contains("saodg_skill_effects")) { return !scoped(target); }
