@@ -47,6 +47,7 @@ public final class SaodgCommands {
                 .then(Commands.literal("bossready").then(Commands.argument("revision", LongArgumentType.longArg(0))
                         .executes(c -> execute(c, ctx -> runtime(ctx).encounters().readyBoss(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
                 .then(Commands.literal("puzzlereset").executes(c -> execute(c, ctx -> runtime(ctx).encounters().resetPuzzle(ctx.getSource().getPlayerOrException()))))
+                .then(Commands.literal("puzzlehint").executes(c -> execute(c, ctx -> runtime(ctx).encounters().hintPuzzle(ctx.getSource().getPlayerOrException()))))
                 .then(Commands.literal("rewards").executes(c -> execute(c, ctx -> showRewards(ctx.getSource()))))
                 .then(Commands.literal("progression").executes(c -> execute(c, ctx -> showProgression(ctx.getSource()))))
                 .then(Commands.literal("experience").executes(c -> execute(c, ctx -> showNativeExperience(ctx.getSource(), false)))

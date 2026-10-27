@@ -22,6 +22,7 @@ public final class EncounterProgress {
     public UUID id() { return id; }
     public State state() { return state; }
     public int wave() { return wave; }
+    public int totalWaves() { return waves; }
     public Set<UUID> required() { return Set.copyOf(required); }
     public Set<UUID> confirmed() { return Set.copyOf(confirmed); }
 

@@ -24,6 +24,8 @@ def write_structure(path, variant, kind, include_secret=True):
     palette = ["air", "stone_bricks", "deepslate_tiles", "cracked_stone_bricks", "chiseled_stone_bricks",
                "sea_lantern", "mossy_stone_bricks", "lodestone", "red_wool", "lime_wool", "blue_wool", "diamond_block", "gold_block",
                "oak_planks", "polished_deepslate", "cut_copper"]
+    if kind == "puzzle":
+        palette += ["lapis_block", "red_terracotta"]
     block_payload = bytearray()
     for y in range(24):
         for z in range(48):
@@ -56,6 +58,8 @@ def write_structure(path, variant, kind, include_secret=True):
                     cover_height = 6 if pattern == 1 else 2 if pattern == 2 else 3
                     if obstruction and 2 <= y <= cover_height:
                         state = 14 if kind == "elite" else 4
+                if kind == "puzzle" and variant == 2 and 2 <= y < 11 and 8 <= x <= 38 and 8 <= z <= 32:
+                    state = 0
                 if kind == "puzzle" and y == 2:
                     controls = [(18, 24), (18, 16), (28, 16)] if variant == 2 else [(18, 16), (23, 16), (28, 16)]
                     if (x, z) in controls:
@@ -64,6 +68,10 @@ def write_structure(path, variant, kind, include_secret=True):
                         state = 11
                     if variant == 2 and (x, z) == (28, 24):
                         state = 12
+                    if (x, z) == (23, 28):
+                        state = 16
+                    if (x, z) == (25, 28):
+                        state = 17
                 if include_secret and y == 2 and (x, z) == (10, 10) and kind in ("combat", "elite", "puzzle"):
                     state = 7
                 point = b"\x03" + integer(3) + integer(x) + integer(y) + integer(z)
@@ -103,8 +111,12 @@ for kind, count in [("entrance", 1), ("combat", 12), ("elite", 3), ("puzzle", 3)
                     enemies=enemies, health=dict(combat=30, elite=65, outpost=45, boss=320).get(kind, 20),
                     attack=dict(combat=3, elite=5, outpost=4, boss=6).get(kind, 0))
         if kind == "puzzle":
+            room["schema_version"] = 2
             room["puzzle"] = ("runes", "light", "seals")[index - 1]
             room["puzzle_controls"] = [[18, 2, 24], [18, 2, 16], [28, 2, 16]] if index == 2 else [[18, 2, 16], [23, 2, 16], [28, 2, 16]]
+            room["puzzle_scene"] = dict(clue=[23, 2, 28], reset=[25, 2, 28])
+            if index == 2:
+                room["puzzle_scene"].update(emitter=[14, 2, 24], receiver=[28, 2, 24])
         if kind == "boss":
             room["boss_seals"] = [[18, 2, 18], [30, 2, 18]]
             room["boss"] = "saodg:ruin_sentinel"
@@ -189,7 +201,7 @@ for difficulty, combats, elites, puzzles, target, limit in [("trial", 4, 1, 1, 1
     admission = dict(minimum_dungeon_level=1, requires_clears=[] if prerequisite is None else [dict(dungeon="saodg:ruins_01", difficulty=prerequisite, count=1)])
     guide = dict(overview="saodg.guide.ruins." + difficulty, preparation="saodg.guide.ruins.preparation", rewards="saodg.guide.rewards_default")
     difficulties[difficulty] = dict(sequence=sequence, target_ticks=target * 1200, limit_ticks=limit * 1200, admission=admission, guide=guide)
-write_json(ROOT / "dungeons/ruins_01.json", dict(schema_version=2, content_version="ruins-dev-5", display_name="dungeon.saodg.ruins_01",
+write_json(ROOT / "dungeons/ruins_01.json", dict(schema_version=2, content_version="ruins-dev-6", display_name="dungeon.saodg.ruins_01",
            party=dict(min=1, max=4), layout=dict(grid=[6, 6], cell_size=48, attempt_limit=32, room_pool=pool),
            reward_profile="saodg:ruins_01", difficulties=difficulties))
 print(f"Generated {len(pool)} original development rooms")

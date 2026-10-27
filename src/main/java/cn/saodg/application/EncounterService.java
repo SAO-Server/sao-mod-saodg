@@ -42,6 +42,7 @@ public final class EncounterService {
     private final MinecraftServer server;
     private final InstanceService instances;
     private final EnemyCombatService enemyCombat;
+    private final RoomInteractionService roomInteraction;
     private final Map<UUID, Map<Integer, RoomRuntime>> rooms = new HashMap<>();
     private record MemberKey(UUID run, UUID player) {}
     private final Map<MemberKey, Integer> lastRoom = new HashMap<>();
@@ -84,11 +85,13 @@ public final class EncounterService {
     private record DamageCandidate(UUID run, UUID actor, String proof, LivingDamageEvent event, float before, long due) {}
     private record RescueCandidate(UUID run, UUID actor, ServerPlayer rescued, long due) {}
 
-    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); }
+    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); roomInteraction = new RoomInteractionService(server, instances, this); }
+    public RoomInteractionService roomInteraction() { return roomInteraction; }
     public Map<Integer, RoomRuntime> rooms(UUID runId) { return Map.copyOf(rooms.getOrDefault(runId, Map.of())); }
     public void entered(InstanceService.RuntimeRun run) { run.record.members.forEach(id -> lastRoom.put(new MemberKey(run.record.id, id), 0)); }
     public void closed(UUID runId, List<UUID> members) {
         enemyCombat.close(runId);
+        roomInteraction.closed(runId);
         rooms.getOrDefault(runId, Map.of()).values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } });
         rooms.remove(runId); lastRoom.keySet().removeIf(key -> key.run().equals(runId)); requestTicks.keySet().removeIf(key -> key.run().equals(runId));
         deaths.values().removeIf(candidate -> candidate.runId().equals(runId));
@@ -157,6 +160,7 @@ public final class EncounterService {
         }
         for (var entry : new ArrayList<>(mutableRooms(run).entrySet())) {
             int roomId = entry.getKey(); RoomRuntime room = entry.getValue();
+            if (room.puzzle != null && room.puzzle.advance(tick)) { renderPuzzle(run, roomId, room.puzzle); diagnose(run, roomId); }
             if (room.encounter != null && room.encounter.state() == EncounterProgress.State.ACTIVE) {
                 inspectRequired(run, roomId, room.encounter, room);
                 var placed = run.layout.rooms().get(roomId); var definition = run.snapshot.rooms().get(placed.definitionId());
@@ -170,6 +174,7 @@ public final class EncounterService {
             if (room.boss != null && run.record.phase == RunPhase.BOSS_ACTIVE) { bossTick(run, roomId, room); }
         }
         enemyCombat.tick(run);
+        roomInteraction.tick(run);
     }
 
     private void discover(InstanceService.RuntimeRun run, Layout.PlacedRoom placed, ServerPlayer player, long tick) throws IOException {
@@ -187,7 +192,9 @@ public final class EncounterService {
             PuzzleProgress puzzle = new PuzzleProgress(definition.puzzle(), run.record.seed ^ (placed.index() * 0x9E3779B97F4A7C15L), run.record.members.size());
             mutableRooms(run).put(placed.index(), new RoomRuntime(null, puzzle, tick));
             renderPuzzle(run, placed.index(), puzzle);
-            showPuzzle(player, puzzle); return;
+            if (definition.puzzleScene() == null) { showPuzzle(player, puzzle); }
+            else { player.sendSystemMessage(Component.translatable("saodg.puzzle.enter")); }
+            return;
         }
         var encounterDefinition = run.snapshot.encounters().get(definition.encounter());
         EncounterProgress progress = new EncounterProgress(UUID.randomUUID(), encounterDefinition.waves().size());
@@ -519,9 +526,9 @@ public final class EncounterService {
 
     public boolean interact(ServerPlayer player, BlockPos position) throws IOException {
         var run = instances.run(instances.ownerOf(player));
-        if (run == null || !run.record.phase.isCombatTimed() || player.level() != level()
+        if (run == null || !instances.healthy() || !run.record.phase.isCombatTimed() || player.level() != level()
                 || !instances.canAct(player.getUUID()) || !legalPosition(run, player)
-                || player.distanceToSqr(position.getX() + .5, position.getY() + .5, position.getZ() + .5) > 36) { return false; }
+                || !roomInteraction.reachable(player, position)) { return false; }
         int tick = server.getTickCount();
         MemberKey key = new MemberKey(run.record.id, player.getUUID());
         if (tick - requestTicks.getOrDefault(key, Integer.MIN_VALUE / 2) < 4) { return false; }
@@ -541,6 +548,14 @@ public final class EncounterService {
             }
         }
         RoomRuntime room = mutableRooms(run).get(placed.index());
+        if (room != null && room.puzzle != null && run.record.phase != RunPhase.BOSS_ACTIVE && definition.puzzleScene() != null) {
+            var scene = definition.puzzleScene();
+            if (position.equals(StructurePlacer.world(run.record.slot, placed, definition, scene.clue()))) { hintPuzzle(player); return true; }
+            if (position.equals(StructurePlacer.world(run.record.slot, placed, definition, scene.reset()))) {
+                if (!player.isShiftKeyDown()) { player.sendSystemMessage(Component.translatable("saodg.puzzle.reset_crouch")); }
+                else { resetPuzzle(player); } return true;
+            }
+        }
         if (room != null && room.boss != null && room.boss.stages.phase() == SentinelStages.Phase.SEALS) {
             for (int seal = 0; seal < 2; seal++) {
                 BlockPos marker = StructurePlacer.world(run.record.slot, placed, definition, definition.bossSeals().get(seal));
@@ -562,26 +577,44 @@ public final class EncounterService {
                     completeRoom(run, placed.index());
                 }
                 renderPuzzle(run, placed.index(), room.puzzle);
-                showPuzzle(player, room.puzzle); diagnose(run, placed.index()); return true;
+                showPuzzleState(player, room.puzzle); diagnose(run, placed.index()); return true;
             }
         }
         return false;
     }
     public void resetPuzzle(ServerPlayer player) throws IOException {
         var run = instances.run(instances.ownerOf(player));
-        if (run == null || run.record.phase == RunPhase.BOSS_ACTIVE || !run.record.phase.isCombatTimed()
+        if (run == null || !instances.healthy() || run.record.phase == RunPhase.BOSS_ACTIVE || !run.record.phase.isCombatTimed()
                 || !instances.canAct(player.getUUID()) || !legalPosition(run, player)) { throw new IllegalStateException("saodg.error.puzzle_state"); }
         var placed = roomAt(run, player.blockPosition());
         RoomRuntime room = placed == null ? null : mutableRooms(run).get(placed.index());
         if (room == null || room.puzzle == null) { throw new IllegalStateException("saodg.error.puzzle_state"); }
-        room.puzzle.reset(); renderPuzzle(run, placed.index(), room.puzzle); showPuzzle(player, room.puzzle); diagnose(run, placed.index());
+        var definition = run.snapshot.rooms().get(placed.definitionId());
+        if (definition.puzzleScene() != null && !roomInteraction.reachable(player, StructurePlacer.world(run.record.slot, placed, definition, definition.puzzleScene().reset()))) { throw new IllegalStateException("saodg.ui.puzzle_approach"); }
+        room.puzzle.reset(); renderPuzzle(run, placed.index(), room.puzzle); showPuzzleState(player, room.puzzle); diagnose(run, placed.index());
+    }
+    public void hintPuzzle(ServerPlayer player) {
+        var run = instances.run(instances.ownerOf(player));
+        if (run == null || !instances.healthy() || !run.record.phase.isCombatTimed() || run.record.phase == RunPhase.BOSS_ACTIVE || !instances.canAct(player.getUUID()) || !legalPosition(run, player)) { throw new IllegalStateException("saodg.error.puzzle_state"); }
+        var placed = roomAt(run, player.blockPosition()); var room = placed == null ? null : mutableRooms(run).get(placed.index());
+        if (room == null || room.puzzle == null) { throw new IllegalStateException("saodg.error.puzzle_state"); }
+        var definition = run.snapshot.rooms().get(placed.definitionId());
+        if (definition.puzzleScene() != null && !roomInteraction.reachable(player, StructurePlacer.world(run.record.slot, placed, definition, definition.puzzleScene().clue()))) { throw new IllegalStateException("saodg.ui.puzzle_approach"); }
+        showPuzzle(player, room.puzzle);
+    }
+    public void refreshPuzzle(InstanceService.RuntimeRun run, int roomId) {
+        var room = mutableRooms(run).get(roomId); if (room != null && room.puzzle != null) { renderPuzzle(run, roomId, room.puzzle); diagnose(run, roomId); }
+    }
+    private void showPuzzleState(ServerPlayer player, PuzzleProgress puzzle) {
+        player.sendSystemMessage(Component.translatable(puzzle.completed() ? "saodg.puzzle.completed" : "saodg.puzzle.state", puzzle.progress(), puzzle.failureRecorded() ? 1 : 0));
     }
     private void renderPuzzle(InstanceService.RuntimeRun run, int index, PuzzleProgress puzzle) {
-        if (!puzzle.type().equals("light")) { return; }
         var placed = run.layout.rooms().get(index); var definition = run.snapshot.rooms().get(placed.definitionId());
         for (int i = 0; i < 3; i++) {
             var marker = StructurePlacer.world(run.record.slot, placed, definition, definition.controls().get(i));
-            level().setBlock(marker, (puzzle.mirrors().get(i) == 0 ? Blocks.WHITE_WOOL : Blocks.BLACK_WOOL).defaultBlockState(), 2);
+            var block = puzzle.type().equals("light") ? puzzle.mirrors().get(i) == 0 ? Blocks.WHITE_WOOL : Blocks.BLACK_WOOL
+                    : puzzle.activeControls().contains(i) ? Blocks.LIME_WOOL : i == 0 ? Blocks.RED_WOOL : i == 1 ? Blocks.GREEN_WOOL : Blocks.BLUE_WOOL;
+            level().setBlock(marker, block.defaultBlockState(), 2);
         }
     }
     private void showPuzzle(ServerPlayer player, PuzzleProgress puzzle) {
@@ -754,7 +787,7 @@ public final class EncounterService {
             tag.putUUID("encounter", room.encounter.id()); tag.putString("state", room.encounter.state().name());
             tag.putInt("wave", room.encounter.wave()); tag.putInt("required", room.encounter.required().size()); tag.putInt("confirmed", room.encounter.confirmed().size());
         }
-        if (room.puzzle != null) { tag.putString("puzzle", room.puzzle.type()); tag.putInt("progress", room.puzzle.progress()); tag.putBoolean("failed", room.puzzle.failed()); }
+        if (room.puzzle != null) { tag.putString("puzzle", room.puzzle.type()); tag.putInt("progress", room.puzzle.progress()); tag.putBoolean("failed", room.puzzle.failed()); tag.putBoolean("failure_recorded", room.puzzle.failureRecorded()); tag.putLong("puzzle_revision", room.puzzle.revision()); }
         if (room.boss != null) {
             tag.putString("boss_phase", room.boss.stages.phase().name()); tag.putUUID("boss", room.boss.entity);
             tag.putIntArray("boss_seals", room.boss.stages.seals().stream().mapToInt(Integer::intValue).sorted().toArray());

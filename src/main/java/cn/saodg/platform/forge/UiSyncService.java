@@ -48,6 +48,7 @@ public final class UiSyncService {
             UUID context = run != null ? run.record.id : lobby != null ? lobby.id() : EMPTY;
             if (action.kind() != ClientAction.Kind.SNAPSHOT && action.kind() != ClientAction.Kind.CREATE && action.kind() != ClientAction.Kind.CLAIM
                     && !action.context().equals(context)) { throw new IllegalStateException("saodg.ui.stale_context"); }
+            session.notice = "";
             switch (action.kind()) {
                 case SNAPSHOT -> { send(player, true, false); return; }
                 case CREATE -> { requireOperator(player); instances.createLobby(player, action.choice()); }
@@ -66,6 +67,7 @@ public final class UiSyncService {
                 case BOSS_READY -> instances.encounters().readyBoss(player, action.revision());
                 case LEAVE -> instances.leave(player);
                 case CLAIM -> session.notice = instances.rewards().claim(player, action.context(), action.choice(), action.revision()).reason();
+                case ROOM_ACTION -> instances.encounters().roomInteraction().action(player, action.context(), action.revision(), action.choice());
             }
         } catch (Exception error) {
             session.notice = error.getMessage() != null && error.getMessage().startsWith("saodg.") ? error.getMessage() : "saodg.error.request";
@@ -129,6 +131,7 @@ public final class UiSyncService {
             view.putInt("secrets", run.record.secrets.size()); view.putInt("deaths", run.record.deaths);
             view.put("participation", instances.participation(player.getUUID()));
             var current = instances.encounters().roomAt(run, player.blockPosition()); view.putInt("current_room", current == null ? -1 : current.index());
+            view.put("room_objective", instances.encounters().roomInteraction().view(player));
             ListTag rooms = new ListTag();
             for (var placed : run.layout.rooms()) {
                 if (!run.record.discovered.contains(placed.index())) { continue; }

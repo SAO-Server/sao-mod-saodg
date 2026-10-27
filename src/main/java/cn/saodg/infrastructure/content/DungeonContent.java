@@ -33,10 +33,11 @@ public final class DungeonContent {
             catch (java.io.IOException error) { throw new IllegalStateException("immutable template snapshot is corrupt", error); }
         }
     }
+    public record PuzzleScene(Point clue, Point reset, Point emitter, Point receiver) {}
     public record Room(String id, Layout.Kind kind, RoomShape shape, int height, List<Port> ports,
                        List<Integer> rotations, List<Part> parts, List<Point> spawns, Point arrival,
                        List<Point> secrets, List<Point> controls, List<Point> bossSeals, String puzzle, String encounter, String boss,
-                       String json, int enemies, double health, double attack) {
+                       String json, int enemies, double health, double attack, PuzzleScene puzzleScene) {
         public Room {
             ports = List.copyOf(ports); rotations = List.copyOf(rotations); parts = List.copyOf(parts);
             spawns = List.copyOf(spawns); secrets = List.copyOf(secrets);

@@ -164,3 +164,9 @@ generated/saodg/structures/ruins/combat_01.nbt
 最终接入路径拟为 `src/main/resources/data/saodg/structures/...`；Forge结构模板使用 `data/<namespace>/structures`。[Forge结构模板文档](https://docs.minecraftforge.net/en/1.20.1/misc/gametest/)
 
 现在最合适的第一批：单格双门战斗房、单格尽头秘密房、三格L形房各一间。建筑完成后交付NBT和坐标说明，随机拼接、刷怪、秘密计数与开门逻辑由模组实现。
+
+
+新谜题房可使用房间 schema 2 的 puzzle_scene，具体字段见 DEVELOPMENT.md 的“房内交互与谜题表现”。
+青金石为线索装置，红色陶瓦为重置装置，必须实际保存在模板中并与其他标记分离；光路房另用钻石/金块表示入射/接收端。
+镜面按三控制点的固定图布置，保留规定高度的空气通道，所有标记交给统一变换旋转；不要把唯一答案、未发现秘密或整张地图坐标写进通用客户端投影。
+原有 schema 1 手工房仍可使用旧兼容入口，新字段需明确升级 schema。当前新模板与交互尚未实机验收，不将加载规则当作旋转/可达性已经通过。

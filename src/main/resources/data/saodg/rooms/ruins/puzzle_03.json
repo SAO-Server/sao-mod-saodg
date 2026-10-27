@@ -1,5 +1,5 @@
 {
-    "schema_version": 1,
+    "schema_version": 2,
     "type": "puzzle",
     "template": "saodg:ruins/puzzle_03",
     "footprint": [
@@ -129,5 +129,17 @@
             2,
             16
         ]
-    ]
+    ],
+    "puzzle_scene": {
+        "clue": [
+            23,
+            2,
+            28
+        ],
+        "reset": [
+            25,
+            2,
+            28
+        ]
+    }
 }

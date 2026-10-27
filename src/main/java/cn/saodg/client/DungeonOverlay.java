@@ -11,7 +11,7 @@ public final class DungeonOverlay {
         var minecraft = Minecraft.getInstance(); var run = ClientState.data().getCompound("run");
         if (minecraft.player == null || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen || run.isEmpty() || !ClientOptions.HUD.get()) { return; }
         double scale = ClientOptions.SCALE.get(); int blockWidth = 190;
-        int blockHeight = ClientOptions.MINIMAP.get() ? 178 : 94;
+        int blockHeight = ClientOptions.MINIMAP.get() ? 208 : 124;
         int x = (int) ((width / scale - blockWidth - 8) * ClientOptions.X.get()) + 4;
         int y = (int) ((height / scale - blockHeight - 8) * ClientOptions.Y.get()) + 4;
         graphics.pose().pushPose(); graphics.pose().scale((float) scale, (float) scale, 1);
@@ -22,14 +22,20 @@ public final class DungeonOverlay {
         graphics.drawString(font, Component.translatable("saodg.ui.progress", run.getInt("completed"), run.getInt("total"), ClientState.time(run.getLong("elapsed"))), x + 7, y + 23, 0xE6F1F6);
         graphics.drawString(font, Component.translatable("saodg.ui.keys_secrets", run.getInt("keys"), run.getInt("secrets")), x + 7, y + 39, 0xEED490);
         graphics.drawString(font, Component.translatable("saodg.ui.hud_deaths", run.getInt("deaths")), x + 7, y + 55, 0xC8D6DE);
+        var room = run.getCompound("room_objective");
+        if (!room.isEmpty()) {
+            graphics.drawString(font, font.plainSubstrByWidth(DungeonScreen.objective(room).getString(), blockWidth - 14), x + 7, y + 71, 0xDCEAF0);
+            var focus = room.getCompound("focus");
+            if (!focus.getString("label").isEmpty()) { graphics.drawString(font, font.plainSubstrByWidth(Component.translatable(focus.getString("label"), focus.getInt("number")).getString(), blockWidth - 14), x + 7, y + 87, 0xF0D693); }
+        }
         if (ClientOptions.MINIMAP.get()) {
-            DungeonScreen.drawMap(graphics, run, x + 8, y + 78, 14);
+            DungeonScreen.drawMap(graphics, run, x + 8, y + 108, 14);
             var team = run.getList("team", Tag.TAG_COMPOUND);
             for (int i = 0; i < Math.min(4, team.size()); i++) {
                 var member = team.getCompound(i); int color = member.getBoolean("eliminated") ? 0xC28484 : member.getBoolean("downed") ? 0xE5B477
                         : member.getBoolean("online") && member.getBoolean("downed_known") ? 0x8BE3AF : 0x9AA8B4;
                 String name = font.plainSubstrByWidth(member.getString("name"), 81);
-                graphics.drawString(font, name, x + 102, y + 81 + i * 18, color);
+                graphics.drawString(font, name, x + 102, y + 111 + i * 18, color);
             }
         }
         graphics.pose().popPose();

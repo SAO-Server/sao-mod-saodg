@@ -6,6 +6,33 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PuzzleTest {
     @Test
+    void sealWindowExpiresWithoutASecondClickAndResetCannotEraseItsHistory() {
+        UUID old = UUID.randomUUID(), a = UUID.randomUUID(), b = UUID.randomUUID();
+        var puzzle = new PuzzleProgress("seals", 12, 2); puzzle.interact(0, old, 0); long before = puzzle.revision();
+        assertFalse(puzzle.advance(99)); assertEquals(1, puzzle.progress());
+        assertTrue(puzzle.advance(100)); assertEquals(0, puzzle.progress()); assertTrue(puzzle.activeControls().isEmpty());
+        assertTrue(puzzle.failureRecorded()); assertTrue(puzzle.revision() > before);
+        long expired = puzzle.revision(); puzzle.reset(); assertTrue(puzzle.revision() > expired); assertTrue(puzzle.failureRecorded()); assertFalse(puzzle.failed());
+        puzzle.interact(0, a, 101); puzzle.interact(1, b, 102); assertTrue(puzzle.interact(2, b, 103));
+        assertEquals(java.util.Set.of(a, b), puzzle.contributors()); assertFalse(puzzle.contributors().contains(old));
+        assertFalse(puzzle.advance(500)); assertEquals(0, puzzle.remainingTicks(500));
+    }
+    @Test
+    void publicBeamTraceIsBoundedAndContainsOnlyTheCurrentLightPath() {
+        for (int bits = 0; bits < 8; bits++) {
+            var trace = PuzzleProgress.beamTrace(new int[] {bits & 1, bits >> 1 & 1, bits >> 2 & 1});
+            assertTrue(trace.points().size() >= 2 && trace.points().size() <= 33);
+            assertEquals(new PuzzleProgress.BeamPoint(-1, 2), trace.points().get(0));
+            assertEquals(bits == 4, trace.connected());
+            for (int i = 1; i < trace.points().size(); i++) {
+                var from = trace.points().get(i - 1); var to = trace.points().get(i);
+                assertEquals(1, Math.abs(from.x() - to.x()) + Math.abs(from.z() - to.z()));
+            }
+            if (trace.connected()) { assertEquals(new PuzzleProgress.BeamPoint(2, 2), trace.points().get(trace.points().size() - 1)); }
+        }
+        assertThrows(IllegalArgumentException.class, () -> PuzzleProgress.beamTrace(new int[] {0, 0, 2}));
+    }
+    @Test
     void runeFailureResetsAndCompletionIsIdempotent() {
         var puzzle = new PuzzleProgress("runes", 9, 1); UUID actor = UUID.randomUUID();
         assertFalse(puzzle.interact((puzzle.sequence().get(0) + 1) % 3, actor, 0)); assertTrue(puzzle.failed()); assertEquals(0, puzzle.progress());
