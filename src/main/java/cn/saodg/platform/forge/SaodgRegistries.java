@@ -14,8 +14,8 @@ import net.minecraftforge.registries.RegistryObject;
 public final class SaodgRegistries {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, Saodg.MOD_ID);
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, Saodg.MOD_ID);
-    public static final RegistryObject<Item> RUINS_FRAGMENT = ITEMS.register("ruins_fragment", () -> new Item(new Item.Properties()));
-    public static final RegistryObject<Item> SEAL_CORE = ITEMS.register("seal_core", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> RUINS_FRAGMENT = ITEMS.register("ruins_fragment", () -> new BoundMaterialItem(new Item.Properties()));
+    public static final RegistryObject<Item> SEAL_CORE = ITEMS.register("seal_core", () -> new BoundMaterialItem(new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
     public static final RegistryObject<Item> TRIAL_TOKEN = ITEMS.register("trial_token", () -> new Item(new Item.Properties()));
     public static final RegistryObject<EntityType<DungeonEnemy>> ENEMY = ENTITIES.register("ruins_enemy", () ->
             EntityType.Builder.of(DungeonEnemy::new, MobCategory.MONSTER).sized(0.6F, 1.95F)

@@ -3,6 +3,7 @@ package cn.saodg.infrastructure.content;
 import cn.saodg.bootstrap.Saodg;
 import cn.saodg.domain.layout.*;
 import cn.saodg.domain.reward.RewardProfile;
+import cn.saodg.domain.reward.MaterialBinding;
 import cn.saodg.domain.encounter.EncounterDefinition;
 import cn.saodg.domain.encounter.BossDefinition;
 import cn.saodg.domain.encounter.EnemyBehavior;
@@ -64,16 +65,17 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                 }
                 if (sequences.isEmpty() || sequences.size() > 8) { throw new IllegalArgumentException("invalid difficulty count"); }
                 String canonical = canonical(json);
-                String rewardId = json.get("reward_profile").getAsString();
-                if (!rewards.containsKey(rewardId)) {
-                    ResourceLocation rewardLocation = new ResourceLocation(rewardId);
-                    JsonObject rewardJson = readJson(resources, new ResourceLocation(rewardLocation.getNamespace(), "reward_profiles/" + rewardLocation.getPath() + ".json"));
-                    schema(rewardJson); rewards.put(rewardId, parseRewards(rewardJson));
-                    digest.update((rewardId + canonical(rewardJson)).getBytes(StandardCharsets.UTF_8));
+                String rewardId = new ResourceLocation(json.get("reward_profile").getAsString()).toString();
+                String materialRewardId = "";
+                if (json.has("development_material_reward_profile")) {
+                    if (!json.get("development_material_reward_profile").isJsonPrimitive() || !json.get("development_material_reward_profile").getAsJsonPrimitive().isString()) { throw new IllegalArgumentException("material reward reference must be a resource ID"); }
+                    materialRewardId = new ResourceLocation(json.get("development_material_reward_profile").getAsString()).toString();
                 }
+                loadRewards(resources, rewardId, rewards, digest);
+                if (!materialRewardId.isEmpty()) { loadRewards(resources, materialRewardId, rewards, digest); }
                 var party = json.getAsJsonObject("party");
                 dungeons.put(id, new DungeonContent.Definition(id, json.get("content_version").getAsString(), pool, sequences, targets, limits,
-                        rewardId, access, integer(party, "min", 1), integer(party, "max", 4), translation(json, "display_name", "saodg.guide.unknown"), canonical));
+                        rewardId, materialRewardId, access, integer(party, "min", 1), integer(party, "max", 4), translation(json, "display_name", "saodg.guide.unknown"), canonical));
                 digest.update((id + canonical).getBytes(StandardCharsets.UTF_8));
                 for (String roomId : pool) {
                     if (rooms.containsKey(roomId)) { continue; }
@@ -313,14 +315,21 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
     private static JsonObject readJson(ResourceManager resources, ResourceLocation file) throws Exception {
         try (var reader = resources.getResourceOrThrow(file).openAsReader()) { return JsonParser.parseReader(reader).getAsJsonObject(); }
     }
+    private static void loadRewards(ResourceManager resources, String id, Map<String, RewardProfile> rewards, MessageDigest digest) throws Exception {
+        if (rewards.containsKey(id)) { return; } var location = new ResourceLocation(id);
+        var json = readJson(resources, new ResourceLocation(location.getNamespace(), "reward_profiles/" + location.getPath() + ".json"));
+        rewards.put(id, parseRewards(json)); digest.update((id + canonical(json)).getBytes(StandardCharsets.UTF_8));
+    }
     private static RewardProfile parseRewards(JsonObject json) throws Exception {
-        List<RewardProfile.Drop> base = drops(json.getAsJsonArray("base"));
+        int schema = integer(json, "schema_version", -1);
+        if (schema != 1 && schema != 2) { throw new IllegalArgumentException("unknown reward profile schema"); }
+        List<RewardProfile.Drop> base = drops(json.getAsJsonArray("base"), schema);
         List<RewardProfile.Chest> chests = new ArrayList<>();
         for (JsonElement value : json.getAsJsonArray("chests")) {
             JsonObject chest = value.getAsJsonObject();
             long delta = chest.get("kol_delta").getAsLong();
             if (delta != 0) { throw new IllegalArgumentException("paid/currency rewards require a verified wallet adapter and are disabled"); }
-            chests.add(new RewardProfile.Chest(chest.get("id").getAsString(), chest.get("minimum_score").getAsInt(), delta, drops(chest.getAsJsonArray("items"))));
+            chests.add(new RewardProfile.Chest(chest.get("id").getAsString(), integer(chest, "minimum_score", -1), delta, drops(chest.getAsJsonArray("items"), schema)));
         }
         return new RewardProfile(json.get("content_version").getAsString(), base, chests);
     }
@@ -417,16 +426,36 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                 attacks.get("first_interval").getAsInt(), attacks.get("second_interval").getAsInt(), attacks.get("final_interval").getAsInt(),
                 attacks.get("cleave_radius").getAsDouble(), attacks.get("slam_radius").getAsDouble(), attacks.get("charge_distance").getAsDouble(), attacks.get("charge_width").getAsDouble());
     }
-    private static List<RewardProfile.Drop> drops(JsonArray array) throws Exception {
+    private static List<RewardProfile.Drop> drops(JsonArray array, int schema) throws Exception {
         List<RewardProfile.Drop> drops = new ArrayList<>();
         for (JsonElement value : array) {
             JsonObject item = value.getAsJsonObject(); String tag = item.has("tag") ? item.get("tag").getAsString() : "";
+            requireKeys(item, Set.of("item", "min", "max", "tag", "bound", "chance", "only_difficulties"));
+            if (schema == 1 && (item.has("bound") || item.has("chance") || item.has("only_difficulties"))) { throw new IllegalArgumentException("conditional/bound rewards require schema 2"); }
+            boolean bound = false;
+            if (item.has("bound")) {
+                if (!item.get("bound").isJsonPrimitive() || !item.get("bound").getAsJsonPrimitive().isBoolean()) { throw new IllegalArgumentException("bound must be boolean"); }
+                bound = item.get("bound").getAsBoolean();
+            }
             var itemId = new ResourceLocation(item.get("item").getAsString());
             if (!net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(itemId) || itemId.toString().equals("minecraft:air")) {
                 throw new IllegalArgumentException("unregistered reward item: " + itemId);
             }
-            if (!tag.isEmpty()) { tag = cn.saodg.infrastructure.persistence.RewardCodec.canonical(net.minecraft.nbt.TagParser.parseTag(tag)); }
-            drops.add(new RewardProfile.Drop(item.get("item").getAsString(), item.get("min").getAsInt(), item.get("max").getAsInt(), tag));
+            if (MaterialBinding.supports(itemId.toString()) && !bound) { throw new IllegalArgumentException("own materials require explicit recipient binding"); }
+            if (!tag.isEmpty()) {
+                var parsed = net.minecraft.nbt.TagParser.parseTag(tag);
+                if (MaterialBinding.supports(itemId.toString()) && parsed.contains("saodg_bound_material")) { throw new IllegalArgumentException("binding metadata cannot come from a profile tag"); }
+                tag = cn.saodg.infrastructure.persistence.RewardCodec.canonical(parsed);
+            }
+            Set<String> difficulties = new HashSet<>(Set.of("trial", "standard", "elite"));
+            if (item.has("only_difficulties")) {
+                difficulties.clear();
+                for (var difficulty : item.getAsJsonArray("only_difficulties")) {
+                    if (!difficulty.isJsonPrimitive() || !difficulty.getAsJsonPrimitive().isString() || !difficulties.add(difficulty.getAsString())) { throw new IllegalArgumentException("invalid/duplicate reward difficulty"); }
+                }
+            }
+            drops.add(new RewardProfile.Drop(itemId.toString(), integer(item, "min", -1), integer(item, "max", -1), tag,
+                    item.has("chance") ? number(item, "chance") : 1, bound, difficulties));
         }
         return List.copyOf(drops);
     }

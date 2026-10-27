@@ -1,6 +1,6 @@
 # 开发与构建
 
-当前源码：`0.28.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
+当前源码：`0.29.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
 新增界面、协议与多格房间尚未构建，已有 JAR 不代表当前源码。
 范围见[实现状态](IMPLEMENTATION_STATUS.md)与[内容清单](CONTENT_CATALOG.md)。
 [战斗记录](validation/M2_COMBAT_2026-10-27.md)只证明对应历史版本，不覆盖本轮新增部分。
@@ -29,7 +29,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 历史构建通过不等于本轮源码已通过，普通客户端与目标整合包也仍待统一验收。
 普通专服首次启动会要求开服者自行阅读并接受 Minecraft EULA 后再启动。
 
-本轮没有生成 `0.28.0-dev` 产物。开发运行目录按配置隔离：
+本轮没有生成 `0.29.0-dev` 产物。开发运行目录按配置隔离：
 `run/client`、`run/server`、`run/gameTestServer`，均不应纳入版本控制。
 测试使用独立生成的世界，不指向现有客户端存档或实际服务器目录。
 
@@ -41,7 +41,7 @@ GameTest 结果位于 `run/gameTestServer/logs/latest.log`；可保存 Gradle �
 
 - `/saodg`：说明当前工程状态。
 - `/saodg admin status`：OP 2，显示版本、协议、预设、人数/并发上限和开本阻断原因。
-- 网络通道：`saodg:main`，源码协议 `4`。新增界面操作意图、完整投影与增量同步，两端需使用相符版本；协议尚待统一验收。
+- 网络通道：`saodg:main`，源码协议 `5`。新增界面操作意图、完整投影与增量同步，两端需使用相符版本；协议尚待统一验收。
 - 配置：各世界 `serverconfig/saodg-server.toml`，默认 `STANDALONE`。
 - 服务端配置包含人数 1～4、并发 1～2、大厅/生成超时、重连窗口和每 tick 方块预算，实例服务按开局及运行阶段读取。
 - `SAO_SERVER` 额外要求资料、濒死、队伍、钱包和死亡资产能力。源码已加入查询与注册桥接，但实际适配未验收，正式预设仍阻断开本。
@@ -345,3 +345,33 @@ GUI 的 ROOM_ACTION 只接收 hint/reset/exit、当前 roomId 与 puzzle revisio
 
 新增纯规则及 RoomInteractionGameTest 是未运行夹具；数据/投影边界测试不能代替实际方块点击、旧包、视觉、多队或性能验证。
 全部新源码、三个 NBT、缩略图、GUI 缩放与服务器时序仍待内容完成后的统一验收。
+
+
+## 绑定材料和条件奖池（0.29 新增源码，未运行）
+
+内容版本 ruins-dev-7 声明 development_material_reward_profile=saodg:ruins_materials_dev，默认 reward_profile=saodg:ruins_01 保持原凭证表。
+需要 enableDevelopmentRewards=true 与 developmentMaterialRewards=true 才为新局选择实验表；无声明时拒绝开始，不回退为另一个奖励集。
+RunRecord.reward_profile 保存实际选择，活动局继续持有完整不可变目录；换配置、重载或之后领取不会变更已固定方案。
+材料本身已注册，新的 BoundMaterialItem 只用于遗迹碎片/封印核，不绑定原 SAO 武器，不发第二套货币；试验表无正式兑换和属性用途。
+
+reward_profiles 的 schema 2 Drop 增加 bound、chance 和 only_difficulties，默认分别 false、1 和三难度。
+概率要求有限且 0<chance<=1，过滤难度必须是非空的已知集合；所有字段类型与重复项检查，不把新字段放入 schema 1。
+保证掉落不额外消耗 chance RNG，随机仅在原服务器专用奖励源滚动，全部宝箱方案在完成时展开并固定，领取不重掷。
+自有材料必须显式 bound=true，profile 的 SNBT 不能提供 saodg_bound_material。生产数量/概率仍需采样，当前实验表不代表正式经济。
+
+RewardPayload.Item 增加可空 boundTo。无绑定载荷保留旧散列；有绑定载荷使用明确 v2 前缀和每件接收者进入散列，RewardCodec 使用 payload schema 2。
+旧代码不能解释新绑定散列；不要直接用旧版本打开有新载荷的存档，升级/回滚仍须整组备份。
+NativeRewardTransactionPort 在原主背包一次性暂存流程中构造完整绑定 NBT，校验操作的真实接收者；钱包继承端口同样保存完整栈。
+RewardTransactionPort.supportsBoundMaterials 默认 false，当前原生端口明确支持，代际代理转发声明；失效/不支持时不改为发无绑定材料；已匹配的应用回执仍可做保存确认，不因能力声明变化而再次应用。
+
+绑定元数据为 stack.tag.saodg_bound_material={schema:1,owner:UUID}，仅归属真实在线人物有原版拾取/取用资格。
+容器点击/快速转移/交换/拖拽/双击、基础 Slot 和 ItemEntity 入口增加保护，拒绝不删除原栈；错误持有人已有物品可在原丢物规则允许时丢回供归属者取回，不自动重签或送背包。
+RecipeManager 的普通/缓存/列表入口禁止材料进入标准加工，MerchantOffer 的检查/扣料和菜单结果槽同时保护，避免只拦扣料却先给产物。
+运输/存储需保留 NBT；第三方 ItemHandler、直接 Recipe.matches、自有机器、脚本商店/回购等不因此自动被宣称覆盖。
+
+新增 SaodgApi.isBoundMaterial/mayUseBoundMaterial 和 ScriptBridge 对应只读方法，只作为额外约束，绝不能代替消耗模块原来的权限/价格/保存流程。
+脚本未知物品包装不能从 mayUse 返回允许；当前适配只解包实际 ItemStack 或已知 getter 形状，仍需目标 KubeJS 实测。
+预览与指南显示绑定/实验模式；协议 5 要求相应客户端的 tooltip、配方显示与界面，拒绝旧 1/2/3/4。
+
+新增纯规则与 BoundMaterialGameTest 只是待执行夹具，包含散列兼容、绑定篡改、合成/缓存选择、村民扣料和普通物品回归。
+未构建、未运行、未部署；未审计的其他资产路径、经济采样、实际钱包/机器与多人转移均仍阻止正式发布。

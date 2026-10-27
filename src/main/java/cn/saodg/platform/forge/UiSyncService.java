@@ -183,6 +183,7 @@ public final class UiSyncService {
                 ListTag items = new ListTag();
                 for (var item : payload.items()) {
                     CompoundTag entry = new CompoundTag(); entry.putString("item", item.id()); entry.putInt("count", item.count());
+                    entry.putBoolean("bound", item.boundTo() != null);
                     if (item.tag().length() > 1024) { choice.putBoolean("requires_command_preview", true); }
                     else { entry.putString("tag", item.tag()); }
                     items.add(entry);
@@ -227,6 +228,10 @@ public final class UiSyncService {
         guide.putInt("server_maximum_players", SaodgConfig.MAX_PLAYERS.get());
         guide.putString("selected", run != null ? run.record.difficulty : lobby != null ? lobby.selection().difficulty() : "trial");
         guide.putBoolean("rewards_enabled", run != null ? run.record.rewardsEnabled : SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get());
+        String selectedReward = run != null ? run.record.rewardProfile.isEmpty() ? definition.rewardProfile() : run.record.rewardProfile
+                : SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get() ? definition.developmentMaterialRewardProfile() : definition.rewardProfile();
+        guide.putBoolean("reward_profile_available", !selectedReward.isEmpty() && snapshot.rewards().containsKey(selectedReward));
+        guide.putBoolean("material_rewards", !definition.developmentMaterialRewardProfile().isEmpty() && selectedReward.equals(definition.developmentMaterialRewardProfile()));
         ListTag difficulties = new ListTag();
         for (String id : definition.sequences().keySet().stream().sorted(Comparator.comparingInt((String value) -> switch (value) {
             case "trial" -> 0; case "standard" -> 1; case "elite" -> 2; default -> 3;

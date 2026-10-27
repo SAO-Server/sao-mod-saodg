@@ -15,6 +15,7 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_RUNS;
     public static final ForgeConfigSpec.IntValue BLOCK_BUDGET;
     public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_REWARDS;
+    public static final ForgeConfigSpec.BooleanValue DEVELOPMENT_MATERIAL_REWARDS;
     public static final ForgeConfigSpec.BooleanValue ALLOW_LEGACY_KILL_OBJECTIVES;
 
     static {
@@ -22,8 +23,10 @@ public final class SaodgConfig {
         builder.push("dungeon");
         ENABLE_DEVELOPMENT_RUNS = builder.comment("Administrator-only development worlds. Keep false until instance and pack acceptance passes.")
                 .define("enableDevelopmentRuns", false);
-        ENABLE_DEVELOPMENT_REWARDS = builder.comment("Only newly started development runs; grants test tokens and dungeon XP, never SAO money.")
+        ENABLE_DEVELOPMENT_REWARDS = builder.comment("Only newly started development runs; grants the selected development items and dungeon XP, never SAO money.")
                 .define("enableDevelopmentRewards", false);
+        DEVELOPMENT_MATERIAL_REWARDS = builder.comment("Explicit isolated-world experiment. Only new reward-enabled runs use their declared material profile; quantities/chances are not an economy release.")
+                .define("developmentMaterialRewards", false);
         ALLOW_LEGACY_KILL_OBJECTIVES = builder.comment("Snapshot for new runs: count managed dungeon enemies in vanilla kill score/statistics, legacy FTB KillTask and pack kill history. Does not disable native SAO kill XP.")
                 .define("allowLegacyKillObjectives", false);
         BLOCK_BUDGET = builder.defineInRange("blockChangesPerTick", 2048, 128, 8192);

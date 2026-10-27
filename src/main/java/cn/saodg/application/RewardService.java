@@ -82,6 +82,11 @@ public final class RewardService {
     }
     public List<RewardOperation> offers(UUID player) { return operations.values().stream().filter(o -> o.playerId().equals(player)).toList(); }
     public RewardOperation operation(UUID id) { return operations.get(id); }
+    public boolean boundMaterialPortReady(String portId) {
+        assertThread();
+        try { var owner = assetResolver.get(); return owner != null && owner.id().equals(portId) && owner.supportsBoundMaterials(); }
+        catch (RuntimeException error) { return false; }
+    }
     public List<ConfirmedFact> facts() { return List.copyOf(facts.values()); }
     public void registerFactSink(ConfirmedFactSink sink) { assertThread(); this.sink = sink; }
     public void registerFactSink(ConfirmedFactSink sink, BooleanSupplier available) { assertThread(); this.sink = sink; this.sinkAvailable = available; }
@@ -116,11 +121,11 @@ public final class RewardService {
         for (var member : completion.members().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
             boolean eligible = Score.eligible(member.getValue().presentTicks(), completion.elapsed(), member.getValue().actions());
             if (eligible) {
-                RewardPayload base = profile.base(completion.difficulty(), completion.score(), random);
+                RewardPayload base = profile.base(completion.difficulty(), completion.score(), random, member.getKey());
                 planned.add(new RewardOperation(UUID.randomUUID(), completion.runId(), member.getKey(), RewardOperation.Kind.BASE,
                         Map.of("base", base), RewardOperation.State.OFFERED, "", 0, portId));
                 planned.add(new RewardOperation(UUID.randomUUID(), completion.runId(), member.getKey(), RewardOperation.Kind.CHEST,
-                        profile.chests(completion.score(), random), RewardOperation.State.OFFERED, "", 0, portId));
+                        profile.chests(completion.difficulty(), completion.score(), random, member.getKey()), RewardOperation.State.OFFERED, "", 0, portId));
             }
             Map<String, String> details = new LinkedHashMap<>(Map.of(
                     "fingerprint", fingerprint, "dungeon", completion.dungeon(), "difficulty", completion.difficulty(), "eligible", Boolean.toString(eligible),
@@ -170,6 +175,7 @@ public final class RewardService {
             var receipt = assets.receipt(player, selected);
             if (receipt == null) { return new Result(Status.RETRY, "saodg.reward.adapter_unavailable"); }
             if (receipt == RewardTransactionPort.Receipt.CONFLICT) { return quarantine(player, selected); }
+            if (receipt == RewardTransactionPort.Receipt.NONE && selected.payload().hasBoundMaterials() && !assets.supportsBoundMaterials()) { return new Result(Status.RETRY, "saodg.reward.binding_port_unavailable"); }
             if (selected.state() == RewardOperation.State.CONFIRMED) {
                 if (receipt != RewardTransactionPort.Receipt.MATCH) { return quarantine(player, selected); }
                 AssetGuard.unlock(server, player.getUUID(), operationId); return new Result(Status.ALREADY_APPLIED, "saodg.reward.already_applied");

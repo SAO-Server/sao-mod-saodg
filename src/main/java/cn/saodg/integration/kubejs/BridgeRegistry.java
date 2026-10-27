@@ -65,6 +65,7 @@ public final class BridgeRegistry {
                 if (state.reloading || generation != state.generation || state.wallet != delegate) { throw new IllegalStateException("saodg.reward.adapter_unavailable"); }
             }
             @Override public String id() { synchronized (state) { current(); return delegate.id(); } }
+            @Override public boolean supportsBoundMaterials() { synchronized (state) { current(); return delegate.supportsBoundMaterials(); } }
             @Override public Receipt receipt(ServerPlayer player, RewardOperation operation) { synchronized (state) { current(); return delegate.receipt(player, operation); } }
             @Override public boolean canReplayAbsentReceipt(ServerPlayer player, RewardOperation operation) throws Exception { synchronized (state) { current(); return delegate.canReplayAbsentReceipt(player, operation); } }
             @Override public Plan prepare(ServerPlayer player, RewardOperation operation) throws Exception {

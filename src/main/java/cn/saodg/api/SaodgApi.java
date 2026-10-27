@@ -26,6 +26,11 @@ public final class SaodgApi {
         return first != null && first.equals(runId(b));
     }
     public static boolean assetsFrozen(net.minecraft.world.entity.player.Player player) { return cn.saodg.platform.forge.AssetGuard.frozen(player); }
+    public static boolean isBoundMaterial(net.minecraft.world.item.ItemStack item) { return cn.saodg.platform.forge.BoundMaterialPolicy.isMaterial(item); }
+    /** An additional owner constraint, never a replacement for the consuming module's own authorization. */
+    public static boolean mayUseBoundMaterial(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.item.ItemStack item) {
+        return item != null && cn.saodg.platform.forge.BoundMaterialPolicy.mayTake(player, item);
+    }
     /** Kill-objective policy belongs to the frozen run; a forged NBT marker cannot suppress ordinary-world progress. */
     public static boolean countsForLegacyKills(Entity victim) {
         if (victim == null || !(victim.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) { return true; }

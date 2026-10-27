@@ -9,6 +9,7 @@ public interface RewardTransactionPort {
     enum Confirmation { CONFIRMED, UNCONFIRMED, CONFLICT }
     @FunctionalInterface interface Plan { void apply() throws Exception; }
     String id();
+    default boolean supportsBoundMaterials() { return false; }
     Receipt receipt(ServerPlayer player, RewardOperation operation);
     /** Only true when disk has no receipt and its asset snapshot matches the freshly loaded player. */
     default boolean canReplayAbsentReceipt(ServerPlayer player, RewardOperation operation) throws Exception { return false; }

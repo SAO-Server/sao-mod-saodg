@@ -189,7 +189,8 @@ public final class SaodgCommands {
         for (var operation : offers.stream().limit(20).toList()) {
             source.sendSuccess(() -> Component.translatable("saodg.reward.offer", operation.id().toString(), operation.kind().name(), operation.state().name(), operation.revision()), false);
             for (var payload : operation.choices().values().stream().sorted(java.util.Comparator.comparing(cn.saodg.domain.reward.RewardPayload::choice)).toList()) {
-                String items = payload.items().stream().map(i -> i.id() + " x" + i.count() + (i.tag().isEmpty() ? "" : " " + i.tag())).collect(java.util.stream.Collectors.joining(", "));
+                String items = payload.items().stream().map(i -> i.id() + " x" + i.count() + (i.boundTo() == null ? "" : " · " + Component.translatable("saodg.ui.bound_reward").getString())
+                        + (i.tag().isEmpty() ? "" : " " + i.tag())).collect(java.util.stream.Collectors.joining(", "));
                 source.sendSuccess(() -> Component.translatable("saodg.reward.preview", payload.choice(), items, payload.dungeonXp(), payload.kolDelta())
                         .withStyle(style -> style.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
                                 "/saodg claim " + operation.id() + " " + payload.choice() + " " + operation.revision()))), false);

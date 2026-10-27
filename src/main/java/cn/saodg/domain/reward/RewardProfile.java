@@ -3,15 +3,26 @@ package cn.saodg.domain.reward;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.Optional;
 import java.util.random.RandomGenerator;
 
 public record RewardProfile(String version, List<Drop> base, List<Chest> chests) {
-    public record Drop(String item, int minimum, int maximum, String tag) {
+    public record Drop(String item, int minimum, int maximum, String tag, double chance, boolean bound, Set<String> difficulties) {
+        public Drop(String item, int minimum, int maximum, String tag) { this(item, minimum, maximum, tag, 1, false, Set.of("trial", "standard", "elite")); }
         public Drop {
+            difficulties = Set.copyOf(difficulties);
             new RewardPayload.Item(item, minimum, tag);
-            if (maximum < minimum || maximum > 4096) { throw new IllegalArgumentException("invalid reward range"); }
+            if (maximum < minimum || maximum > 4096 || !Double.isFinite(chance) || chance <= 0 || chance > 1
+                    || difficulties.isEmpty() || !Set.of("trial", "standard", "elite").containsAll(difficulties)
+                    || bound && !MaterialBinding.supports(item)) { throw new IllegalArgumentException("invalid reward range/rule"); }
         }
-        public RewardPayload.Item roll(RandomGenerator random) { return new RewardPayload.Item(item, random.nextInt(minimum, maximum + 1), tag); }
+        public Optional<RewardPayload.Item> roll(RandomGenerator random, String difficulty, UUID player) {
+            if (bound && player == null) { throw new IllegalArgumentException("bound reward requires a recipient"); }
+            if (!difficulties.contains(difficulty) || chance < 1 && random.nextDouble() >= chance) { return Optional.empty(); }
+            return Optional.of(new RewardPayload.Item(item, random.nextInt(minimum, maximum + 1), tag, bound ? player : null));
+        }
     }
     public record Chest(String id, int minimumScore, long kolDelta, List<Drop> drops) {
         public Chest {
@@ -28,14 +39,21 @@ public record RewardProfile(String version, List<Drop> base, List<Chest> chests)
                 || chests.stream().noneMatch(c -> c.minimumScore() == 0 && c.kolDelta() == 0)) { throw new IllegalArgumentException("invalid reward profile"); }
     }
     public RewardPayload base(String difficulty, int score, RandomGenerator random) {
+        return base(difficulty, score, random, null);
+    }
+    public RewardPayload base(String difficulty, int score, RandomGenerator random, UUID player) {
         double multiplier = switch (difficulty) { case "trial" -> .5; case "standard" -> 1; case "elite" -> 1.5; default -> throw new IllegalArgumentException("unknown difficulty"); };
         long xp = (long) Math.floor(100 * multiplier * (.5 + score / 300.0));
-        return new RewardPayload(version, "base", base.stream().map(d -> d.roll(random)).toList(), xp, 0);
+        return new RewardPayload(version, "base", base.stream().flatMap(drop -> drop.roll(random, difficulty, player).stream()).toList(), xp, 0);
     }
     public Map<String, RewardPayload> chests(int score, RandomGenerator random) {
+        return chests("standard", score, random, null);
+    }
+    public Map<String, RewardPayload> chests(String difficulty, int score, RandomGenerator random, UUID player) {
+        if (!Set.of("trial", "standard", "elite").contains(difficulty)) { throw new IllegalArgumentException("unknown difficulty"); }
         Map<String, RewardPayload> result = new LinkedHashMap<>();
         for (Chest chest : chests) {
-            if (score >= chest.minimumScore()) { result.put(chest.id(), new RewardPayload(version, chest.id(), chest.drops().stream().map(d -> d.roll(random)).toList(), 0, chest.kolDelta())); }
+            if (score >= chest.minimumScore()) { result.put(chest.id(), new RewardPayload(version, chest.id(), chest.drops().stream().flatMap(drop -> drop.roll(random, difficulty, player).stream()).toList(), 0, chest.kolDelta())); }
         }
         return Map.copyOf(result);
     }

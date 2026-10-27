@@ -323,7 +323,7 @@ public final class InstanceService {
                 var definition = run.snapshot.dungeons().get(run.record.dungeonId);
                 try {
                     rewards.prepareCompletionForPort(new RewardService.Completion(run.record.id, run.record.dungeonId, run.record.difficulty,
-                            run.record.contentHash, score.total(), run.record.elapsed, evidence), run.snapshot.rewards().get(definition.rewardProfile()), run.record.rewardPort, false);
+                            run.record.contentHash, score.total(), run.record.elapsed, evidence), run.snapshot.rewards().get(run.record.rewardProfile.isEmpty() ? definition.rewardProfile() : run.record.rewardProfile), run.record.rewardPort, false);
                 } catch (Exception error) { throw new IOException("reward plan preparation failed", error); }
             }
             results.add(result);
@@ -481,6 +481,10 @@ public final class InstanceService {
             var port = cn.saodg.integration.kubejs.BridgeRegistry.wallet(server);
             if (port == null) { throw new IllegalStateException("saodg.reward.adapter_unavailable"); } rewardPort = port.id();
         }
+        boolean materials = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get();
+        String rewardProfile = materials ? definition.developmentMaterialRewardProfile() : definition.rewardProfile();
+        if (rewardProfile.isEmpty() || !snapshot.rewards().containsKey(rewardProfile)) { throw new IllegalStateException("saodg.reward.material_profile_missing"); }
+        if (materials && !rewards.boundMaterialPortReady(rewardPort)) { throw new IllegalStateException("saodg.reward.binding_port_unavailable"); }
         UUID runId = UUID.randomUUID();
         var lease = allocator.reserve(runId, SaodgConfig.MAX_CONCURRENT_RUNS.get());
         RunRecord record = new RunRecord(runId, lease.slot(), roster.members(), layout, snapshot, definition, roster.selection().difficulty());
@@ -488,6 +492,7 @@ public final class InstanceService {
         record.legacyKillObjectives = SaodgConfig.ALLOW_LEGACY_KILL_OBJECTIVES.get();
         record.nativeExperienceReserved = nativeXpReserve;
         record.rewardPort = rewardPort;
+        record.rewardProfile = rewardProfile;
         RuntimeRun runtime = new RuntimeRun(record, layout, snapshot); runtime.generationStart = ticks;
         for (UUID member : roster.members()) {
             record.memberProfiles.put(member, profiles.profileTag(member));

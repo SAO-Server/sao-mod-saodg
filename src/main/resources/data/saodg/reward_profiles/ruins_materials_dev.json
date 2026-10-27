@@ -1,0 +1,159 @@
+{
+    "schema_version": 2,
+    "content_version": "ruins-materials-dev-1",
+    "base": [
+        {
+            "item": "saodg:ruins_fragment",
+            "min": 1,
+            "max": 1,
+            "bound": true,
+            "only_difficulties": [
+                "trial"
+            ]
+        },
+        {
+            "item": "saodg:ruins_fragment",
+            "min": 2,
+            "max": 2,
+            "bound": true,
+            "only_difficulties": [
+                "standard"
+            ]
+        },
+        {
+            "item": "saodg:ruins_fragment",
+            "min": 3,
+            "max": 3,
+            "bound": true,
+            "only_difficulties": [
+                "elite"
+            ]
+        }
+    ],
+    "chests": [
+        {
+            "id": "common",
+            "minimum_score": 0,
+            "kol_delta": 0,
+            "items": [
+                {
+                    "item": "saodg:ruins_fragment",
+                    "min": 1,
+                    "max": 1,
+                    "bound": true,
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "saodg:ruins_fragment",
+                    "min": 1,
+                    "max": 2,
+                    "bound": true,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "saodg:ruins_fragment",
+                    "min": 2,
+                    "max": 3,
+                    "bound": true,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "fine",
+            "minimum_score": 230,
+            "kol_delta": 0,
+            "items": [
+                {
+                    "item": "saodg:ruins_fragment",
+                    "min": 1,
+                    "max": 2,
+                    "bound": true,
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "saodg:ruins_fragment",
+                    "min": 2,
+                    "max": 3,
+                    "bound": true,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "saodg:ruins_fragment",
+                    "min": 3,
+                    "max": 4,
+                    "bound": true,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "saodg:seal_core",
+                    "min": 1,
+                    "max": 1,
+                    "bound": true,
+                    "chance": 0.1,
+                    "only_difficulties": [
+                        "standard",
+                        "elite"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "treasured",
+            "minimum_score": 290,
+            "kol_delta": 0,
+            "items": [
+                {
+                    "item": "saodg:ruins_fragment",
+                    "min": 2,
+                    "max": 2,
+                    "bound": true,
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "saodg:ruins_fragment",
+                    "min": 3,
+                    "max": 4,
+                    "bound": true,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "saodg:ruins_fragment",
+                    "min": 4,
+                    "max": 5,
+                    "bound": true,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "saodg:seal_core",
+                    "min": 1,
+                    "max": 1,
+                    "bound": true,
+                    "chance": 0.25,
+                    "only_difficulties": [
+                        "standard",
+                        "elite"
+                    ]
+                }
+            ]
+        }
+    ]
+}

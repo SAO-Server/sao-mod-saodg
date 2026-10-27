@@ -10,21 +10,27 @@ public final class RewardCodec {
     public static CompoundTag payload(RewardPayload payload) {
         CompoundTag tag = new CompoundTag(); tag.putString("version", payload.version()); tag.putString("choice", payload.choice());
         tag.putLong("dungeon_xp", payload.dungeonXp()); tag.putLong("kol_delta", payload.kolDelta()); tag.putString("hash", payload.hash());
+        if (payload.hasBoundMaterials()) { tag.putInt("schema", 2); }
         ListTag items = new ListTag();
         for (var item : payload.items()) {
             CompoundTag entry = new CompoundTag(); entry.putString("item", item.id()); entry.putInt("count", item.count()); entry.putString("tag", item.tag()); items.add(entry);
+            if (item.boundTo() != null) { entry.putUUID("bound_to", item.boundTo()); }
         }
         tag.put("items", items); return tag;
     }
     public static RewardPayload payload(CompoundTag tag) throws IOException {
         try {
+            int schema = tag.contains("schema") ? tag.getInt("schema") : 1;
+            if (tag.contains("schema") && !tag.contains("schema", Tag.TAG_INT) || schema != 1 && schema != 2) { throw new IOException("unknown reward payload schema"); }
             List<RewardPayload.Item> items = new ArrayList<>();
             requireList(tag, "items");
             for (Tag value : tag.getList("items", Tag.TAG_COMPOUND)) {
                 CompoundTag entry = (CompoundTag) value;
-                items.add(new RewardPayload.Item(entry.getString("item"), entry.getInt("count"), entry.getString("tag")));
+                if (entry.contains("bound_to") && (schema != 2 || !entry.hasUUID("bound_to"))) { throw new IOException("invalid bound reward recipient"); }
+                items.add(new RewardPayload.Item(entry.getString("item"), entry.getInt("count"), entry.getString("tag"), entry.hasUUID("bound_to") ? entry.getUUID("bound_to") : null));
             }
             RewardPayload payload = new RewardPayload(tag.getString("version"), tag.getString("choice"), items, tag.getLong("dungeon_xp"), tag.getLong("kol_delta"));
+            if (schema == 2 && !payload.hasBoundMaterials()) { throw new IOException("bound payload has no bound items"); }
             if (!payload.hash().equals(tag.getString("hash"))) { throw new IOException("reward payload hash mismatch"); }
             return payload;
         } catch (RuntimeException error) { throw new IOException("corrupt reward payload", error); }

@@ -5,6 +5,29 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RewardTest {
+    @Test
+    void legacyPayloadHashStaysStableAndBoundRecipientChangesItsIdentity() {
+        assertEquals(RewardPayload.sha256("7:test-v16:common2:751:017:saodg:trial_token1:20:"), payload("common", 2).hash());
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID();
+        var first = new RewardPayload("materials-test", "base", List.of(new RewardPayload.Item("saodg:ruins_fragment", 2, "", a)), 75, 0);
+        var second = new RewardPayload("materials-test", "base", List.of(new RewardPayload.Item("saodg:ruins_fragment", 2, "", b)), 75, 0);
+        assertTrue(first.hasBoundMaterials()); assertNotEquals(first.hash(), second.hash());
+        assertNotEquals(first.hash(), new RewardPayload("materials-test", "base", List.of(new RewardPayload.Item("saodg:ruins_fragment", 2, "")), 75, 0).hash());
+        assertThrows(IllegalArgumentException.class, () -> new RewardPayload.Item("minecraft:diamond_sword", 1, "", a));
+    }
+    @Test
+    void conditionalMaterialDropsUseFixedRecipientAndDoNotLeakIntoTrial() {
+        var core = new RewardProfile.Drop("saodg:seal_core", 1, 1, "", .25, true, Set.of("standard", "elite")); UUID player = UUID.randomUUID();
+        var hit = new Random(1) { @Override public double nextDouble() { return .1; } };
+        var miss = new Random(1) { @Override public double nextDouble() { return .5; } };
+        assertTrue(core.roll(hit, "trial", player).isEmpty()); assertTrue(core.roll(miss, "standard", player).isEmpty());
+        assertEquals(player, core.roll(hit, "standard", player).orElseThrow().boundTo());
+        assertThrows(IllegalArgumentException.class, () -> core.roll(hit, "elite", null));
+        assertThrows(IllegalArgumentException.class, () -> new RewardProfile.Drop("saodg:seal_core", 1, 1, "", Double.NaN, true, Set.of("elite")));
+        assertThrows(IllegalArgumentException.class, () -> new RewardProfile.Drop("saodg:seal_core", 1, 1, "", 0, true, Set.of("elite")));
+        var guaranteed = new RewardProfile.Drop("saodg:trial_token", 1, 1, "");
+        assertTrue(guaranteed.roll(new Random(2) { @Override public double nextDouble() { throw new AssertionError("legacy guaranteed drops must not consume chance RNG"); } }, "trial", null).isPresent());
+    }
     private RewardPayload payload(String choice, int count) { return new RewardPayload("test-v1", choice, List.of(new RewardPayload.Item("saodg:trial_token", count, "")), 75, 0); }
     @Test
     void fixedSelectionAndReplayNeverCreateAnotherOperation() {

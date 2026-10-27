@@ -47,7 +47,7 @@ public final class DungeonContent {
     }
     public record Access(AdmissionRequirements requirements, String overview, String preparation, String rewards) {}
     public record Definition(String id, String version, List<String> roomPool, Map<String, List<Layout.Kind>> sequences,
-                             Map<String, Long> targets, Map<String, Long> limits, String rewardProfile,
+                             Map<String, Long> targets, Map<String, Long> limits, String rewardProfile, String developmentMaterialRewardProfile,
                              Map<String, Access> access, int minimumPlayers, int maximumPlayers, String displayName, String json) {
         public Definition {
             roomPool = List.copyOf(roomPool);

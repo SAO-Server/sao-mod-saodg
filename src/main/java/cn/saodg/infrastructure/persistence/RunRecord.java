@@ -46,6 +46,7 @@ public final class RunRecord {
     public int nativeExperienceReserved;
     public final Map<UUID, UUID> nativeExperienceLinks = new HashMap<>();
     public String rewardPort = "saodg:native";
+    public String rewardProfile = "";
     public int participationVersion = 2;
     public final Map<UUID, ManagedEntity> managed = new LinkedHashMap<>();
     public final Map<UUID, CompanionLease> companions = new LinkedHashMap<>();
@@ -100,6 +101,7 @@ public final class RunRecord {
         tag.putBoolean("legacy_kill_objectives", legacyKillObjectives);
         tag.putInt("native_xp_reserved", nativeExperienceReserved);
         tag.putString("reward_port", rewardPort);
+        tag.putString("reward_profile", rewardProfile);
         tag.putInt("participation_version", participationVersion);
         ListTag entities = new ListTag();
         for (ManagedEntity entity : managed.values()) {
@@ -169,6 +171,9 @@ public final class RunRecord {
                     || tag.getByte("legacy_kill_objectives") < 0 || tag.getByte("legacy_kill_objectives") > 1)) { throw new IllegalArgumentException("invalid legacy kill policy"); }
             run.legacyKillObjectives = !tag.contains("legacy_kill_objectives") || tag.getBoolean("legacy_kill_objectives");
             run.rewardPort = tag.contains("reward_port", Tag.TAG_STRING) ? tag.getString("reward_port") : "saodg:native";
+            if (tag.contains("reward_profile") && (!tag.contains("reward_profile", Tag.TAG_STRING)
+                    || !tag.getString("reward_profile").isEmpty() && !tag.getString("reward_profile").matches("[a-z0-9_.-]+:[a-z0-9_/.-]+"))) { throw new IllegalArgumentException("invalid frozen reward profile"); }
+            run.rewardProfile = tag.getString("reward_profile");
             if (!run.rewardPort.matches("[a-z0-9_.-]+:[a-z0-9_/.-]+")) { throw new IllegalArgumentException("invalid run reward owner"); }
             run.participationVersion = tag.contains("participation_version", Tag.TAG_INT) ? tag.getInt("participation_version") : 1;
             if (run.participationVersion < 1 || run.participationVersion > 2) { throw new IllegalArgumentException("unknown participation evidence version"); }

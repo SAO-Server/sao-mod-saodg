@@ -344,5 +344,14 @@
     "saodg.puzzle.type.seals": "协同封印",
     "saodg.puzzle.enter": "发现谜题房：蓝色线索石可读取提示，红色陶瓦可潜行右键重置；当前房间页可查看状态和出口指引。",
     "saodg.puzzle.reset_crouch": "请潜行并右键红色陶瓦重置，或靠近装置后在当前房间页确认重置。",
-    "saodg.puzzle.state": "当前激活进度 %s / 3；本题失误记录 %s / 1。线索需到蓝色装置读取。"
+    "saodg.puzzle.state": "当前激活进度 %s / 3；本题失误记录 %s / 1。线索需到蓝色装置读取。",
+    "saodg.material.unbound": "材料未绑定：不能领取、取用或兑换，不会自动归属当前持有人。",
+    "saodg.material.bound": "归属绑定 · %s",
+    "saodg.material.use_hint": "地牢横向内容材料；不能用于标准配方或村民交易，目前尚无正式兑换用途。",
+    "saodg.material.not_owner": "绑定材料不能在此取用或处理；非归属持有人不能领取，标准加工与交易不支持。",
+    "saodg.ui.bound_reward": "绑定至本人",
+    "saodg.reward.invalid_binding": "材料奖励的绑定归属无效，未改变库存。",
+    "saodg.reward.binding_port_unavailable": "当前发奖接口尚未声明支持绑定材料，固定奖励记录已保留。",
+    "saodg.reward.material_profile_missing": "此地牢未声明可用的开发材料奖励表，当前材料模式不能开始新局。",
+    "saodg.guide.rewards_material": "实验材料奖励：合格成员领取绑定遗迹碎片与地牢经验，另选一档个人宝箱；封印核只在标准/精锐按表概率生成。全部珂尔变更为零，数量/概率未通过经济采样，材料暂无正式兑换用途。"
 }

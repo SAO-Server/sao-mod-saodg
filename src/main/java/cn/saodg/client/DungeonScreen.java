@@ -127,7 +127,8 @@ public final class DungeonScreen extends Screen {
             paragraphs.add(Component.translatable("saodg.guide.clear_count", difficulty.getInt("clear_count")));
             paragraphs.add(Component.translatable(difficulty.getString("preparation")));
             paragraphs.add(Component.translatable("saodg.guide.death_inherit"));
-            paragraphs.add(Component.translatable(guide.getBoolean("rewards_enabled") ? difficulty.getString("rewards") : "saodg.guide.rewards_disabled"));
+            paragraphs.add(Component.translatable(!guide.getBoolean("rewards_enabled") ? "saodg.guide.rewards_disabled"
+                    : !guide.getBoolean("reward_profile_available") ? "saodg.reward.material_profile_missing" : guide.getBoolean("material_rewards") ? "saodg.guide.rewards_material" : difficulty.getString("rewards")));
             paragraphs.add(Component.translatable("saodg.guide.qualification"));
             paragraphs.add(Component.translatable("saodg.ui.development_gate"));
         }
@@ -433,9 +434,11 @@ public final class DungeonScreen extends Screen {
         if (!payload.isEmpty()) {
             int iy = y + 148; ListTag items = payload.getList("items", Tag.TAG_COMPOUND);
             for (int i = 0; i < Math.min(4, items.size()); i++) {
-                CompoundTag item = items.getCompound(i); graphics.drawString(font, item.getString("item") + " ×" + item.getInt("count"), x + 134, iy + i * 16, 0xDCEAF0);
+                CompoundTag item = items.getCompound(i); graphics.drawString(font, item.getString("item") + " ×" + item.getInt("count")
+                        + (item.getBoolean("bound") ? " · " + Component.translatable("saodg.ui.bound_reward").getString() : ""), x + 134, iy + i * 16, 0xDCEAF0);
                 if (mouseX >= x + 134 && mouseX < x + panelWidth - 12 && mouseY >= iy + i * 16 && mouseY < iy + i * 16 + 14 && !item.getString("tag").isEmpty()) {
-                    graphics.renderComponentTooltip(font, java.util.List.of(Component.literal(item.getString("item")), Component.literal(item.getString("tag"))), mouseX, mouseY);
+                    graphics.renderComponentTooltip(font, java.util.List.of(Component.literal(item.getString("item")),
+                            item.getBoolean("bound") ? Component.translatable("saodg.ui.bound_reward") : Component.literal(item.getString("tag"))), mouseX, mouseY);
                 }
             }
             graphics.drawString(font, Component.translatable("saodg.ui.reward_cost", payload.getLong("xp"), payload.getLong("kol")), x + 134, iy + 70, 0xF4D483);

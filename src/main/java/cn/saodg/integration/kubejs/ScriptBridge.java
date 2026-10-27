@@ -65,6 +65,11 @@ public final class ScriptBridge {
     public void finish() { synchronized (state) { current(); state.reloading = false; } }
     public boolean isManaged(Object value) { current(); Entity entity = entity(value); return entity != null && SaodgApi.isManaged(entity); }
     public boolean countsForLegacyKills(Object value) { current(); Entity entity = entity(value); return entity == null || SaodgApi.countsForLegacyKills(entity); }
+    public boolean isBoundMaterial(Object value) { current(); var stack = item(value); return stack != null && SaodgApi.isBoundMaterial(stack); }
+    public boolean mayUseBoundMaterial(Object source, Object value) {
+        current(); var actor = entity(source); var stack = item(value);
+        return actor instanceof net.minecraft.server.level.ServerPlayer player && stack != null && SaodgApi.mayUseBoundMaterial(player, stack);
+    }
     public boolean canSupport(Object source, Object target) {
         current(); Entity from = entity(source), to = entity(target); return from != null && to != null && SaodgApi.canSupport(from, to);
     }
@@ -103,5 +108,14 @@ public final class ScriptBridge {
         if (value == null) { return null; }
         try { Object result = value.getClass().getMethod("getMinecraftEntity").invoke(value); return result instanceof Entity entity ? entity : null; }
         catch (ReflectiveOperationException error) { return null; }
+    }
+    private static net.minecraft.world.item.ItemStack item(Object value) {
+        if (value instanceof net.minecraft.world.item.ItemStack stack) { return stack; }
+        if (value == null) { return null; }
+        for (String method : new String[] {"getItemStack", "getMinecraftItemStack"}) {
+            try { Object result = value.getClass().getMethod(method).invoke(value); if (result instanceof net.minecraft.world.item.ItemStack stack) { return stack; } }
+            catch (ReflectiveOperationException ignored) {}
+        }
+        return null;
     }
 }

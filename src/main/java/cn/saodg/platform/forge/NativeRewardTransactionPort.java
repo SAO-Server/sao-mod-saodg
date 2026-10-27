@@ -6,12 +6,10 @@ import cn.saodg.domain.reward.RewardPayload;
 import cn.saodg.infrastructure.persistence.PlayerSaveBarrier;
 import cn.saodg.infrastructure.persistence.RewardCodec;
 import net.minecraft.nbt.*;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.*;
 
@@ -20,6 +18,7 @@ public class NativeRewardTransactionPort implements RewardTransactionPort {
     private final PlayerSaveBarrier saves;
     public NativeRewardTransactionPort(PlayerSaveBarrier saves) { this.saves = saves; }
     @Override public String id() { return "saodg:native"; }
+    @Override public boolean supportsBoundMaterials() { return true; }
 
     public static CompoundTag dungeonData(ServerPlayer player) {
         return player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound("saodg");
@@ -39,6 +38,7 @@ public class NativeRewardTransactionPort implements RewardTransactionPort {
 
     @Override
     public Plan prepare(ServerPlayer player, RewardOperation operation) throws Exception {
+        if (!operation.playerId().equals(player.getUUID())) { throw new IllegalStateException("saodg.reward.not_owner"); }
         if (!operation.transactionPort().equals(id())) { throw new IllegalStateException("saodg.reward.adapter_unavailable"); }
         if (!wellFormed(player)) { throw new IllegalStateException("saodg.reward.conflict"); }
         if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
@@ -56,11 +56,7 @@ public class NativeRewardTransactionPort implements RewardTransactionPort {
         Inventory staged = new Inventory(player);
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) { staged.setItem(i, player.getInventory().getItem(i).copy()); }
         for (RewardPayload.Item item : operation.payload().items()) {
-            var key = new ResourceLocation(item.id());
-            if (!ForgeRegistries.ITEMS.containsKey(key)) { throw new IllegalStateException("saodg.reward.invalid_item"); }
-            ItemStack reward = new ItemStack(ForgeRegistries.ITEMS.getValue(key));
-            if (reward.isEmpty()) { throw new IllegalStateException("saodg.reward.invalid_item"); }
-            if (!item.tag().isEmpty()) { reward.setTag(TagParser.parseTag(item.tag())); }
+            ItemStack reward = BoundMaterialPolicy.reward(item, player.getUUID());
             int remaining = item.count();
             for (int i = 0; i < 36 && remaining > 0; i++) {
                 ItemStack existing = staged.items.get(i);
