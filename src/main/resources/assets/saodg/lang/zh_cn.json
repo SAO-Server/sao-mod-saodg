@@ -233,5 +233,6 @@
     "saodg.item_return.state.applied_unconfirmed": "物品已应用 · 等待保存确认",
     "saodg.item_return.state.confirmed": "已确认归还",
     "saodg.item_return.state.conflict": "凭证冲突 · 已冻结",
-    "saodg.skill.movement_blocked": "该位移经过关闭的门、实例边界或不安全落点，已停止传送。"
+    "saodg.skill.movement_blocked": "该位移经过关闭的门、实例边界或不安全落点，已停止传送。",
+    "saodg.integration.ftb_legacy_status": "FTB 旧击杀目标钩子：%s"
 }

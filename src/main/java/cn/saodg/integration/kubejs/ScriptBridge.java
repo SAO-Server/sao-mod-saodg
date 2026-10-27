@@ -64,6 +64,7 @@ public final class ScriptBridge {
     }
     public void finish() { synchronized (state) { current(); state.reloading = false; } }
     public boolean isManaged(Object value) { current(); Entity entity = entity(value); return entity != null && SaodgApi.isManaged(entity); }
+    public boolean countsForLegacyKills(Object value) { current(); Entity entity = entity(value); return entity == null || SaodgApi.countsForLegacyKills(entity); }
     public boolean canSupport(Object source, Object target) {
         current(); Entity from = entity(source), to = entity(target); return from != null && to != null && SaodgApi.canSupport(from, to);
     }
@@ -91,7 +92,7 @@ public final class ScriptBridge {
         var run = service == null ? null : service.runForPlayer(UUID.fromString(uuid));
         if (run == null) { tag.putString("status", "NONE"); return tag; }
         tag.putString("status", run.record.phase.name()); tag.putUUID("run", run.record.id); tag.putLong("revision", run.record.revision);
-        tag.putBoolean("eliminated", run.record.eliminated.contains(UUID.fromString(uuid))); return tag;
+        tag.putBoolean("eliminated", run.record.eliminated.contains(UUID.fromString(uuid))); tag.putBoolean("legacy_kill_objectives", run.record.legacyKillObjectives); return tag;
     }
     public void open(String uuid) {
         current(); var player = server.getPlayerList().getPlayer(UUID.fromString(uuid));

@@ -64,3 +64,5 @@ Java 端预检完整物品/成长/余额方案，世界意图落盘后再调用�
 内容完成后，在独立测试服验证可选依赖缺失、脚本首次加载/重载、离线团队、同局四人去重、换队与解散、
 背包满、额度溢出、保存异常、世界 ACK 丢失和重复投递。再审计 SAO 技能、原生击杀经验、FTB KillTask、
 市场直接资产写入、救援归属和召唤物边界。上述工作完成前保持正式开本关闭。
+
+旧击杀目标可用 `dungeon.allowLegacyKillObjectives` 按新局冻结，默认 false；原生 SAO XP 保持。新生成的 `patches/saodg-quest-kill-history.patch` 仍未安装，须与原版统计/FTB KillTask 源码钩子一起验收。补丁方法探测支持未安装模组或旧 API 的原行为，未改动相邻脚本仓库。

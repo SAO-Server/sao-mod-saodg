@@ -124,7 +124,7 @@ KubeJS的 `getPersistentData()` 与Java的Forge持久数据不能未经测试就
 | `sao_boss_enrage.js` | 按实体类型与血量阈值加狂暴属性 | SAODG首领自行管理阶段；受管实体不再叠加旧狂暴 |
 | `sao_combat_income.js` | 直接/宠物击杀发珂尔；部分实体再给SAO经验 | 受管地牢怪不发旧珂尔、不走旧额外XP；原生SAO击杀XP保留一条路径 |
 | `sao_boss_armor_drops.js` | 按实体类型掉护甲 | 受管地牢怪禁用旧护甲奖；首发奖励只由RewardService决定 |
-| `sao_quest_kill_history.js`及FTB KillTask | 原版统计与自定义历史可能推进任务 | 地牢通关使用独立事实；梳理旧任务是否允许地牢击杀计入，不能只跳过脚本就宣称原版统计也隔离 |
+| `sao_quest_kill_history.js`及FTB KillTask | 原版统计与自定义历史可能推进任务 | 新局默认不把受管怪计入旧击杀目标，按局冻结 `allowLegacyKillObjectives`；同时覆盖统计、KillTask 与历史入口，通关使用独立事实 |
 | `sao_downed_safety.js`、startup玩家钩子 | 防止濒死操作、治疗及最后tick救援竞争 | 保留保护，不抢先改倒计时；地牢只消费最终事实 |
 | `sao_floor_bosses.js`等全局命名/数值规则 | spawned回调可能在实体加入世界时生效 | 新`saodg:*`实体避开类型匹配；复用第三方实体时验证标记时序与过滤 |
 | 回家、传送、水分/治疗、枪械、随从等 | 可能越界、直接改生命或特殊归属 | 对受管实例加入策略检查；第三方直接写入另行测，不能仅凭事件过滤认为全部覆盖 |
@@ -138,6 +138,10 @@ KubeJS的 `getPersistentData()` 与Java的Forge持久数据不能未经测试就
 已读旧源码包含 `ExternalKillXp` 对外部生物发经验，以及 `SaoEvents`、`BossProgress`、`ImportedBoss` 等自己的奖励入口。取消物品掉落或原版经验球不等于阻止这些直接调用 `PlayerData.xp()` 的路径。
 
 首发政策：允许原生SAO击杀XP，不追加通关攻略XP；受管实体跳过KubeJS额外XP与珂尔。地牢经验单独保存。对原生外部XP按增大的生命计算是否造成供给过量，必须测量并限制怪物定义/强度；若需要调整，由只匹配受管实体的适配器进行，不能重复补发。
+
+旧击杀目标与这条 XP 政策分别配置。新局默认 `allowLegacyKillObjectives=false`：受管怪不计入原版击杀记分/实体类型统计/对应击杀进度、旧 FTB KillTask 与兼容任务历史。
+设为 true 则沿用这些旧入口的原行为；取值在开局保存，不因重载改写已有局，旧运行记录缺少该字段时保留原行为，不回滚已存在的统计/任务进度。
+这项策略不关闭原生 SAO XP、SAO 个人 kills 字段或普通世界成长；自定义地牢 Boss 仍不能调用原生楼层胜利接口。
 
 首发自定义Boss不继承原生主线Boss类型，不调用 `GuideWorld.onGuardKilled`、`BossProgress.record` 或伪造原生楼层胜利。复用原生/第三方Boss需要先验证其死亡方法本身是否发物品、改变主线或脱离实例。
 

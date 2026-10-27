@@ -399,6 +399,7 @@ public final class InstanceService {
         var lease = allocator.reserve(runId, SaodgConfig.MAX_CONCURRENT_RUNS.get());
         RunRecord record = new RunRecord(runId, lease.slot(), roster.members(), layout, snapshot, definition, roster.selection().difficulty());
         record.rewardsEnabled = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
+        record.legacyKillObjectives = SaodgConfig.ALLOW_LEGACY_KILL_OBJECTIVES.get();
         record.rewardPort = rewardPort;
         RuntimeRun runtime = new RuntimeRun(record, layout, snapshot); runtime.generationStart = ticks;
         for (UUID member : roster.members()) {

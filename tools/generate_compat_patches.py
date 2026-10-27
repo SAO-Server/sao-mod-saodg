@@ -56,6 +56,35 @@ def main() -> None:
         "file": relative, "source_sha256": source_hash, "patch": "saodg-wallet-transaction.patch", "applied": False,
         "purpose": "Wallet owner supplies balance, one player-asset application and save callbacks; SAODG verifies the whole player-file receipt."
     }
+    history_path = "kubejs/server_scripts/sao_quest_kill_history.js"
+    history_bytes = (args.pack.resolve() / history_path).read_bytes()
+    history = history_bytes.decode("utf-8").replace("\r\n", "\n")
+    helper = """var saoHistoryDungeonApi = null
+try { saoHistoryDungeonApi = Java.loadClass('cn.saodg.api.SaodgApi'); saoHistoryDungeonApi.countsForLegacyKills(null) }
+catch (ignored) { saoHistoryDungeonApi = null }
+function saoHistoryLegacyKillAllowed(victim) {
+  if (!saoHistoryDungeonApi || !victim) return true
+  try { return Boolean(saoHistoryDungeonApi.countsForLegacyKills(victim)) } catch (ignored) {}
+  try { return Boolean(saoHistoryDungeonApi.countsForLegacyKills(victim.getMinecraftEntity())) }
+  catch (err) { saoHistoryError(err); return false }
+}
+"""
+    signature = "global.saoQuestRecordKill = function(player, victim, companion, statBefore) {\n"
+    event_line = "    var player = event.source.actual || event.source.immediate, victim = event.entity\n"
+    if history.count(signature) != 1 or history.count(event_line) != 1:
+        raise ValueError("unsupported kill history source; inspect current entry points")
+    helper_anchor = "var saoHistoryFile = "
+    if history.count(helper_anchor) != 1:
+        raise ValueError("unsupported kill history helper anchor")
+    patched_history = history.replace(helper_anchor, helper + helper_anchor, 1)
+    patched_history = patched_history.replace(signature, signature + "  if (!saoHistoryLegacyKillAllowed(victim)) return\n", 1)
+    patched_history = patched_history.replace(event_line, event_line + "    if (!saoHistoryLegacyKillAllowed(victim)) return\n", 1)
+    (PATCHES / "saodg-quest-kill-history.patch").write_text(patch(history_path, history, patched_history), encoding="utf-8", newline="\n")
+    manifest["files"] = [entry for entry in manifest["files"] if entry["file"] != history_path]
+    manifest["files"].append({"file": history_path, "sha256": hashlib.sha256(history_bytes).hexdigest(),
+                              "purpose": "Apply the run-frozen legacy kill policy before scheduling/history credit; retain original stats migration and reward claims."})
+    manifest["legacy_kill_history_patch"] = {"patch": "saodg-quest-kill-history.patch", "applied": False,
+                                           "purpose": "No writes to the source pack. Pair with the core statistics and optional FTB KillTask guards."}
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=4) + "\n", encoding="utf-8", newline="\n")
 
 

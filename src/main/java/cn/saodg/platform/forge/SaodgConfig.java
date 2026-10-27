@@ -15,6 +15,7 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_RUNS;
     public static final ForgeConfigSpec.IntValue BLOCK_BUDGET;
     public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_REWARDS;
+    public static final ForgeConfigSpec.BooleanValue ALLOW_LEGACY_KILL_OBJECTIVES;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
@@ -23,6 +24,8 @@ public final class SaodgConfig {
                 .define("enableDevelopmentRuns", false);
         ENABLE_DEVELOPMENT_REWARDS = builder.comment("Only newly started development runs; grants test tokens and dungeon XP, never SAO money.")
                 .define("enableDevelopmentRewards", false);
+        ALLOW_LEGACY_KILL_OBJECTIVES = builder.comment("Snapshot for new runs: count managed dungeon enemies in vanilla kill score/statistics, legacy FTB KillTask and pack kill history. Does not disable native SAO kill XP.")
+                .define("allowLegacyKillObjectives", false);
         BLOCK_BUDGET = builder.defineInRange("blockChangesPerTick", 2048, 128, 8192);
         PRESET = builder.comment("SAO_SERVER requires verified adapters; mod presence alone is insufficient.")
                 .defineEnum("preset", Preset.STANDALONE);

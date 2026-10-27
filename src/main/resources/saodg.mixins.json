@@ -4,6 +4,24 @@
     "package": "cn.saodg.platform.forge.mixin",
     "compatibilityLevel": "JAVA_17",
     "refmap": "saodg.refmap.json",
-    "mixins": ["ServerPlayerDropMixin", "ContainerAssetMixin", "ServerAssetPacketMixin", "ProjectileOwnerMixin", "ArrowPickupAccess", "PlayerSaveAccess", "BowDebitMixin", "CrossbowDebitMixin", "TridentDebitMixin", "ArrowLifecycleMixin", "TridentLifecycleMixin", "ThrowableLifecycleMixin"],
-    "injectors": {"defaultRequire": 1}
+    "mixins": [
+        "ServerPlayerDropMixin",
+        "ContainerAssetMixin",
+        "ServerAssetPacketMixin",
+        "ProjectileOwnerMixin",
+        "ArrowPickupAccess",
+        "PlayerSaveAccess",
+        "BowDebitMixin",
+        "CrossbowDebitMixin",
+        "TridentDebitMixin",
+        "ArrowLifecycleMixin",
+        "TridentLifecycleMixin",
+        "ThrowableLifecycleMixin",
+        "DungeonKillScoreMixin",
+        "DungeonCrossbowCriteriaMixin",
+        "DungeonEntityKillStatMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
 }

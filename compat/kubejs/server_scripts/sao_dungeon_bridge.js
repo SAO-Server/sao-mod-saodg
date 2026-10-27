@@ -8,6 +8,11 @@
     try { return Boolean(api.isManaged(entity)); } catch (ignored) {}
     try { return Boolean(api.isManaged(entity.getMinecraftEntity())); } catch (ignored) { return false; }
   };
+  global.saoDungeonCountsForLegacyKills = function (entity) {
+    if (!api || !entity) return true;
+    try { return Boolean(api.countsForLegacyKills(entity)); } catch (ignored) {}
+    try { return Boolean(api.countsForLegacyKills(entity.getMinecraftEntity())); } catch (ignored) { return true; }
+  };
   global.saoDungeonAssetFrozen = function (player) {
     if (!api || !player) return false;
     try { return Boolean(api.assetsFrozen(player)); } catch (ignored) {}

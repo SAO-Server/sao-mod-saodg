@@ -27,6 +27,11 @@
             "file": "kubejs/server_scripts/sao_wallet.js",
             "sha256": "55d8e8742efe141561ba6f66543e941fe02dca74d2bbaf3d8589513dfe404443",
             "purpose": "Reject all wallet-owned commits, shops, armor, buyback, combat credit, deposits, grants and recovery while dungeon assets are frozen."
+        },
+        {
+            "file": "kubejs/server_scripts/sao_quest_kill_history.js",
+            "sha256": "fd995c94f4c0a8092047617490881494540c60026a62e6b3757186cf2ebd9ab0",
+            "purpose": "Apply the run-frozen legacy kill policy before scheduling/history credit; retain original stats migration and reward claims."
         }
     ],
     "native_hooks": {
@@ -149,5 +154,18 @@
         "purpose": "Create an identity-based action generation only after native energy payment; gate continuing attacks, movement, invincibility, FX and finish against that generation. Released special arrows use a bounded birth factory and retain native DISALLOWED pickup. Keep native energy/cooldown/normal completion durability semantics; automatic asset writers still need a separate full audit. No upstream code or formulas copied.",
         "runtime_verified": false,
         "installed": false
+    },
+    "ftb_legacy_kill_hook": {
+        "source_jar": "ftb-quests-forge-2001.4.22.jar",
+        "class": "dev/ftb/mods/ftbquests/quest/task/KillTask.class",
+        "class_sha256": "507957eb93a069c4cfb0ca0f5136009bae1e7df5e7ec1cab9a5023a00c57eab8",
+        "runtime_verified": false,
+        "installed": false,
+        "purpose": "Honor the run-frozen legacy kill objective policy without changing native SAO XP or standalone dungeon completion facts."
+    },
+    "legacy_kill_history_patch": {
+        "patch": "saodg-quest-kill-history.patch",
+        "applied": false,
+        "purpose": "No writes to the source pack. Pair with the core statistics and optional FTB KillTask guards."
     }
 }

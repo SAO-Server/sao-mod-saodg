@@ -42,6 +42,7 @@ public final class RunRecord {
     public int keys;
     public boolean bossGateOpened;
     public boolean rewardsEnabled;
+    public boolean legacyKillObjectives = true;
     public String rewardPort = "saodg:native";
     public int participationVersion = 2;
     public final Map<UUID, ManagedEntity> managed = new LinkedHashMap<>();
@@ -94,6 +95,7 @@ public final class RunRecord {
         tag.putString("reason", reason); tag.putInt("deaths", deaths); tag.putInt("keys", keys);
         tag.putBoolean("boss_gate_opened", bossGateOpened);
         tag.putBoolean("rewards_enabled", rewardsEnabled);
+        tag.putBoolean("legacy_kill_objectives", legacyKillObjectives);
         tag.putString("reward_port", rewardPort);
         tag.putInt("participation_version", participationVersion);
         ListTag entities = new ListTag();
@@ -159,6 +161,9 @@ public final class RunRecord {
             run.deaths = tag.getInt("deaths"); run.keys = tag.getInt("keys");
             run.bossGateOpened = tag.getBoolean("boss_gate_opened"); run.encounterDiagnostics = tag.getCompound("encounters").copy();
             run.rewardsEnabled = tag.getBoolean("rewards_enabled");
+            if (tag.contains("legacy_kill_objectives") && (!tag.contains("legacy_kill_objectives", Tag.TAG_BYTE)
+                    || tag.getByte("legacy_kill_objectives") < 0 || tag.getByte("legacy_kill_objectives") > 1)) { throw new IllegalArgumentException("invalid legacy kill policy"); }
+            run.legacyKillObjectives = !tag.contains("legacy_kill_objectives") || tag.getBoolean("legacy_kill_objectives");
             run.rewardPort = tag.contains("reward_port", Tag.TAG_STRING) ? tag.getString("reward_port") : "saodg:native";
             if (!run.rewardPort.matches("[a-z0-9_.-]+:[a-z0-9_/.-]+")) { throw new IllegalArgumentException("invalid run reward owner"); }
             run.participationVersion = tag.contains("participation_version", Tag.TAG_INT) ? tag.getInt("participation_version") : 1;
