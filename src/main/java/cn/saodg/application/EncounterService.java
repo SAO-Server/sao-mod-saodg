@@ -47,6 +47,8 @@ public final class EncounterService {
     private final Map<MemberKey, Integer> lastRoom = new HashMap<>();
     private final Map<MemberKey, Integer> requestTicks = new HashMap<>();
     private final Map<UUID, DeathCandidate> deaths = new LinkedHashMap<>();
+    private final Map<UUID, List<DeathCandidate>> enemyDeaths = new LinkedHashMap<>();
+    private final Set<UUID> ambiguousEnemyRuns = new HashSet<>();
     private final Map<String, DamageCandidate> participation = new LinkedHashMap<>();
     private final Map<UUID, RescueCandidate> rescues = new LinkedHashMap<>();
 
@@ -90,6 +92,8 @@ public final class EncounterService {
         rooms.getOrDefault(runId, Map.of()).values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } });
         rooms.remove(runId); lastRoom.keySet().removeIf(key -> key.run().equals(runId)); requestTicks.keySet().removeIf(key -> key.run().equals(runId));
         deaths.values().removeIf(candidate -> candidate.runId().equals(runId));
+        enemyDeaths.values().forEach(candidates -> candidates.removeIf(candidate -> candidate.runId().equals(runId)));
+        enemyDeaths.entrySet().removeIf(entry -> entry.getValue().isEmpty()); ambiguousEnemyRuns.remove(runId);
         participation.values().removeIf(candidate -> candidate.run().equals(runId));
         rescues.values().removeIf(candidate -> candidate.run().equals(runId));
     }
@@ -239,7 +243,7 @@ public final class EncounterService {
             if (progress.confirmed().contains(id)) { continue; }
             Entity entity = level().getEntity(id);
             if (entity == null || entity.isRemoved()) {
-                if (deaths.containsKey(id)) { continue; }
+                if (deaths.containsKey(id) || enemyDeaths.containsKey(id)) { continue; }
                 int missing = room.missing.merge(id, 1, Integer::sum);
                 if (missing >= 20) {
                     progress.missing(id); diagnose(run, roomId); instances.checkpoint();
@@ -263,8 +267,16 @@ public final class EncounterService {
         if (runId == null) { return; }
         Entity source = event.getSource().getDirectEntity() instanceof Projectile ? event.getSource().getDirectEntity() : event.getSource().getEntity();
         source = ProjectileEffectScope.source(source);
-        deaths.putIfAbsent(event.getEntity().getUUID(), new DeathCandidate(runId, event, server.getTickCount() + 1L,
-                instances.contributingPlayer(source), instances.ownerOf(source)));
+        var candidate = new DeathCandidate(runId, event, server.getTickCount() + 1L, instances.contributingPlayer(source), instances.ownerOf(source));
+        if (!(event.getEntity() instanceof ServerPlayer)) {
+            if (!enemyDeaths.containsKey(event.getEntity().getUUID()) && enemyDeaths.size() >= 512) { ambiguousEnemyRuns.add(runId); return; }
+            var candidates = enemyDeaths.computeIfAbsent(event.getEntity().getUUID(), ignored -> new ArrayList<>());
+            if (candidates.stream().anyMatch(previous -> previous.event() == event)) { return; }
+            candidates.removeIf(previous -> previous.event().isCanceled());
+            if (candidates.size() >= 8) { ambiguousEnemyRuns.add(runId); return; }
+            candidates.add(candidate); return;
+        }
+        deaths.compute(event.getEntity().getUUID(), (id, previous) -> previous == null || previous.event().isCanceled() ? candidate : previous);
     }
 
     public boolean hasPendingPlayerDeath(UUID runId) {
@@ -272,6 +284,22 @@ public final class EncounterService {
     }
 
     public void confirmDeaths() throws IOException {
+        for (UUID runId : new ArrayList<>(ambiguousEnemyRuns)) {
+            ambiguousEnemyRuns.remove(runId); var run = instances.run(runId);
+            if (run != null && run.record.phase.isCombatTimed()) { instances.abort(runId, "ambiguous_enemy_death"); }
+        }
+        for (var entry : new ArrayList<>(enemyDeaths.entrySet())) {
+            var due = entry.getValue().stream().filter(candidate -> candidate.due() <= server.getTickCount()).toList();
+            if (due.isEmpty()) { continue; }
+            entry.getValue().removeAll(due); if (entry.getValue().isEmpty()) { enemyDeaths.remove(entry.getKey()); }
+            var valid = due.stream().filter(candidate -> !candidate.event().isCanceled()).toList(); if (valid.isEmpty()) { continue; }
+            var selected = valid.stream().filter(candidate -> candidate.event().getSource().is(DamageTypes.GENERIC_KILL)).findFirst().orElse(valid.get(0));
+            if (!selected.event().getSource().is(DamageTypes.GENERIC_KILL) && valid.stream().anyMatch(candidate -> !candidate.runId().equals(selected.runId())
+                    || candidate.event().getEntity() != selected.event().getEntity() || !Objects.equals(candidate.actor(), selected.actor()) || !Objects.equals(candidate.sourceRun(), selected.sourceRun()))) {
+                var run = instances.run(selected.runId()); if (run != null && run.record.phase.isCombatTimed()) { instances.abort(run.record.id, "ambiguous_enemy_death_source"); } continue;
+            }
+            deaths.put(entry.getKey(), selected);
+        }
         for (var candidate : new ArrayList<>(deaths.entrySet())) {
             DeathCandidate death = candidate.getValue();
             if (server.getTickCount() < death.due()) { continue; }
@@ -309,9 +337,17 @@ public final class EncounterService {
                 } else { progress = room.boss.adds; }
             }
             if (progress != null && progress.confirmDeath(registration.encounterId(), entity.getUUID(), false, true)) {
+                var nativeExperience = instances.nativeExperience();
+                if (run.record.nativeExperienceReserved > 0 && (nativeExperience == null || !nativeExperience.healthy())) { throw new IOException("native XP journal unavailable before death confirmation"); }
+                UUID nativeOperation;
+                try { nativeOperation = nativeExperience == null ? null : nativeExperience.seal(run, registration, death.event(), death.actor(), death.sourceRun()); }
+                catch (IOException error) { instances.abort(run.record.id, "native_xp_confirmation_failed"); throw error; }
                 run.record.confirmedEnemyDeaths.add(entity.getUUID());
+                if (nativeOperation != null) { run.record.nativeExperienceLinks.put(entity.getUUID(), nativeOperation); }
                 UUID actor = death.actor();
                 if (actor != null && run.record.members.contains(actor) && run.record.id.equals(death.sourceRun())) { run.record.recordAction(actor, "combat:" + entity.getUUID()); }
+                diagnose(run, registration.room()); instances.checkpoint();
+                if (nativeOperation != null) { nativeExperience.confirm(nativeOperation); }
                 if (progress.state() == EncounterProgress.State.COMPLETED && (room.boss == null || registration.boss())) {
                     completeRoom(run, registration.room());
                 } else if (progress.state() == EncounterProgress.State.BETWEEN_WAVES) {

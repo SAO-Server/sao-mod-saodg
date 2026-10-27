@@ -65,7 +65,8 @@ public final class DungeonScreen extends Screen {
         return tab + ":" + root().getCompound("lobby") + ":" + root().getList("nearby", Tag.TAG_COMPOUND)
                 + ":" + root().getList("rewards", Tag.TAG_COMPOUND) + ":" + root().getCompound("run").getString("phase")
                 + ":" + root().getInt("pending_item_returns") + ":" + root().getBoolean("item_returns_available")
-                + ":" + root().getCompound("profile") + ":" + root().getCompound("guide");
+                + ":" + root().getCompound("profile") + ":" + root().getCompound("guide")
+                + ":" + root().getInt("pending_native_xp") + ":" + root().getBoolean("native_xp_available");
     }
     @Override public void tick() { if (!signature().equals(widgetSignature)) { rebuild(); } }
 
@@ -191,6 +192,12 @@ public final class DungeonScreen extends Screen {
         });
     }
     private void rewardButtons() {
+        if (root().getInt("pending_native_xp") > 0) {
+            var experience = button("saodg.ui.native_xp_retry", x + 10, y + panelHeight - 101, 112, () -> {
+                if (minecraft != null && minecraft.player != null) { minecraft.player.connection.sendCommand("saodg experience retry"); }
+            });
+            experience.active = root().getBoolean("native_xp_available");
+        }
         var returns = button("saodg.ui.return_items", x + 10, y + panelHeight - 78, 112, () -> {
             if (minecraft != null && minecraft.player != null) { minecraft.player.connection.sendCommand("saodg itemreturns retry"); }
         });

@@ -49,6 +49,8 @@ public final class SaodgCommands {
                 .then(Commands.literal("puzzlereset").executes(c -> execute(c, ctx -> runtime(ctx).encounters().resetPuzzle(ctx.getSource().getPlayerOrException()))))
                 .then(Commands.literal("rewards").executes(c -> execute(c, ctx -> showRewards(ctx.getSource()))))
                 .then(Commands.literal("progression").executes(c -> execute(c, ctx -> showProgression(ctx.getSource()))))
+                .then(Commands.literal("experience").executes(c -> execute(c, ctx -> showNativeExperience(ctx.getSource(), false)))
+                        .then(Commands.literal("retry").executes(c -> execute(c, ctx -> showNativeExperience(ctx.getSource(), true)))))
                 .then(Commands.literal("itemreturns").executes(c -> execute(c, ctx -> showItemReturns(ctx.getSource(), false)))
                         .then(Commands.literal("retry").executes(c -> execute(c, ctx -> showItemReturns(ctx.getSource(), true)))))
                 .then(Commands.literal("claim").then(Commands.argument("operation", StringArgumentType.word())
@@ -59,6 +61,15 @@ public final class SaodgCommands {
                                     ctx.getSource().sendSuccess(() -> Component.translatable(result.reason()), false);
                                 }))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("recoverexperience").then(Commands.argument("operation", StringArgumentType.word()).executes(c -> execute(c, ctx -> {
+                            var service = runtime(ctx).nativeExperience(); if (service == null || !service.healthy()) { throw new IllegalStateException("saodg.native_xp.unavailable"); }
+                            UUID id = UUID.fromString(StringArgumentType.getString(ctx, "operation")); var entry = service.entry(id);
+                            if (entry == null) { throw new IllegalStateException("saodg.reward.not_started"); }
+                            var player = ctx.getSource().getServer().getPlayerList().getPlayer(entry.player);
+                            if (player == null) { throw new IllegalStateException("saodg.reward.await_login"); }
+                            Saodg.LOGGER.warn("SAODG administrator {} retries fixed native XP operation {}", actor(ctx.getSource()), id);
+                            var result = service.claim(player, id); ctx.getSource().sendSuccess(() -> Component.translatable(result.reason()), false);
+                        }))))
                         .then(Commands.literal("recoveritem").then(Commands.argument("return", StringArgumentType.word()).executes(c -> execute(c, ctx -> {
                             var service = runtime(ctx).itemReturns(); if (service == null) { throw new IllegalStateException("saodg.item_return.unavailable"); }
                             UUID id = UUID.fromString(StringArgumentType.getString(ctx, "return")); var entry = service.entry(id);
@@ -182,6 +193,20 @@ public final class SaodgCommands {
                         .withStyle(style -> style.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
                                 "/saodg claim " + operation.id() + " " + payload.choice() + " " + operation.revision()))), false);
             }
+        }
+    }
+    private static void showNativeExperience(CommandSourceStack source, boolean retry) throws Exception {
+        var player = source.getPlayerOrException(); var service = InstanceService.require(source.getServer()).nativeExperience();
+        if (service == null || !service.healthy()) { throw new IllegalStateException("saodg.native_xp.unavailable"); }
+        if (retry) { service.reconcile(player); }
+        if (service.receiptConflict(player.getUUID())) { throw new IllegalStateException("saodg.native_xp.conflict"); }
+        if (!service.ownerAvailable() || service.pendingEntries(player.getUUID()).stream().anyMatch(entry -> !entry.owner.equals(service.owner()))) {
+            source.sendFailure(Component.translatable("saodg.native_xp.owner_unavailable"));
+        }
+        source.sendSuccess(() -> Component.translatable("saodg.native_xp.pending_count", service.pending(player.getUUID())), false);
+        for (var entry : service.pendingEntries(player.getUUID()).stream().limit(10).toList()) {
+            source.sendSuccess(() -> Component.translatable("saodg.native_xp.entry", entry.id.toString(), entry.name, entry.amount,
+                    Component.translatable("saodg.native_xp.state." + entry.state.name().toLowerCase(java.util.Locale.ROOT))), false);
         }
     }
     private static void showItemReturns(CommandSourceStack source, boolean retry) throws Exception {

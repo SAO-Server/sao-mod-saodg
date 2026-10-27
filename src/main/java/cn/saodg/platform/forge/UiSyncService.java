@@ -200,6 +200,9 @@ public final class UiSyncService {
         int pendingItems = instances.itemReturns() == null ? 0 : instances.itemReturns().pending(player.getUUID());
         root.putInt("pending_item_returns", pendingItems); root.putBoolean("item_returns_available", instances.itemReturnsAvailable());
         if (pendingItems > 0 && pendingCompanions == 0) { root.putString("notice", "saodg.item_return.pending"); }
+        int pendingXp = instances.nativeExperience() == null ? 0 : instances.nativeExperience().pending(player.getUUID());
+        root.putInt("pending_native_xp", pendingXp); root.putBoolean("native_xp_available", instances.nativeExperienceAvailable());
+        if (pendingXp > 0 && pendingItems == 0 && pendingCompanions == 0) { root.putString("notice", "saodg.native_xp.pending"); }
         if (StateUpdate.size(root) > 192 * 1024) { root.remove("rewards"); root.putString("notice", "saodg.ui.use_command_preview"); }
         return root;
     }

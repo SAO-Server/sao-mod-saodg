@@ -43,6 +43,8 @@ public final class RunRecord {
     public boolean bossGateOpened;
     public boolean rewardsEnabled;
     public boolean legacyKillObjectives = true;
+    public int nativeExperienceReserved;
+    public final Map<UUID, UUID> nativeExperienceLinks = new HashMap<>();
     public String rewardPort = "saodg:native";
     public int participationVersion = 2;
     public final Map<UUID, ManagedEntity> managed = new LinkedHashMap<>();
@@ -96,6 +98,7 @@ public final class RunRecord {
         tag.putBoolean("boss_gate_opened", bossGateOpened);
         tag.putBoolean("rewards_enabled", rewardsEnabled);
         tag.putBoolean("legacy_kill_objectives", legacyKillObjectives);
+        tag.putInt("native_xp_reserved", nativeExperienceReserved);
         tag.putString("reward_port", rewardPort);
         tag.putInt("participation_version", participationVersion);
         ListTag entities = new ListTag();
@@ -103,6 +106,7 @@ public final class RunRecord {
             CompoundTag entry = new CompoundTag(); entry.putUUID("id", entity.id()); entry.putUUID("encounter", entity.encounterId());
             entry.putInt("room", entity.room()); entry.putString("type", entity.entityType()); entry.putBoolean("boss", entity.boss());
             entry.putBoolean("confirmed_dead", confirmedEnemyDeaths.contains(entity.id())); entities.add(entry);
+            if (nativeExperienceLinks.containsKey(entity.id())) { entry.putUUID("native_xp", nativeExperienceLinks.get(entity.id())); }
         }
         tag.put("managed_entities", entities); tag.put("encounters", encounterDiagnostics.copy());
         ListTag companionList = new ListTag(); companions.values().forEach(lease -> companionList.add(lease.save())); tag.put("companions", companionList);
@@ -176,11 +180,22 @@ public final class RunRecord {
                             || lease.state != CompanionLease.State.CONFIRMED && !active.add(lease.binding.entity())) { throw new IllegalArgumentException("invalid/duplicate companion lease"); }
                 }
             }
+            if (tag.contains("native_xp_reserved")) {
+                if (!tag.contains("native_xp_reserved", Tag.TAG_INT) || tag.getInt("native_xp_reserved") < 0 || tag.getInt("native_xp_reserved") > 512) { throw new IllegalArgumentException("invalid native XP reservation"); }
+                run.nativeExperienceReserved = tag.getInt("native_xp_reserved");
+            }
+            Set<UUID> nativeXpIds = new HashSet<>();
+            if (tag.contains("managed_entities")) { RewardCodec.requireList(tag, "managed_entities"); }
             for (Tag value : tag.getList("managed_entities", Tag.TAG_COMPOUND)) {
                 CompoundTag entry = (CompoundTag) value;
                 ManagedEntity entity = new ManagedEntity(entry.getUUID("id"), entry.getUUID("encounter"), entry.getInt("room"), entry.getString("type"), entry.getBoolean("boss"));
-                if (run.managed.size() >= 512 || run.managed.put(entity.id(), entity) != null) { throw new IllegalArgumentException("duplicate/excess managed entities"); }
+                if (members.contains(entity.id()) || run.managed.size() >= 512 || run.managed.put(entity.id(), entity) != null) { throw new IllegalArgumentException("duplicate/excess managed entities"); }
                 if (entry.getBoolean("confirmed_dead")) { run.confirmedEnemyDeaths.add(entity.id()); }
+                if (entry.contains("native_xp")) {
+                    if (!entry.hasUUID("native_xp") || !entry.contains("confirmed_dead", Tag.TAG_BYTE) || entry.getByte("confirmed_dead") != 1
+                            || !run.confirmedEnemyDeaths.contains(entity.id()) || !nativeXpIds.add(entry.getUUID("native_xp"))) { throw new IllegalArgumentException("invalid/duplicate native XP death link"); }
+                    run.nativeExperienceLinks.put(entity.id(), entry.getUUID("native_xp"));
+                }
             }
             if (run.revision < 0 || run.elapsed < 0 || run.deaths < 0 || run.keys < 0) { throw new IllegalArgumentException("negative counters"); }
             for (Tag entry : tag.getList("members", Tag.TAG_COMPOUND)) {

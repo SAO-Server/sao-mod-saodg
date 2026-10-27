@@ -1,6 +1,6 @@
 # 开发与构建
 
-当前源码：`0.26.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
+当前源码：`0.27.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
 新增界面、协议与多格房间尚未构建，已有 JAR 不代表当前源码。
 范围见[实现状态](IMPLEMENTATION_STATUS.md)与[内容清单](CONTENT_CATALOG.md)。
 [战斗记录](validation/M2_COMBAT_2026-10-27.md)只证明对应历史版本，不覆盖本轮新增部分。
@@ -29,7 +29,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 历史构建通过不等于本轮源码已通过，普通客户端与目标整合包也仍待统一验收。
 普通专服首次启动会要求开服者自行阅读并接受 Minecraft EULA 后再启动。
 
-本轮没有生成 `0.26.0-dev` 产物。开发运行目录按配置隔离：
+本轮没有生成 `0.27.0-dev` 产物。开发运行目录按配置隔离：
 `run/client`、`run/server`、`run/gameTestServer`，均不应纳入版本控制。
 测试使用独立生成的世界，不指向现有客户端存档或实际服务器目录。
 
@@ -272,3 +272,41 @@ EnemyCombatService 只为权威注册过的自有敌人创建控制器，角色/
 客户端新增 RuinsEnemyModel / RuinsEnemyRenderer，使用原版方块材质的自制几何与发光核心；武器不是可掉落装备。
 新增 SynchedEntityData 字段要求网络协议 3，两端都需更新；现有基线协议夹具同步改为接受 3、拒绝 1/2。
 新增 EnemyBehaviorTest 与 EnemyBehaviorGameTest 仅为未执行的夹具；还未证明真实调度/命中、重连、双队、视觉、平衡与性能。
+
+
+## 原生击杀经验确认（0.27 新增源码，未运行）
+
+新增 NativeExperienceService / NativeExperiencePort / SaoExperiencePort，不把原生击杀经验混进通关 RewardPayload。
+在 ExternalKillXp.onDeath 原本调用 PlayerData.xp 的确切位置捕获原生接收者/数额，保留原资格与 amount() 计算；范围仅为权威受管怪及实例中待恢复的自有怪。
+外界普通击杀继续原调用与 note；副本即时 note 停止，保存确认后用本模组中文提示，不重放整个死亡事件，不创建离线玩家替身。
+
+准备请求先写 data/saodg/native_xp/manifest.nbt 和按 UUID 前两位分片的操作文件，状态为 WAITING_DEATH。
+真实死亡后，managed_entities[].native_xp 链接与 confirmed_dead 在世界 state.nbt 同一检查点保存，再把请求保存为 READY。
+READY 落盘前保持来源运行记录；READY 后其固定义务独立于地图。重启未确认的已知死亡意图取消，未知/孤立来源不被猜成空记录。
+每个 runId+enemyUUID 仅一个请求，接收者、原数额、实体类型、encounterUUID 与所有者固定。同 tick 多个候选按事件身份保留，取消后再死亡不复用旧候选；冲突来源/数额中止对应实例。
+
+人物处理顺序：核对真实在线对象与原生资料 → 保存/读盘 before 基线 → 持久 INTENT → 持久 APPLIED_UNCONFIRMED → 调用原生 PlayerData.xp → 自有回执 → 原生人物保存/读盘 → 世界 CONFIRMED → 解锁与临时回执清理。
+回执在 PlayerPersisted.saodg.native_xp_receipts，和 ForgeData.SaoProgress.xp 保存在同一人物文件。
+投影只校验 xp 与已知曲线迁移字段，不把体力/水分等周期数据当成经验事务字段；原生属性、跨级治疗与体力由原函数处理，不在地牢复制曲线。
+匹配回执允许同一曲线下其他原生正 XP 单调增加；经验下降、曲线改变、库存改变和异常回执停止自动重试。
+缺回执的应用只在重启恢复且当前人物与实际读盘均匹配持久 before/库存基线时允许重做；其余未知结果保留，不靠余额差猜测。
+
+已读取 r234 PlayerData/ExternalKillXp 与本地 sao-gameplay-fixes 的 LevelCurveMixin、ProgressionDataMixin、GrowthPolicy。
+原生 r234 与补丁曲线 v2 使用不同冻结所有者 ID；原始类散列只用于限定引用，不能证明运行时变换钩子、额外补丁或实际经验语义已经通过。
+参考 JAR/类散列与静态调用方清单见 compat/native_xp/SOURCE_REFERENCE.json；静态方法引用清单不是运行调用链证明。
+不同版本/曲线不会自动重解释旧请求，需另行兼容迁移。SaoProgress 错误字段不由本适配器猜测修复。
+
+经验目录最多 100000 条，未完成最多 8192 条；开局按实际图的全部波次、Boss 与转场守卫预约最坏数量，仍受每局 512 个受管实体预算限制。
+每 tick 最多两次处理，准备队列/每人计数单独索引；确认后保留持久去重墓碑，已确认人物回执可清理。
+记录不要求领取通关宝箱，也不因本局开发奖励开关而丢弃原生击杀 XP；离线、濒死与旁观等待，对象必须是当前真实在线人物。
+当原玩家处于另一局时等待，防止旧局延迟的升级治疗进入新局；原副本内或副本外仍可处理，断线后不伪造角色。
+
+/saodg experience、/saodg experience retry 查询/重试本人固定记录；奖励页在有积压时提供重试按钮。
+/saodg admin recoverexperience <operation> 仅由 OP2 重试已有接收者与原请求，记录操作者；不提供强制改数、换人或重复发放。
+资产未确认时沿用既有背包/使用物品/自动 tick 保护，世界日志或来源缺失时保留；其余直接资产写入与原生进度恢复仍须审计。
+
+世界主日志 schema 从 1 升为 2，阻止旧版本忽略新死亡链接后清图。没有新经验文件/字段的一致旧 schema 1 会在完整运行时检查点升级；旧头混入新文件/字段拒绝加载。
+主日志丢失但已有物品归还/原生经验日志也拒绝创建新账本。备份/回滚必须作为一组恢复世界主日志、经验分片、物品归还和人物文件，不能单独降级版本号或删除凭证。
+
+本轮没有执行构建、JUnit、GameTest、客户端或部署。NativeExperienceGameTest 是隔离目录/注入端口的未执行夹具，仅覆盖意图、证明、离线身份与编码边界，不冒充真实 SAO 曲线/保存/双队验证。
+实际钩子、原生跨级副作用、断线/重启/人物文件故障、额外 KubeJS XP 跳过补丁和全部直接资产写入仍未统一验收，正式预设继续关闭。

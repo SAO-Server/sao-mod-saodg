@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "runtime_verified": false,
+  "deployed": false,
+  "scope": "Static reference and method-reference census only; transformed hooks, other writers and installed scripts remain unverified.",
+  "jars": [
+    {
+      "file": "mod_1cab0b39_1cab0b39-1.2.0-r234.jar",
+      "sha256": "4d6ff00c069ecacbab4353311bccf8fcb0abfc528ccd2f47fe10594113888d9b"
+    },
+    {
+      "file": "sao-gameplay-fixes-1.20.1-1.0.0.jar",
+      "sha256": "72e00091956d081c070af8e40dd132e07effeece3cf2ef7d30b72760f2118354"
+    }
+  ],
+  "classes": {
+    "cn.blockforge.generated.mod1cab0b39.PlayerData": "eb92019282348809f4867ca4f832efd44c259cd4bab952bce0fd5a8039ff5cb1",
+    "cn.blockforge.generated.mod1cab0b39.ExternalKillXp": "7a224762f30f6f398f75e3bef0a226ce5eac0504bfd7b061047bb7c7627c8b90",
+    "local.sao.gameplay.GrowthPolicy": "de0032e05bc44b9c53552524fb26b412bcd51c28f5a5f9ae20b418f3555d86d9",
+    "local.sao.gameplay.mixin.LevelCurveMixin": "1f21e351ad8591bb59d9852a991cf0e4c33164f77f83cd06ba1768bf5852e618",
+    "local.sao.gameplay.mixin.ProgressionDataMixin": "5b9c24a078022ce5230368804f02b27328481581237eb248f0b5712f064992e8"
+  },
+  "native_xp_method_ref_callers": [
+    "AkazaBoss",
+    "BossProgress",
+    "ExternalKillXp",
+    "ImportedBoss",
+    "NearbySites",
+    "SaoEvents"
+  ],
+  "managed_entity_path": "ExternalKillXp.onDeath -> original PlayerData.xp argument capture -> confirmed death link -> original PlayerData.xp on actual online recipient -> native player-file receipt",
+  "notes": [
+    "No native growth formula, code or assets copied.",
+    "Capture uses the original eligibility and bounded 1..120 amount; SAODG adds no completion SAO XP.",
+    "Original r234 and the pinned curve-v2 patch have distinct fixed owner IDs."
+  ]
+}

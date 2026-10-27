@@ -51,6 +51,7 @@ public final class InstanceService {
     private final CompanionService companions;
     private final ProjectileService projectiles;
     private ItemReturnService itemReturns;
+    private NativeExperienceService nativeExperience;
     private AuthoringService authoring;
     private final SlotAllocator allocator = new SlotAllocator();
     private final Map<UUID, RuntimeRun> runs = new LinkedHashMap<>();
@@ -153,6 +154,22 @@ public final class InstanceService {
                     cn.saodg.infrastructure.persistence.PlayerSaveBarrier.singlePlayerFiles(server)), data::healthy,
                     this::canDeliverReturnedItem);
         } catch (Exception error) { Saodg.LOGGER.error("SAODG item returns unavailable; source records and physical assets preserved", error); }
+        try {
+            if (runs.values().stream().anyMatch(run -> !run.record.nativeExperienceLinks.isEmpty())
+                    && !Files.isRegularFile(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/native_xp/manifest.nbt"))) {
+                throw new IOException("native XP manifest missing while confirmed death links remain; source preserved");
+            }
+            var service = new NativeExperienceService(server, new cn.saodg.integration.sao.SaoExperiencePort(
+                    cn.saodg.infrastructure.persistence.PlayerSaveBarrier.singlePlayerFiles(server)), data::healthy, this::knownNativeExperience, this::confirmedNativeExperience, this::canDeliverNativeExperience);
+            for (var run : runs.values()) { for (var link : run.record.nativeExperienceLinks.entrySet()) {
+                var entry = service.entry(link.getValue());
+                if (entry == null || entry.state == cn.saodg.infrastructure.persistence.NativeExperienceRecord.State.CANCELLED
+                        || !entry.run.equals(run.record.id) || !entry.enemy.equals(link.getKey()) || !confirmedNativeExperience(entry)) {
+                    throw new IOException("native XP death link has no matching request; source preserved");
+                }
+            } }
+            nativeExperience = service;
+        } catch (Exception error) { Saodg.LOGGER.error("SAODG native XP unavailable; death links and source records preserved", error); }
         try { authoring = new AuthoringService(server, this, catalog, this::controlledTeleport); }
         catch (Exception error) { Saodg.LOGGER.error("SAODG authoring tools unavailable; source journal preserved", error); }
     }
@@ -161,7 +178,8 @@ public final class InstanceService {
         return "runs=" + runs.size() + ", lobbies=" + lobbies.size() + ", pendingReturns=" + returns.size()
                 + ", tickets=" + runs.values().stream().mapToInt(r -> (r.placer == null ? 0 : r.placer.ticketCount())
                         + (r.cleanup == null ? 0 : r.cleanup.ticketCount())).sum()
-                + ", slots=" + allocator.snapshot() + ", journal=" + data.healthy() + ", content=" + catalog.snapshot().hash() + ", companions=" + companions.health();
+                + ", slots=" + allocator.snapshot() + ", journal=" + data.healthy() + ", content=" + catalog.snapshot().hash() + ", companions=" + companions.health()
+                + ", nativeXp=" + (nativeExperience == null ? "UNAVAILABLE" : (nativeExperience.ownerAvailable() ? nativeExperience.owner() + ":BOUND_UNVERIFIED" : "OWNER_UNAVAILABLE") + ":journal=" + nativeExperience.healthy());
     }
     public ContentCatalog catalog() { return catalog; }
     public Collection<RuntimeRun> runs() { return List.copyOf(runs.values()); }
@@ -177,12 +195,39 @@ public final class InstanceService {
     public CompanionService companions() { return companions; }
     public ProjectileService projectiles() { return projectiles; }
     public ItemReturnService itemReturns() { return itemReturns; }
+    public NativeExperienceService nativeExperience() { return nativeExperience; }
+    public boolean nativeExperienceAvailable() { return data.healthy() && nativeExperience != null && nativeExperience.healthy(); }
+    private boolean knownNativeExperience(cn.saodg.infrastructure.persistence.NativeExperienceRecord entry) {
+        var run = runs.get(entry.run); if (run == null) { return false; } var enemy = run.record.managed.get(entry.enemy);
+        return enemy != null && enemy.encounterId().equals(entry.encounter) && enemy.entityType().equals(entry.type) && run.record.members.contains(entry.player);
+    }
+    private boolean confirmedNativeExperience(cn.saodg.infrastructure.persistence.NativeExperienceRecord entry) {
+        var run = runs.get(entry.run); if (run == null) { return false; }
+        var enemy = run.record.managed.get(entry.enemy);
+        return enemy != null && run.record.confirmedEnemyDeaths.contains(entry.enemy) && entry.id.equals(run.record.nativeExperienceLinks.get(entry.enemy))
+                && enemy.encounterId().equals(entry.encounter) && enemy.entityType().equals(entry.type) && run.record.members.contains(entry.player);
+    }
     public boolean itemReturnsAvailable() { return data.healthy() && itemReturns != null && itemReturns.healthy(); }
     private boolean canDeliverReturnedItem(UUID player) {
         var downed = profiles.downed(player);
         return !pendingRespawns.containsKey(player) && downed.known() && !downed.value()
                 && rewards.offers(player).stream().noneMatch(operation -> operation.state() != cn.saodg.domain.reward.RewardOperation.State.OFFERED
                 && operation.state() != cn.saodg.domain.reward.RewardOperation.State.CONFIRMED);
+    }
+    private boolean canDeliverNativeExperience(UUID run, UUID player) {
+        var current = runForPlayer(player);
+        return canDeliverReturnedItem(player) && (current == null || current.record.id.equals(run));
+    }
+    private int nativeExperienceBudget(Layout layout, DungeonContent.Snapshot snapshot) {
+        int count = 0;
+        for (var room : layout.rooms()) {
+            var definition = snapshot.rooms().get(room.definitionId());
+            if (room.kind() == Layout.Kind.BOSS) { count += 1 + snapshot.bosses().get(definition.boss()).guardCount(); }
+            else if (room.kind() == Layout.Kind.COMBAT || room.kind() == Layout.Kind.ELITE || room.kind() == Layout.Kind.OUTPOST) {
+                count += snapshot.encounters().get(definition.encounter()).waves().stream().mapToInt(cn.saodg.domain.encounter.EncounterDefinition.Wave::count).sum();
+            }
+        }
+        if (count < 0 || count > 512) { throw new IllegalStateException("saodg.native_xp.capacity"); } return count;
     }
     public AuthoringService authoring() {
         if (authoring == null) { throw new IllegalStateException("saodg.authoring.not_ready"); } return authoring;
@@ -365,6 +410,10 @@ public final class InstanceService {
                     || player.isSpectator() || playerRuns.containsKey(member) || returns.containsKey(member) || pendingRespawns.containsKey(member)
                     || cn.saodg.platform.forge.AssetGuard.frozen(player) || cn.saodg.platform.forge.AssetGuard.writing(player)
                     || player.level().dimension().equals(InstanceServiceDimension.KEY)) { throw new IllegalStateException("saodg.error.busy"); }
+            if (profiles.detected()) {
+                String readiness = nativeExperience == null ? "saodg.native_xp.owner_unavailable" : nativeExperience.readiness(player);
+                if (!readiness.isEmpty()) { throw new IllegalStateException(readiness); }
+            }
             var downed = profiles.downed(member);
             if (!downed.known() || downed.value()) { throw new IllegalStateException("saodg.integration.member_unavailable"); }
             // Until a verified death-asset adapter exists, require native inventory retention on every involved world.
@@ -399,6 +448,7 @@ public final class InstanceService {
         if (roster.members().size() < definition.minimumPlayers() || roster.members().size() > definition.maximumPlayers()) {
             throw new IllegalStateException("saodg.progression.party_size");
         }
+        if (profiles.detected() && (!nativeExperienceAvailable() || !nativeExperience.ownerAvailable())) { throw new IllegalStateException("saodg.native_xp.owner_unavailable"); }
         requireEntryMembers(roster.members());
         requireProgressionMembers(actor, roster.members(), definition, roster.selection().difficulty());
         String admission = cn.saodg.integration.kubejs.BridgeRegistry.admission(server,
@@ -419,6 +469,13 @@ public final class InstanceService {
         }
         if (runs.values().stream().anyMatch(r -> r.record.phase == RunPhase.GENERATING)) { throw new IllegalStateException("saodg.error.generation_busy"); }
         Layout layout = new LayoutGenerator().generate(seed, snapshot.hash(), definition.sequences().get(roster.selection().difficulty()), snapshot.pool(definition));
+        int nativeXpReserve = 0;
+        if (profiles.detected()) {
+            nativeXpReserve = nativeExperienceBudget(layout, snapshot);
+            int activeReserve = runs.values().stream().filter(run -> run.record.phase == RunPhase.GENERATING || run.record.phase.isCombatTimed())
+                    .mapToInt(run -> Math.max(0, run.record.nativeExperienceReserved - run.record.confirmedEnemyDeaths.size())).sum();
+            if (!nativeExperience.hasCapacity(nativeXpReserve + activeReserve)) { throw new IllegalStateException("saodg.native_xp.capacity"); }
+        }
         String rewardPort = "saodg:native";
         if (SaodgConfig.PRESET.get() != SaodgConfig.Preset.STANDALONE) {
             var port = cn.saodg.integration.kubejs.BridgeRegistry.wallet(server);
@@ -429,6 +486,7 @@ public final class InstanceService {
         RunRecord record = new RunRecord(runId, lease.slot(), roster.members(), layout, snapshot, definition, roster.selection().difficulty());
         record.rewardsEnabled = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
         record.legacyKillObjectives = SaodgConfig.ALLOW_LEGACY_KILL_OBJECTIVES.get();
+        record.nativeExperienceReserved = nativeXpReserve;
         record.rewardPort = rewardPort;
         RuntimeRun runtime = new RuntimeRun(record, layout, snapshot); runtime.generationStart = ticks;
         for (UUID member : roster.members()) {
@@ -488,6 +546,7 @@ public final class InstanceService {
         encounters.confirmParticipation();
         try { encounters.confirmDeaths(); }
         catch (IOException error) { Saodg.LOGGER.error("SAODG death confirmation could not persist", error); }
+        if (nativeExperience != null) { nativeExperience.tick(); }
         for (UUID id : new ArrayList<>(lobbies.keySet())) {
             if (lobbyExpiry.getOrDefault(id, 0L) <= ticks) {
                 broadcast(lobbies.get(id).members(), "saodg.lobby.expired"); lobbies.remove(id); lobbyExpiry.remove(id);
@@ -496,6 +555,7 @@ public final class InstanceService {
         boolean worldJobUsed = false;
         for (RuntimeRun run : new ArrayList<>(runs.values())) {
             try {
+                if (run.record.nativeExperienceReserved > 0 && run.record.phase.isCombatTimed() && !nativeExperienceAvailable()) { abort(run.record.id, "native_xp_unavailable"); }
                 companions.tick(run);
                 projectiles.tick(run);
                 if (allocator.snapshot().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED
@@ -592,6 +652,10 @@ public final class InstanceService {
                 || cn.saodg.platform.forge.AssetGuard.frozen(player) || cn.saodg.platform.forge.AssetGuard.writing(player) || run.record.eliminated.contains(player.getUUID())
                 || !run.record.id.equals(playerRuns.get(player.getUUID())) || !pendingReturn(run, player.getUUID())
                 || player.level().dimension().equals(InstanceServiceDimension.KEY)) { throw new IOException("saodg.error.busy"); }
+        if (run.record.nativeExperienceReserved > 0) {
+            String readiness = nativeExperience == null ? "saodg.native_xp.owner_unavailable" : nativeExperience.readiness(player);
+            if (!readiness.isEmpty()) { throw new IOException(readiness); }
+        }
         var downed = profiles.downed(player.getUUID());
         if (!downed.known() || downed.value()) { throw new IOException("saodg.integration.member_unavailable"); }
         String reason = progression.rejection(player, run.snapshot.dungeons().get(run.record.dungeonId), run.record.difficulty);
@@ -656,6 +720,7 @@ public final class InstanceService {
     }
 
     public void loggedIn(ServerPlayer player) throws IOException {
+        if (nativeExperience != null) { nativeExperience.audit(player); }
         if (itemReturns != null) { itemReturns.audit(player); }
         rewards.reconcile(player);
         if (itemReturns != null) { itemReturns.reconcile(player); }
@@ -713,6 +778,8 @@ public final class InstanceService {
         if (allocator.snapshot().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED) { return; }
         if (!companions.settled(run)) { return; }
         if (!projectiles.readyForCleanup(run)) { return; }
+        if (nativeExperience == null && (run.record.nativeExperienceReserved > 0 || !run.record.nativeExperienceLinks.isEmpty())
+                || nativeExperience != null && !nativeExperience.canRelease(run.record.id)) { return; }
         if (run.cleanup == null) {
             run.cleanup = new CleanupJob(dimension(), run.record, entity -> {
                 if (projectiles.canRemove(run, entity)) { return true; }

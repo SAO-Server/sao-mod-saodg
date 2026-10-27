@@ -54,9 +54,12 @@ public final class AssetGuard {
         if (persisted.contains("saodg") && !persisted.contains("saodg", net.minecraft.nbt.Tag.TAG_COMPOUND)) { return true; }
         var service = InstanceService.find(serverPlayer.server); var data = persisted.getCompound("saodg");
         boolean itemReceipts = data.contains("item_return_receipts") && (!data.contains("item_return_receipts", net.minecraft.nbt.Tag.TAG_COMPOUND) || !data.getCompound("item_return_receipts").isEmpty());
-        if (service == null) { return data.contains("reward_receipts") || itemReceipts; }
+        boolean xpReceipts = data.contains("native_xp_receipts") && (!data.contains("native_xp_receipts", net.minecraft.nbt.Tag.TAG_COMPOUND) || !data.getCompound("native_xp_receipts").isEmpty());
+        if (service == null) { return data.contains("reward_receipts") || itemReceipts || xpReceipts; }
         return !service.itemReturnsAvailable() && itemReceipts
-                || service.itemReturns() != null && service.itemReturns().receiptConflict(player.getUUID());
+                || service.itemReturns() != null && service.itemReturns().receiptConflict(player.getUUID())
+                || !service.nativeExperienceAvailable() && xpReceipts
+                || service.nativeExperience() != null && service.nativeExperience().receiptConflict(player.getUUID());
     }
     public static boolean denyDrop(Player player) {
         return player instanceof ServerPlayer && (frozen(player) || player.level().dimension().equals(InstanceServiceDimension.KEY));

@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /** SavedData is a mirror; the verified journal is authoritative for critical transitions. */
 public final class DungeonWorldData extends SavedData {
-    public static final int SCHEMA = 1;
+    public static final int SCHEMA = 2;
     private final AtomicNbtStore barrier;
     private CompoundTag state;
     private boolean healthy = true;
@@ -24,8 +24,10 @@ public final class DungeonWorldData extends SavedData {
         if (state == null) {
             var dataDirectory = server.getWorldPath(LevelResource.ROOT).resolve("data");
             if (java.nio.file.Files.exists(dataDirectory.resolve("saodg_runtime.dat"))
-                    || java.nio.file.Files.exists(dataDirectory.resolve("saodg/state.nbt.tmp"))) {
-                throw new IOException("authoritative journal missing while mirror/temporary data exists; original files preserved");
+                    || java.nio.file.Files.exists(dataDirectory.resolve("saodg/state.nbt.tmp"))
+                    || java.nio.file.Files.exists(dataDirectory.resolve("saodg/native_xp"))
+                    || java.nio.file.Files.exists(dataDirectory.resolve("saodg/item_returns"))) {
+                throw new IOException("authoritative journal missing while mirror/temporary/asset data exists; original files preserved");
             }
             state = new CompoundTag();
             state.putInt("schema_version", SCHEMA);
@@ -34,6 +36,21 @@ public final class DungeonWorldData extends SavedData {
             checkpoint();
         } else {
             validate(state);
+            if (state.getInt("schema_version") == 1) {
+                if (java.nio.file.Files.exists(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/native_xp"))) {
+                    throw new IOException("legacy world header with native XP files; restore a consistent backup cohort");
+                }
+                for (String section : new String[] {"runs", "prototype_results"}) {
+                    for (Tag value : state.getList(section, Tag.TAG_COMPOUND)) {
+                        var record = (CompoundTag) value;
+                        if (record.contains("native_xp_reserved") || record.getList("managed_entities", Tag.TAG_COMPOUND).stream().anyMatch(entry -> ((CompoundTag) entry).contains("native_xp"))) {
+                            throw new IOException("legacy world header contains newer native XP links; source preserved");
+                        }
+                    }
+                }
+                // The next verified runtime checkpoint upgrades the authoritative file before any XP outbox is created.
+                state.putInt("schema_version", SCHEMA);
+            }
         }
         server.overworld().getDataStorage().set("saodg_runtime", this);
     }
@@ -57,7 +74,7 @@ public final class DungeonWorldData extends SavedData {
     public CompoundTag save(CompoundTag destination) { return state.copy(); }
 
     public static void validate(CompoundTag state) throws IOException {
-        if (!state.contains("schema_version", Tag.TAG_INT) || state.getInt("schema_version") != SCHEMA
+        if (!state.contains("schema_version", Tag.TAG_INT) || state.getInt("schema_version") != 1 && state.getInt("schema_version") != SCHEMA
                 || !state.contains("revision", Tag.TAG_LONG) || state.getLong("revision") < 0) {
             throw new IOException("unknown/corrupt SAODG journal schema; original preserved");
         }

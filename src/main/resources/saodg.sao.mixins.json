@@ -30,7 +30,8 @@
         "SaoProjectileFxMixin",
         "SaoTotemAccess",
         "SaoEpicEntryMixin",
-        "SaoEpicMixin"
+        "SaoEpicMixin",
+        "SaoExternalExperienceMixin"
     ],
     "injectors": {
         "defaultRequire": 0
