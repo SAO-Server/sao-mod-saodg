@@ -1,0 +1,31 @@
+package cn.saodg.platform.forge;
+
+import net.minecraftforge.common.ForgeConfigSpec;
+
+public final class SaodgConfig {
+    public enum Preset { STANDALONE, SAO_SERVER }
+
+    public static final ForgeConfigSpec SPEC;
+    public static final ForgeConfigSpec.EnumValue<Preset> PRESET;
+    public static final ForgeConfigSpec.IntValue MAX_PLAYERS;
+    public static final ForgeConfigSpec.IntValue MAX_CONCURRENT_RUNS;
+    public static final ForgeConfigSpec.IntValue LOBBY_TIMEOUT_TICKS;
+    public static final ForgeConfigSpec.IntValue GENERATION_TIMEOUT_TICKS;
+    public static final ForgeConfigSpec.IntValue RECONNECT_WINDOW_TICKS;
+
+    static {
+        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+        builder.push("dungeon");
+        PRESET = builder.comment("SAO_SERVER requires verified adapters; mod presence alone is insufficient.")
+                .defineEnum("preset", Preset.STANDALONE);
+        MAX_PLAYERS = builder.defineInRange("maxPlayers", 4, 1, 4);
+        MAX_CONCURRENT_RUNS = builder.defineInRange("maxConcurrentRuns", 2, 1, 2);
+        LOBBY_TIMEOUT_TICKS = builder.defineInRange("lobbyTimeoutTicks", 2400, 20, 72000);
+        GENERATION_TIMEOUT_TICKS = builder.defineInRange("generationTimeoutTicks", 600, 20, 72000);
+        RECONNECT_WINDOW_TICKS = builder.defineInRange("reconnectWindowTicks", 2400, 20, 72000);
+        builder.pop();
+        SPEC = builder.build();
+    }
+
+    private SaodgConfig() {}
+}

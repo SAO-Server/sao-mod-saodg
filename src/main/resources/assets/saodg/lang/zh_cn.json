@@ -1,0 +1,10 @@
+{
+    "saodg.command.intro": "SAODG 工程基线已加载。副本尚未开放；管理员可使用 /saodg admin status 查看状态。",
+    "saodg.command.status": "SAODG %s | 协议 %s | 预设 %s | 每局人数上限 %s | 并发上限 %s",
+    "saodg.status.blocker.engine": "暂不可开本：实例、地图与安全回程尚未接线。",
+    "saodg.status.blocker.sao_profile": "未就绪：SAO 攻略资料适配器。",
+    "saodg.status.blocker.sao_downed": "未就绪：SAO 濒死状态适配器。",
+    "saodg.status.blocker.sao_party": "未就绪：SAO 队伍适配器。",
+    "saodg.status.blocker.pack_wallet": "未就绪：服务器钱包事务适配器。",
+    "saodg.status.blocker.death_assets": "未就绪：死亡资产保管与归还能力验收。"
+}

@@ -1,0 +1,20 @@
+# Upstream source checkouts are local references, not SAODG source or dependencies.
+/references/
+/logs/
+
+# Local Forge/Gradle development output.
+.gradle/
+build/
+run/
+run-data/
+
+# Local tools and IDE state; never publish optional mod binaries or worlds.
+libs/
+.idea/
+.vscode/
+*.iml
+*.log
+hs_err_pid*
+.classpath
+.project
+.settings/
