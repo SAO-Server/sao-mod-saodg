@@ -127,5 +127,17 @@
         "purpose": "Bind elemental activation/captured positions, fixed hit and field geometry, scythe target/movement/effect calls, native marks and slow readers; gate weapon release/execute by original cast. No upstream code or formulas copied. Native progression rewards remain native and require separate asset-writer audit.",
         "runtime_verified": false,
         "installed": false
+    },
+    "ice_bow_hooks": {
+        "source_jar": "mod_1cab0b39_1cab0b39-1.2.0-r234.jar",
+        "classes": {
+            "cn/blockforge/generated/mod1cab0b39/IceBowArts.class": "e20e1f388696ec21280a3a93ec07b50520a9f9a131441540efc531d24cf391e9",
+            "cn/blockforge/generated/mod1cab0b39/IceBowArts$Cast.class": "9a0be64ce58ef7f9a40e730d3e433872c9c46504cb971dbf34c5a13887f8972e",
+            "cn/blockforge/generated/mod1cab0b39/IceBowArts$Trail.class": "63fa22dfb637219b2bfe344050543aa152a2bc201b21248490f460255592d907",
+            "cn/blockforge/generated/mod1cab0b39/SaoNetwork.class": "e69db1a1e158a3443a947400b51012bd7f88d6c9a4c79da2304d31fa06130af1"
+        },
+        "purpose": "Bind native cast/trail identities and original room positions across record replacement; route already-fired arrow callbacks and attribution through actual projectile proof/world; bind ice frost/freeze writes and native freeze reads. No upstream code or formulas copied. All runtime behavior remains unverified. Native hit FX recipients follow the proven projectile instead of its relocated shooter.",
+        "runtime_verified": false,
+        "installed": false
     }
 }

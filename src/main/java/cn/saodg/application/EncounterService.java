@@ -257,6 +257,7 @@ public final class EncounterService {
         UUID runId = instances.ownerOf(event.getEntity());
         if (runId == null) { return; }
         Entity source = event.getSource().getDirectEntity() instanceof Projectile ? event.getSource().getDirectEntity() : event.getSource().getEntity();
+        source = ProjectileEffectScope.source(source);
         deaths.putIfAbsent(event.getEntity().getUUID(), new DeathCandidate(runId, event, server.getTickCount() + 1L,
                 instances.contributingPlayer(source), instances.ownerOf(source)));
     }
@@ -333,6 +334,7 @@ public final class EncounterService {
         if (!Float.isFinite(event.getAmount()) || event.getAmount() <= 0 || participation.size() >= 2048) { return; }
         Entity source = event.getSource().getDirectEntity() instanceof Projectile ? event.getSource().getDirectEntity() : event.getSource().getEntity();
         if (source == null) { source = event.getSource().getDirectEntity(); }
+        source = ProjectileEffectScope.source(source);
         if (source == null || !canDamage(source, event.getEntity())) { return; }
         UUID actor = null; String proof = "";
         UUID sourcePlayer = playerOwner(source);
@@ -445,6 +447,9 @@ public final class EncounterService {
         return instances.companions().legalPosition(run, entity, actual.index());
     }
     public boolean canDamage(Entity source, Entity target) {
+        source = ProjectileEffectScope.source(source);
+        Boolean projectileEffect = ProjectileEffectScope.permission(source, target);
+        if (projectileEffect != null) { return projectileEffect; }
         if (source instanceof Projectile projectile) { return instances.projectiles().canHit(projectile, target); }
         var run = instances.run(instances.ownerOf(target));
         UUID actor = instances.contributingPlayer(source);

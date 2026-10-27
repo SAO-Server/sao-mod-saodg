@@ -22,7 +22,12 @@
         "SaoVoidArtsMixin",
         "SaoElementalMixin",
         "SaoElementalStatusMixin",
-        "SaoWeaponPresentationMixin"
+        "SaoWeaponPresentationMixin",
+        "SaoIceCastAccess",
+        "SaoIceTrailAccess",
+        "SaoIceBowMixin",
+        "SaoIceHitMixin",
+        "SaoProjectileFxMixin"
     ],
     "injectors": {
         "defaultRequire": 0

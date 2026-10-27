@@ -31,6 +31,8 @@ public final class SaodgApi {
     }
     public static boolean canCast(Entity source) {
         if (source == null || !(source.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) { return false; }
+        var effectSource = cn.saodg.application.ProjectileEffectScope.source(source);
+        if (effectSource != source && !sameInstance(effectSource, source)) { return false; }
         if (source instanceof net.minecraft.world.entity.player.Player player && assetsFrozen(player)) { return false; }
         if (!scoped(source)) { return true; }
         var service = InstanceService.find(level.getServer()); var run = service == null ? null : service.run(runId(source));
@@ -40,6 +42,7 @@ public final class SaodgApi {
     }
     /** Isolation filter only. The skill owner retains its own target, range, cost and social checks. */
     public static boolean canHarm(Entity source, Entity target) {
+        source = cn.saodg.application.ProjectileEffectScope.source(source);
         if (source == null || target == null || !(source.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) { return false; }
         if (source instanceof net.minecraft.world.entity.player.Player player && assetsFrozen(player)) { return false; }
         if (!scoped(source) && !scoped(target)) { return true; }
@@ -54,6 +57,8 @@ public final class SaodgApi {
     /** Eligibility filter for an existing healing/rescue owner; it does not change social relationships or apply healing. */
     public static boolean canSupport(Entity source, Entity target) {
         if (source == null || target == null) { return false; }
+        var effectSource = cn.saodg.application.ProjectileEffectScope.source(source);
+        if (effectSource != source && !sameInstance(effectSource, source)) { return false; }
         if (!(source.level() instanceof ServerLevel level) || target.level() != source.level() || !level.getServer().isSameThread()) { return false; }
         if (source instanceof net.minecraft.world.entity.player.Player player && assetsFrozen(player)) { return false; }
         UUID from = runId(source), to = runId(target);

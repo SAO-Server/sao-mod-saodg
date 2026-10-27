@@ -63,6 +63,10 @@ public final class SaoProviders implements PlayerProfileProvider, PartyProvider 
         result.put("weapon-presentation", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.WeaponPresentation"));
         result.put("native-status-reader", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.SaoEvents"));
         result.put("kube-status-reader", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.KubeJsCompat"));
+        result.put("ice-bow-effects", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.IceBowArts"));
+        result.put("ice-cast-record", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.IceBowArts$Cast"));
+        result.put("ice-trail-record", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.IceBowArts$Trail"));
+        result.put("projectile-fx-routing", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.SaoNetwork"));
         result.put("skill-observation", SaoSkillHooks.health(server)); return Map.copyOf(result);
     }
     private <T> Query<T> invoke(String key, Method method, Class<T> expected, Object... args) {

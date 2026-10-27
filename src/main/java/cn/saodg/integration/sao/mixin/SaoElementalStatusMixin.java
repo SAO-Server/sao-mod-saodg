@@ -12,5 +12,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(targets = {"cn.blockforge.generated.mod1cab0b39.SaoEvents", "cn.blockforge.generated.mod1cab0b39.KubeJsCompat"}, remap = false)
 public abstract class SaoElementalStatusMixin {
     @Redirect(method = "livingTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/nbt/CompoundTag;m_128454_(Ljava/lang/String;)J", remap = false), remap = false, require = 0)
-    private static long saodg$slow(CompoundTag data, String key, LivingEvent.LivingTickEvent event) { return key.equals("ElementalSlowUntil") && !SaoSkillHooks.boundEffect(event.getEntity(), "elemental_slow") ? Long.MIN_VALUE : data.getLong(key); }
+    private static long saodg$slow(CompoundTag data, String key, LivingEvent.LivingTickEvent event) {
+        String family = key.equals("ElementalSlowUntil") ? "elemental_slow" : key.equals("IceFrozenUntil") ? "ice_freeze" : null;
+        return family != null && !SaoSkillHooks.boundEffect(event.getEntity(), family) ? Long.MIN_VALUE : data.getLong(key);
+    }
 }

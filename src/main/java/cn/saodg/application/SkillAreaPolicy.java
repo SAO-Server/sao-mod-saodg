@@ -62,6 +62,11 @@ public final class SkillAreaPolicy {
         var anchor = new Anchor(run.record.id, source.level().dimension().location().toString(), position, room.index());
         return run(source, anchor) != null && path(service, run, source.position(), initial.index(), position) ? anchor : null;
     }
+    public static Anchor captureContact(ServerPlayer source, Vec3 position) {
+        var anchor = capture(source, position); if (anchor != null || !finite(position)) { return anchor; }
+        // A block face may sit exactly on a closed room boundary. Keep the field on the caster's side of that face.
+        return capture(source, position.add(source.getEyePosition().subtract(position).normalize().scale(.0001)));
+    }
     public static boolean usable(ServerPlayer source, Anchor anchor) { return run(source, anchor) != null; }
     public static void select(ServerPlayer source, Anchor anchor) {
         var frame = frame(source); if (frame == null) { return; }

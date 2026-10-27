@@ -98,6 +98,8 @@ public final class ProjectileService {
     }
     private boolean live(Projectile projectile, InstanceService.RuntimeRun run, ProjectileLease lease) {
         return run != null && instances.healthy() && run.record.phase.isCombatTimed() && lease.state == ProjectileLease.State.ACTIVE
+                && (run.record.phase != cn.saodg.domain.run.RunPhase.BOSS_ACTIVE || run.layout != null && lease.room < run.layout.rooms().size()
+                && run.layout.rooms().get(lease.room).kind() == cn.saodg.domain.layout.Layout.Kind.BOSS)
                 && (instances.itemReturns() == null || instances.itemReturns().origin(projectile.getUUID()) == null)
                 && projectile.level() == level() && !projectile.isRemoved() && identity(projectile, run, lease)
                 && level().getGameTime() < lease.expires && emptyInventory(projectile) && lease.capabilities.equals(caps(projectile));
@@ -168,9 +170,11 @@ public final class ProjectileService {
         return true;
     }
     public boolean canAffectAt(Projectile projectile, Entity target, Vec3 center) {
-        var run = run(projectile.getUUID()); if (run == null || !canHit(projectile, target)) { return false; }
+        var run = run(projectile.getUUID()); if (run == null || target == null) { return false; }
         var lease = run.record.projectiles.get(projectile.getUUID());
-        if (!path(run, lease, center)) { return false; }
+        if (!live(projectile, run, lease) || target.level() != level() || !target.isAlive() || !run.record.id.equals(instances.ownerOf(target))
+                || !instances.encounters().legalPosition(run, target) || lease.player != null && instances.contributingPlayer(target) != null
+                || !path(run, lease, projectile.position()) || !path(run, lease, center)) { return false; }
         var room = instances.encounters().roomAt(run, BlockPos.containing(center));
         return room != null && path(run, center, room.index(), target.position());
     }

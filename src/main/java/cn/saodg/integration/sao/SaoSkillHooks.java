@@ -90,6 +90,8 @@ public final class SaoSkillHooks {
         entries.entrySet().removeIf(entry -> entry.getValue().family().equals(family) && !retained.contains(entry.getKey()));
     }
     private static boolean self(ServerPlayer player) {
+        var actual = cn.saodg.application.ProjectileEffectScope.source(player);
+        if (actual != player && !SaodgApi.sameInstance(actual, player)) { return false; }
         if (!scoped(player)) { return true; }
         var service = InstanceService.find(player.server); var run = service == null ? null : service.run(SaodgApi.runId(player));
         return run != null && service.healthy() && run.record.phase.isCombatTimed() && player.isAlive() && service.encounters().legalPosition(run, player);
@@ -103,13 +105,17 @@ public final class SaoSkillHooks {
     }
     /** Bind only at the native effect write, never from a later owner UUID lookup. */
     public static boolean bindEffect(ServerPlayer source, LivingEntity target, String family) {
-        if (!cast(source) || !SaodgApi.canHarm(source, target)) { return false; }
+        var actual = cn.saodg.application.ProjectileEffectScope.source(source);
+        if (actual == source && !cast(source) || !SaodgApi.canHarm(actual, target)) { return false; }
         var data = target.getPersistentData();
         if (data.contains("saodg_skill_effects") && !data.contains("saodg_skill_effects", Tag.TAG_COMPOUND)) { return false; }
         var effects = data.getCompound("saodg_skill_effects"); var marker = new CompoundTag();
-        marker.putInt("schema", 1); marker.putUUID("caster", source.getUUID());
-        var value = origin(source); marker.putString("dimension", value.dimension());
-        if (value.run() != null) { marker.putUUID("run", value.run()); }
+        var service = actual.level() instanceof net.minecraft.server.level.ServerLevel level ? InstanceService.find(level.getServer()) : null;
+        var caster = actual == source ? source.getUUID() : service == null ? null : service.contributingPlayer(actual);
+        if (caster == null) { return false; }
+        marker.putInt("schema", 1); marker.putUUID("caster", caster);
+        marker.putString("dimension", actual.level().dimension().location().toString());
+        var run = SaodgApi.runId(actual); if (run != null) { marker.putUUID("run", run); }
         effects.put(family, marker); data.put("saodg_skill_effects", effects); return true;
     }
     /** Native loops expose the exact recipient here; a later NBT write must match this same object and tick. */

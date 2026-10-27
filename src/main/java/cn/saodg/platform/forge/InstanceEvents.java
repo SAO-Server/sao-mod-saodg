@@ -69,11 +69,12 @@ public final class InstanceEvents {
         if (event.getSource().getDirectEntity() instanceof Projectile projectile && projectile.level() instanceof net.minecraft.server.level.ServerLevel projectileLevel) {
             var service = InstanceService.find(projectileLevel.getServer());
             if (dungeon(projectileLevel) || dungeon(target.level()) || service != null && service.projectiles().scoped(projectile)) {
-                if (service == null || !service.projectiles().canHit(projectile, target)) { event.setCanceled(true); return; }
+                if (service == null || !service.encounters().canDamage(projectile, target)) { event.setCanceled(true); return; }
                 source = projectile;
             }
         }
         if (source == null) { source = event.getSource().getDirectEntity(); }
+        source = cn.saodg.application.ProjectileEffectScope.source(source);
         if (source == null) { return; }
         InstanceService runtime = source.level() instanceof net.minecraft.server.level.ServerLevel sourceLevel ? InstanceService.find(sourceLevel.getServer()) : null;
         var actor = runtime == null ? null : runtime.contributingPlayer(source);
