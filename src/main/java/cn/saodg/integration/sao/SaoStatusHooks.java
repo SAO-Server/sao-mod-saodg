@@ -11,6 +11,14 @@ import net.minecraft.world.entity.LivingEntity;
 /** End-of-status callbacks use the proven target's position and original caster, not the caster's later room. */
 public final class SaoStatusHooks {
     private static boolean scoped(LivingEntity entity) { return entity.level().dimension().equals(InstanceServiceDimension.KEY) || SaodgApi.isManaged(entity); }
+    /** Only bound native freezes suspend the new NPC action scheduler; raw duration NBT grants no authority. */
+    public static boolean holdsNpcActions(LivingEntity target) {
+        if (!scoped(target)) { return false; }
+        var data = target.getPersistentData(); long now = target.level().getGameTime();
+        return data.contains("SaoFrozenUntil", Tag.TAG_LONG) && data.getLong("SaoFrozenUntil") > now && SaoSkillHooks.boundEffect(target, "profession_freeze")
+                || data.contains("IceFrozenUntil", Tag.TAG_LONG) && data.getLong("IceFrozenUntil") > now && SaoSkillHooks.boundEffect(target, "ice_freeze")
+                || data.contains("BlueRoseFrozenUntil", Tag.TAG_LONG) && data.getLong("BlueRoseFrozenUntil") > now && SaoSkillHooks.boundEffect(target, "rose_freeze");
+    }
     public static void frozenBurst(ServerPlayer source, LivingEntity target, float damage, int fire, int freeze) {
         if (!SaoSkillHooks.boundEffect(target, "profession_freeze")) { return; }
         Runnable nativeHit = () -> SaoAreaHooks.invokeNative("cn.blockforge.generated.mod1cab0b39.Professions", "hit", new Class<?>[] {ServerPlayer.class, LivingEntity.class, float.class, int.class, int.class}, source, target, damage, fire, freeze);

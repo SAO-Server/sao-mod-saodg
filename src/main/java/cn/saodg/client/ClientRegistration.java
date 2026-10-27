@@ -2,7 +2,6 @@ package cn.saodg.client;
 
 import cn.saodg.bootstrap.Saodg;
 import cn.saodg.platform.forge.SaodgRegistries;
-import net.minecraft.client.renderer.entity.ZombieRenderer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -28,7 +27,7 @@ public final class ClientRegistration {
     @SubscribeEvent public static void overlays(RegisterGuiOverlaysEvent event) { event.registerAboveAll("dungeon", DungeonOverlay::render); }
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(SaodgRegistries.ENEMY.get(), ZombieRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.ENEMY.get(), RuinsEnemyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.SENTINEL.get(), SentinelRenderer::new);
     }
     private ClientRegistration() {}

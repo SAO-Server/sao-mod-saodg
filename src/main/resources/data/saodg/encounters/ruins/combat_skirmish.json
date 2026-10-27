@@ -1,6 +1,6 @@
 {
-    "schema_version": 1,
-    "content_version": "ruins-encounters-1",
+    "schema_version": 2,
+    "content_version": "ruins-encounters-2",
     "waves": [
         {
             "entity": "saodg:ruins_enemy",
@@ -8,7 +8,45 @@
             "health": 32,
             "attack": 3,
             "prepare_ticks": 60,
-            "timeout_ticks": 6000
+            "timeout_ticks": 6000,
+            "behaviors": [
+                {
+                    "role": "vanguard",
+                    "windup_ticks": 24,
+                    "recovery_ticks": 32,
+                    "engage_range": 3.8,
+                    "extent": 3.5,
+                    "half_width": 0.8,
+                    "half_angle_degrees": 50,
+                    "damage_scale": 1.15,
+                    "movement_speed": 0.2,
+                    "interruptible": false
+                },
+                {
+                    "role": "duelist",
+                    "windup_ticks": 18,
+                    "recovery_ticks": 26,
+                    "engage_range": 5.5,
+                    "extent": 5.0,
+                    "half_width": 0.65,
+                    "half_angle_degrees": 50,
+                    "damage_scale": 0.9,
+                    "movement_speed": 0.27,
+                    "interruptible": false
+                },
+                {
+                    "role": "vanguard",
+                    "windup_ticks": 24,
+                    "recovery_ticks": 32,
+                    "engage_range": 3.8,
+                    "extent": 3.5,
+                    "half_width": 0.8,
+                    "half_angle_degrees": 50,
+                    "damage_scale": 1.15,
+                    "movement_speed": 0.2,
+                    "interruptible": false
+                }
+            ]
         }
     ]
 }

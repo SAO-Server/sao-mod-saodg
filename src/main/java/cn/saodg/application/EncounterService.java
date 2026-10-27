@@ -41,6 +41,7 @@ import java.util.*;
 public final class EncounterService {
     private final MinecraftServer server;
     private final InstanceService instances;
+    private final EnemyCombatService enemyCombat;
     private final Map<UUID, Map<Integer, RoomRuntime>> rooms = new HashMap<>();
     private record MemberKey(UUID run, UUID player) {}
     private final Map<MemberKey, Integer> lastRoom = new HashMap<>();
@@ -81,10 +82,11 @@ public final class EncounterService {
     private record DamageCandidate(UUID run, UUID actor, String proof, LivingDamageEvent event, float before, long due) {}
     private record RescueCandidate(UUID run, UUID actor, ServerPlayer rescued, long due) {}
 
-    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; }
+    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); }
     public Map<Integer, RoomRuntime> rooms(UUID runId) { return Map.copyOf(rooms.getOrDefault(runId, Map.of())); }
     public void entered(InstanceService.RuntimeRun run) { run.record.members.forEach(id -> lastRoom.put(new MemberKey(run.record.id, id), 0)); }
     public void closed(UUID runId, List<UUID> members) {
+        enemyCombat.close(runId);
         rooms.getOrDefault(runId, Map.of()).values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } });
         rooms.remove(runId); lastRoom.keySet().removeIf(key -> key.run().equals(runId)); requestTicks.keySet().removeIf(key -> key.run().equals(runId));
         deaths.values().removeIf(candidate -> candidate.runId().equals(runId));
@@ -92,6 +94,7 @@ public final class EncounterService {
         rescues.values().removeIf(candidate -> candidate.run().equals(runId));
     }
     public void stopPresentation() {
+        enemyCombat.stop();
         rooms.values().forEach(byRoom -> byRoom.values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } }));
     }
     /** Small public presentation state, restricted to participants actually in this boss room. */
@@ -162,6 +165,7 @@ public final class EncounterService {
             }
             if (room.boss != null && run.record.phase == RunPhase.BOSS_ACTIVE) { bossTick(run, roomId, room); }
         }
+        enemyCombat.tick(run);
     }
 
     private void discover(InstanceService.RuntimeRun run, Layout.PlacedRoom placed, ServerPlayer player, long tick) throws IOException {
@@ -216,6 +220,7 @@ public final class EncounterService {
             String type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(enemy.getType()).toString();
             RunRecord.ManagedEntity registration = new RunRecord.ManagedEntity(enemy.getUUID(), progress.id(), roomId, type, boss);
             instances.registerEnemy(run, registration);
+            if (!boss && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, enemy, waveDefinition.behaviors().get(i % waveDefinition.behaviors().size())); }
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
             tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : "required_enemy");
             tag.putString("reward_policy", "managed_completion"); enemy.getPersistentData().put("saodg", tag);

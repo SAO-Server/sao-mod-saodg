@@ -5,6 +5,7 @@ import cn.saodg.domain.layout.*;
 import cn.saodg.domain.reward.RewardProfile;
 import cn.saodg.domain.encounter.EncounterDefinition;
 import cn.saodg.domain.encounter.BossDefinition;
+import cn.saodg.domain.encounter.EnemyBehavior;
 import cn.saodg.domain.progression.AdmissionRequirements;
 import cn.saodg.infrastructure.persistence.AtomicNbtStore;
 import com.google.gson.*;
@@ -84,7 +85,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                     if (!room.encounter().isEmpty() && !encounters.containsKey(room.encounter())) {
                         var reference = new ResourceLocation(room.encounter());
                         JsonObject encounter = readJson(resources, new ResourceLocation(reference.getNamespace(), "encounters/" + reference.getPath() + ".json"));
-                        schema(encounter); encounters.put(room.encounter(), parseEncounter(encounter)); digest.update(canonical(encounter).getBytes(StandardCharsets.UTF_8));
+                        encounterSchema(encounter); encounters.put(room.encounter(), parseEncounter(encounter)); digest.update(canonical(encounter).getBytes(StandardCharsets.UTF_8));
                     }
                     if (!room.boss().isEmpty() && !bosses.containsKey(room.boss())) {
                         var reference = new ResourceLocation(room.boss());
@@ -304,7 +305,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
     }
     private static void requireKeys(JsonObject object, Set<String> allowed) {
         if (!allowed.containsAll(object.keySet())) {
-            throw new IllegalArgumentException("unknown admission/guide fields: " + object.keySet().stream().filter(key -> !allowed.contains(key)).sorted().toList());
+            throw new IllegalArgumentException("unknown definition fields: " + object.keySet().stream().filter(key -> !allowed.contains(key)).sorted().toList());
         }
     }
     private static int integer(JsonObject object, String key, int fallback) {
@@ -325,10 +326,37 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         List<EncounterDefinition.Wave> waves = new ArrayList<>();
         for (JsonElement value : json.getAsJsonArray("waves")) {
             JsonObject wave = value.getAsJsonObject();
-            waves.add(new EncounterDefinition.Wave(wave.get("entity").getAsString(), wave.get("count").getAsInt(), wave.get("health").getAsDouble(),
-                    wave.get("attack").getAsDouble(), wave.get("prepare_ticks").getAsInt(), wave.get("timeout_ticks").getAsInt()));
+            if (json.get("schema_version").getAsInt() == 2) {
+                requireKeys(wave, Set.of("entity", "count", "health", "attack", "prepare_ticks", "timeout_ticks", "behaviors"));
+            }
+            List<EnemyBehavior> behaviors = new ArrayList<>();
+            if (wave.has("behaviors")) { for (var behavior : wave.getAsJsonArray("behaviors")) { behaviors.add(parseBehavior(behavior.getAsJsonObject())); } }
+            waves.add(new EncounterDefinition.Wave(wave.get("entity").getAsString(), integer(wave, "count", -1), wave.get("health").getAsDouble(),
+                    wave.get("attack").getAsDouble(), integer(wave, "prepare_ticks", -1), integer(wave, "timeout_ticks", -1), behaviors));
         }
         return new EncounterDefinition(json.get("content_version").getAsString(), waves);
+    }
+    private static void encounterSchema(JsonObject json) {
+        int version = integer(json, "schema_version", -1);
+        if (version != 1 && version != 2) { throw new IllegalArgumentException("unsupported encounter schema"); }
+        if (version == 1) {
+            for (var value : json.getAsJsonArray("waves")) {
+                if (value.getAsJsonObject().has("behaviors")) { throw new IllegalArgumentException("enemy behaviors require encounter schema 2"); }
+            }
+        }
+    }
+    private static EnemyBehavior parseBehavior(JsonObject json) {
+        requireKeys(json, Set.of("role", "windup_ticks", "recovery_ticks", "engage_range", "extent", "half_width", "half_angle_degrees", "damage_scale", "movement_speed", "interruptible"));
+        var interruptible = json.get("interruptible");
+        if (interruptible == null || !interruptible.isJsonPrimitive() || !interruptible.getAsJsonPrimitive().isBoolean()) { throw new IllegalArgumentException("interruptible must be a boolean"); }
+        return new EnemyBehavior(EnemyBehavior.Role.valueOf(json.get("role").getAsString().toUpperCase(Locale.ROOT)),
+                integer(json, "windup_ticks", -1), integer(json, "recovery_ticks", -1), number(json, "engage_range"), number(json, "extent"),
+                number(json, "half_width"), number(json, "half_angle_degrees"), number(json, "damage_scale"), number(json, "movement_speed"), interruptible.getAsBoolean());
+    }
+    private static double number(JsonObject json, String key) {
+        var value = json.get(key);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) { throw new IllegalArgumentException("number required: " + key); }
+        return value.getAsDouble();
     }
     private static BossDefinition parseBoss(JsonObject json) {
         JsonObject guards = json.getAsJsonObject("guards"), attacks = json.getAsJsonObject("attacks");

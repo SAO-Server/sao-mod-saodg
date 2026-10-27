@@ -1,6 +1,6 @@
 # 开发与构建
 
-当前源码：`0.25.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
+当前源码：`0.26.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
 新增界面、协议与多格房间尚未构建，已有 JAR 不代表当前源码。
 范围见[实现状态](IMPLEMENTATION_STATUS.md)与[内容清单](CONTENT_CATALOG.md)。
 [战斗记录](validation/M2_COMBAT_2026-10-27.md)只证明对应历史版本，不覆盖本轮新增部分。
@@ -29,7 +29,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 历史构建通过不等于本轮源码已通过，普通客户端与目标整合包也仍待统一验收。
 普通专服首次启动会要求开服者自行阅读并接受 Minecraft EULA 后再启动。
 
-本轮没有生成 `0.25.0-dev` 产物。开发运行目录按配置隔离：
+本轮没有生成 `0.26.0-dev` 产物。开发运行目录按配置隔离：
 `run/client`、`run/server`、`run/gameTestServer`，均不应纳入版本控制。
 测试使用独立生成的世界，不指向现有客户端存档或实际服务器目录。
 
@@ -41,7 +41,7 @@ GameTest 结果位于 `run/gameTestServer/logs/latest.log`；可保存 Gradle �
 
 - `/saodg`：说明当前工程状态。
 - `/saodg admin status`：OP 2，显示版本、协议、预设、人数/并发上限和开本阻断原因。
-- 网络通道：`saodg:main`，源码协议 `2`。新增界面操作意图、完整投影与增量同步，两端需使用相符版本；协议尚待统一验收。
+- 网络通道：`saodg:main`，源码协议 `3`。新增界面操作意图、完整投影与增量同步，两端需使用相符版本；协议尚待统一验收。
 - 配置：各世界 `serverconfig/saodg-server.toml`，默认 `STANDALONE`。
 - 服务端配置包含人数 1～4、并发 1～2、大厅/生成超时、重连窗口和每 tick 方块预算，实例服务按开局及运行阶段读取。
 - `SAO_SERVER` 额外要求资料、濒死、队伍、钱包和死亡资产能力。源码已加入查询与注册桥接，但实际适配未验收，正式预设仍阻断开本。
@@ -190,9 +190,9 @@ OP 2 的 `/saodg admin recoveritem <id>` 仅重试原收件人和原 payload，�
 
 ## 地牢成长、解锁与指南（新增源码，未运行）
 
-`ruins-dev-4` 的地牢定义使用 `schema_version=2`，为各难度增加可选 `admission` 与 `guide`。
+从 `ruins-dev-4` 起，地牢定义使用 `schema_version=2`，为各难度增加可选 `admission` 与 `guide`。
 新读取器仍接受不含新字段的 schema 1 定义，保持等级 1、无首通前置；schema 1 中写新字段会明确拒绝。
-旧版 SAODG 不支持 schema 2，不能把新前置当成可忽略字段而加载。房间、波次、Boss 与奖励格式保持原 schema。
+旧版 SAODG 不支持 schema 2，不能把新前置当成可忽略字段而加载。房间、Boss 与奖励格式保持原 schema；新增波次行为使用单独的 schema 2，见下节。
 本轮遗迹回廊数据明确设置试炼起点、一次合格试炼解锁标准、一次合格标准解锁精锐；不以 OP、队长或队友的通关代替其他成员。
 这些只作用于开发预设，`SAO_SERVER` 门槛保持；现有 FTB/SAO 任务条件仍由已注册脚本额外校验，不杜撰原任务 ID。
 
@@ -227,3 +227,48 @@ OP 2 的 `/saodg admin recoveritem <id>` 仅重试原收件人和原 payload，�
 
 本轮没有执行 Gradle、JUnit、GameTest 或客户端。
 新增 DungeonLevelTest、AdmissionRequirementsTest、ProgressionGameTest 只是待运行夹具；凭证编码测试不代替真实 Boss 结算、保存故障、重启和多人入场验收。
+
+
+## 三类普通敌人（0.26 新增源码，未运行）
+
+遗迹内容版本为 ruins-dev-5，六份波次使用 schema_version=2 / ruins-encounters-2。
+每波可添加 behaviors 列表，按生成序号循环取配置，列表最多与 count 一样长；省略/空列表沿用基础近战。
+旧 schema 1 波次不接受 behaviors；旧读取器不支持 schema 2，不会忽略新配置后开放另一套攻击。
+当前原生 Boss 转场守卫不在这次波次角色改造内，保留已有基础近战。
+
+```json
+"behaviors": [{
+    "role": "channeler",
+    "windup_ticks": 40,
+    "recovery_ticks": 40,
+    "engage_range": 14,
+    "extent": 2.75,
+    "half_width": 0.8,
+    "half_angle_degrees": 50,
+    "damage_scale": 1.1,
+    "movement_speed": 0.18,
+    "interruptible": true
+}]
+```
+
+role 为 vanguard / duelist / channeler：extent 分别为扇形长度、直线长度或圆环半径；half_width 只用于直线，half_angle_degrees 只用于扇形。
+所有字段仍须显式提供有效数值，未知字段/角色、错误布尔、非整数计时、非有限数值及模式过长均拒绝重载。
+生命和基础攻击仍按原波次生成，人数倍率只应用一次，行为 damage_scale 在该次命中应用一次；不改变玩家 SAO 武器/职业公式。
+
+EnemyCombatService 只为权威注册过的自有敌人创建控制器，角色/状态同步字段用于外观，不从 NBT 推断攻击许可。
+原版 doHurtTarget 在新角色上停用，保留基础导航追击；蓄力与恢复暂停自主 AI 和水平惯性，不传送、冲刺或新建投射物。
+形状固定在起手位置/朝向，圆环固定原目标当时脚下位置。命中重新检查源、当前成员、阶段、房间、有限占地路径与碰撞方块视线。
+咏唱者依据实际 hurt 前后生命变化序号及当前生命下降观察打断，不用取消事件或猜测伤害值作为证明。
+已经解析的原生冻结来源由 integration/sao 查询，不在调度器导入 SAO 内部类或改写其期限；普通缓速/定身不被擅自当成全身冻结。
+
+每局最多 6、全服最多 12 个控制器蓄力，等待者按准备时间排序；管理表上限 512，仍受每局 64/全服 160 活敌预算限制。
+每次初始预警须至少发送给一名合法同房成员，后续每 4 tick 刷新边界；每个图形最多 21 点，收件人至多原名单 4 人。
+预警使用粒子/提示/音效，实际伤害仍仅服务端执行；此上限不是性能已通过，需采样目标整合包网络、粒子和调度耗时。
+
+外部已有 NoAI 暂停不会由调度器直接认领并清除；自己的暂停只在自己的恢复路径解除。
+实体重新加载按原运行注册表和固定定义接回新身体，但撤销旧攻击并等待恢复；服务器重启仍由原实例恢复策略中止，不能重放旧伤害。
+保存的 saodg_combat_role 只保留外观/关闭原版近战，不能从持久外观恢复控制器或攻击时间。
+
+客户端新增 RuinsEnemyModel / RuinsEnemyRenderer，使用原版方块材质的自制几何与发光核心；武器不是可掉落装备。
+新增 SynchedEntityData 字段要求网络协议 3，两端都需更新；现有基线协议夹具同步改为接受 3、拒绝 1/2。
+新增 EnemyBehaviorTest 与 EnemyBehaviorGameTest 仅为未执行的夹具；还未证明真实调度/命中、重连、双队、视觉、平衡与性能。

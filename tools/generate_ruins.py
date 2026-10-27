@@ -153,19 +153,30 @@ for family_index, (family, kind, cells, encounter) in enumerate(families):
         room["encounter"] = "saodg:ruins/" + encounter
     write_json(ROOT / "rooms" / (name + ".json"), room)
 
-def wave(count, health, attack, prepare=60, timeout=6000):
-    return dict(entity="saodg:ruins_enemy", count=count, health=health, attack=attack, prepare_ticks=prepare, timeout_ticks=timeout)
+def behavior(role):
+    settings = {
+        "vanguard": (24, 32, 3.8, 3.5, 0.8, 50, 1.15, 0.20, False),
+        "duelist": (18, 26, 5.5, 5.0, 0.65, 50, 0.9, 0.27, False),
+        "channeler": (40, 40, 14.0, 2.75, 0.8, 50, 1.1, 0.18, True),
+    }
+    windup, recovery, engage, extent, width, angle, damage, speed, interruptible = settings[role]
+    return dict(role=role, windup_ticks=windup, recovery_ticks=recovery, engage_range=engage, extent=extent,
+                half_width=width, half_angle_degrees=angle, damage_scale=damage, movement_speed=speed, interruptible=interruptible)
+
+def wave(count, health, attack, prepare=60, timeout=6000, roles=("vanguard",)):
+    return dict(entity="saodg:ruins_enemy", count=count, health=health, attack=attack, prepare_ticks=prepare,
+                timeout_ticks=timeout, behaviors=[behavior(role) for role in roles])
 
 encounters = {
     "combat_light": [wave(2, 28, 3, 30)],
-    "combat_skirmish": [wave(3, 32, 3)],
-    "combat_wave": [wave(2, 26, 3), wave(3, 30, 3, 80)],
-    "combat_guarded": [wave(4, 36, 4)],
-    "elite": [wave(2, 75, 5, 60, 7200)],
-    "outpost": [wave(4, 45, 4), wave(4, 50, 5, 80)],
+    "combat_skirmish": [wave(3, 32, 3, roles=("vanguard", "duelist", "vanguard"))],
+    "combat_wave": [wave(2, 26, 3, roles=("vanguard", "duelist")), wave(3, 30, 3, 80, roles=("vanguard", "channeler", "duelist"))],
+    "combat_guarded": [wave(4, 36, 4, roles=("vanguard", "vanguard", "duelist", "channeler"))],
+    "elite": [wave(2, 75, 5, 60, 7200, roles=("duelist", "channeler"))],
+    "outpost": [wave(4, 45, 4, roles=("vanguard", "duelist")), wave(4, 50, 5, 80, roles=("vanguard", "duelist", "channeler", "channeler"))],
 }
 for name, waves in encounters.items():
-    write_json(ROOT / "encounters/ruins" / (name + ".json"), dict(schema_version=1, content_version="ruins-encounters-1", waves=waves))
+    write_json(ROOT / "encounters/ruins" / (name + ".json"), dict(schema_version=2, content_version="ruins-encounters-2", waves=waves))
 write_json(ROOT / "bosses/ruin_sentinel.json", dict(schema_version=1, content_version="ruin-sentinel-1", health=320, attack=6,
            first_threshold=0.7, final_threshold=0.35, intermission_ticks=1200,
            guards=dict(count=2, health=30, attack=3), attacks=dict(windup_ticks=30, first_interval=100, second_interval=80,
@@ -178,7 +189,7 @@ for difficulty, combats, elites, puzzles, target, limit in [("trial", 4, 1, 1, 1
     admission = dict(minimum_dungeon_level=1, requires_clears=[] if prerequisite is None else [dict(dungeon="saodg:ruins_01", difficulty=prerequisite, count=1)])
     guide = dict(overview="saodg.guide.ruins." + difficulty, preparation="saodg.guide.ruins.preparation", rewards="saodg.guide.rewards_default")
     difficulties[difficulty] = dict(sequence=sequence, target_ticks=target * 1200, limit_ticks=limit * 1200, admission=admission, guide=guide)
-write_json(ROOT / "dungeons/ruins_01.json", dict(schema_version=2, content_version="ruins-dev-4", display_name="dungeon.saodg.ruins_01",
+write_json(ROOT / "dungeons/ruins_01.json", dict(schema_version=2, content_version="ruins-dev-5", display_name="dungeon.saodg.ruins_01",
            party=dict(min=1, max=4), layout=dict(grid=[6, 6], cell_size=48, attempt_limit=32, room_pool=pool),
            reward_profile="saodg:ruins_01", difficulties=difficulties))
 print(f"Generated {len(pool)} original development rooms")

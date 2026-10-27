@@ -3,10 +3,15 @@ package cn.saodg.domain.encounter;
 import java.util.List;
 
 public record EncounterDefinition(String version, List<Wave> waves) {
-    public record Wave(String entity, int count, double health, double attack, int prepareTicks, int timeoutTicks) {
+    public record Wave(String entity, int count, double health, double attack, int prepareTicks, int timeoutTicks, List<EnemyBehavior> behaviors) {
+        public Wave(String entity, int count, double health, double attack, int prepareTicks, int timeoutTicks) {
+            this(entity, count, health, attack, prepareTicks, timeoutTicks, List.of());
+        }
         public Wave {
+            behaviors = List.copyOf(behaviors);
             if (!"saodg:ruins_enemy".equals(entity) || count < 1 || count > 16 || !Double.isFinite(health) || health < 1 || health > 100000
-                    || !Double.isFinite(attack) || attack < 0 || attack > 1000 || prepareTicks < 0 || prepareTicks > 1200 || timeoutTicks < 20 || timeoutTicks > 72000) {
+                    || !Double.isFinite(attack) || attack < 0 || attack > 1000 || prepareTicks < 0 || prepareTicks > 1200 || timeoutTicks < 20 || timeoutTicks > 72000
+                    || behaviors.size() > count) {
                 throw new IllegalArgumentException("invalid managed encounter wave");
             }
         }
