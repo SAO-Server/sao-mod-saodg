@@ -57,6 +57,19 @@
         "runtime_verified": false,
         "installed": false
     },
+    "profession_skill_hooks": {
+        "source_jar": "mod_1cab0b39_1cab0b39-1.2.0-r234.jar",
+        "classes": {
+            "cn/blockforge/generated/mod1cab0b39/Professions.class": "0991a7b87634761badb02869c4f8d458ab21795a208f70345c2e4f4c98c0456c",
+            "cn/blockforge/generated/mod1cab0b39/ProfessionExpansion.class": "155c7a458ca3c071fb4b2204194e333fbe3d3f6c0a74a9a09b7768ebf7de3f67",
+            "cn/blockforge/generated/mod1cab0b39/BreathArts.class": "cd8f7dcc50faf98cd851b9cc3ad10f5b04faddc59c975c652b7d2fb974a37788",
+            "cn/blockforge/generated/mod1cab0b39/BreathMoves.class": "d449c3f6a074800882c3a0151f7591520bfe110f61abd4887c39b0f616aa0300",
+            "cn/blockforge/generated/mod1cab0b39/Professions$FireShot.class": "1347bbda20201c57c47f1ee2303736b53a9fe4380e78a43437446d77d302e101"
+        },
+        "purpose": "Binary-gated per-target profession/breath effects and movement, persistent active-cast origins, and transient fire/totem source binding. No upstream skill formulas or code copied.",
+        "runtime_verified": false,
+        "installed": false
+    },
     "wallet_transaction_extension": {
         "file": "kubejs/server_scripts/sao_wallet.js",
         "source_sha256": "55d8e8742efe141561ba6f66543e941fe02dca74d2bbaf3d8589513dfe404443",

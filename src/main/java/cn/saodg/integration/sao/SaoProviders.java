@@ -50,7 +50,12 @@ public final class SaoProviders implements PlayerProfileProvider, PartyProvider 
     public boolean detected() { return detected; }
     public int downedWindow() { return downedWindow; }
     public Map<String, String> health() {
-        var result = new LinkedHashMap<>(health); result.put("rescue", detected ? SaoRescueHooks.health(server) : "UNAVAILABLE"); return Map.copyOf(result);
+        var result = new LinkedHashMap<>(health); result.put("rescue", detected ? SaoRescueHooks.health(server) : "UNAVAILABLE");
+        result.put("profession-effects", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.Professions"));
+        result.put("profession-support", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.ProfessionExpansion"));
+        result.put("breath-effects", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.BreathArts"));
+        result.put("breath-movement", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.BreathMoves"));
+        result.put("skill-observation", SaoSkillHooks.health(server)); return Map.copyOf(result);
     }
     private <T> Query<T> invoke(String key, Method method, Class<T> expected, Object... args) {
         if (!server.isSameThread()) { return Query.unknown(Query.Status.ERROR, "saodg.integration.server_thread"); }

@@ -18,7 +18,12 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
             "cn.blockforge.generated.mod1cab0b39.PetSystem", "83c8cb2dc213d4e0530bcb4d35eb43cd6e9dc010c0cd582c407912658df9b057",
             "cn.blockforge.generated.mod1cab0b39.SaoMount", "d412117ec79e474d15f04824d08cebf16f13a7c3847a718f303720b5f7701f8f",
             "cn.blockforge.generated.mod1cab0b39.SpiritPets", "80be1b8dff7a30805cf92502ad97af45e93af8e3628813e7054d6d3e8956420a",
-            "cn.blockforge.generated.mod1cab0b39.PetSkills", "4ac8afbd5cc46eb55615baa51cb314c90b3e245af2c1f40db5a91ec2aab3d20f");
+            "cn.blockforge.generated.mod1cab0b39.PetSkills", "4ac8afbd5cc46eb55615baa51cb314c90b3e245af2c1f40db5a91ec2aab3d20f",
+            "cn.blockforge.generated.mod1cab0b39.Professions", "0991a7b87634761badb02869c4f8d458ab21795a208f70345c2e4f4c98c0456c",
+            "cn.blockforge.generated.mod1cab0b39.ProfessionExpansion", "155c7a458ca3c071fb4b2204194e333fbe3d3f6c0a74a9a09b7768ebf7de3f67",
+            "cn.blockforge.generated.mod1cab0b39.BreathArts", "cd8f7dcc50faf98cd851b9cc3ad10f5b04faddc59c975c652b7d2fb974a37788",
+            "cn.blockforge.generated.mod1cab0b39.BreathMoves", "d449c3f6a074800882c3a0151f7591520bfe110f61abd4887c39b0f616aa0300",
+            "cn.blockforge.generated.mod1cab0b39.Professions$FireShot", "1347bbda20201c57c47f1ee2303736b53a9fe4380e78a43437446d77d302e101");
     @Override public void onLoad(String mixinPackage) { HASHES.keySet().forEach(target -> SaoHookStatus.binary(target, "PENDING_BINARY_MATCH")); }
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {

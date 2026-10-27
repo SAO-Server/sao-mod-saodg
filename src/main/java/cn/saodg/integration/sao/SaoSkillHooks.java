@@ -1,0 +1,119 @@
+package cn.saodg.integration.sao;
+
+import cn.saodg.api.SaodgApi;
+import cn.saodg.application.InstanceService;
+import cn.saodg.application.SkillMovementPolicy;
+import cn.saodg.platform.forge.AssetGuard;
+import cn.saodg.platform.forge.InstanceServiceDimension;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.*;
+
+/** Instance-specific effect gates. Native professions remain the owners of costs, cooldowns and social selection. */
+public final class SaoSkillHooks {
+    private record Origin(UUID run, String dimension) {}
+    private record Queued(UUID caster, Origin origin, String family) {}
+    private static final Map<MinecraftServer, Map<String, Map<UUID, Origin>>> ACTIVE = new WeakHashMap<>();
+    private static final Map<MinecraftServer, IdentityHashMap<Object, Queued>> QUEUES = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Set<String>> OBSERVED = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Map<UUID, Integer>> MOVEMENT_NOTICE = new WeakHashMap<>();
+    private static void observed(ServerPlayer player, String action) { OBSERVED.computeIfAbsent(player.server, ignored -> new HashSet<>()).add(action); }
+    public static String health(MinecraftServer server) { return OBSERVED.getOrDefault(server, Set.of()).isEmpty() ? "UNOBSERVED" : "OBSERVED_UNVERIFIED:" + new TreeSet<>(OBSERVED.get(server)); }
+    private static boolean scoped(Entity entity) { return entity.level().dimension().equals(InstanceServiceDimension.KEY) || SaodgApi.isManaged(entity); }
+    private static Origin origin(ServerPlayer player) { return new Origin(SaodgApi.runId(player), player.level().dimension().location().toString()); }
+    private static boolean same(Origin origin, ServerPlayer player) {
+        if (AssetGuard.frozen(player)) { return false; }
+        if (!Objects.equals(origin.run(), SaodgApi.runId(player)) || !origin.dimension().equals(player.level().dimension().location().toString())) { return false; }
+        return origin.run() == null ? !scoped(player) : SaodgApi.canCast(player);
+    }
+    public static boolean cast(ServerPlayer player) { return player.server.isSameThread() && player.server.getPlayerList().getPlayer(player.getUUID()) == player && !AssetGuard.frozen(player) && SaodgApi.canCast(player); }
+    public static void started(ServerPlayer player, String family) {
+        if (!player.server.isSameThread()) { return; }
+        observed(player, family);
+        var value = origin(player); ACTIVE.computeIfAbsent(player.server, ignored -> new HashMap<>()).computeIfAbsent(family, ignored -> new HashMap<>()).put(player.getUUID(), value);
+        var root = player.getPersistentData();
+        if (root.contains(Player.PERSISTED_NBT_TAG) && !root.contains(Player.PERSISTED_NBT_TAG, Tag.TAG_COMPOUND)) { return; }
+        var persisted = root.getCompound(Player.PERSISTED_NBT_TAG);
+        if (persisted.contains("saodg") && !persisted.contains("saodg", Tag.TAG_COMPOUND)) { return; }
+        var data = persisted.getCompound("saodg"); if (data.contains("skill_origins") && !data.contains("skill_origins", Tag.TAG_COMPOUND)) { return; }
+        var marker = new CompoundTag(); marker.putInt("schema", 1); marker.putString("dimension", value.dimension()); if (value.run() != null) { marker.putUUID("run", value.run()); }
+        var origins = data.getCompound("skill_origins").copy(); origins.put(family, marker); data.put("skill_origins", origins); persisted.put("saodg", data); root.put(Player.PERSISTED_NBT_TAG, persisted);
+    }
+    public static boolean active(ServerPlayer player, String family) {
+        if (AssetGuard.frozen(player)) { return false; }
+        var value = ACTIVE.getOrDefault(player.server, Map.of()).getOrDefault(family, Map.of()).get(player.getUUID());
+        if (value == null) {
+            var data = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound("saodg");
+            if (data.contains("skill_origins") && !data.contains("skill_origins", Tag.TAG_COMPOUND)) { return false; }
+            var origins = data.getCompound("skill_origins");
+            if (origins.contains(family)) {
+                if (!origins.contains(family, Tag.TAG_COMPOUND)) { return false; }
+                var marker = origins.getCompound(family);
+                if (marker.getInt("schema") != 1 || marker.getString("dimension").isEmpty() || marker.contains("run") && !marker.hasUUID("run")) { return false; }
+                value = new Origin(marker.hasUUID("run") ? marker.getUUID("run") : null, marker.getString("dimension"));
+            }
+        }
+        return value == null ? !scoped(player) : same(value, player);
+    }
+    public static boolean queued(ServerPlayer player, Object record, String family) {
+        var entries = QUEUES.computeIfAbsent(player.server, ignored -> new IdentityHashMap<>());
+        if (entries.size() >= 4096) { return !scoped(player); }
+        entries.put(record, new Queued(player.getUUID(), origin(player), family)); return true;
+    }
+    public static void replaced(MinecraftServer server, Object previous, Object next) {
+        var entries = QUEUES.get(server); if (entries == null) { return; }
+        var origin = entries.remove(previous); if (origin != null) { entries.put(next, origin); }
+    }
+    public static void removed(MinecraftServer server, Object record) { var entries = QUEUES.get(server); if (entries != null) { entries.remove(record); } }
+    public static boolean queuedAllowed(MinecraftServer server, Object record, ServerPlayer fallback) {
+        var entry = QUEUES.getOrDefault(server, new IdentityHashMap<>()).get(record);
+        var player = entry == null ? fallback : server.getPlayerList().getPlayer(entry.caster());
+        return player != null && (entry == null ? !scoped(player) : same(entry.origin(), player));
+    }
+    public static void prune(MinecraftServer server, String family, Collection<?> live) {
+        var entries = QUEUES.get(server); if (entries == null) { return; }
+        Set<Object> retained = Collections.newSetFromMap(new IdentityHashMap<>()); retained.addAll(live);
+        entries.entrySet().removeIf(entry -> entry.getValue().family().equals(family) && !retained.contains(entry.getKey()));
+    }
+    private static boolean self(ServerPlayer player) {
+        if (!scoped(player)) { return true; }
+        var service = InstanceService.find(player.server); var run = service == null ? null : service.run(SaodgApi.runId(player));
+        return run != null && service.healthy() && run.record.phase.isCombatTimed() && player.isAlive() && service.encounters().legalPosition(run, player);
+    }
+    public static boolean support(ServerPlayer source, LivingEntity target) { observed(source, "support"); return source == target ? self(source) : SaodgApi.canSupport(source, target); }
+    public static boolean effect(ServerPlayer source, LivingEntity target, MobEffectInstance effect) { observed(source, "effect"); return source == target ? self(source) : effect.getEffect().isBeneficial() ? SaodgApi.canSupport(source, target) : SaodgApi.canHarm(source, target); }
+    public static boolean movement(ServerPlayer source, LivingEntity target, Vec3 velocity) {
+        observed(source, "movement");
+        boolean permitted = source == target ? self(source) : SaodgApi.canHarm(source, target) || SaodgApi.canSupport(source, target);
+        return permitted && SkillMovementPolicy.allows(target, target.position().add(velocity), false);
+    }
+    public static void teleport(ServerPlayer source, double x, double y, double z) {
+        observed(source, "teleport");
+        Vec3 destination = new Vec3(x, y, z);
+        if (!cast(source) || !SkillMovementPolicy.allows(source, destination, true)) {
+            if (scoped(source)) {
+                var notices = MOVEMENT_NOTICE.computeIfAbsent(source.server, ignored -> new HashMap<>()); int now = source.server.getTickCount();
+                if (now - notices.getOrDefault(source.getUUID(), Integer.MIN_VALUE / 2) >= 40) { notices.put(source.getUUID(), now); source.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.skill.movement_blocked")); }
+            }
+            return;
+        }
+        source.teleportTo(x, y, z);
+        if (source.position().distanceToSqr(destination) < .01) { SkillMovementPolicy.arrived(source); }
+    }
+    public static void stopped(MinecraftServer server) {
+        ACTIVE.remove(server); QUEUES.remove(server); OBSERVED.remove(server); MOVEMENT_NOTICE.remove(server);
+        if (SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.Professions").startsWith("BINARY_MATCH")) {
+            try { Class.forName("cn.blockforge.generated.mod1cab0b39.Professions", false, SaoSkillHooks.class.getClassLoader()).getMethod("clear").invoke(null); }
+            catch (ReflectiveOperationException | LinkageError ignored) { /* Optional native lifecycle; unavailable is never reported as verified. */ }
+        }
+    }
+    private SaoSkillHooks() {}
+}

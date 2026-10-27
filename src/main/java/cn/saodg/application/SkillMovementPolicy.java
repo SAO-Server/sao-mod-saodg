@@ -1,0 +1,34 @@
+package cn.saodg.application;
+
+import cn.saodg.platform.forge.InstanceServiceDimension;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+
+/** Skill owners retain their movement formula; this policy checks the instance path and final volume. */
+public final class SkillMovementPolicy {
+    private static boolean scoped(Entity entity) { return entity.level().dimension().equals(InstanceServiceDimension.KEY) || cn.saodg.api.SaodgApi.isManaged(entity); }
+    public static boolean allows(Entity entity, Vec3 destination, boolean teleport) {
+        if (!(entity.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) { return false; }
+        if (!scoped(entity)) { return true; }
+        var service = InstanceService.find(level.getServer()); var run = service == null ? null : service.run(service.ownerOf(entity));
+        if (run == null || run.layout == null || !service.healthy() || !run.record.phase.isCombatTimed() || !service.encounters().legalPosition(run, entity)
+                || !Double.isFinite(destination.x) || !Double.isFinite(destination.y) || !Double.isFinite(destination.z) || entity.position().distanceToSqr(destination) > 64 * 64) { return false; }
+        Vec3 from = entity.position(); var initial = service.encounters().roomAt(run, entity.blockPosition()); int previous = initial.index();
+        int steps = Math.max(1, (int) Math.ceil(from.distanceTo(destination) * 2));
+        for (int index = 0; index <= steps; index++) {
+            BlockPos pos = BlockPos.containing(from.lerp(destination, index / (double) steps));
+            var room = service.encounters().roomAt(run, pos);
+            if (!service.inside(run, pos) || room == null || !service.encounters().canMoveBetween(run, previous, room.index())) { return false; }
+            previous = room.index();
+        }
+        return !teleport || level.noCollision(entity, entity.getBoundingBox().move(destination.subtract(from)));
+    }
+    public static void arrived(Entity entity) {
+        if (!(entity.level() instanceof ServerLevel level)) { return; }
+        var service = InstanceService.find(level.getServer()); var run = service == null ? null : service.run(service.ownerOf(entity));
+        if (run != null && run.layout != null) { service.encounters().authorizedSkillLocation(run, entity); }
+    }
+    private SkillMovementPolicy() {}
+}

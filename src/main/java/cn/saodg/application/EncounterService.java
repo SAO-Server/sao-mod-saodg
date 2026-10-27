@@ -428,6 +428,10 @@ public final class EncounterService {
         return run.layout.links().stream().anyMatch(link -> ((link.a() == from && link.b() == to) || (link.b() == from && link.a() == to)) && !locked(run, link));
     }
     public boolean canMoveBetween(InstanceService.RuntimeRun run, int from, int to) { return from == to || canCross(run, from, to); }
+    public void authorizedSkillLocation(InstanceService.RuntimeRun run, Entity entity) {
+        if (!(entity instanceof ServerPlayer player) || !run.record.members.contains(player.getUUID()) || run.record.eliminated.contains(player.getUUID())) { return; }
+        var room = roomAt(run, player.blockPosition()); if (room != null) { lastRoom.put(new MemberKey(run.record.id, player.getUUID()), room.index()); }
+    }
     public boolean legalPosition(InstanceService.RuntimeRun run, Entity entity) {
         if (run.layout == null || entity.level() != level() || !instances.inside(run, entity.blockPosition())) { return false; }
         if (entity instanceof Projectile projectile) { return instances.projectiles().legalPosition(run, projectile); }

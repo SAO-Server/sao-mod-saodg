@@ -801,6 +801,7 @@ public final class InstanceService {
         }
         SERVICES.remove(server);
         cn.saodg.platform.forge.ProjectileDebits.stopped(server);
+        cn.saodg.integration.sao.SaoSkillHooks.stopped(server);
         companions.close();
         cn.saodg.integration.kubejs.BridgeRegistry.remove(server);
     }
