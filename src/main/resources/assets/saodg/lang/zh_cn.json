@@ -210,5 +210,10 @@
     "saodg.companion.return_pending": "宠物收回或保存仍待确认。玩家可安全回程，原宠物租约和实例现场继续保留。",
     "saodg.companion.save_unconfirmed": "原生宠物台账文件尚未回读确认，不会重建、重发或删除宠物。",
     "saodg.companion.conflict": "宠物部署身份或归还状态发生冲突，已保留宠物和租约，等待管理员检查。",
-    "saodg.companion.scan_capacity": "实例中的实体数量超出宠物归属扫描预算，已保留现场。"
+    "saodg.companion.scan_capacity": "实例中的实体数量超出宠物归属扫描预算，已保留现场。",
+    "saodg.projectile.unavailable": "当前不能发射：成员、合法房间、保存或弹体预算条件尚未满足。",
+    "saodg.projectile.capacity": "本局投射物记录或在场数量已达到上限，新的弹体没有获得作战权限。",
+    "saodg.projectile.parent_chain": "投射物父链超出支持深度，未授予作战权限。",
+    "saodg.projectile.asset_changed": "投射物资产或归属数据发生变化，已保留实体等待恢复。",
+    "saodg.projectile.held": "有投射物被保留在副本。离开前请拾取可回收的箭与三叉戟；未知资产请联系管理员，保留的实体会阻止实例清理。"
 }

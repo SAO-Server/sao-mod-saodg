@@ -76,7 +76,7 @@ public final class EncounterService {
         }
     }
     private record Telegraph(int kind, Vec3 from, Vec3 toward, long impact) {}
-    private record DeathCandidate(UUID runId, LivingDeathEvent event, long due) {}
+    private record DeathCandidate(UUID runId, LivingDeathEvent event, long due, UUID actor, UUID sourceRun) {}
     private record DamageCandidate(UUID run, UUID actor, String proof, LivingDamageEvent event, float before, long due) {}
     private record RescueCandidate(UUID run, UUID actor, ServerPlayer rescued, long due) {}
 
@@ -255,7 +255,9 @@ public final class EncounterService {
     public void candidateDeath(LivingDeathEvent event) {
         UUID runId = instances.ownerOf(event.getEntity());
         if (runId == null) { return; }
-        deaths.putIfAbsent(event.getEntity().getUUID(), new DeathCandidate(runId, event, server.getTickCount() + 1L));
+        Entity source = event.getSource().getDirectEntity() instanceof Projectile ? event.getSource().getDirectEntity() : event.getSource().getEntity();
+        deaths.putIfAbsent(event.getEntity().getUUID(), new DeathCandidate(runId, event, server.getTickCount() + 1L,
+                instances.contributingPlayer(source), instances.ownerOf(source)));
     }
 
     public boolean hasPendingPlayerDeath(UUID runId) {
@@ -301,9 +303,8 @@ public final class EncounterService {
             }
             if (progress != null && progress.confirmDeath(registration.encounterId(), entity.getUUID(), false, true)) {
                 run.record.confirmedEnemyDeaths.add(entity.getUUID());
-                UUID actor = playerOwner(death.event().getSource().getEntity());
-                if (actor != null && run.record.members.contains(actor) && !run.record.eliminated.contains(actor)
-                        && run.record.id.equals(instances.ownerOf(death.event().getSource().getEntity()))) { run.record.recordAction(actor, "combat:" + entity.getUUID()); }
+                UUID actor = death.actor();
+                if (actor != null && run.record.members.contains(actor) && run.record.id.equals(death.sourceRun())) { run.record.recordAction(actor, "combat:" + entity.getUUID()); }
                 if (progress.state() == EncounterProgress.State.COMPLETED && (room.boss == null || registration.boss())) {
                     completeRoom(run, registration.room());
                 } else if (progress.state() == EncounterProgress.State.BETWEEN_WAVES) {
@@ -329,18 +330,17 @@ public final class EncounterService {
             }
         }
         if (!Float.isFinite(event.getAmount()) || event.getAmount() <= 0 || participation.size() >= 2048) { return; }
-        Entity source = event.getSource().getEntity();
+        Entity source = event.getSource().getDirectEntity() instanceof Projectile ? event.getSource().getDirectEntity() : event.getSource().getEntity();
         if (source == null) { source = event.getSource().getDirectEntity(); }
-        for (int depth = 0; depth < 8 && source instanceof Projectile projectile; depth++) { source = projectile.getOwner(); }
         if (source == null || !canDamage(source, event.getEntity())) { return; }
         UUID actor = null; String proof = "";
         UUID sourcePlayer = playerOwner(source);
-        if (registration != null && sourcePlayer != null && instances.canAct(sourcePlayer)) {
+        if (registration != null && sourcePlayer != null && instances.effectAllowed(source)) {
             actor = sourcePlayer; proof = "combat:" + event.getEntity().getUUID();
         } else if (event.getEntity() instanceof ServerPlayer player && run.record.managed.containsKey(source.getUUID()) && instances.canAct(player.getUUID())) {
             actor = player.getUUID(); proof = "defend:" + source.getUUID();
         }
-        if (actor != null && run.record.members.contains(actor) && !run.record.eliminated.contains(actor)) {
+        if (actor != null && run.record.members.contains(actor) && (source instanceof Projectile || !run.record.eliminated.contains(actor))) {
             participation.putIfAbsent(actor + ":" + proof, new DamageCandidate(run.record.id, actor, proof, event, event.getEntity().getHealth(), server.getTickCount() + 1L));
         }
     }
@@ -427,11 +427,24 @@ public final class EncounterService {
         return run.layout.links().stream().anyMatch(link -> ((link.a() == from && link.b() == to) || (link.b() == from && link.a() == to)) && !locked(run, link));
     }
     public boolean canMoveBetween(InstanceService.RuntimeRun run, int from, int to) { return from == to || canCross(run, from, to); }
+    public boolean legalPosition(InstanceService.RuntimeRun run, Entity entity) {
+        if (run.layout == null || entity.level() != level() || !instances.inside(run, entity.blockPosition())) { return false; }
+        if (entity instanceof Projectile projectile) { return instances.projectiles().legalPosition(run, projectile); }
+        var actual = roomAt(run, entity.blockPosition()); if (actual == null) { return false; }
+        if (entity instanceof ServerPlayer player) {
+            Integer previous = lastRoom.get(player.getUUID());
+            return previous != null && canMoveBetween(run, previous, actual.index());
+        }
+        var registration = run.record.managed.get(entity.getUUID());
+        if (registration != null) { return registration.room() == actual.index(); }
+        return instances.companions().legalPosition(run, entity, actual.index());
+    }
     public boolean canDamage(Entity source, Entity target) {
+        if (source instanceof Projectile projectile) { return instances.projectiles().canHit(projectile, target); }
         var run = instances.run(instances.ownerOf(target));
         UUID actor = instances.contributingPlayer(source);
         if (run == null || !run.record.phase.isCombatTimed() || source.level() != level() || target.level() != level()
-                || actor != null && !instances.canAct(actor)
+                || !instances.effectAllowed(source) || !legalPosition(run, source) || !legalPosition(run, target)
                 || !instances.inside(run, source.blockPosition()) || !instances.inside(run, target.blockPosition())
                 || !run.record.id.equals(instances.ownerOf(source))) { return false; }
         Layout.PlacedRoom from = roomAt(run, source.blockPosition()), to = roomAt(run, target.blockPosition());
@@ -453,7 +466,7 @@ public final class EncounterService {
     public boolean interact(ServerPlayer player, BlockPos position) throws IOException {
         var run = instances.run(instances.ownerOf(player));
         if (run == null || !run.record.phase.isCombatTimed() || player.level() != level()
-                || !instances.canAct(player.getUUID())
+                || !instances.canAct(player.getUUID()) || !legalPosition(run, player)
                 || player.distanceToSqr(position.getX() + .5, position.getY() + .5, position.getZ() + .5) > 36) { return false; }
         int tick = server.getTickCount();
         if (tick - requestTicks.getOrDefault(player.getUUID(), Integer.MIN_VALUE / 2) < 4) { return false; }
@@ -501,7 +514,8 @@ public final class EncounterService {
     }
     public void resetPuzzle(ServerPlayer player) throws IOException {
         var run = instances.run(instances.ownerOf(player));
-        if (run == null || run.record.phase == RunPhase.BOSS_ACTIVE || !run.record.phase.isCombatTimed()) { throw new IllegalStateException("saodg.error.puzzle_state"); }
+        if (run == null || run.record.phase == RunPhase.BOSS_ACTIVE || !run.record.phase.isCombatTimed()
+                || !instances.canAct(player.getUUID()) || !legalPosition(run, player)) { throw new IllegalStateException("saodg.error.puzzle_state"); }
         var placed = roomAt(run, player.blockPosition());
         RoomRuntime room = placed == null ? null : mutableRooms(run).get(placed.index());
         if (room == null || room.puzzle == null) { throw new IllegalStateException("saodg.error.puzzle_state"); }
@@ -529,7 +543,7 @@ public final class EncounterService {
     public void readyBoss(ServerPlayer player, long expectedRevision) throws IOException {
         var run = instances.run(instances.ownerOf(player));
         if (run == null || run.record.phase != RunPhase.BOSS_READY || run.record.revision != expectedRevision
-                || !instances.canAct(player.getUUID())
+                || !instances.canAct(player.getUUID()) || !legalPosition(run, player)
                 || run.record.eliminated.contains(player.getUUID())) { throw new IllegalStateException("saodg.error.boss_state"); }
         run.bossReady.add(player.getUUID());
         if (!onlineAlive(run).stream().allMatch(p -> run.bossReady.contains(p.getUUID()))) { return; }

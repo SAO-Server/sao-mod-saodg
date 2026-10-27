@@ -46,6 +46,7 @@ public final class RunRecord {
     public int participationVersion = 2;
     public final Map<UUID, ManagedEntity> managed = new LinkedHashMap<>();
     public final Map<UUID, CompanionLease> companions = new LinkedHashMap<>();
+    public final Map<UUID, ProjectileLease> projectiles = new LinkedHashMap<>();
     public final Set<UUID> confirmedEnemyDeaths = new HashSet<>();
     public final Set<UUID> confirmedPlayerDeaths = new HashSet<>();
     public CompoundTag encounterDiagnostics = new CompoundTag();
@@ -103,6 +104,7 @@ public final class RunRecord {
         }
         tag.put("managed_entities", entities); tag.put("encounters", encounterDiagnostics.copy());
         ListTag companionList = new ListTag(); companions.values().forEach(lease -> companionList.add(lease.save())); tag.put("companions", companionList);
+        ListTag projectileList = new ListTag(); projectiles.values().forEach(lease -> projectileList.add(lease.save())); tag.put("projectiles", projectileList);
         ListTag roster = new ListTag();
         for (UUID player : members) {
             CompoundTag member = new CompoundTag(); member.putUUID("id", player);
@@ -198,6 +200,27 @@ public final class RunRecord {
             for (int i : tag.getIntArray("completed")) { run.completed.add(i); }
             for (int i : tag.getIntArray("discovered")) { run.discovered.add(i); }
             for (Tag entry : tag.getList("secrets", Tag.TAG_STRING)) { run.secrets.add(entry.getAsString()); }
+            if (tag.contains("projectiles")) {
+                RewardCodec.requireList(tag, "projectiles");
+                for (Tag value : tag.getList("projectiles", Tag.TAG_COMPOUND)) {
+                    ProjectileLease lease = ProjectileLease.load((CompoundTag) value);
+                    if (run.projectiles.size() >= 16384 || run.projectiles.put(lease.id, lease) != null || members.contains(lease.id) || run.managed.containsKey(lease.id)
+                            || lease.player != null && !members.contains(lease.player) || run.companions.values().stream().anyMatch(companion -> companion.binding.entity().equals(lease.id))) {
+                        throw new IllegalArgumentException("invalid/duplicate projectile identity");
+                    }
+                }
+                for (var lease : run.projectiles.values()) {
+                    UUID parent = lease.parent; Set<UUID> visited = new HashSet<>(); visited.add(lease.id); int depth = 0;
+                    while (run.projectiles.containsKey(parent)) {
+                        if (!visited.add(parent) || ++depth > 8 || !Objects.equals(lease.player, run.projectiles.get(parent).player)) { throw new IllegalArgumentException("invalid projectile parent chain"); }
+                        parent = run.projectiles.get(parent).parent;
+                    }
+                    UUID rootParent = parent;
+                    UUID actor = members.contains(rootParent) ? rootParent : run.companions.values().stream().filter(companion -> companion.purpose == CompanionLease.Purpose.INSTANCE
+                            && companion.binding.entity().equals(rootParent)).map(companion -> companion.binding.owner()).findFirst().orElse(null);
+                    if (!Objects.equals(actor, lease.player) || actor == null && !run.managed.containsKey(parent)) { throw new IllegalArgumentException("unknown projectile parent"); }
+                }
+            }
             return run;
         } catch (RuntimeException error) { throw new IOException("corrupt run record preserved", error); }
     }

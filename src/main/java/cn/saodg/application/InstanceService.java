@@ -48,6 +48,7 @@ public final class InstanceService {
     private final cn.saodg.platform.forge.UiSyncService ui;
     private final cn.saodg.integration.sao.SaoProviders profiles;
     private final CompanionService companions;
+    private final ProjectileService projectiles;
     private AuthoringService authoring;
     private final SlotAllocator allocator = new SlotAllocator();
     private final Map<UUID, RuntimeRun> runs = new LinkedHashMap<>();
@@ -97,6 +98,7 @@ public final class InstanceService {
         this.companions = new CompanionService(server, this, new cn.saodg.platform.forge.CompanionPorts(List.of(
                 new cn.saodg.integration.sao.SaoCompanions(server), new cn.saodg.integration.sao.SaoSpiritCompanions(server,
                 () -> runs.values().stream().flatMap(run -> run.record.companions.values().stream()).toList()))));
+        this.projectiles = new ProjectileService(server, this);
         var nativeRewards = new cn.saodg.platform.forge.NativeRewardTransactionPort(cn.saodg.infrastructure.persistence.PlayerSaveBarrier.nativeFiles(server));
         this.rewards = new RewardService(server, data.state(), this::checkpoint, data::healthy, () ->
                 SaodgConfig.PRESET.get() == SaodgConfig.Preset.STANDALONE ? nativeRewards : cn.saodg.integration.kubejs.BridgeRegistry.wallet(server));
@@ -163,6 +165,7 @@ public final class InstanceService {
     public cn.saodg.platform.forge.UiSyncService ui() { return ui; }
     public cn.saodg.integration.sao.SaoProviders profiles() { return profiles; }
     public CompanionService companions() { return companions; }
+    public ProjectileService projectiles() { return projectiles; }
     public AuthoringService authoring() {
         if (authoring == null) { throw new IllegalStateException("saodg.authoring.not_ready"); } return authoring;
     }
@@ -250,6 +253,7 @@ public final class InstanceService {
                 } catch (Exception error) { throw new IOException("reward plan preparation failed", error); }
             }
             CompoundTag result = run.record.save();
+            result.remove("projectiles"); result.putInt("projectile_count", run.record.projectiles.size());
             result.putString("result_type", "prototype_completed"); result.putString("reward_status", run.record.rewardsEnabled ? "OFFERS_PREPARED" : "NOT_IMPLEMENTED");
             result.putInt("score", score.total()); result.putString("grade", score.grade());
             result.putInt("combat_score", score.combat()); result.putInt("exploration_score", score.exploration());
@@ -264,6 +268,7 @@ public final class InstanceService {
     public UUID ownerOf(Entity entity) {
         if (entity == null) { return null; }
         if (entity instanceof ServerPlayer player && server.getPlayerList().getPlayer(player.getUUID()) != player) { return null; }
+        if (entity instanceof net.minecraft.world.entity.projectile.Projectile) { return projectiles.runId(entity); }
         if (!entity.level().dimension().equals(InstanceServiceDimension.KEY)) { return entity instanceof ServerPlayer ? null : companions.runId(entity); }
         UUID id = entity instanceof ServerPlayer ? playerRuns.get(entity.getUUID()) : entityRuns.get(entity.getUUID());
         RuntimeRun run = runs.get(id);
@@ -273,12 +278,14 @@ public final class InstanceService {
         return id;
     }
     public UUID contributingPlayer(Entity entity) {
-        for (int depth = 0; entity != null && depth < 8; depth++) {
-            if (entity instanceof ServerPlayer player) { return ownerOf(player) == null ? null : player.getUUID(); }
-            if (entity instanceof net.minecraft.world.entity.projectile.Projectile projectile) { entity = projectile.getOwner(); continue; }
-            return companions.playerOwner(entity);
-        }
-        return null;
+        if (entity == null) { return null; }
+        if (entity instanceof ServerPlayer player) { return ownerOf(player) == null ? null : player.getUUID(); }
+        if (entity instanceof net.minecraft.world.entity.projectile.Projectile) { return projectiles.playerOwner(entity); }
+        return companions.playerOwner(entity);
+    }
+    public boolean effectAllowed(Entity source) {
+        if (source instanceof net.minecraft.world.entity.projectile.Projectile) { return projectiles.runId(source) != null; }
+        UUID actor = contributingPlayer(source); return actor == null ? ownerOf(source) != null : canAct(actor);
     }
 
     public Lobby lobbyFor(UUID player) {
@@ -443,6 +450,7 @@ public final class InstanceService {
         for (RuntimeRun run : new ArrayList<>(runs.values())) {
             try {
                 companions.tick(run);
+                projectiles.tick(run);
                 if (allocator.snapshot().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED
                         && run.record.phase == RunPhase.CLEANING) { continue; }
                 if (!data.healthy()) { if (ticks % 20 == 0) { emergencyReturn(run); } continue; }
@@ -634,6 +642,7 @@ public final class InstanceService {
         if (!companions.settled(run)) { return; }
         if (run.cleanup == null) {
             run.cleanup = new CleanupJob(dimension(), run.record, entity -> {
+                if (projectiles.canRemove(run, entity)) { return true; }
                 if (!isRegisteredEnemy(run, entity) || entity.isVehicle() || entity.isPassenger()) { return false; }
                 for (var stack : ((LivingEntity) entity).getAllSlots()) { if (!stack.isEmpty()) { return false; } }
                 return true;
@@ -650,6 +659,7 @@ public final class InstanceService {
             entityRuns.entrySet().removeIf(entry -> entry.getValue().equals(run.record.id));
             encounters.closed(run.record.id, run.record.members);
             companions.closed(run);
+            projectiles.closed(run);
             runs.remove(run.record.id); checkpoint();
             Saodg.LOGGER.info("SAODG run cleaned and slot released: id={}, slot={}", run.record.id, run.record.slot);
         }

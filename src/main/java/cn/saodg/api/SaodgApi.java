@@ -12,7 +12,7 @@ public final class SaodgApi {
         if (entity == null) { return false; }
         if (runId(entity) != null) { return true; }
         var service = entity.level() instanceof ServerLevel level ? InstanceService.find(level.getServer()) : null;
-        return service != null && service.companions().tracked(entity);
+        return service != null && (service.companions().tracked(entity) || service.projectiles().tracked(entity));
     }
 
     public static UUID runId(Entity entity) {
@@ -35,7 +35,7 @@ public final class SaodgApi {
         var service = InstanceService.find(level.getServer()); var run = service == null ? null : service.run(runId(source));
         UUID actor = service == null ? null : service.contributingPlayer(source);
         return run != null && actor != null && service.healthy() && run.record.phase.isCombatTimed() && service.canAct(actor)
-                && level.dimension().equals(cn.saodg.platform.forge.InstanceServiceDimension.KEY) && service.inside(run, source.blockPosition());
+                && level.dimension().equals(cn.saodg.platform.forge.InstanceServiceDimension.KEY) && service.encounters().legalPosition(run, source);
     }
     /** Isolation filter only. The skill owner retains its own target, range, cost and social checks. */
     public static boolean canHarm(Entity source, Entity target) {
@@ -46,7 +46,7 @@ public final class SaodgApi {
         var service = InstanceService.find(level.getServer()); var run = service == null ? null : service.run(from);
         if (run == null || !service.healthy() || !run.record.phase.isCombatTimed()) { return false; }
         UUID actor = service.contributingPlayer(source), recipient = service.contributingPlayer(target);
-        if (actor != null && (!service.canAct(actor) || recipient != null)) { return false; }
+        if (actor != null && (!service.effectAllowed(source) || recipient != null)) { return false; }
         return service.encounters().canDamage(source, target);
     }
     /** Eligibility filter for an existing healing/rescue owner; it does not change social relationships or apply healing. */

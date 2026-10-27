@@ -92,7 +92,7 @@ public final class CompanionService implements AutoCloseable {
         var run = instances.runForPlayer(owner); var player = server.getPlayerList().getPlayer(owner);
         return run != null && run.layout != null && player != null && player.level() == level() && instances.healthy()
                 && run.record.phase.isCombatTimed() && !run.record.eliminated.contains(owner) && instances.inside(run, player.blockPosition())
-                && instances.canAct(owner) && port.available() && run.record.companions.size() < 128
+                && instances.canAct(owner) && instances.encounters().legalPosition(run, player) && port.available() && run.record.companions.size() < 128
                 && run.record.companions.values().stream().filter(lease -> lease.state == CompanionLease.State.ACTIVE && lease.purpose == CompanionLease.Purpose.INSTANCE
                 && lease.binding.owner().equals(owner)).count() < 4;
     }
@@ -147,7 +147,10 @@ public final class CompanionService implements AutoCloseable {
         if (add(run, binding.get(), CompanionLease.Purpose.INSTANCE, entity.blockPosition(), room == null ? -1 : room.index())) {
             long active = run.record.companions.values().stream().filter(lease -> lease.state == CompanionLease.State.ACTIVE
                     && lease.purpose == CompanionLease.Purpose.INSTANCE && lease.binding.owner().equals(binding.get().owner())).count();
-            if (!recovering && active > 4) {
+            var ownerRoom = owner == null || run.layout == null ? null : instances.encounters().roomAt(run, owner.blockPosition());
+            boolean legalOrigin = recovering || owner != null && ownerRoom != null && room != null && instances.encounters().legalPosition(run, owner)
+                    && instances.encounters().canMoveBetween(run, ownerRoom.index(), room.index());
+            if (!recovering && (active > 4 || !legalOrigin)) {
                 run.record.companions.values().stream().filter(lease -> lease.binding.equals(binding.get())).forEach(lease -> lease.state = CompanionLease.State.RETURN_INTENT);
             }
             instances.checkpoint();
@@ -177,6 +180,10 @@ public final class CompanionService implements AutoCloseable {
         UUID id = runId(entity); var run = instances.run(id); if (run == null) { return null; }
         return run.record.companions.values().stream().filter(lease -> lease.state == CompanionLease.State.ACTIVE && lease.binding.entity().equals(entity.getUUID()))
                 .map(lease -> lease.binding.owner()).findFirst().orElse(null);
+    }
+    public boolean legalPosition(InstanceService.RuntimeRun run, Entity entity, int actualRoom) {
+        return run.record.companions.values().stream().anyMatch(lease -> lease.state == CompanionLease.State.ACTIVE && lease.purpose == CompanionLease.Purpose.INSTANCE
+                && lease.binding.entity().equals(entity.getUUID()) && lease.room >= 0 && instances.encounters().canMoveBetween(run, lease.room, actualRoom));
     }
     public void tick(InstanceService.RuntimeRun run) {
         if (level() == null || !instances.healthy() || server.getTickCount() % 5 != 0) { return; }

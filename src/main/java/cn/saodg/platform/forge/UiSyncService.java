@@ -187,6 +187,8 @@ public final class UiSyncService {
         int pendingCompanions = instances.companions().pendingFor(player.getUUID());
         root.putInt("pending_companions", pendingCompanions);
         if (pendingCompanions > 0) { root.putString("notice", "saodg.companion.return_pending"); }
+        int heldProjectiles = instances.projectiles().heldFor(player.getUUID()); root.putInt("held_projectiles", heldProjectiles);
+        if (heldProjectiles > 0 && pendingCompanions == 0) { root.putString("notice", "saodg.projectile.held"); }
         if (StateUpdate.size(root) > 192 * 1024) { root.remove("rewards"); root.putString("notice", "saodg.ui.use_command_preview"); }
         return root;
     }

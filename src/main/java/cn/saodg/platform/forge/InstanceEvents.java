@@ -11,6 +11,9 @@ import net.minecraftforge.event.entity.EntityTeleportEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityMountEvent;
 import net.minecraftforge.event.entity.EntityTravelToDimensionEvent;
+import net.minecraftforge.event.entity.ProjectileImpactEvent;
+import net.minecraftforge.event.entity.player.ArrowLooseEvent;
+import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -63,12 +66,18 @@ public final class InstanceEvents {
         Entity target = event.getEntity();
         if (target instanceof ServerPlayer player && AssetGuard.frozen(player)) { event.setCanceled(true); return; }
         Entity source = event.getSource().getEntity();
+        if (event.getSource().getDirectEntity() instanceof Projectile projectile && projectile.level() instanceof net.minecraft.server.level.ServerLevel projectileLevel) {
+            var service = InstanceService.find(projectileLevel.getServer());
+            if (dungeon(projectileLevel) || dungeon(target.level()) || service != null && service.projectiles().scoped(projectile)) {
+                if (service == null || !service.projectiles().canHit(projectile, target)) { event.setCanceled(true); return; }
+                source = projectile;
+            }
+        }
         if (source == null) { source = event.getSource().getDirectEntity(); }
-        for (int depth = 0; depth < 8 && source instanceof Projectile projectile && projectile.getOwner() != null; depth++) { source = projectile.getOwner(); }
         if (source == null) { return; }
         InstanceService runtime = source.level() instanceof net.minecraft.server.level.ServerLevel sourceLevel ? InstanceService.find(sourceLevel.getServer()) : null;
         var actor = runtime == null ? null : runtime.contributingPlayer(source);
-        if (actor != null && !runtime.canAct(actor)) { event.setCanceled(true); return; }
+        if (actor != null && !runtime.effectAllowed(source)) { event.setCanceled(true); return; }
         var victimRun = SaodgApi.runId(target); var attackerRun = SaodgApi.runId(source);
         if ((victimRun != null || attackerRun != null) && (victimRun == null || !victimRun.equals(attackerRun))) { event.setCanceled(true); }
         else if (victimRun != null && actor != null && runtime.contributingPlayer(target) != null) { event.setCanceled(true); }
@@ -108,6 +117,39 @@ public final class InstanceEvents {
             }
         }
     }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void projectileJoin(EntityJoinLevelEvent event) {
+        if (!(event.getEntity() instanceof Projectile projectile) || !(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level) || !dungeon(level)) { return; }
+        var service = InstanceService.find(level.getServer()); if (service == null) { return; }
+        try { service.projectiles().joined(projectile, event.loadedFromDisk()); }
+        catch (Exception error) {
+            // Preserve any item already removed by the native weapon; unknown projectiles receive no effect permission.
+            Saodg.LOGGER.error("SAODG projectile birth remained unconfirmed: {}", projectile.getUUID(), error);
+            var run = service.run(service.ownerOf(projectile.getOwner()));
+            if (run != null) { try { service.abort(run.record.id, "projectile_birth_unconfirmed"); } catch (Exception secondary) { Saodg.LOGGER.error("SAODG projectile scene return pending", secondary); } }
+        }
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void projectileImpact(ProjectileImpactEvent event) {
+        if (!(event.getProjectile().level() instanceof net.minecraft.server.level.ServerLevel level)) { return; }
+        var service = InstanceService.find(level.getServer()); var projectile = event.getProjectile();
+        if (service == null) { if (dungeon(level)) { event.setCanceled(true); } return; }
+        if (!service.projectiles().scoped(projectile)) { return; }
+        var hit = event.getRayTraceResult(); boolean allowed = service.projectiles().canImpact(projectile, hit);
+        if (hit instanceof net.minecraft.world.phys.EntityHitResult entityHit) { allowed &= service.projectiles().canHit(projectile, entityHit.getEntity()); }
+        if (!allowed) {
+            // Forge STOP_AT_CURRENT_NO_DAMAGE discards arrows; cancellation preserves recoverable projectiles.
+            event.setCanceled(true);
+            try { service.projectiles().rejectImpact(projectile); }
+            catch (Exception error) { Saodg.LOGGER.error("SAODG projectile impact recovery pending: {}", projectile.getUUID(), error); }
+        }
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void arrowLoose(ArrowLooseEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !dungeon(player.level())) { return; }
+        var service = InstanceService.find(player.server);
+        if (service == null || !service.projectiles().mayFire(player, 1)) { event.setCharge(-1); player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.projectile.unavailable")); }
+    }
     @SubscribeEvent
     public static void breakBlock(BlockEvent.BreakEvent event) {
         if (event.getLevel() instanceof Level level && dungeon(level)) { event.setCanceled(true); }
@@ -142,7 +184,14 @@ public final class InstanceEvents {
     }
     @SubscribeEvent
     public static void interactItem(PlayerInteractEvent.RightClickItem event) {
-        if (dungeon(event.getLevel()) || AssetGuard.frozen(event.getEntity())) { event.setCanceled(true); }
+        if (AssetGuard.frozen(event.getEntity())) { event.setCanceled(true); return; }
+        if (!dungeon(event.getLevel())) { return; }
+        var stack = event.getItemStack();
+        if (!RangedUsePolicy.ranged(stack) || !RangedUsePolicy.ammunition(event.getEntity(), stack)) { event.setCanceled(true); return; }
+        if (event.getEntity() instanceof ServerPlayer player) {
+            var service = InstanceService.find(player.server);
+            if (service == null || !service.projectiles().mayFire(player, 3)) { event.setCanceled(true); }
+        }
     }
     @SubscribeEvent
     public static void interactEntity(PlayerInteractEvent.EntityInteract event) {
@@ -156,6 +205,10 @@ public final class InstanceEvents {
     public static void mount(EntityMountEvent event) {
         if (event.isMounting() && (dungeon(event.getEntityMounting().level()) || SaodgApi.isManaged(event.getEntityMounting())
                 || SaodgApi.isManaged(event.getEntityBeingMounted()))) { event.setCanceled(true); }
+    }
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void pickupItem(EntityItemPickupEvent event) {
+        if (dungeon(event.getEntity().level()) || AssetGuard.frozen(event.getEntity())) { event.setCanceled(true); }
     }
     @SubscribeEvent
     public static void explosion(ExplosionEvent.Detonate event) {
