@@ -16,6 +16,13 @@ ordering="NONE"
 side="BOTH"
 
 [[dependencies.saodg]]
+modId="kubejs"
+mandatory=false
+versionRange="[2001.6.5-build.26,2002)"
+ordering="AFTER"
+side="SERVER"
+
+[[dependencies.saodg]]
 modId="minecraft"
 mandatory=true
 versionRange="[1.20.1,1.20.2)"

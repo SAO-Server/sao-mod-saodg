@@ -1,0 +1,312 @@
+package cn.saodg.application;
+
+import cn.saodg.api.CompanionPort;
+import cn.saodg.bootstrap.Saodg;
+import cn.saodg.infrastructure.persistence.CompanionLease;
+import cn.saodg.platform.forge.AssetGuard;
+import cn.saodg.platform.forge.InstanceServiceDimension;
+import cn.saodg.platform.forge.ReturnLocation;
+import cn.saodg.platform.forge.StructurePlacer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.ChunkPos;
+
+import java.io.IOException;
+import java.util.*;
+
+/** Native companions remain assets of their original owner. No lease is a cleanup/discard permit. */
+public final class CompanionService implements AutoCloseable {
+    private static final TicketType<UUID> TICKET = TicketType.create("saodg_companion", UUID::compareTo);
+    private final MinecraftServer server;
+    private final InstanceService instances;
+    private final CompanionPort port;
+    private final Map<UUID, ChunkPos> tickets = new HashMap<>();
+    private final Map<UUID, Long> retryAfter = new HashMap<>();
+    private final Map<UUID, Recovery> recoveries = new HashMap<>();
+    private long recoveryTick = -1;
+    private int primedThisTick;
+    private static final class Recovery {
+        final List<ChunkPos> chunks; int cursor; long requested;
+        Recovery(List<ChunkPos> chunks) { this.chunks = List.copyOf(chunks); }
+    }
+    private final Set<String> warned = new HashSet<>();
+    public CompanionService(MinecraftServer server, InstanceService instances, CompanionPort port) { this.server = server; this.instances = instances; this.port = port; }
+    public Map<String, String> health() { var values = new LinkedHashMap<>(port.diagnostics()); values.put("tickets", Integer.toString(tickets.size())); return Map.copyOf(values); }
+    public int pendingFor(UUID player) {
+        int pending = 0;
+        for (var run : instances.runs()) {
+            long count = run.record.companions.values().stream().filter(lease -> lease.binding.owner().equals(player)
+                    && (lease.state == CompanionLease.State.RETURN_INTENT || lease.state == CompanionLease.State.CONFLICT)).count();
+            if (count == 0 && run.record.id.equals(AssetGuard.owner(server, player))
+                    && run.record.companions.values().stream().anyMatch(lease -> lease.binding.owner().equals(player))) { count = 1; }
+            pending += (int) count;
+        }
+        return pending;
+    }
+    private ServerLevel level() { return server.getLevel(InstanceServiceDimension.KEY); }
+    public void restorePending(InstanceService.RuntimeRun run) {
+        for (var lease : run.record.companions.values()) {
+            if (lease.state != CompanionLease.State.RETURN_INTENT && lease.state != CompanionLease.State.CONFLICT) { continue; }
+            UUID owner = AssetGuard.owner(server, lease.binding.owner());
+            if (owner == null || owner.equals(run.record.id)) { AssetGuard.lock(server, lease.binding.owner(), run.record.id); }
+        }
+    }
+    public void requestReturn(InstanceService.RuntimeRun run, UUID owner) throws IOException {
+        for (var lease : run.record.companions.values()) {
+            if (lease.binding.owner().equals(owner) && lease.state == CompanionLease.State.ACTIVE) { lease.state = CompanionLease.State.RETURN_INTENT; }
+        }
+        instances.checkpoint(); restorePending(run);
+    }
+    public void prepareEntry(InstanceService.RuntimeRun run, List<ServerPlayer> players) throws IOException {
+        boolean changed = false;
+        try {
+            for (ServerPlayer player : players) {
+                for (var binding : port.entryBindings(player)) { changed |= add(run, binding, CompanionLease.Purpose.PRE_ENTRY, player.blockPosition(), -1); }
+            }
+            if (changed) { instances.checkpoint(); }
+            for (CompanionLease lease : new ArrayList<>(run.record.companions.values())) {
+                if (lease.purpose == CompanionLease.Purpose.PRE_ENTRY && lease.state != CompanionLease.State.CONFIRMED && !recall(run, lease)) {
+                    throw new IOException("saodg.companion.return_pending");
+                }
+            }
+        } catch (IOException error) { throw error; }
+        catch (Exception error) { throw new IOException("saodg.companion.adapter_unavailable", error); }
+    }
+    private boolean add(InstanceService.RuntimeRun run, CompanionPort.Binding binding, CompanionLease.Purpose purpose, BlockPos position, int room) {
+        if (!run.record.members.contains(binding.owner()) || !port.supports(binding.port())) { throw new IllegalArgumentException("invalid companion owner"); }
+        for (var existing : run.record.companions.values()) {
+            if (existing.state != CompanionLease.State.CONFIRMED && existing.binding.entity().equals(binding.entity())) {
+                if (!existing.binding.equals(binding)) { throw new IllegalStateException("saodg.companion.conflict"); } return false;
+            }
+        }
+        if (run.record.companions.size() >= 128) { throw new IllegalStateException("saodg.companion.capacity"); }
+        var lease = new CompanionLease(UUID.randomUUID(), binding, purpose, CompanionLease.State.ACTIVE, position, room);
+        run.record.companions.put(lease.id, lease); return true;
+    }
+    public boolean canAcceptBirth(UUID owner) {
+        var run = instances.runForPlayer(owner); var player = server.getPlayerList().getPlayer(owner);
+        return run != null && run.layout != null && player != null && player.level() == level() && instances.healthy()
+                && run.record.phase.isCombatTimed() && !run.record.eliminated.contains(owner) && instances.inside(run, player.blockPosition())
+                && instances.canAct(owner) && port.available() && run.record.companions.size() < 128
+                && run.record.companions.values().stream().filter(lease -> lease.state == CompanionLease.State.ACTIVE && lease.purpose == CompanionLease.Purpose.INSTANCE
+                && lease.binding.owner().equals(owner)).count() < 4;
+    }
+    public void nativeBorn(Entity entity, ServerPlayer owner, long duration) throws Exception {
+        if (!server.isSameThread() || entity.level() != level() || owner.level() != level()
+                || server.getPlayerList().getPlayer(owner.getUUID()) != owner || !canAcceptBirth(owner.getUUID())) { return; }
+        var run = instances.runForPlayer(owner.getUUID()); var binding = port.born(entity, owner, duration);
+        if (binding.isEmpty() || !binding.get().owner().equals(owner.getUUID())) { return; }
+        var from = instances.encounters().roomAt(run, owner.blockPosition()); var to = instances.encounters().roomAt(run, entity.blockPosition());
+        boolean safe = from != null && to != null && instances.inside(run, entity.blockPosition()) && owner.distanceToSqr(entity) <= 64
+                && instances.encounters().canMoveBetween(run, from.index(), to.index()) && level().noCollision(entity);
+        add(run, binding.get(), CompanionLease.Purpose.INSTANCE, safe ? entity.blockPosition() : owner.blockPosition(), safe ? to.index() : from == null ? -1 : from.index());
+        instances.checkpoint();
+        if (!safe) {
+            var lease = run.record.companions.values().stream().filter(value -> value.binding.equals(binding.get())).findFirst().orElseThrow();
+            recall(run, lease);
+        }
+    }
+    public boolean allowNativeEnd(Entity entity) {
+        try { return port.allowNativeEnd(entity); }
+        catch (Exception error) {
+            if (warned.add("native-end:" + entity.getUUID())) { Saodg.LOGGER.warn("SAODG native companion end deferred", error); } return false;
+        }
+    }
+    public void nativeEnded(Entity entity) throws Exception {
+        var binding = port.observedEnd(entity); if (binding.isEmpty()) { return; }
+        boolean changed = false;
+        for (var run : instances.runs()) {
+            for (var lease : run.record.companions.values()) {
+                if (lease.binding.equals(binding.get())) { lease.nativeEndObserved = true; changed = true; }
+            }
+        }
+        if (changed) { instances.checkpoint(); }
+    }
+    /** Called on the server join event and during bounded reconciliation of the actual instance volume. */
+    public void joined(Entity entity) throws Exception {
+        if (level() == null || entity.level() != level() || entity instanceof ServerPlayer || !instances.healthy()) { return; }
+        var binding = port.inspect(entity); if (binding.isEmpty()) { return; }
+        var owner = server.getPlayerList().getPlayer(binding.get().owner());
+        var run = instances.runForPlayer(binding.get().owner());
+        if (run == null) {
+            run = instances.runs().stream().filter(candidate -> candidate.record.companions.values().stream()
+                    .anyMatch(old -> port.sameAsset(old.binding, binding.get()))).findFirst().orElse(null);
+        }
+        if (run == null || !instances.inside(run, entity.blockPosition())) { return; }
+        boolean recovering = !run.record.phase.isCombatTimed() || run.record.eliminated.contains(binding.get().owner());
+        if (recovering) {
+            if (run.record.companions.values().stream().noneMatch(old -> port.sameAsset(old.binding, binding.get()))) { return; }
+        } else if (owner == null || owner.level() != level() || run.layout == null || !instances.inside(run, owner.blockPosition())) { return; }
+        var room = run.layout == null ? null : instances.encounters().roomAt(run, entity.blockPosition());
+        if (!recovering && room == null) { return; }
+        if (add(run, binding.get(), CompanionLease.Purpose.INSTANCE, entity.blockPosition(), room == null ? -1 : room.index())) {
+            long active = run.record.companions.values().stream().filter(lease -> lease.state == CompanionLease.State.ACTIVE
+                    && lease.purpose == CompanionLease.Purpose.INSTANCE && lease.binding.owner().equals(binding.get().owner())).count();
+            if (!recovering && active > 4) {
+                run.record.companions.values().stream().filter(lease -> lease.binding.equals(binding.get())).forEach(lease -> lease.state = CompanionLease.State.RETURN_INTENT);
+            }
+            instances.checkpoint();
+        }
+    }
+    /** Compatibility suppression only. A past journal entry never restores live combat permission. */
+    public boolean tracked(Entity entity) {
+        if (entity == null) { return false; }
+        String type = String.valueOf(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()));
+        return instances.runs().stream().flatMap(run -> run.record.companions.values().stream()).anyMatch(lease -> lease.purpose == CompanionLease.Purpose.INSTANCE
+                && lease.binding.entity().equals(entity.getUUID()) && lease.binding.entityType().equals(type));
+    }
+    public UUID runId(Entity entity) {
+        if (entity == null || level() == null || !(entity.level() instanceof ServerLevel world) || world.getServer() != server) { return null; }
+        for (var run : instances.runs()) {
+            if (!run.record.phase.isCombatTimed()) { continue; }
+            for (var lease : run.record.companions.values()) {
+                if (lease.state != CompanionLease.State.ACTIVE || lease.purpose != CompanionLease.Purpose.INSTANCE || !lease.binding.entity().equals(entity.getUUID())
+                        || run.record.eliminated.contains(lease.binding.owner())) { continue; }
+                try { return port.matches(lease.binding, entity) ? run.record.id : null; }
+                catch (Exception error) { warn(run, error); return null; }
+            }
+        }
+        return null;
+    }
+    public UUID playerOwner(Entity entity) {
+        UUID id = runId(entity); var run = instances.run(id); if (run == null) { return null; }
+        return run.record.companions.values().stream().filter(lease -> lease.state == CompanionLease.State.ACTIVE && lease.binding.entity().equals(entity.getUUID()))
+                .map(lease -> lease.binding.owner()).findFirst().orElse(null);
+    }
+    public void tick(InstanceService.RuntimeRun run) {
+        if (level() == null || !instances.healthy() || server.getTickCount() % 5 != 0) { return; }
+        try {
+            if (run.record.phase.isCombatTimed() && run.layout != null || run.record.phase == cn.saodg.domain.run.RunPhase.RETURNING
+                    || run.record.phase == cn.saodg.domain.run.RunPhase.CLEANING) {
+                // At most one bounded sweep per run/second; join metadata may be finalized after Forge's join event.
+                if (server.getTickCount() % 20 == 0) {
+                    Set<UUID> scanned = new HashSet<>();
+                    for (var region : run.record.regions) {
+                        int x = run.record.slot * 1024 + region.cell().x() * 48, z = region.cell().z() * 48;
+                        for (Entity entity : level().getEntities((Entity) null, new net.minecraft.world.phys.AABB(x, 64, z, x + 48, 112, z + 48))) {
+                            if (!scanned.add(entity.getUUID())) { continue; }
+                            if (scanned.size() > 512) { throw new IOException("saodg.companion.scan_capacity"); }
+                            joined(entity);
+                        }
+                    }
+                }
+            }
+            for (CompanionLease lease : new ArrayList<>(run.record.companions.values())) {
+                if (lease.state == CompanionLease.State.CONFIRMED || lease.state == CompanionLease.State.CONFLICT) { continue; }
+                Entity entity = level().getEntity(lease.binding.entity());
+                ServerPlayer owner = server.getPlayerList().getPlayer(lease.binding.owner());
+                boolean returning = !run.record.phase.isCombatTimed() || run.record.eliminated.contains(lease.binding.owner()) || owner == null || owner.level() != level();
+                if (returning || lease.state == CompanionLease.State.RETURN_INTENT || entity == null || entity.isRemoved() || !port.matches(lease.binding, entity)) {
+                    if (server.getTickCount() >= retryAfter.getOrDefault(lease.id, 0L)) { recall(run, lease); }
+                    continue;
+                }
+                if (entity instanceof Mob mob && (!instances.canAct(lease.binding.owner()) || mob.getTarget() != null && !run.record.id.equals(instances.ownerOf(mob.getTarget())))) { mob.setTarget(null); }
+                var room = instances.encounters().roomAt(run, entity.blockPosition());
+                if (!instances.inside(run, entity.blockPosition()) || room == null || entity.getY() < 65 || entity.getY() > 86
+                        || room.index() != lease.room && !instances.encounters().canMoveBetween(run, lease.room, room.index())) {
+                    if (!move(run, lease, entity, lease.room)) { recall(run, lease); }
+                } else { lease.room = room.index(); lease.position = entity.blockPosition().immutable(); }
+            }
+        } catch (Exception error) {
+            warn(run, error);
+            if (run.record.phase.isCombatTimed()) {
+                try { instances.abort(run.record.id, "companion_operation_unconfirmed"); }
+                catch (IOException secondary) { warn(run, secondary); }
+            }
+        }
+    }
+    private boolean recall(InstanceService.RuntimeRun run, CompanionLease lease) throws Exception {
+        retryAfter.put(lease.id, (long) server.getTickCount() + 20);
+        UUID lock = AssetGuard.owner(server, lease.binding.owner());
+        if (lock != null && !lock.equals(run.record.id)) { return false; }
+        if (lease.state != CompanionLease.State.RETURN_INTENT) { lease.state = CompanionLease.State.RETURN_INTENT; instances.checkpoint(); }
+        AssetGuard.lock(server, lease.binding.owner(), run.record.id);
+        var result = port.recall(lease.binding);
+        if (result == CompanionPort.Recall.CONFIRMED) { return acknowledge(run, lease); }
+        if (result == CompanionPort.Recall.CONFLICT) {
+            lease.state = CompanionLease.State.CONFLICT; instances.checkpoint(); release(lease.id); recoveries.remove(lease.id);
+            warn(run, new IOException("saodg.companion.conflict")); return false;
+        }
+        if (lease.purpose == CompanionLease.Purpose.INSTANCE) {
+            var scanned = recover(run, lease);
+            if (scanned == CompanionPort.Recall.CONFIRMED) { return acknowledge(run, lease); }
+            if (scanned == CompanionPort.Recall.CONFLICT) {
+                lease.state = CompanionLease.State.CONFLICT; instances.checkpoint(); release(lease.id); recoveries.remove(lease.id);
+                warn(run, new IOException("saodg.companion.deployment_unavailable"));
+            }
+        }
+        return false;
+    }
+    private boolean acknowledge(InstanceService.RuntimeRun run, CompanionLease lease) throws IOException {
+        lease.state = CompanionLease.State.CONFIRMED; instances.checkpoint(); release(lease.id); recoveries.remove(lease.id);
+        if (run.record.companions.values().stream().noneMatch(other -> other.binding.owner().equals(lease.binding.owner())
+                && (other.state == CompanionLease.State.RETURN_INTENT || other.state == CompanionLease.State.CONFLICT))) {
+            AssetGuard.unlock(server, lease.binding.owner(), run.record.id);
+        }
+        return true;
+    }
+    private CompanionPort.Recall recover(InstanceService.RuntimeRun run, CompanionLease lease) throws Exception {
+        Recovery recovery = recoveries.get(lease.id);
+        if (recovery == null) {
+            LinkedHashSet<ChunkPos> chunks = new LinkedHashSet<>();
+            if (instances.inside(run, lease.position)) { chunks.add(new ChunkPos(lease.position)); }
+            var nativePosition = port.recoveryPosition(lease.binding);
+            if (nativePosition.isPresent() && instances.inside(run, nativePosition.get())) { chunks.add(new ChunkPos(nativePosition.get())); }
+            for (var region : run.record.regions) {
+                int x = run.record.slot * 1024 + region.cell().x() * 48, z = region.cell().z() * 48;
+                for (int cx = x >> 4; cx <= (x + 47) >> 4; cx++) { for (int cz = z >> 4; cz <= (z + 47) >> 4; cz++) { chunks.add(new ChunkPos(cx, cz)); } }
+            }
+            recovery = new Recovery(new ArrayList<>(chunks)); recoveries.put(lease.id, recovery);
+        }
+        ChunkPos current = tickets.get(lease.id);
+        if (current != null) {
+            if (!level().areEntitiesLoaded(current.toLong()) || server.getTickCount() - recovery.requested < 2) { return CompanionPort.Recall.WAITING; }
+            release(lease.id); recovery.cursor++;
+        }
+        if (recovery.cursor >= recovery.chunks.size()) { return port.missingAfterScan(lease.binding); }
+        if (recoveryTick != server.getTickCount()) { recoveryTick = server.getTickCount(); primedThisTick = 0; }
+        if (tickets.size() >= 16 || primedThisTick >= 2) { return CompanionPort.Recall.WAITING; }
+        ChunkPos next = recovery.chunks.get(recovery.cursor); tickets.put(lease.id, next); recovery.requested = server.getTickCount(); primedThisTick++;
+        level().getChunkSource().addRegionTicket(TICKET, next, 2, lease.id, true); level().getChunk(next.x, next.z);
+        return CompanionPort.Recall.WAITING;
+    }
+    public boolean settled(InstanceService.RuntimeRun run) { return run.record.companions.values().stream().allMatch(lease -> lease.state == CompanionLease.State.CONFIRMED); }
+    public void retry(InstanceService.RuntimeRun run) throws IOException {
+        for (var lease : run.record.companions.values()) { if (lease.state == CompanionLease.State.CONFLICT) { lease.state = CompanionLease.State.RETURN_INTENT; } retryAfter.remove(lease.id); release(lease.id); recoveries.remove(lease.id); }
+        instances.checkpoint();
+    }
+    public void followTeleport(InstanceService.RuntimeRun run, ServerPlayer owner, int room) throws IOException {
+        for (var lease : new ArrayList<>(run.record.companions.values())) {
+            if (lease.purpose != CompanionLease.Purpose.INSTANCE || lease.state != CompanionLease.State.ACTIVE || !lease.binding.owner().equals(owner.getUUID())) { continue; }
+            Entity entity = level().getEntity(lease.binding.entity());
+            try { if (entity != null && port.matches(lease.binding, entity) && !move(run, lease, entity, room)) { recall(run, lease); } }
+            catch (Exception error) { throw new IOException("saodg.companion.return_pending", error); }
+        }
+    }
+    private boolean move(InstanceService.RuntimeRun run, CompanionLease lease, Entity entity, int room) {
+        if (run.layout == null || room < 0 || room >= run.layout.rooms().size() || entity.isPassenger() || entity.isVehicle()) { return false; }
+        var placed = run.layout.rooms().get(room); var definition = run.snapshot.rooms().get(placed.definitionId());
+        BlockPos position = StructurePlacer.world(run.record.slot, placed, definition, definition.arrival());
+        var destination = new net.minecraft.world.phys.Vec3(position.getX() + .5, position.getY(), position.getZ() + .5);
+        if (!ReturnLocation.safe(level(), destination.x, destination.y, destination.z)
+                || !level().noCollision(entity, entity.getBoundingBox().move(destination.subtract(entity.position())))) { return false; }
+        entity.moveTo(destination.x, destination.y, destination.z, entity.getYRot(), entity.getXRot());
+        entity.fallDistance = 0; lease.position = position; lease.room = room; return true;
+    }
+    private void warn(InstanceService.RuntimeRun run, Exception error) {
+        String key = run.record.id + ":" + error.getMessage(); if (warned.add(key)) { Saodg.LOGGER.warn("SAODG companion operation pending for {}", run.record.id, error); }
+    }
+    private void release(UUID lease) {
+        ChunkPos chunk = tickets.remove(lease); if (chunk != null && level() != null) { level().getChunkSource().removeRegionTicket(TICKET, chunk, 2, lease, true); }
+    }
+    public void closed(InstanceService.RuntimeRun run) {
+        run.record.companions.keySet().forEach(this::release); run.record.companions.keySet().forEach(retryAfter::remove); run.record.companions.keySet().forEach(recoveries::remove);
+        run.record.companions.values().forEach(lease -> warned.remove("native-end:" + lease.binding.entity())); warned.removeIf(key -> key.startsWith(run.record.id.toString()));
+    }
+    @Override public void close() { for (UUID lease : new ArrayList<>(tickets.keySet())) { release(lease); } }
+}

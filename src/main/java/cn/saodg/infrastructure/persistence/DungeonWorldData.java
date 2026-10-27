@@ -1,0 +1,109 @@
+package cn.saodg.infrastructure.persistence;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.UUID;
+
+/** SavedData is a mirror; the verified journal is authoritative for critical transitions. */
+public final class DungeonWorldData extends SavedData {
+    public static final int SCHEMA = 1;
+    private final AtomicNbtStore barrier;
+    private CompoundTag state;
+    private boolean healthy = true;
+
+    public DungeonWorldData(MinecraftServer server) throws IOException {
+        barrier = new AtomicNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt"));
+        state = barrier.load();
+        if (state == null) {
+            var dataDirectory = server.getWorldPath(LevelResource.ROOT).resolve("data");
+            if (java.nio.file.Files.exists(dataDirectory.resolve("saodg_runtime.dat"))
+                    || java.nio.file.Files.exists(dataDirectory.resolve("saodg/state.nbt.tmp"))) {
+                throw new IOException("authoritative journal missing while mirror/temporary data exists; original files preserved");
+            }
+            state = new CompoundTag();
+            state.putInt("schema_version", SCHEMA);
+            state.putLong("revision", 0);
+            for (String key : new String[] {"runs", "returns", "rewards", "slots", "outbox"}) { state.put(key, new ListTag()); }
+            checkpoint();
+        } else {
+            validate(state);
+        }
+        server.overworld().getDataStorage().set("saodg_runtime", this);
+    }
+
+    public CompoundTag state() { return state; }
+    public boolean healthy() { return healthy; }
+
+    public void checkpoint() throws IOException {
+        if (!healthy) { throw new IOException("journal is frozen after an unconfirmed write; restart/recover required"); }
+        state.putLong("revision", Math.incrementExact(state.getLong("revision")));
+        try {
+            barrier.save(state.copy());
+            setDirty();
+        } catch (IOException | RuntimeException error) {
+            healthy = false;
+            throw error;
+        }
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag destination) { return state.copy(); }
+
+    public static void validate(CompoundTag state) throws IOException {
+        if (!state.contains("schema_version", Tag.TAG_INT) || state.getInt("schema_version") != SCHEMA
+                || !state.contains("revision", Tag.TAG_LONG) || state.getLong("revision") < 0) {
+            throw new IOException("unknown/corrupt SAODG journal schema; original preserved");
+        }
+        for (String key : new String[] {"runs", "returns", "rewards", "slots", "outbox"}) {
+            if (!state.contains(key, Tag.TAG_LIST)) { throw new IOException("missing journal section: " + key); }
+            ListTag raw = (ListTag) state.get(key);
+            if (!raw.isEmpty() && raw.getElementType() != Tag.TAG_COMPOUND) { throw new IOException("invalid journal section type: " + key); }
+            ListTag entries = state.getList(key, Tag.TAG_COMPOUND);
+            if (entries.size() > 10000) { throw new IOException("journal section capacity exceeded: " + key); }
+            HashSet<UUID> ids = new HashSet<>();
+            if (!key.equals("slots")) {
+                for (Tag value : entries) {
+                    CompoundTag entry = (CompoundTag) value;
+                    if (!entry.hasUUID("id") || !ids.add(entry.getUUID("id"))) {
+                        throw new IOException("missing/duplicate journal identity: " + key);
+                    }
+                }
+            }
+            if (key.equals("slots")) {
+                if (!entries.isEmpty() && entries.size() != 4) { throw new IOException("incomplete slot table"); }
+                HashSet<Integer> slotIds = new HashSet<>();
+                for (Tag value : entries) {
+                    CompoundTag entry = (CompoundTag) value;
+                    if (!entry.contains("slot", Tag.TAG_INT) || entry.getInt("slot") < 0 || entry.getInt("slot") >= 4
+                            || !slotIds.add(entry.getInt("slot")) || !entry.contains("state", Tag.TAG_STRING)) {
+                        throw new IOException("invalid or duplicate slot record");
+                    }
+                }
+            }
+        }
+        if (state.contains("prototype_results")) {
+            if (!state.contains("prototype_results", Tag.TAG_LIST)) { throw new IOException("invalid prototype result ledger"); }
+            ListTag results = (ListTag) state.get("prototype_results");
+            if (results.size() > 10000 || (!results.isEmpty() && results.getElementType() != Tag.TAG_COMPOUND)) {
+                throw new IOException("invalid prototype result list type/capacity");
+            }
+            HashSet<UUID> resultIds = new HashSet<>();
+            for (Tag value : results) {
+                CompoundTag result = (CompoundTag) value;
+                if (!result.hasUUID("id") || !resultIds.add(result.getUUID("id")) || result.getInt("score") < 0
+                        || result.getInt("score") > 300 || !result.getString("result_type").equals("prototype_completed")
+                        || !(result.getString("reward_status").equals("NOT_IMPLEMENTED")
+                        || (result.getBoolean("rewards_enabled") && result.getString("reward_status").equals("OFFERS_PREPARED")))) {
+                    throw new IOException("corrupt prototype result record preserved");
+                }
+            }
+        }
+    }
+}

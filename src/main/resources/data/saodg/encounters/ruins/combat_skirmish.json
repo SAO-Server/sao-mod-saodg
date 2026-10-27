@@ -1,0 +1,14 @@
+{
+    "schema_version": 1,
+    "content_version": "ruins-encounters-1",
+    "waves": [
+        {
+            "entity": "saodg:ruins_enemy",
+            "count": 3,
+            "health": 32,
+            "attack": 3,
+            "prepare_ticks": 60,
+            "timeout_ticks": 6000
+        }
+    ]
+}

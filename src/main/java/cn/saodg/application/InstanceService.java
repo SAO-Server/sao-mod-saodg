@@ -1,0 +1,802 @@
+package cn.saodg.application;
+
+import cn.saodg.bootstrap.Saodg;
+import cn.saodg.domain.instance.SlotAllocator;
+import cn.saodg.domain.layout.Layout;
+import cn.saodg.domain.layout.LayoutGenerator;
+import cn.saodg.domain.lobby.Lobby;
+import cn.saodg.domain.run.RunPhase;
+import cn.saodg.infrastructure.content.ContentCatalog;
+import cn.saodg.infrastructure.content.DungeonContent;
+import cn.saodg.infrastructure.persistence.AtomicNbtStore;
+import cn.saodg.infrastructure.persistence.DungeonWorldData;
+import cn.saodg.infrastructure.persistence.RunRecord;
+import cn.saodg.platform.forge.InstanceServiceDimension;
+import cn.saodg.platform.forge.ReturnLocation;
+import cn.saodg.platform.forge.SaodgConfig;
+import cn.saodg.platform.forge.StructurePlacer;
+import cn.saodg.platform.forge.CleanupJob;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.*;
+
+/** All mutations run on the server thread. Critical barriers precede teleport and slot reuse. */
+public final class InstanceService {
+    private static final Map<MinecraftServer, InstanceService> SERVICES = new IdentityHashMap<>();
+    private final MinecraftServer server;
+    private final ContentCatalog catalog;
+    private final DungeonWorldData data;
+    private final EncounterService encounters;
+    private final RewardService rewards;
+    private final cn.saodg.platform.forge.UiSyncService ui;
+    private final cn.saodg.integration.sao.SaoProviders profiles;
+    private final CompanionService companions;
+    private AuthoringService authoring;
+    private final SlotAllocator allocator = new SlotAllocator();
+    private final Map<UUID, RuntimeRun> runs = new LinkedHashMap<>();
+    private final Map<UUID, UUID> playerRuns = new HashMap<>();
+    private final Map<UUID, UUID> entityRuns = new HashMap<>();
+    private final Map<UUID, CompoundTag> returns = new LinkedHashMap<>();
+    private final Map<UUID, Lobby> lobbies = new HashMap<>();
+    private final Map<UUID, Long> lobbyExpiry = new HashMap<>();
+    private final Map<UUID, Long> reconnectUntil = new HashMap<>();
+    private final Map<UUID, Long> pendingRespawns = new HashMap<>();
+    private long ticks;
+    private boolean stopped;
+
+    public static final class RuntimeRun {
+        public final RunRecord record;
+        public final Layout layout;
+        public final DungeonContent.Snapshot snapshot;
+        public StructurePlacer placer;
+        public long generationStart;
+        public CleanupJob cleanup;
+        public final Set<UUID> bossReady = new HashSet<>();
+        public final Map<UUID, Long> downedSince = new HashMap<>();
+        public final Map<UUID, Long> uncertainSince = new HashMap<>();
+        public final Map<UUID, String> socialTeams = new HashMap<>();
+        public RuntimeRun(RunRecord record, Layout layout, DungeonContent.Snapshot snapshot) {
+            this.record = record; this.layout = layout; this.snapshot = snapshot;
+        }
+    }
+
+    public static InstanceService find(MinecraftServer server) { return SERVICES.get(server); }
+    public static InstanceService require(MinecraftServer server) {
+        InstanceService service = find(server);
+        if (service == null) { throw new IllegalStateException("saodg.error.not_ready"); }
+        return service;
+    }
+
+    public static void start(MinecraftServer server, ContentCatalog catalog) throws IOException {
+        if (SERVICES.containsKey(server)) { throw new IllegalStateException("SAODG runtime already started"); }
+        InstanceService service = new InstanceService(server, catalog);
+        SERVICES.put(server, service);
+    }
+
+    private InstanceService(MinecraftServer server, ContentCatalog catalog) throws IOException {
+        this.server = server; this.catalog = catalog; this.data = new DungeonWorldData(server);
+        this.profiles = new cn.saodg.integration.sao.SaoProviders(server);
+        this.encounters = new EncounterService(server, this);
+        this.companions = new CompanionService(server, this, new cn.saodg.platform.forge.CompanionPorts(List.of(
+                new cn.saodg.integration.sao.SaoCompanions(server), new cn.saodg.integration.sao.SaoSpiritCompanions(server,
+                () -> runs.values().stream().flatMap(run -> run.record.companions.values().stream()).toList()))));
+        var nativeRewards = new cn.saodg.platform.forge.NativeRewardTransactionPort(cn.saodg.infrastructure.persistence.PlayerSaveBarrier.nativeFiles(server));
+        this.rewards = new RewardService(server, data.state(), this::checkpoint, data::healthy, () ->
+                SaodgConfig.PRESET.get() == SaodgConfig.Preset.STANDALONE ? nativeRewards : cn.saodg.integration.kubejs.BridgeRegistry.wallet(server));
+        this.rewards.registerFactSink(fact -> cn.saodg.integration.kubejs.BridgeRegistry.deliver(server, fact),
+                () -> cn.saodg.integration.kubejs.BridgeRegistry.factsReady(server));
+        this.rewards.factContext(player -> cn.saodg.integration.kubejs.BridgeRegistry.factContext(server, player));
+        this.ui = new cn.saodg.platform.forge.UiSyncService(server, this);
+        for (Tag value : data.state().getList("slots", Tag.TAG_COMPOUND)) {
+            CompoundTag slot = (CompoundTag) value;
+            try {
+                allocator.restore(new SlotAllocator.Lease(slot.getInt("slot"), slot.hasUUID("run") ? slot.getUUID("run") : null,
+                        SlotAllocator.State.valueOf(slot.getString("state"))));
+            } catch (RuntimeException error) { throw new IOException("invalid persisted slot", error); }
+        }
+        Set<UUID> slotOwners = new HashSet<>();
+        for (var lease : allocator.snapshot().values()) {
+            if (lease.runId() != null && !slotOwners.add(lease.runId())) { throw new IOException("duplicate slot owner"); }
+        }
+        for (Tag value : data.state().getList("returns", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = ((CompoundTag) value).copy();
+            ReturnLocation.load(entry.getCompound("location"));
+            returns.put(entry.getUUID("id"), entry);
+        }
+        for (Tag value : data.state().getList("runs", Tag.TAG_COMPOUND)) {
+            RunRecord record = RunRecord.load((CompoundTag) value);
+            if (record.phase == RunPhase.CLOSED) { continue; }
+            SlotAllocator.Lease lease = allocator.snapshot().get(record.slot);
+            if (!record.id.equals(lease.runId()) || lease.state() == SlotAllocator.State.FREE) {
+                throw new IOException("run/slot ownership conflict; journal preserved");
+            }
+            // Abort unfinished encounters after restart; settled rewards remain in their own ledger.
+            Saodg.LOGGER.warn("SAODG recovering unfinished run {} from phase {}; {} registered entities, {} return markers", record.id,
+                    record.phase, record.managed.size(), returns.values().stream().filter(r -> r.hasUUID("run") && r.getUUID("run").equals(record.id)).count());
+            if (record.phase != RunPhase.CLEANING) { record.phase = RunPhase.RETURNING; }
+            if (lease.state() != SlotAllocator.State.QUARANTINED) { record.reason = "server_restart"; }
+            record.revision++;
+            runs.put(record.id, new RuntimeRun(record, null, null));
+            record.managed.keySet().forEach(id -> entityRuns.put(id, record.id));
+            companions.restorePending(runs.get(record.id));
+        }
+        for (SlotAllocator.Lease lease : allocator.snapshot().values()) {
+            if (lease.state() != SlotAllocator.State.FREE && !runs.containsKey(lease.runId()) && lease.state() != SlotAllocator.State.QUARANTINED) {
+                allocator.transition(lease.slot(), lease.runId(), SlotAllocator.State.QUARANTINED);
+            }
+        }
+        checkpoint();
+        try { authoring = new AuthoringService(server, this, catalog, this::controlledTeleport); }
+        catch (Exception error) { Saodg.LOGGER.error("SAODG authoring tools unavailable; source journal preserved", error); }
+    }
+
+    public String status() {
+        return "runs=" + runs.size() + ", lobbies=" + lobbies.size() + ", pendingReturns=" + returns.size()
+                + ", tickets=" + runs.values().stream().mapToInt(r -> (r.placer == null ? 0 : r.placer.ticketCount())
+                        + (r.cleanup == null ? 0 : r.cleanup.ticketCount())).sum()
+                + ", slots=" + allocator.snapshot() + ", journal=" + data.healthy() + ", content=" + catalog.snapshot().hash() + ", companions=" + companions.health();
+    }
+    public ContentCatalog catalog() { return catalog; }
+    public Collection<RuntimeRun> runs() { return List.copyOf(runs.values()); }
+    public Map<Integer, SlotAllocator.Lease> slots() { return allocator.snapshot(); }
+    public int pendingReturns() { return returns.size(); }
+    public boolean healthy() { return data.healthy(); }
+    public EncounterService encounters() { return encounters; }
+    public RewardService rewards() { return rewards; }
+    public cn.saodg.platform.forge.UiSyncService ui() { return ui; }
+    public cn.saodg.integration.sao.SaoProviders profiles() { return profiles; }
+    public CompanionService companions() { return companions; }
+    public AuthoringService authoring() {
+        if (authoring == null) { throw new IllegalStateException("saodg.authoring.not_ready"); } return authoring;
+    }
+    public boolean canAct(UUID player) {
+        var online = server.getPlayerList().getPlayer(player);
+        if (online == null || !online.isAlive() || cn.saodg.platform.forge.AssetGuard.frozen(online)) { return false; }
+        var downed = profiles.downed(player); return downed.known() && !downed.value();
+    }
+    public boolean isDowned(UUID player) { var downed = profiles.downed(player); return downed.known() && downed.value(); }
+    public ListTag resultSummaries(UUID player, int limit) {
+        ListTag result = new ListTag(); ListTag records = data.state().getList("prototype_results", Tag.TAG_COMPOUND);
+        for (int i = records.size() - 1; i >= 0 && result.size() < limit; i--) {
+            CompoundTag record = records.getCompound(i);
+            CompoundTag member = record.getList("members", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
+                    .filter(value -> value.hasUUID("id") && value.getUUID("id").equals(player)).findFirst().orElse(null);
+            if (member == null) { continue; }
+            CompoundTag summary = new CompoundTag(); summary.putUUID("id", record.getUUID("id"));
+            for (String key : new String[] {"score", "combat_score", "exploration_score", "time_score", "teamwork_score", "deaths"}) { summary.putInt(key, record.getInt(key)); }
+            summary.putLong("elapsed", record.getLong("elapsed")); summary.putString("grade", record.getString("grade"));
+            summary.putString("reward_status", record.getString("reward_status"));
+            summary.put("participation", participation(member.getLong("present"), member.getInt("actions"), record.getLong("elapsed"), record.getInt("participation_version"), true));
+            result.add(summary);
+        }
+        return result;
+    }
+    public CompoundTag participation(UUID player) {
+        var run = runForPlayer(player); if (run == null) { return new CompoundTag(); }
+        return participation(run.record.present.getOrDefault(player, 0L), run.record.actions.getOrDefault(player, 0), run.record.elapsed, run.record.participationVersion, false);
+    }
+    private static CompoundTag participation(long present, int actions, long elapsed, int version, boolean finished) {
+        CompoundTag tag = new CompoundTag(); long required = cn.saodg.domain.score.Score.requiredPresence(elapsed);
+        boolean eligible = version == 2 && cn.saodg.domain.score.Score.eligible(present, elapsed, actions);
+        tag.putLong("present", present); tag.putLong("required", required); tag.putInt("actions", actions); tag.putBoolean("eligible", eligible); tag.putBoolean("final", finished);
+        tag.putString("reason", version != 2 ? "legacy" : present < required ? "presence_short" : actions <= 0 ? "no_action" : "eligible"); return tag;
+    }
+    public RuntimeRun run(UUID id) { return runs.get(id); }
+    public RuntimeRun runForPlayer(UUID player) { return runs.get(playerRuns.get(player)); }
+    public List<CompoundTag> prototypeResults() {
+        return data.state().getList("prototype_results", Tag.TAG_COMPOUND).stream().map(value -> ((CompoundTag) value).copy()).toList();
+    }
+
+    public boolean isRegisteredEnemy(RuntimeRun run, Entity entity) {
+        var registration = run.record.managed.get(entity.getUUID());
+        return entity instanceof cn.saodg.platform.forge.entity.DungeonEnemy && registration != null
+                && registration.entityType().equals(Objects.requireNonNull(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())).toString());
+    }
+    public void registerEnemy(RuntimeRun run, RunRecord.ManagedEntity registration) {
+        assertThread();
+        if (runs.get(run.record.id) != run || !run.record.phase.isCombatTimed() || run.record.managed.size() >= 512
+                || entityRuns.containsKey(registration.id()) || run.record.members.contains(registration.id())) {
+            throw new IllegalStateException("invalid managed entity registration");
+        }
+        run.record.managed.put(registration.id(), registration); entityRuns.put(registration.id(), run.record.id);
+    }
+    public void teleportToRoom(RuntimeRun run, ServerPlayer player, int room) throws IOException {
+        assertThread();
+        if (!run.record.members.contains(player.getUUID()) || run.record.eliminated.contains(player.getUUID()) || run.layout == null) {
+            throw new IOException("invalid room teleport membership");
+        }
+        var placed = run.layout.rooms().get(room); var definition = run.snapshot.rooms().get(placed.definitionId());
+        BlockPos pos = StructurePlacer.world(run.record.slot, placed, definition, definition.arrival());
+        if (!ReturnLocation.safe(dimension(), pos.getX() + .5, pos.getY(), pos.getZ() + .5)) { throw new IOException("room landing unsafe"); }
+        controlledTeleport(player, dimension(), pos.getX() + .5, pos.getY(), pos.getZ() + .5, 0, 0);
+        companions.followTeleport(run, player, room);
+    }
+
+    /** Development completion archives scores, never claims that economic rewards were paid. */
+    public void completePrototype(RuntimeRun run, cn.saodg.domain.score.Score score) throws IOException {
+        assertThread();
+        if (run.record.phase != RunPhase.BOSS_ACTIVE) { return; }
+        ListTag results = data.state().getList("prototype_results", Tag.TAG_COMPOUND);
+        if (data.state().contains("prototype_results") && !data.state().contains("prototype_results", Tag.TAG_LIST)) { throw new IOException("corrupt prototype result ledger"); }
+        if (results.size() >= 10000) { throw new IOException("prototype result ledger capacity reached; no records overwritten"); }
+        boolean exists = results.stream().map(value -> (CompoundTag) value).anyMatch(value -> value.hasUUID("id") && value.getUUID("id").equals(run.record.id));
+        if (!exists) {
+            if (run.record.rewardsEnabled) {
+                Map<UUID, RewardService.Evidence> evidence = new LinkedHashMap<>();
+                for (UUID member : run.record.members) {
+                    evidence.put(member, new RewardService.Evidence(run.record.present.getOrDefault(member, 0L), run.record.actions.getOrDefault(member, 0)));
+                }
+                var definition = run.snapshot.dungeons().get(run.record.dungeonId);
+                try {
+                    rewards.prepareCompletionForPort(new RewardService.Completion(run.record.id, run.record.dungeonId, run.record.difficulty,
+                            run.record.contentHash, score.total(), run.record.elapsed, evidence), run.snapshot.rewards().get(definition.rewardProfile()), run.record.rewardPort, false);
+                } catch (Exception error) { throw new IOException("reward plan preparation failed", error); }
+            }
+            CompoundTag result = run.record.save();
+            result.putString("result_type", "prototype_completed"); result.putString("reward_status", run.record.rewardsEnabled ? "OFFERS_PREPARED" : "NOT_IMPLEMENTED");
+            result.putInt("score", score.total()); result.putString("grade", score.grade());
+            result.putInt("combat_score", score.combat()); result.putInt("exploration_score", score.exploration());
+            result.putInt("time_score", score.time()); result.putInt("teamwork_score", score.teamwork()); results.add(result);
+            data.state().put("prototype_results", results);
+        }
+        run.record.phase = RunPhase.SETTLING; run.record.revision++; checkpoint();
+        broadcast(run.record.members, run.record.rewardsEnabled ? "saodg.run.rewards_prepared" : "saodg.run.prototype_completed", score.total(), score.grade());
+        run.record.phase = RunPhase.RETURNING; run.record.revision++; checkpoint();
+    }
+
+    public UUID ownerOf(Entity entity) {
+        if (entity == null) { return null; }
+        if (entity instanceof ServerPlayer player && server.getPlayerList().getPlayer(player.getUUID()) != player) { return null; }
+        if (!entity.level().dimension().equals(InstanceServiceDimension.KEY)) { return entity instanceof ServerPlayer ? null : companions.runId(entity); }
+        UUID id = entity instanceof ServerPlayer ? playerRuns.get(entity.getUUID()) : entityRuns.get(entity.getUUID());
+        RuntimeRun run = runs.get(id);
+        if (run == null || run.record.phase == RunPhase.CLOSED) { return entity instanceof ServerPlayer ? null : companions.runId(entity); }
+        if (entity instanceof ServerPlayer && run.record.eliminated.contains(entity.getUUID())) { return null; }
+        if (!(entity instanceof ServerPlayer) && !isRegisteredEnemy(run, entity)) { return companions.runId(entity); }
+        return id;
+    }
+    public UUID contributingPlayer(Entity entity) {
+        for (int depth = 0; entity != null && depth < 8; depth++) {
+            if (entity instanceof ServerPlayer player) { return ownerOf(player) == null ? null : player.getUUID(); }
+            if (entity instanceof net.minecraft.world.entity.projectile.Projectile projectile) { entity = projectile.getOwner(); continue; }
+            return companions.playerOwner(entity);
+        }
+        return null;
+    }
+
+    public Lobby lobbyFor(UUID player) {
+        return lobbies.values().stream().filter(l -> l.members().contains(player)).findFirst().orElse(null);
+    }
+
+    public Lobby createLobby(ServerPlayer owner, String difficulty) {
+        assertThread();
+        if (lobbyFor(owner.getUUID()) != null || returns.containsKey(owner.getUUID()) || playerRuns.containsKey(owner.getUUID())) {
+            throw new IllegalStateException("saodg.error.busy");
+        }
+        var definition = catalog.snapshot().dungeons().get("saodg:ruins_01");
+        if (definition == null || !definition.sequences().containsKey(difficulty)) { throw new IllegalArgumentException("saodg.error.content"); }
+        Lobby lobby = Lobby.create(UUID.randomUUID(), owner.getUUID(), new Lobby.Selection(definition.id(), difficulty, catalog.snapshot().hash()));
+        lobbies.put(lobby.id(), lobby); lobbyExpiry.put(lobby.id(), ticks + SaodgConfig.LOBBY_TIMEOUT_TICKS.get());
+        return lobby;
+    }
+
+    public Lobby invite(ServerPlayer owner, ServerPlayer member) {
+        assertThread();
+        Lobby lobby = requireLobby(owner.getUUID());
+        if (!lobby.owner().equals(owner.getUUID())) { throw new SecurityException("saodg.error.owner"); }
+        if (lobbyFor(member.getUUID()) != null || playerRuns.containsKey(member.getUUID()) || returns.containsKey(member.getUUID())
+                || lobby.members().size() >= SaodgConfig.MAX_PLAYERS.get()) { throw new IllegalStateException("saodg.error.busy"); }
+        List<UUID> next = new ArrayList<>(lobby.members()); next.add(member.getUUID());
+        Lobby changed = lobby.configure(owner.getUUID(), lobby.revision(), lobby.selection(), next);
+        lobbies.put(changed.id(), changed);
+        broadcast(changed.members(), "saodg.lobby.invited", owner.getDisplayName(), changed.revision());
+        return changed;
+    }
+
+    public Lobby configure(ServerPlayer actor, String difficulty) {
+        Lobby lobby = requireLobby(actor.getUUID());
+        var definition = catalog.snapshot().dungeons().get(lobby.selection().dungeonId());
+        if (definition == null || !definition.sequences().containsKey(difficulty)) { throw new IllegalArgumentException("saodg.error.content"); }
+        Lobby next = lobby.configure(actor.getUUID(), lobby.revision(), new Lobby.Selection(definition.id(), difficulty, catalog.snapshot().hash()), lobby.members());
+        lobbies.put(next.id(), next); broadcast(next.members(), "saodg.lobby.changed", next.revision()); return next;
+    }
+
+    public void confirm(ServerPlayer actor, long revision) {
+        Lobby lobby = requireLobby(actor.getUUID());
+        Lobby confirmed = lobby.confirm(actor.getUUID(), revision); lobbies.put(lobby.id(), confirmed);
+        broadcast(lobby.members(), "saodg.lobby.ready", actor.getDisplayName(), confirmed.ready().size(), confirmed.members().size(), confirmed.revision());
+    }
+
+    private void requireEntryMembers(List<UUID> members) {
+        for (UUID member : members) {
+            ServerPlayer player = server.getPlayerList().getPlayer(member);
+            if (player == null || !player.isAlive() || player.hasDisconnected() || player.isPassenger() || player.isSleeping()
+                    || player.isSpectator() || playerRuns.containsKey(member) || returns.containsKey(member)
+                    || cn.saodg.platform.forge.AssetGuard.frozen(player)
+                    || player.level().dimension().equals(InstanceServiceDimension.KEY)) { throw new IllegalStateException("saodg.error.busy"); }
+            var downed = profiles.downed(member);
+            if (!downed.known() || downed.value()) { throw new IllegalStateException("saodg.integration.member_unavailable"); }
+            // Until a verified death-asset adapter exists, require native inventory retention on every involved world.
+            if (!player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)
+                    || !dimension().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) { throw new IllegalStateException("saodg.error.death_assets"); }
+        }
+    }
+
+    public UUID startLobby(ServerPlayer actor, long revision, long seed) throws IOException {
+        assertThread();
+        if (!SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get() || SaodgConfig.PRESET.get() != SaodgConfig.Preset.STANDALONE
+                || !data.healthy()) { throw new IllegalStateException("saodg.error.disabled"); }
+        Lobby lobby = requireLobby(actor.getUUID());
+        Lobby.Roster roster = lobby.freeze(actor.getUUID(), revision);
+        if (!roster.selection().contentVersion().equals(catalog.snapshot().hash())) { throw new IllegalStateException("saodg.error.content_changed"); }
+        if (roster.members().size() > SaodgConfig.MAX_PLAYERS.get()) { throw new IllegalStateException("saodg.error.busy"); }
+        var snapshot = catalog.snapshot();
+        var definition = snapshot.dungeons().get(roster.selection().dungeonId());
+        if (definition == null) { throw new IllegalStateException("saodg.error.content"); }
+        requireEntryMembers(roster.members());
+        String admission = cn.saodg.integration.kubejs.BridgeRegistry.admission(server,
+                new cn.saodg.api.AdmissionPolicy.Request(lobby.id(), roster.revision(), roster.selection().dungeonId(), roster.selection().difficulty(), roster.members()),
+                SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER);
+        if (!admission.isEmpty()) { throw new IllegalStateException(admission); }
+        if (lobbies.get(lobby.id()) != lobby || roster.members().stream().anyMatch(id -> playerRuns.containsKey(id) || returns.containsKey(id))) {
+            throw new IllegalStateException("saodg.error.busy");
+        }
+        // Script admission is an external callback. Recheck its possible side effects before reserving a slot.
+        requireEntryMembers(roster.members());
+        if (data.state().getList("prototype_results", Tag.TAG_COMPOUND).size() + runs.size() >= 10000) { throw new IllegalStateException("saodg.reward.history_capacity"); }
+        if (SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get()) {
+            int active = runs.values().stream().filter(r -> r.record.rewardsEnabled && r.record.phase != RunPhase.RETURNING && r.record.phase != RunPhase.CLEANING && r.record.phase != RunPhase.CLOSED)
+                    .mapToInt(r -> r.record.members.size()).sum();
+            rewards.ensureRunCapacity(roster.members().size(), active);
+        }
+        if (runs.values().stream().anyMatch(r -> r.record.phase == RunPhase.GENERATING)) { throw new IllegalStateException("saodg.error.generation_busy"); }
+        Layout layout = new LayoutGenerator().generate(seed, snapshot.hash(), definition.sequences().get(roster.selection().difficulty()), snapshot.pool(definition));
+        String rewardPort = "saodg:native";
+        if (SaodgConfig.PRESET.get() != SaodgConfig.Preset.STANDALONE) {
+            var port = cn.saodg.integration.kubejs.BridgeRegistry.wallet(server);
+            if (port == null) { throw new IllegalStateException("saodg.reward.adapter_unavailable"); } rewardPort = port.id();
+        }
+        UUID runId = UUID.randomUUID();
+        var lease = allocator.reserve(runId, SaodgConfig.MAX_CONCURRENT_RUNS.get());
+        RunRecord record = new RunRecord(runId, lease.slot(), roster.members(), layout, snapshot, definition, roster.selection().difficulty());
+        record.rewardsEnabled = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
+        record.rewardPort = rewardPort;
+        RuntimeRun runtime = new RuntimeRun(record, layout, snapshot); runtime.generationStart = ticks;
+        for (UUID member : roster.members()) {
+            record.memberProfiles.put(member, profiles.profileTag(member));
+            record.displayNames.put(member, server.getPlayerList().getPlayer(member).getGameProfile().getName());
+            var party = profiles.party(member); if (party.known()) { runtime.socialTeams.put(member, party.value().socialId()); }
+        }
+        // Validate and materialize writes before recording reservations or teleporting.
+        try {
+            runtime.placer = new StructurePlacer(dimension(), runId, StructurePlacer.prepare(dimension(), record.slot, layout, snapshot));
+        } catch (RuntimeException error) {
+            allocator.transition(record.slot, runId, SlotAllocator.State.CLEANING);
+            allocator.transition(record.slot, runId, SlotAllocator.State.FREE);
+            throw error;
+        }
+        runs.put(runId, runtime);
+        for (UUID member : roster.members()) {
+            ServerPlayer player = server.getPlayerList().getPlayer(member);
+            CompoundTag entry = new CompoundTag(); entry.putUUID("id", member); entry.putUUID("run", runId);
+            entry.put("location", ReturnLocation.capture(player).save()); returns.put(member, entry);
+            playerRuns.put(member, runId);
+        }
+        checkpoint(); // No block or player write happens before this verified barrier.
+        Saodg.LOGGER.info("SAODG run reserved: id={}, slot={}, members={}, seed={}, writes={}", runId, record.slot,
+                record.members.size(), seed, runtime.placer.remaining());
+        lobbies.remove(lobby.id()); lobbyExpiry.remove(lobby.id());
+        broadcast(record.members, "saodg.run.generating", runId.toString());
+        return runId;
+    }
+
+    private Lobby requireLobby(UUID player) {
+        Lobby lobby = lobbyFor(player); if (lobby == null) { throw new IllegalStateException("saodg.error.no_lobby"); } return lobby;
+    }
+
+    public void tick() {
+        assertThread(); ticks++;
+        if (stopped) { return; }
+        rewards.tick();
+        ui.tick();
+        for (var entry : new ArrayList<>(pendingRespawns.entrySet())) {
+            if (server.getTickCount() < entry.getValue()) { continue; }
+            var player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player != null && player.connection != null && player.connection.player == player) {
+                pendingRespawns.remove(entry.getKey());
+                try { loggedIn(player); }
+                catch (Exception error) {
+                    Saodg.LOGGER.error("SAODG deferred respawn recovery pending for {}", entry.getKey(), error);
+                    player.connection.disconnect(Component.translatable("saodg.error.return_pending"));
+                }
+            } else if (server.getTickCount() - entry.getValue() > 100) {
+                pendingRespawns.remove(entry.getKey());
+                if (player != null && player.connection != null) { player.connection.disconnect(Component.translatable("saodg.error.return_pending")); }
+            }
+        }
+        encounters.confirmParticipation();
+        try { encounters.confirmDeaths(); }
+        catch (IOException error) { Saodg.LOGGER.error("SAODG death confirmation could not persist", error); }
+        for (UUID id : new ArrayList<>(lobbies.keySet())) {
+            if (lobbyExpiry.getOrDefault(id, 0L) <= ticks) {
+                broadcast(lobbies.get(id).members(), "saodg.lobby.expired"); lobbies.remove(id); lobbyExpiry.remove(id);
+            }
+        }
+        boolean worldJobUsed = false;
+        for (RuntimeRun run : new ArrayList<>(runs.values())) {
+            try {
+                companions.tick(run);
+                if (allocator.snapshot().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED
+                        && run.record.phase == RunPhase.CLEANING) { continue; }
+                if (!data.healthy()) { if (ticks % 20 == 0) { emergencyReturn(run); } continue; }
+                if (run.record.phase == RunPhase.GENERATING) {
+                    if (ticks - run.generationStart > SaodgConfig.GENERATION_TIMEOUT_TICKS.get()) { abort(run.record.id, "generation_timeout"); }
+                    else if (!worldJobUsed) {
+                        worldJobUsed = true;
+                        if (run.placer.tick(SaodgConfig.BLOCK_BUDGET.get())) { enter(run); }
+                    }
+                } else if (run.record.phase == RunPhase.RETURNING) {
+                    for (UUID member : run.record.members) {
+                        ServerPlayer player = server.getPlayerList().getPlayer(member);
+                        if (player != null && player.isAlive() && returns.containsKey(member)) { returnPlayer(player); }
+                    }
+                    boolean onlinePending = run.record.members.stream().anyMatch(id -> returns.containsKey(id) && server.getPlayerList().getPlayer(id) != null);
+                    if (!onlinePending && allocator.snapshot().get(run.record.slot).state() != SlotAllocator.State.QUARANTINED) {
+                        run.record.phase = RunPhase.CLEANING; run.record.revision++;
+                        if (allocator.snapshot().get(run.record.slot).state() != SlotAllocator.State.CLEANING) {
+                            allocator.transition(run.record.slot, run.record.id, SlotAllocator.State.CLEANING);
+                        }
+                        checkpoint();
+                    }
+                } else if (run.record.phase == RunPhase.CLEANING) {
+                    if (!worldJobUsed) { worldJobUsed = true; clean(run); }
+                } else if (run.record.phase.isCombatTimed()) {
+                    run.record.elapsed++;
+                    if (!refreshMemberStates(run)) { continue; }
+                    enforceBounds(run);
+                    encounters.tick(run);
+                    if (run.record.phase.isCombatTimed()) {
+                        if (run.record.elapsed >= run.record.limitTicks) { fail(run.record.id, "hard_timeout"); }
+                        else if (!hasReturnableMember(run)) {
+                            if (run.record.members.stream().allMatch(id -> server.getPlayerList().getPlayer(id) == null)) { abort(run.record.id, "reconnect_window_expired"); }
+                            else { fail(run.record.id, "party_defeated"); }
+                        }
+                    }
+                }
+            } catch (Exception error) {
+                Saodg.LOGGER.error("SAODG run failure: {} phase={}", run.record.id, run.record.phase, error);
+                try {
+                    if (error instanceof StructurePlacer.ForeignContentException) {
+                        run.record.phase = RunPhase.RETURNING; run.record.revision++;
+                        quarantine(run, "preflight_foreign_content");
+                    } else if (run.record.phase == RunPhase.CLEANING) { quarantine(run, "cleanup_error"); }
+                    else { abort(run.record.id, "runtime_error"); }
+                } catch (Exception secondary) { Saodg.LOGGER.error("SAODG run frozen: {}", run.record.id, secondary); }
+            }
+        }
+        encounters.synchronizePresentation();
+        if (authoring != null) { authoring.tick(!worldJobUsed); }
+        if (ticks % 200 == 0 && data.healthy()) {
+            try { checkpoint(); } catch (IOException error) { Saodg.LOGGER.error("SAODG checkpoint failed; admissions frozen", error); }
+        }
+    }
+
+    private void enter(RuntimeRun run) throws IOException {
+        RunRecord record = run.record;
+        record.phase = RunPhase.READY; record.revision++; checkpoint();
+        List<ServerPlayer> players = new ArrayList<>();
+        for (UUID member : record.members) {
+            ServerPlayer player = server.getPlayerList().getPlayer(member);
+            if (player == null || !player.isAlive() || player.hasDisconnected() || player.isPassenger()
+                    || record.eliminated.contains(member) || !returns.containsKey(member)) { throw new IOException("member unavailable during entry"); }
+            players.add(player);
+        }
+        companions.prepareEntry(run, players);
+        var entrance = run.layout.rooms().get(0);
+        BlockPos pos = StructurePlacer.world(record.slot, entrance, run.snapshot.rooms().get(entrance.definitionId()),
+                run.snapshot.rooms().get(entrance.definitionId()).arrival());
+        if (!ReturnLocation.safe(dimension(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5)) { throw new IOException("unsafe dungeon entrance"); }
+        for (ServerPlayer player : players) {
+            CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+            CompoundTag dungeon = persisted.getCompound("saodg"); dungeon.putUUID("active_run", record.id);
+            dungeon.put("return_location", returns.get(player.getUUID()).getCompound("location").copy());
+            persisted.put("saodg", dungeon); player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
+            player.setGameMode(GameType.ADVENTURE);
+            controlledTeleport(player, dimension(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+            if (player.level() != dimension()) { throw new IOException("entry teleport rejected"); }
+        }
+        record.phase = RunPhase.EXPLORING; record.revision++; record.discovered.add(0); record.completed.add(0);
+        allocator.transition(record.slot, record.id, SlotAllocator.State.ACTIVE); checkpoint();
+        encounters.entered(run);
+        Saodg.LOGGER.info("SAODG run entered: id={}, generationTicks={}, tickets={}", record.id,
+                ticks - run.generationStart, run.placer.ticketCount());
+        broadcast(record.members, "saodg.run.entered");
+    }
+
+    public void abort(UUID runId, String reason) throws IOException {
+        assertThread(); RuntimeRun run = runs.get(runId);
+        if (run == null) { throw new IllegalArgumentException("saodg.error.unknown_run"); }
+        if (run.record.phase == RunPhase.CLOSED || run.record.phase == RunPhase.RETURNING || run.record.phase == RunPhase.CLEANING) { return; }
+        run.record.phase = RunPhase.ABORTED; run.record.reason = reason; run.record.revision++; checkpoint();
+        Saodg.LOGGER.warn("SAODG run aborted: id={}, reason={}, elapsed={}, generationTicks={}, remainingWrites={}", runId,
+                reason, run.record.elapsed, ticks - run.generationStart, run.placer == null ? -1 : run.placer.remaining());
+        run.record.phase = RunPhase.RETURNING; run.record.revision++; checkpoint();
+        broadcast(run.record.members, "saodg.run.aborted", reason);
+    }
+
+    public void fail(UUID runId, String reason) throws IOException {
+        assertThread(); RuntimeRun run = runs.get(runId);
+        if (run == null || !run.record.phase.isCombatTimed()) { return; }
+        run.record.phase = RunPhase.FAILED; run.record.reason = reason; run.record.revision++; checkpoint();
+        broadcast(run.record.members, "saodg.run.failed", reason);
+        run.record.phase = RunPhase.RETURNING; run.record.revision++; checkpoint();
+    }
+
+    public void leave(ServerPlayer player) throws IOException {
+        assertThread();
+        try {
+            if (returnAuthoringVisitor(player)) { return; }
+        } catch (Exception error) { throw new IOException("authoring return pending", error); }
+        assertThread(); UUID id = playerRuns.get(player.getUUID());
+        if (id == null) {
+            Lobby lobby = lobbyFor(player.getUUID());
+            if (lobby != null) {
+                if (lobby.owner().equals(player.getUUID())) {
+                    lobbies.remove(lobby.id()); lobbyExpiry.remove(lobby.id()); broadcast(lobby.members(), "saodg.lobby.closed");
+                } else {
+                    List<UUID> members = new ArrayList<>(lobby.members()); members.remove(player.getUUID());
+                    Lobby next = lobby.configure(lobby.owner(), lobby.revision(), lobby.selection(), members); lobbies.put(next.id(), next);
+                    broadcast(next.members(), "saodg.lobby.changed", next.revision());
+                }
+                return;
+            }
+            if (returns.containsKey(player.getUUID())) { returnPlayer(player); return; }
+            throw new IllegalStateException("saodg.error.no_run");
+        }
+        RuntimeRun run = runs.get(id); run.record.eliminated.add(player.getUUID()); checkpoint();
+        companions.requestReturn(run, player.getUUID());
+        returnPlayer(player);
+        if (run.record.members.stream().allMatch(run.record.eliminated::contains)) { abort(id, "all_left"); }
+    }
+
+    public void loggedOut(ServerPlayer player) {
+        ui.remove(player.getUUID());
+        if (playerRuns.containsKey(player.getUUID())) { reconnectUntil.put(player.getUUID(), ticks + SaodgConfig.RECONNECT_WINDOW_TICKS.get()); }
+    }
+    public void respawned(ServerPlayer player) {
+        assertThread(); pendingRespawns.put(player.getUUID(), server.getTickCount() + 1L);
+    }
+
+    public void loggedIn(ServerPlayer player) throws IOException {
+        rewards.reconcile(player);
+        try { if (returnAuthoringVisitor(player)) { return; } }
+        catch (Exception error) { throw new IOException("authoring login return pending", error); }
+        assertThread(); UUID member = player.getUUID(); CompoundTag marker = returns.get(member);
+        if (marker == null) {
+            if (player.level().dimension().equals(InstanceServiceDimension.KEY)) { emergencySpawnReturn(player); }
+            return;
+        }
+        RuntimeRun run = marker.hasUUID("run") ? runs.get(marker.getUUID("run")) : null;
+        if (run == null || !run.record.phase.isCombatTimed() || run.record.eliminated.contains(member)
+                || !reconnectUntil.containsKey(member) || reconnectUntil.get(member) < ticks) {
+            if (run != null) { run.record.eliminated.add(member); checkpoint(); }
+            returnPlayer(player); return;
+        }
+        playerRuns.put(member, run.record.id); reconnectUntil.remove(member);
+        encounters.rejoined(run, player);
+    }
+
+    public void returnPlayer(ServerPlayer player) throws IOException {
+        assertThread(); CompoundTag marker = returns.get(player.getUUID());
+        if (marker == null) { return; }
+        if (player.connection == null || player.connection.player != player) { throw new IOException("player connection is not yet attached to the current player object"); }
+        ReturnLocation location = ReturnLocation.load(marker.getCompound("location")).safeDestination(server);
+        ServerLevel level = server.getLevel(location.dimension());
+        controlledTeleport(player, level, location.x(), location.y(), location.z(), location.yaw(), location.pitch());
+        if (player.level() != level || player.position().distanceToSqr(location.x(), location.y(), location.z()) > 4) { throw new IOException("return teleport rejected"); }
+        player.setGameMode(location.gameMode());
+        CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        CompoundTag dungeon = persisted.getCompound("saodg"); dungeon.remove("active_run"); dungeon.remove("return_location");
+        persisted.put("saodg", dungeon); player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
+        // PlayerList save may swallow IO failures. Read back this exact position before clearing the return journal.
+        player.getInventory().setChanged(); server.getPlayerList().saveAll();
+        var playerFile = server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(player.getUUID() + ".dat");
+        if (!Files.isRegularFile(playerFile)) { throw new IOException("returned player save is unconfirmed"); }
+        CompoundTag disk = AtomicNbtStore.decode(Files.readAllBytes(playerFile));
+        var position = disk.getList("Pos", Tag.TAG_DOUBLE);
+        if (!disk.getString("Dimension").equals(location.dimension().location().toString())
+                || disk.getInt("playerGameType") != location.gameMode().getId() || position.size() != 3
+                || Math.abs(position.getDouble(0) - player.getX()) > 0.01 || Math.abs(position.getDouble(1) - player.getY()) > 0.01
+                || Math.abs(position.getDouble(2) - player.getZ()) > 0.01) { throw new IOException("returned player save does not match"); }
+        returns.remove(player.getUUID()); playerRuns.remove(player.getUUID()); reconnectUntil.remove(player.getUUID());
+        checkpoint(); player.sendSystemMessage(Component.translatable("saodg.run.returned"));
+    }
+
+    private void clean(RuntimeRun run) throws IOException {
+        if (allocator.snapshot().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED) { return; }
+        if (!companions.settled(run)) { return; }
+        if (run.cleanup == null) {
+            run.cleanup = new CleanupJob(dimension(), run.record, entity -> {
+                if (!isRegisteredEnemy(run, entity) || entity.isVehicle() || entity.isPassenger()) { return false; }
+                for (var stack : ((LivingEntity) entity).getAllSlots()) { if (!stack.isEmpty()) { return false; } }
+                return true;
+            });
+        }
+        if (run.cleanup.tick(SaodgConfig.BLOCK_BUDGET.get())) {
+            // Save chunks before recording FREE. Failure to confirm storage quarantines the slot.
+            dimension().getChunkSource().save(true);
+            run.record.phase = RunPhase.CLOSED; run.record.revision++;
+            allocator.transition(run.record.slot, run.record.id, SlotAllocator.State.FREE);
+            if (run.placer != null) { run.placer.close(); }
+            run.cleanup.close();
+            run.record.members.forEach(member -> playerRuns.remove(member, run.record.id));
+            entityRuns.entrySet().removeIf(entry -> entry.getValue().equals(run.record.id));
+            encounters.closed(run.record.id, run.record.members);
+            companions.closed(run);
+            runs.remove(run.record.id); checkpoint();
+            Saodg.LOGGER.info("SAODG run cleaned and slot released: id={}, slot={}", run.record.id, run.record.slot);
+        }
+    }
+
+    public void quarantine(RuntimeRun run, String reason) throws IOException {
+        allocator.transition(run.record.slot, run.record.id, SlotAllocator.State.QUARANTINED);
+        run.record.reason = reason;
+        if (run.placer != null) { run.placer.close(); }
+        if (run.cleanup != null) { run.cleanup.close(); }
+        checkpoint(); Saodg.LOGGER.error("SAODG slot {} quarantined for run {}: {}", run.record.slot, run.record.id, reason);
+    }
+    public void retryCleanup(UUID actor, UUID runId, String reason) throws IOException {
+        assertThread(); var run = runs.get(runId);
+        if (!data.healthy() || run == null || reason == null || reason.isBlank()) { throw new IllegalStateException("saodg.error.unknown_run"); }
+        allocator.retryCleanup(run.record.slot, runId);
+        if (run.placer != null) { run.placer.close(); } if (run.cleanup != null) { run.cleanup.close(); run.cleanup = null; }
+        run.record.phase = RunPhase.RETURNING; run.record.reason = "cleanup_retry:" + reason; run.record.revision++; checkpoint();
+        companions.retry(run);
+        Saodg.LOGGER.warn("SAODG administrator {} requests cleanup reinspection of {}: {}", actor, runId, reason);
+    }
+
+    private boolean hasReturnableMember(RuntimeRun run) {
+        if (encounters.hasPendingPlayerDeath(run.record.id)) { return true; }
+        for (UUID member : run.record.members) {
+            if (run.record.eliminated.contains(member)) { continue; }
+            ServerPlayer player = server.getPlayerList().getPlayer(member);
+            if (player != null && player.isAlive()) { return true; }
+            if (player == null && reconnectUntil.getOrDefault(member, -1L) >= ticks) { return true; }
+        }
+        return false;
+    }
+
+    private boolean refreshMemberStates(RuntimeRun run) throws IOException {
+        for (UUID id : run.record.members) {
+            var player = server.getPlayerList().getPlayer(id);
+            if (player == null || run.record.eliminated.contains(id)) { continue; }
+            var state = profiles.downed(id);
+            if (!state.known()) {
+                run.uncertainSince.putIfAbsent(id, ticks);
+                if (ticks - run.uncertainSince.get(id) > 200) { abort(run.record.id, "member_state_unknown"); return false; }
+            } else {
+                run.uncertainSince.remove(id);
+                if (state.value()) {
+                    run.downedSince.putIfAbsent(id, ticks);
+                    if (ticks - run.downedSince.get(id) > profiles.downedWindow() + 200L) { abort(run.record.id, "downed_state_timeout"); return false; }
+                } else { run.downedSince.remove(id); }
+            }
+            if (ticks % 20 == 0 && profiles.detected()) {
+                var party = profiles.party(id);
+                if (party.known()) {
+                    String previous = run.socialTeams.put(id, party.value().socialId());
+                    if (previous != null && !previous.equals(party.value().socialId())) { player.sendSystemMessage(Component.translatable("saodg.integration.party_changed")); }
+                }
+            }
+        }
+        return true;
+    }
+
+    private void enforceBounds(RuntimeRun run) throws IOException {
+        for (UUID member : run.record.members) {
+            ServerPlayer player = server.getPlayerList().getPlayer(member);
+            if (player == null || !player.isAlive() || run.record.eliminated.contains(member)) { continue; }
+            if (player.level() != dimension() || !inside(run, player.blockPosition()) || player.getY() < 65) {
+                var room = run.layout.rooms().get(0); var def = run.snapshot.rooms().get(room.definitionId());
+                BlockPos p = StructurePlacer.world(run.record.slot, room, def, def.arrival());
+                controlledTeleport(player, dimension(), p.getX() + .5, p.getY(), p.getZ() + .5, 0, 0);
+            }
+            run.record.present.merge(member, 1L, Long::sum);
+        }
+    }
+
+    public boolean inside(RuntimeRun run, BlockPos position) {
+        if (position.getY() < 64 || position.getY() >= 112) { return false; }
+        int x = Math.floorDiv(position.getX() - run.record.slot * 1024, 48), z = Math.floorDiv(position.getZ(), 48);
+        return run.record.regions.stream().anyMatch(r -> r.cell().x() == x && r.cell().z() == z);
+    }
+
+    public void checkpoint() throws IOException {
+        assertThread();
+        ListTag records = new ListTag(); runs.values().forEach(r -> records.add(r.record.save())); data.state().put("runs", records);
+        ListTag pending = new ListTag(); returns.values().forEach(r -> pending.add(r.copy())); data.state().put("returns", pending);
+        ListTag leases = new ListTag();
+        allocator.snapshot().values().stream().sorted(Comparator.comparingInt(SlotAllocator.Lease::slot)).forEach(lease -> {
+            CompoundTag entry = new CompoundTag(); entry.putInt("slot", lease.slot()); entry.putString("state", lease.state().name());
+            if (lease.runId() != null) { entry.putUUID("run", lease.runId()); } leases.add(entry);
+        });
+        data.state().put("slots", leases); rewards.writeLedger(); data.checkpoint(); rewards.checkpointConfirmed();
+    }
+
+    public void stop() {
+        assertThread(); stopped = true;
+        encounters.stopPresentation();
+        if (authoring != null) { authoring.stop(); }
+        for (RuntimeRun run : new ArrayList<>(runs.values())) {
+            try { abort(run.record.id, "server_stopping"); emergencyReturn(run); }
+            catch (Exception error) { Saodg.LOGGER.error("SAODG stop recovery pending for {}", run.record.id, error); }
+            finally { if (run.placer != null) { run.placer.close(); } if (run.cleanup != null) { run.cleanup.close(); } }
+        }
+        SERVICES.remove(server);
+        companions.close();
+        cn.saodg.integration.kubejs.BridgeRegistry.remove(server);
+    }
+
+    private void emergencyReturn(RuntimeRun run) {
+        for (UUID member : run.record.members) {
+            ServerPlayer player = server.getPlayerList().getPlayer(member);
+            if (player != null && player.isAlive() && returns.containsKey(member)) {
+                try { returnPlayer(player); } catch (Exception error) { Saodg.LOGGER.error("SAODG return pending for {}", member, error); }
+            }
+        }
+        if (run.placer != null) { run.placer.close(); }
+    }
+
+    private void emergencySpawnReturn(ServerPlayer player) throws IOException {
+        var spawn = server.overworld().getSharedSpawnPos();
+        ReturnLocation destination = new ReturnLocation(net.minecraft.world.level.Level.OVERWORLD,
+                spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 0, 0, GameType.SURVIVAL).safeDestination(server);
+        controlledTeleport(player, server.overworld(), destination.x(), destination.y(), destination.z(), 0, 0);
+    }
+    private boolean returnAuthoringVisitor(ServerPlayer player) throws Exception {
+        if (authoring != null) { return authoring.recoverVisitor(player); }
+        var persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG); var dungeon = persisted.getCompound("saodg");
+        if (!dungeon.contains("authoring_return", Tag.TAG_COMPOUND)) { return false; }
+        ReturnLocation original = ReturnLocation.load(dungeon.getCompound("authoring_return")); ReturnLocation destination = original.safeDestination(server);
+        if (player.connection == null || player.connection.player != player) { throw new IOException("authoring return waits for current connection"); }
+        controlledTeleport(player, server.getLevel(destination.dimension()), destination.x(), destination.y(), destination.z(), destination.yaw(), destination.pitch());
+        player.setGameMode(original.gameMode());
+        if (!player.level().dimension().equals(destination.dimension()) || player.position().distanceToSqr(destination.x(), destination.y(), destination.z()) > 4) { throw new IOException("authoring fallback return rejected"); }
+        dungeon.remove("authoring_return"); persisted.put("saodg", dungeon); player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
+        cn.saodg.platform.forge.PlayerReturnConfirmation.saveAndConfirm(player, destination); return true;
+    }
+
+    private UUID controlledTeleportPlayer;
+    public boolean isControlledTeleport(Entity entity) { return entity != null && entity.getUUID().equals(controlledTeleportPlayer); }
+    private void controlledTeleport(ServerPlayer player, ServerLevel level, double x, double y, double z, float yaw, float pitch) {
+        UUID previous = controlledTeleportPlayer; controlledTeleportPlayer = player.getUUID();
+        try { player.teleportTo(level, x, y, z, yaw, pitch); player.fallDistance = 0; }
+        finally { controlledTeleportPlayer = previous; }
+    }
+
+    private ServerLevel dimension() {
+        ServerLevel level = server.getLevel(InstanceServiceDimension.KEY);
+        if (level == null) { throw new IllegalStateException("saodg.error.dimension"); } return level;
+    }
+    private void assertThread() { if (!server.isSameThread()) { throw new IllegalStateException("server-thread-only mutation"); } }
+    private void broadcast(Collection<UUID> members, String key, Object... args) {
+        for (UUID id : members) { var player = server.getPlayerList().getPlayer(id); if (player != null) { player.sendSystemMessage(Component.translatable(key, args)); } }
+    }
+}

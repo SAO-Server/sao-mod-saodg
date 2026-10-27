@@ -1,0 +1,42 @@
+package cn.saodg.domain.reward;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.random.RandomGenerator;
+
+public record RewardProfile(String version, List<Drop> base, List<Chest> chests) {
+    public record Drop(String item, int minimum, int maximum, String tag) {
+        public Drop {
+            new RewardPayload.Item(item, minimum, tag);
+            if (maximum < minimum || maximum > 4096) { throw new IllegalArgumentException("invalid reward range"); }
+        }
+        public RewardPayload.Item roll(RandomGenerator random) { return new RewardPayload.Item(item, random.nextInt(minimum, maximum + 1), tag); }
+    }
+    public record Chest(String id, int minimumScore, long kolDelta, List<Drop> drops) {
+        public Chest {
+            drops = List.copyOf(drops);
+            if (id == null || !id.matches("[a-z0-9_]{1,32}") || minimumScore < 0 || minimumScore > 300 || drops.size() > 64) {
+                throw new IllegalArgumentException("invalid reward chest");
+            }
+        }
+    }
+    public RewardProfile {
+        base = List.copyOf(base); chests = List.copyOf(chests);
+        if (version == null || version.isBlank() || version.length() > 128 || base.size() > 64 || chests.isEmpty() || chests.size() > 8
+                || chests.stream().map(Chest::id).distinct().count() != chests.size()
+                || chests.stream().noneMatch(c -> c.minimumScore() == 0 && c.kolDelta() == 0)) { throw new IllegalArgumentException("invalid reward profile"); }
+    }
+    public RewardPayload base(String difficulty, int score, RandomGenerator random) {
+        double multiplier = switch (difficulty) { case "trial" -> .5; case "standard" -> 1; case "elite" -> 1.5; default -> throw new IllegalArgumentException("unknown difficulty"); };
+        long xp = (long) Math.floor(100 * multiplier * (.5 + score / 300.0));
+        return new RewardPayload(version, "base", base.stream().map(d -> d.roll(random)).toList(), xp, 0);
+    }
+    public Map<String, RewardPayload> chests(int score, RandomGenerator random) {
+        Map<String, RewardPayload> result = new LinkedHashMap<>();
+        for (Chest chest : chests) {
+            if (score >= chest.minimumScore()) { result.put(chest.id(), new RewardPayload(version, chest.id(), chest.drops().stream().map(d -> d.roll(random)).toList(), 0, chest.kolDelta())); }
+        }
+        return Map.copyOf(result);
+    }
+}

@@ -1,0 +1,10 @@
+{
+    "required": false,
+    "minVersion": "0.8",
+    "package": "cn.saodg.integration.sao.mixin",
+    "plugin": "cn.saodg.integration.sao.mixin.SaoMixinPlugin",
+    "compatibilityLevel": "JAVA_17",
+    "refmap": "saodg.refmap.json",
+    "mixins": ["SaoRescueMixin", "SaoPetAssetMixin", "SaoSpiritMixin", "SaoSpiritSummonMixin", "SaoPetSkillsMixin"],
+    "injectors": {"defaultRequire": 0}
+}

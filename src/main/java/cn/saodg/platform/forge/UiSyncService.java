@@ -1,0 +1,202 @@
+package cn.saodg.platform.forge;
+
+import cn.saodg.application.InstanceService;
+import cn.saodg.bootstrap.Saodg;
+import cn.saodg.domain.reward.RewardOperation;
+import cn.saodg.platform.forge.network.ClientAction;
+import cn.saodg.platform.forge.network.StateUpdate;
+import net.minecraft.nbt.*;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.*;
+
+/** Per-player projections: undiscovered rooms, puzzle answers and reward RNG never leave the server. */
+public final class UiSyncService {
+    private static final UUID EMPTY = new UUID(0, 0);
+    private final MinecraftServer server;
+    private final InstanceService instances;
+    private final Map<UUID, Session> sessions = new HashMap<>();
+    private static final class Session {
+        UUID stream = UUID.randomUUID(); long revision; long request; long lastAction = -100;
+        boolean fullRequested;
+        CompoundTag sent = new CompoundTag(); String notice = "";
+    }
+    public UiSyncService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; }
+    public void remove(UUID player) { sessions.remove(player); }
+    public void tick() {
+        if (server.getTickCount() % 10 != 0) { return; }
+        for (var player : server.getPlayerList().getPlayers()) {
+            if (SaodgNetwork.remotePresent(player)) {
+                var session = sessions.computeIfAbsent(player.getUUID(), ignored -> new Session());
+                send(player, session.fullRequested, false); session.fullRequested = false;
+            }
+        }
+    }
+    public void open(ServerPlayer player) { send(player, true, true); }
+
+    public void action(ServerPlayer player, ClientAction action) {
+        Session session = sessions.computeIfAbsent(player.getUUID(), ignored -> new Session());
+        if (action.sequence() <= session.request) { session.fullRequested = true; return; }
+        session.request = action.sequence();
+        if (action.kind() == ClientAction.Kind.SNAPSHOT) { session.fullRequested = true; return; }
+        if (server.getTickCount() - session.lastAction < 4) { return; }
+        session.lastAction = server.getTickCount();
+        try {
+            var lobby = instances.lobbyFor(player.getUUID());
+            var run = instances.runForPlayer(player.getUUID());
+            UUID context = run != null ? run.record.id : lobby != null ? lobby.id() : EMPTY;
+            if (action.kind() != ClientAction.Kind.SNAPSHOT && action.kind() != ClientAction.Kind.CREATE && action.kind() != ClientAction.Kind.CLAIM
+                    && !action.context().equals(context)) { throw new IllegalStateException("saodg.ui.stale_context"); }
+            switch (action.kind()) {
+                case SNAPSHOT -> { send(player, true, false); return; }
+                case CREATE -> { requireOperator(player); instances.createLobby(player, action.choice()); }
+                case DIFFICULTY -> {
+                    if (lobby == null || lobby.revision() != action.revision()) { throw new IllegalStateException("saodg.ui.stale_context"); }
+                    instances.configure(player, action.choice());
+                }
+                case INVITE -> {
+                    if (lobby == null || lobby.revision() != action.revision()) { throw new IllegalStateException("saodg.ui.stale_context"); }
+                    ServerPlayer invited = server.getPlayerList().getPlayer(UUID.fromString(action.choice()));
+                    if (invited == null) { throw new IllegalStateException("saodg.error.busy"); }
+                    instances.invite(player, invited);
+                }
+                case READY -> instances.confirm(player, action.revision());
+                case START -> { requireOperator(player); instances.startLobby(player, action.revision(), new java.security.SecureRandom().nextLong()); }
+                case BOSS_READY -> instances.encounters().readyBoss(player, action.revision());
+                case LEAVE -> instances.leave(player);
+                case CLAIM -> session.notice = instances.rewards().claim(player, action.context(), action.choice(), action.revision()).reason();
+            }
+        } catch (Exception error) {
+            session.notice = error.getMessage() != null && error.getMessage().startsWith("saodg.") ? error.getMessage() : "saodg.error.request";
+            Saodg.LOGGER.debug("SAODG UI request rejected for {}", player.getUUID(), error);
+        }
+        send(player, false, false);
+    }
+    private void requireOperator(ServerPlayer player) { if (!player.hasPermissions(2)) { throw new SecurityException("saodg.ui.operator_only"); } }
+
+    private void send(ServerPlayer player, boolean full, boolean open) {
+        if (!SaodgNetwork.remotePresent(player)) { return; }
+        Session session = sessions.computeIfAbsent(player.getUUID(), ignored -> new Session());
+        CompoundTag now = snapshot(player, session.notice);
+        CompoundTag changed = new CompoundTag(); List<String> removed = new ArrayList<>();
+        for (String key : now.getAllKeys()) { if (full || !Objects.equals(now.get(key), session.sent.get(key))) { changed.put(key, now.get(key).copy()); } }
+        for (String key : session.sent.getAllKeys()) { if (!now.contains(key)) { removed.add(key); } }
+        if (!full && !open && changed.isEmpty() && removed.isEmpty()) { return; }
+        long base = session.revision; session.revision = Math.incrementExact(base);
+        SaodgNetwork.send(player, new StateUpdate(session.stream, full ? -1 : base, session.revision, full, open, changed, removed));
+        session.sent = now;
+    }
+
+    private CompoundTag snapshot(ServerPlayer player, String notice) {
+        CompoundTag root = new CompoundTag(); root.putString("notice", notice); root.putBoolean("operator", player.hasPermissions(2));
+        root.putBoolean("development_enabled", SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get());
+        var lobby = instances.lobbyFor(player.getUUID());
+        if (lobby != null) {
+            CompoundTag view = new CompoundTag(); view.putUUID("id", lobby.id()); view.putLong("revision", lobby.revision());
+            view.putBoolean("owner", lobby.owner().equals(player.getUUID())); view.putString("difficulty", lobby.selection().difficulty());
+            ListTag members = new ListTag();
+            for (UUID id : lobby.members()) {
+                CompoundTag entry = member(id); entry.putBoolean("ready", lobby.ready().contains(id)); members.add(entry);
+            }
+            view.put("members", members); root.put("lobby", view);
+            if (lobby.owner().equals(player.getUUID())) {
+                ListTag nearby = new ListTag();
+                Set<UUID> candidates = new LinkedHashSet<>(); var party = instances.profiles().party(player.getUUID());
+                if (party.known()) { candidates.addAll(party.value().onlineMembers()); }
+                server.getPlayerList().getPlayers().stream().filter(p -> p != player && p.level() == player.level() && p.distanceToSqr(player) <= 64 * 64)
+                        .forEach(p -> candidates.add(p.getUUID()));
+                for (UUID candidate : candidates.stream().filter(id -> !lobby.members().contains(id)).limit(12).toList()) {
+                    if (server.getPlayerList().getPlayer(candidate) != null) { nearby.add(member(candidate)); }
+                }
+                root.put("nearby", nearby);
+            }
+        }
+        var run = instances.runForPlayer(player.getUUID());
+        if (run != null && run.layout != null) {
+            CompoundTag view = new CompoundTag(); view.putUUID("id", run.record.id); view.putString("phase", run.record.phase.name()); view.putLong("revision", run.record.revision);
+            view.putLong("elapsed", run.record.elapsed); view.putLong("limit", run.record.limitTicks); view.putInt("keys", run.record.keys);
+            view.putInt("completed", run.record.completed.size()); view.putInt("total", run.layout.rooms().size());
+            view.putInt("secrets", run.record.secrets.size()); view.putInt("deaths", run.record.deaths);
+            view.put("participation", instances.participation(player.getUUID()));
+            var current = instances.encounters().roomAt(run, player.blockPosition()); view.putInt("current_room", current == null ? -1 : current.index());
+            ListTag rooms = new ListTag();
+            for (var placed : run.layout.rooms()) {
+                if (!run.record.discovered.contains(placed.index())) { continue; }
+                CompoundTag room = new CompoundTag(); room.putInt("id", placed.index()); room.putString("kind", placed.kind().name());
+                room.putBoolean("completed", run.record.completed.contains(placed.index()));
+                ListTag cells = new ListTag();
+                for (var cell : placed.occupied().stream().sorted(Comparator.comparingInt(cn.saodg.domain.layout.Cell::x).thenComparingInt(cn.saodg.domain.layout.Cell::z)).toList()) {
+                    CompoundTag c = new CompoundTag(); c.putInt("x", cell.x()); c.putInt("z", cell.z()); cells.add(c);
+                }
+                room.put("cells", cells); rooms.add(room);
+            }
+            view.put("rooms", rooms);
+            ListTag links = new ListTag();
+            for (var link : run.layout.links()) {
+                if (!run.record.discovered.contains(link.a()) || !run.record.discovered.contains(link.b())) { continue; }
+                CompoundTag edge = new CompoundTag(); edge.putInt("a", link.a()); edge.putInt("b", link.b());
+                var placed = run.layout.rooms().get(link.a()); var port = cn.saodg.domain.layout.Layout.port(placed, link.portA());
+                edge.putInt("x", placed.origin().x() * 48 + (port.min().x() + port.max().x()) / 2);
+                edge.putInt("z", placed.origin().z() * 48 + (port.min().z() + port.max().z()) / 2);
+                edge.putBoolean("east_west", port.facing() == cn.saodg.domain.layout.Facing.EAST || port.facing() == cn.saodg.domain.layout.Facing.WEST);
+                edge.putBoolean("locked", instances.encounters().isLinkLocked(run, link)); links.add(edge);
+            }
+            view.put("links", links);
+            ListTag team = new ListTag();
+            for (UUID id : run.record.members) {
+                CompoundTag entry = member(id); var online = server.getPlayerList().getPlayer(id);
+                entry.putString("name", run.record.displayNames.getOrDefault(id, entry.getString("name")));
+                if (run.record.memberProfiles.containsKey(id)) { entry.putString("entry_role", run.record.memberProfiles.get(id).getString("role_name")); }
+                entry.putBoolean("eliminated", run.record.eliminated.contains(id));
+                entry.putBoolean("boss_ready", run.bossReady.contains(id));
+                if (online != null && online.level() == player.level()) {
+                    var room = instances.encounters().roomAt(run, online.blockPosition()); entry.putInt("room", room == null ? -1 : room.index());
+                    if (room != null && run.record.discovered.contains(room.index())) {
+                        entry.putInt("cell_x", Math.floorDiv(online.blockPosition().getX() - run.record.slot * 1024, 48));
+                        entry.putInt("cell_z", Math.floorDiv(online.blockPosition().getZ(), 48));
+                    }
+                }
+                team.add(entry);
+            }
+            view.put("team", team); root.put("run", view);
+        }
+        ListTag rewards = new ListTag();
+        for (RewardOperation operation : instances.rewards().offers(player.getUUID()).stream().filter(o -> o.state() != RewardOperation.State.CONFIRMED).limit(20).toList()) {
+            CompoundTag offer = new CompoundTag(); offer.putUUID("id", operation.id()); offer.putUUID("run", operation.runId());
+            offer.putString("kind", operation.kind().name()); offer.putString("state", operation.state().name()); offer.putLong("revision", operation.revision());
+            offer.putString("selected", operation.selected()); ListTag choices = new ListTag();
+            for (var payload : operation.choices().values().stream().sorted(Comparator.comparing(cn.saodg.domain.reward.RewardPayload::choice)).toList()) {
+                CompoundTag choice = new CompoundTag(); choice.putString("id", payload.choice()); choice.putLong("xp", payload.dungeonXp()); choice.putLong("kol", payload.kolDelta());
+                ListTag items = new ListTag();
+                for (var item : payload.items()) {
+                    CompoundTag entry = new CompoundTag(); entry.putString("item", item.id()); entry.putInt("count", item.count());
+                    if (item.tag().length() > 1024) { choice.putBoolean("requires_command_preview", true); }
+                    else { entry.putString("tag", item.tag()); }
+                    items.add(entry);
+                }
+                choice.put("items", items); choices.add(choice);
+            }
+            offer.put("choices", choices); rewards.add(offer);
+        }
+        root.put("rewards", rewards);
+        CompoundTag progress = NativeRewardTransactionPort.dungeonData(player).getCompound("progress");
+        CompoundTag profile = new CompoundTag(); profile.putLong("xp", progress.getLong("dungeon_xp")); profile.putInt("level", Math.max(1, progress.getInt("level"))); root.put("profile", profile);
+        root.put("results", instances.resultSummaries(player.getUUID(), 10));
+        root.put("sao_profile", instances.profiles().profileTag(player.getUUID()));
+        int pendingCompanions = instances.companions().pendingFor(player.getUUID());
+        root.putInt("pending_companions", pendingCompanions);
+        if (pendingCompanions > 0) { root.putString("notice", "saodg.companion.return_pending"); }
+        if (StateUpdate.size(root) > 192 * 1024) { root.remove("rewards"); root.putString("notice", "saodg.ui.use_command_preview"); }
+        return root;
+    }
+    private CompoundTag member(UUID id) {
+        CompoundTag tag = new CompoundTag(); tag.putUUID("id", id); var player = server.getPlayerList().getPlayer(id);
+        tag.putBoolean("online", player != null); tag.putString("name", player == null ? id.toString().substring(0, 8) : player.getGameProfile().getName());
+        if (player != null) {
+            var state = instances.profiles().downed(id); tag.putBoolean("downed_known", state.known());
+            if (state.known()) { tag.putBoolean("downed", state.value()); }
+        }
+        return tag;
+    }
+}

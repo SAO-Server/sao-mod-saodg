@@ -1,0 +1,82 @@
+package cn.saodg.platform.forge;
+
+import cn.saodg.infrastructure.persistence.RunRecord;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/** Inspect the entire manifest before erasing; unknown assets always stop cleanup. */
+public final class CleanupJob implements AutoCloseable {
+    private static final TicketType<UUID> TICKET = TicketType.create("saodg_cleanup", UUID::compareTo);
+    private final ServerLevel level;
+    private final UUID id;
+    private final int slot;
+    private final java.util.List<RunRecord.Region> regions;
+    private final Predicate<Entity> ownedTemporaryEntity;
+    private final Set<ChunkPos> tickets = new HashSet<>();
+    private int regionIndex;
+    private int cursor;
+    private boolean preflight = true;
+
+    public CleanupJob(ServerLevel level, RunRecord run, Predicate<Entity> ownedTemporaryEntity) {
+        this(level, run.id, run.slot, run.regions, ownedTemporaryEntity);
+    }
+    public CleanupJob(ServerLevel level, UUID id, int slot, java.util.List<RunRecord.Region> regions, Predicate<Entity> ownedTemporaryEntity) {
+        if (slot < 0 || slot > 64 || regions.isEmpty() || regions.size() > 36) { throw new IllegalArgumentException("invalid cleanup manifest"); }
+        this.level = level; this.id = id; this.slot = slot; this.regions = java.util.List.copyOf(regions); this.ownedTemporaryEntity = ownedTemporaryEntity;
+    }
+
+    public boolean tick(int budget) {
+        if (!level.getServer().isSameThread()) { throw new IllegalStateException("cleanup must run on the server thread"); }
+        int scans = budget * 8;
+        int changes = 0;
+        while (scans-- > 0 && changes < budget && regionIndex < regions.size()) {
+            RunRecord.Region region = regions.get(regionIndex);
+            int x = slot * 1024 + region.cell().x() * 48, z = region.cell().z() * 48;
+            if (cursor == 0) {
+                for (int cx = x >> 4; cx <= (x + 47) >> 4; cx++) {
+                    for (int cz = z >> 4; cz <= (z + 47) >> 4; cz++) {
+                        ChunkPos chunk = new ChunkPos(cx, cz);
+                        if (tickets.add(chunk)) {
+                            level.getChunkSource().addRegionTicket(TICKET, chunk, 2, id, true);
+                            level.getChunk(cx, cz);
+                        }
+                        if (!level.areEntitiesLoaded(chunk.toLong())) { return false; }
+                    }
+                }
+                for (Entity entity : level.getEntities((Entity) null, new AABB(x, 0, z, x + 48, 256, z + 48))) {
+                    if (!ownedTemporaryEntity.test(entity)) {
+                        throw new StructurePlacer.ForeignContentException("cleanup found unknown entity or player asset: " + entity.getUUID());
+                    }
+                    if (!preflight) { entity.discard(); }
+                }
+            }
+            int index = cursor++;
+            BlockPos pos = new BlockPos(x + index % 48, 64 + index / (48 * 48), z + index / 48 % 48);
+            if (level.getBlockEntity(pos) != null) { throw new StructurePlacer.ForeignContentException("cleanup found unknown block entity: " + pos); }
+            if (!preflight && !level.getBlockState(pos).isAir()) {
+                if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16)) { throw new IllegalStateException("cleanup write rejected: " + pos); }
+                changes++;
+            }
+            if (cursor >= 48 * 48 * region.height()) { regionIndex++; cursor = 0; }
+        }
+        if (regionIndex == regions.size() && preflight) { preflight = false; regionIndex = 0; return false; }
+        return regionIndex == regions.size();
+    }
+
+    public int ticketCount() { return tickets.size(); }
+    @Override
+    public void close() {
+        for (ChunkPos chunk : tickets) { level.getChunkSource().removeRegionTicket(TICKET, chunk, 2, id, true); }
+        tickets.clear();
+    }
+}

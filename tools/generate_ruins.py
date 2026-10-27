@@ -1,0 +1,181 @@
+"""Generate original, reproducible development structures; never reads reference assets."""
+import gzip
+import json
+import pathlib
+import struct
+
+ROOT = pathlib.Path(__file__).resolve().parents[1] / "src/main/resources/data/saodg"
+
+
+def integer(value):
+    return struct.pack(">i", value)
+
+
+def string(value):
+    encoded = value.encode("utf-8")
+    return struct.pack(">H", len(encoded)) + encoded
+
+
+def tag(kind, name, payload):
+    return bytes([kind]) + string(name) + payload
+
+
+def write_structure(path, variant, kind, include_secret=True):
+    palette = ["air", "stone_bricks", "deepslate_tiles", "cracked_stone_bricks", "chiseled_stone_bricks",
+               "sea_lantern", "mossy_stone_bricks", "lodestone", "red_wool", "lime_wool", "blue_wool", "diamond_block", "gold_block",
+               "oak_planks", "polished_deepslate", "cut_copper"]
+    block_payload = bytearray()
+    for y in range(24):
+        for z in range(48):
+            for x in range(48):
+                state = 0
+                if y == 0 or y == 12:
+                    state = 1
+                elif y == 1:
+                    state = 2 if (x + z + variant) % 7 else 6
+                elif 2 <= y < 12 and (x in (0, 47) or z in (0, 47)):
+                    state = 1 if (x + y + z + variant) % 9 else 3
+                    if y <= 6 and ((x in (0, 47) and 21 <= z <= 26) or (z in (0, 47) and 21 <= x <= 26)):
+                        state = 0
+                elif y == 11 and x % 12 == 6 and z % 12 == 6:
+                    state = 5
+                elif 2 <= y <= 4 + variant % 4 and (x, z) in {(8, 8), (39, 39), (8 + variant % 3, 39), (39, 8 + variant % 3)}:
+                    state = 4
+                if kind == "safe" and y == 1:
+                    state = 13 if 4 <= x <= 43 and 4 <= z <= 43 else 1
+                if kind == "boss" and y == 1 and ((x - 24) ** 2 + (z - 24) ** 2) // 25 % 2 == 0:
+                    state = 14
+                reserved = any(abs(x - px) <= 2 and abs(z - pz) <= 2 for px, pz in [(16, 30), (31, 30), (16, 36), (31, 36), (24, 24), (10, 10), (18, 18), (30, 18)])
+                main_route = 21 <= x <= 26 or 21 <= z <= 26
+                if kind in ("combat", "elite", "outpost", "boss") and not reserved and not main_route and 4 <= x <= 43 and 4 <= z <= 43:
+                    pattern = variant % 4
+                    obstruction = ((pattern == 0 and x in (12, 35) and 8 <= z <= 39)
+                                   or (pattern == 1 and x % 12 == 6 and z % 12 == 6)
+                                   or (pattern == 2 and (x in (14, 33) and 10 <= z <= 37 or z in (14, 33) and 10 <= x <= 37))
+                                   or (pattern == 3 and (x + z) % 13 == 0))
+                    cover_height = 6 if pattern == 1 else 2 if pattern == 2 else 3
+                    if obstruction and 2 <= y <= cover_height:
+                        state = 14 if kind == "elite" else 4
+                if kind == "puzzle" and y == 2:
+                    controls = [(18, 24), (18, 16), (28, 16)] if variant == 2 else [(18, 16), (23, 16), (28, 16)]
+                    if (x, z) in controls:
+                        state = (8, 9, 10)[controls.index((x, z))]
+                    if variant == 2 and (x, z) == (14, 24):
+                        state = 11
+                    if variant == 2 and (x, z) == (28, 24):
+                        state = 12
+                if include_secret and y == 2 and (x, z) == (10, 10) and kind in ("combat", "elite", "puzzle"):
+                    state = 7
+                point = b"\x03" + integer(3) + integer(x) + integer(y) + integer(z)
+                block_payload += tag(9, "pos", point) + tag(3, "state", integer(state)) + b"\x00"
+    root = b"\x0a\x00\x00" + tag(3, "DataVersion", integer(3465))
+    root += tag(9, "size", b"\x03" + integer(3) + integer(48) + integer(24) + integer(48))
+    root += tag(9, "palette", b"\x0a" + integer(len(palette)) + b"".join(tag(8, "Name", string("minecraft:" + name)) + b"\x00" for name in palette))
+    root += tag(9, "blocks", b"\x0a" + integer(48 * 24 * 48) + block_payload)
+    root += tag(9, "entities", b"\x0a" + integer(0)) + b"\x00"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(gzip.compress(root, mtime=0))
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+
+
+pool = []
+for kind, count in [("entrance", 1), ("combat", 12), ("elite", 3), ("puzzle", 3), ("safe", 2), ("outpost", 1), ("boss", 1)]:
+    for index in range(1, count + 1):
+        name = f"ruins/{kind}_{index:02}"
+        room_id = "saodg:" + name
+        pool.append(room_id)
+        write_structure(ROOT / "structures" / (name + ".nbt"), index, kind)
+        ports = [
+            dict(id="north", min=[21, 2, 0], max=[26, 6, 0], facing="north"),
+            dict(id="east", min=[47, 2, 21], max=[47, 6, 26], facing="east"),
+            dict(id="south", min=[21, 2, 47], max=[26, 6, 47], facing="south"),
+            dict(id="west", min=[0, 2, 21], max=[0, 6, 26], facing="west"),
+        ]
+        enemies = dict(combat=3, elite=2, outpost=4, boss=1).get(kind, 0)
+        room = dict(schema_version=1, type=kind, template=room_id, footprint=[1, 1], size=[48, 24, 48],
+                    rotations=[0, 90, 180, 270], ports=ports,
+                    spawns=[[16, 2, 30], [31, 2, 30], [16, 2, 36], [31, 2, 36]], arrival=[24, 2, 24],
+                    secrets=[[10, 2, 10]] if kind in ("combat", "elite", "puzzle") else [],
+                    enemies=enemies, health=dict(combat=30, elite=65, outpost=45, boss=320).get(kind, 20),
+                    attack=dict(combat=3, elite=5, outpost=4, boss=6).get(kind, 0))
+        if kind == "puzzle":
+            room["puzzle"] = ("runes", "light", "seals")[index - 1]
+            room["puzzle_controls"] = [[18, 2, 24], [18, 2, 16], [28, 2, 16]] if index == 2 else [[18, 2, 16], [23, 2, 16], [28, 2, 16]]
+        if kind == "boss":
+            room["boss_seals"] = [[18, 2, 18], [30, 2, 18]]
+            room["boss"] = "saodg:ruin_sentinel"
+        if kind == "combat":
+            room["encounter"] = "saodg:ruins/" + ("combat_light", "combat_skirmish", "combat_wave", "combat_guarded")[(index - 1) % 4]
+        if kind == "elite":
+            room["encounter"] = "saodg:ruins/elite"
+        if kind == "outpost":
+            room["encounter"] = "saodg:ruins/outpost"
+        write_json(ROOT / "rooms" / (name + ".json"), room)
+
+# Logical rooms with sparse footprints. Every part writes only its own occupied cell.
+families = [
+    ("combat_l", "combat", [(0, 0), (1, 0), (0, 1)], "combat_skirmish"),
+    ("combat_t", "combat", [(0, 0), (1, 0), (2, 0), (1, 1)], "combat_wave"),
+    ("combat_cross", "combat", [(1, 0), (0, 1), (1, 1), (2, 1), (1, 2)], "combat_guarded"),
+    ("elite_hall", "elite", [(0, 0), (1, 0), (0, 1), (1, 1)], "elite"),
+    ("safe_gallery", "safe", [(0, 0), (1, 0)], None),
+]
+for family_index, (family, kind, cells, encounter) in enumerate(families):
+    name = "ruins/" + family
+    room_id = "saodg:" + name
+    pool.append(room_id)
+    width = max(x for x, z in cells) + 1
+    depth = max(z for x, z in cells) + 1
+    parts, ports = [], []
+    for cx, cz in cells:
+        part_name = name + f"/p{cx}{cz}"
+        write_structure(ROOT / "structures" / (part_name + ".nbt"), family_index + 13, kind, include_secret=(cx, cz) == cells[0])
+        parts.append(dict(template="saodg:" + part_name, offset=[cx * 48, 0, cz * 48]))
+        faces = [("north", 0, -1, [21, 2, 0], [26, 6, 0]), ("east", 1, 0, [47, 2, 21], [47, 6, 26]),
+                 ("south", 0, 1, [21, 2, 47], [26, 6, 47]), ("west", -1, 0, [0, 2, 21], [0, 6, 26])]
+        for facing, dx, dz, minimum, maximum in faces:
+            if (cx + dx, cz + dz) not in cells:
+                ports.append(dict(id=f"{facing}_{cx}_{cz}", min=[minimum[0] + cx * 48, minimum[1], minimum[2] + cz * 48],
+                                  max=[maximum[0] + cx * 48, maximum[1], maximum[2] + cz * 48], facing=facing))
+    first_x, first_z = cells[0]
+    spawns = [[cx * 48 + 16, 2, cz * 48 + 30] for cx, cz in cells]
+    while len(spawns) < 4:
+        spawns.append([first_x * 48 + (31 if len(spawns) % 2 else 16), 2, first_z * 48 + 36])
+    room = dict(schema_version=1, type=kind, parts=parts, footprint=[width, depth], cells=cells, size=[width * 48, 24, depth * 48],
+                rotations=[0, 90, 180, 270], ports=ports, spawns=spawns, arrival=[first_x * 48 + 24, 2, first_z * 48 + 24],
+                secrets=[[first_x * 48 + 10, 2, first_z * 48 + 10]] if kind != "safe" else [],
+                enemies=0 if kind == "safe" else 4, health=45 if kind == "combat" else 75, attack=4)
+    if encounter:
+        room["encounter"] = "saodg:ruins/" + encounter
+    write_json(ROOT / "rooms" / (name + ".json"), room)
+
+def wave(count, health, attack, prepare=60, timeout=6000):
+    return dict(entity="saodg:ruins_enemy", count=count, health=health, attack=attack, prepare_ticks=prepare, timeout_ticks=timeout)
+
+encounters = {
+    "combat_light": [wave(2, 28, 3, 30)],
+    "combat_skirmish": [wave(3, 32, 3)],
+    "combat_wave": [wave(2, 26, 3), wave(3, 30, 3, 80)],
+    "combat_guarded": [wave(4, 36, 4)],
+    "elite": [wave(2, 75, 5, 60, 7200)],
+    "outpost": [wave(4, 45, 4), wave(4, 50, 5, 80)],
+}
+for name, waves in encounters.items():
+    write_json(ROOT / "encounters/ruins" / (name + ".json"), dict(schema_version=1, content_version="ruins-encounters-1", waves=waves))
+write_json(ROOT / "bosses/ruin_sentinel.json", dict(schema_version=1, content_version="ruin-sentinel-1", health=320, attack=6,
+           first_threshold=0.7, final_threshold=0.35, intermission_ticks=1200,
+           guards=dict(count=2, health=30, attack=3), attacks=dict(windup_ticks=30, first_interval=100, second_interval=80,
+           final_interval=60, cleave_radius=6, slam_radius=5, charge_distance=6, charge_width=1.5)))
+
+difficulties = {}
+for difficulty, combats, elites, puzzles, target, limit in [("trial", 4, 1, 1, 12, 25), ("standard", 7, 2, 2, 18, 30), ("elite", 8, 3, 2, 22, 35)]:
+    sequence = ["entrance"] + ["combat"] * combats + ["elite"] * elites + ["puzzle"] * puzzles + ["safe", "outpost", "boss"]
+    difficulties[difficulty] = dict(sequence=sequence, target_ticks=target * 1200, limit_ticks=limit * 1200)
+write_json(ROOT / "dungeons/ruins_01.json", dict(schema_version=1, content_version="ruins-dev-3", display_name="dungeon.saodg.ruins_01",
+           party=dict(min=1, max=4), layout=dict(grid=[6, 6], cell_size=48, attempt_limit=32, room_pool=pool),
+           reward_profile="saodg:ruins_01", difficulties=difficulties))
+print(f"Generated {len(pool)} original development rooms")

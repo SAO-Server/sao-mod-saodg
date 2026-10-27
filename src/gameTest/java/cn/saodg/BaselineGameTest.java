@@ -15,18 +15,12 @@ import net.minecraftforge.network.NetworkRegistry;
 public final class BaselineGameTest {
     @GameTest(template = "empty")
     public static void formalPresetRemainsClosedWithoutVerifiedAdapters(GameTestHelper helper) {
-        var previous = SaodgConfig.PRESET.get();
-        try {
-            SaodgConfig.PRESET.set(SaodgConfig.Preset.SAO_SERVER);
-            var blockers = CompatibilityService.admissionBlockers();
-            helper.assertTrue(blockers.contains("saodg.status.blocker.engine")
-                            && blockers.contains("saodg.status.blocker.sao_downed")
-                            && blockers.contains("saodg.status.blocker.pack_wallet")
-                            && blockers.contains("saodg.status.blocker.death_assets"),
-                    "Formal preset must require verified gameplay and asset adapters");
-        } finally {
-            SaodgConfig.PRESET.set(previous);
-        }
+        var blockers = CompatibilityService.admissionBlockers(SaodgConfig.Preset.SAO_SERVER);
+        helper.assertTrue(blockers.contains("saodg.status.blocker.engine")
+                        && blockers.contains("saodg.status.blocker.sao_downed")
+                        && blockers.contains("saodg.status.blocker.pack_wallet")
+                        && blockers.contains("saodg.status.blocker.death_assets"),
+                "Formal preset must require verified gameplay and asset adapters");
         helper.succeed();
     }
 

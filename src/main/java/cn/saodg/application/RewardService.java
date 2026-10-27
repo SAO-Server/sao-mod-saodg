@@ -1,0 +1,279 @@
+package cn.saodg.application;
+
+import cn.saodg.api.ConfirmedFactSink;
+import cn.saodg.api.RewardTransactionPort;
+import cn.saodg.bootstrap.Saodg;
+import cn.saodg.domain.reward.*;
+import cn.saodg.domain.score.Score;
+import cn.saodg.infrastructure.persistence.RewardCodec;
+import cn.saodg.platform.forge.AssetGuard;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.io.IOException;
+import java.security.SecureRandom;
+import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.random.RandomGenerator;
+
+/** Fixed offers, durable intent, one asset owner, verified receipt, then durable acknowledgement. */
+public final class RewardService {
+    @FunctionalInterface public interface Barrier { void save() throws Exception; }
+    public enum Status { APPLIED, ALREADY_APPLIED, RETRY, REJECTED, UNCONFIRMED, CONFLICT }
+    public record Result(Status status, String reason) {}
+    public record Evidence(long presentTicks, int actions) {}
+    public record Completion(UUID runId, String dungeon, String difficulty, String contentHash, int score, long elapsed, Map<UUID, Evidence> members) {
+        public Completion {
+            members = Map.copyOf(members);
+            if (runId == null || score < 0 || score > 300 || elapsed < 0 || members.isEmpty() || members.size() > 4) { throw new IllegalArgumentException("invalid completion snapshot"); }
+        }
+    }
+    private final MinecraftServer server;
+    private final CompoundTag state;
+    private final Barrier barrier;
+    private final BooleanSupplier healthy;
+    private final java.util.function.Supplier<RewardTransactionPort> assetResolver;
+    private final RandomGenerator random;
+    private final Map<UUID, RewardOperation> operations = new LinkedHashMap<>();
+    private final Map<UUID, ConfirmedFact> facts = new LinkedHashMap<>();
+    private final Set<UUID> inFlight = new HashSet<>();
+    private final Set<UUID> durableIntents = new HashSet<>();
+    private final Set<UUID> durableFacts = new HashSet<>();
+    private final Set<UUID> recoveredApplications = new HashSet<>();
+    private ConfirmedFactSink sink;
+    private BooleanSupplier sinkAvailable = () -> true;
+    private final Map<UUID, Long> retryFactsAfter = new HashMap<>();
+    private java.util.function.Function<UUID, Map<String, String>> factContext = ignored -> Map.of();
+
+    public RewardService(MinecraftServer server, CompoundTag state, Barrier barrier, BooleanSupplier healthy, RewardTransactionPort assets) throws IOException {
+        this(server, state, barrier, healthy, assets, new SecureRandom());
+    }
+    public RewardService(MinecraftServer server, CompoundTag state, Barrier barrier, BooleanSupplier healthy, RewardTransactionPort assets, RandomGenerator random) throws IOException {
+        this(server, state, barrier, healthy, () -> assets, random);
+    }
+    public RewardService(MinecraftServer server, CompoundTag state, Barrier barrier, BooleanSupplier healthy, java.util.function.Supplier<RewardTransactionPort> assets) throws IOException {
+        this(server, state, barrier, healthy, assets, new SecureRandom());
+    }
+    public RewardService(MinecraftServer server, CompoundTag state, Barrier barrier, BooleanSupplier healthy, java.util.function.Supplier<RewardTransactionPort> assets, RandomGenerator random) throws IOException {
+        this.server = server; this.state = state; this.barrier = barrier; this.healthy = healthy; this.assetResolver = assets; this.random = random;
+        RewardCodec.requireList(state, "rewards"); RewardCodec.requireList(state, "outbox");
+        Set<String> groups = new HashSet<>();
+        for (Tag value : state.getList("rewards", Tag.TAG_COMPOUND)) {
+            var operation = RewardCodec.operation((CompoundTag) value);
+            if (operations.put(operation.id(), operation) != null || !groups.add(operation.runId() + ":" + operation.playerId() + ":" + operation.kind())) {
+                throw new IOException("duplicate reward identity/group");
+            }
+        }
+        for (Tag value : state.getList("outbox", Tag.TAG_COMPOUND)) {
+            var fact = RewardCodec.fact((CompoundTag) value);
+            if (facts.put(fact.id(), fact) != null) { throw new IOException("duplicate outbox identity"); }
+        }
+        if (operations.size() > 10000 || facts.size() > 10000) { throw new IOException("reward/outbox capacity exceeded"); }
+        checkpointConfirmed();
+        for (var operation : operations.values()) {
+            if (operation.state() == RewardOperation.State.APPLIED_UNCONFIRMED) { recoveredApplications.add(operation.id()); }
+            if (operation.state() == RewardOperation.State.APPLIED_UNCONFIRMED || operation.state() == RewardOperation.State.QUARANTINED) {
+                AssetGuard.lock(server, operation.playerId(), operation.id());
+            }
+        }
+    }
+    public List<RewardOperation> offers(UUID player) { return operations.values().stream().filter(o -> o.playerId().equals(player)).toList(); }
+    public RewardOperation operation(UUID id) { return operations.get(id); }
+    public List<ConfirmedFact> facts() { return List.copyOf(facts.values()); }
+    public void registerFactSink(ConfirmedFactSink sink) { assertThread(); this.sink = sink; }
+    public void registerFactSink(ConfirmedFactSink sink, BooleanSupplier available) { assertThread(); this.sink = sink; this.sinkAvailable = available; }
+    public void factContext(java.util.function.Function<UUID, Map<String, String>> provider) { assertThread(); factContext = provider; }
+
+    /** Stage with a surrounding run-result checkpoint, or persist immediately for a standalone use case. */
+    public void prepareCompletion(Completion completion, RewardProfile profile, boolean persist) throws Exception {
+        assertThread();
+        RewardTransactionPort owner = assetResolver.get();
+        if (owner == null) { throw new IllegalStateException("saodg.reward.adapter_unavailable"); }
+        prepareCompletionForPort(completion, profile, owner.id(), persist);
+    }
+    /** A running dungeon freezes its submitting port before entry; script reload cannot reroll or discard its offers. */
+    public void prepareCompletionForPort(Completion completion, RewardProfile profile, String portId, boolean persist) throws Exception {
+        assertThread();
+        if (portId == null || !portId.matches("[a-z0-9_.-]+:[a-z0-9_/.-]+")) { throw new IllegalArgumentException("invalid frozen reward owner"); }
+        String identity = completion.runId() + "|" + completion.dungeon() + "|" + completion.difficulty() + "|"
+                + completion.contentHash() + "|" + completion.score() + "|" + completion.elapsed() + "|" + profile.version() + "|"
+                + completion.members().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList();
+        String fingerprint = RewardPayload.sha256(identity + "|" + portId);
+        String legacyFingerprint = RewardPayload.sha256(identity);
+        var existing = facts.values().stream().filter(f -> f.runId().equals(completion.runId()) && f.type().equals("saodg:run_completed")).toList();
+        if (!existing.isEmpty()) {
+            if (existing.size() != completion.members().size() || existing.stream().anyMatch(f -> !fingerprint.equals(f.data().get("fingerprint"))
+                    && !(portId.equals("saodg:native") && !f.data().containsKey("port") && legacyFingerprint.equals(f.data().get("fingerprint"))))) {
+                throw new IllegalStateException("saodg.reward.conflict");
+            }
+            if (persist) { persist(); } return;
+        }
+        ensureRunCapacity(completion.members().size(), 0);
+        List<RewardOperation> planned = new ArrayList<>(); List<ConfirmedFact> plannedFacts = new ArrayList<>();
+        for (var member : completion.members().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
+            boolean eligible = Score.eligible(member.getValue().presentTicks(), completion.elapsed(), member.getValue().actions());
+            if (eligible) {
+                RewardPayload base = profile.base(completion.difficulty(), completion.score(), random);
+                planned.add(new RewardOperation(UUID.randomUUID(), completion.runId(), member.getKey(), RewardOperation.Kind.BASE,
+                        Map.of("base", base), RewardOperation.State.OFFERED, "", 0, portId));
+                planned.add(new RewardOperation(UUID.randomUUID(), completion.runId(), member.getKey(), RewardOperation.Kind.CHEST,
+                        profile.chests(completion.score(), random), RewardOperation.State.OFFERED, "", 0, portId));
+            }
+            Map<String, String> details = new LinkedHashMap<>(Map.of(
+                    "fingerprint", fingerprint, "dungeon", completion.dungeon(), "difficulty", completion.difficulty(), "eligible", Boolean.toString(eligible),
+                    "reward_version", profile.version(), "score", Integer.toString(completion.score()), "port", portId));
+            for (var value : factContext.apply(member.getKey()).entrySet()) {
+                if (Set.of("ftb_team", "ftb_route", "ftb_audience").contains(value.getKey())) { details.put(value.getKey(), value.getValue()); }
+            }
+            plannedFacts.add(new ConfirmedFact(UUID.randomUUID(), "saodg:run_completed", completion.runId(), member.getKey(), details, false, 0));
+        }
+        if (operations.size() + planned.size() > 10000 || facts.size() + plannedFacts.size() > 10000) { throw new IOException("reward history full; original pending rewards preserved"); }
+        planned.forEach(o -> operations.put(o.id(), o)); plannedFacts.forEach(f -> facts.put(f.id(), f));
+        if (persist) { persist(); }
+    }
+    public void ensureRunCapacity(int newMembers, int activeReservedMembers) throws IOException {
+        assertThread();
+        Set<String> committed = new HashSet<>();
+        facts.values().stream().filter(f -> f.type().equals("saodg:reward_committed"))
+                .map(f -> f.data().get("operation")).filter(Objects::nonNull).forEach(committed::add);
+        long outstanding = operations.values().stream().filter(o -> o.state() != RewardOperation.State.CONFIRMED)
+                .filter(o -> !committed.contains(o.id().toString())).count();
+        long reserve = (long) newMembers + activeReservedMembers;
+        if (newMembers < 0 || activeReservedMembers < 0 || operations.size() + reserve * 2 > 10000 || facts.size() + outstanding + reserve * 3 > 10000) {
+            throw new IOException("saodg.reward.history_capacity");
+        }
+    }
+
+    public Result claim(ServerPlayer player, UUID operationId, String choice, long revision) {
+        assertThread();
+        RewardOperation original = operations.get(operationId);
+        if (original == null || !original.playerId().equals(player.getUUID()) || player.server != server
+                || server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive()) { return rejected("saodg.reward.not_owner"); }
+        if (original.state() == RewardOperation.State.QUARANTINED) { return new Result(Status.CONFLICT, "saodg.reward.conflict"); }
+        if (!healthy.getAsBoolean()) { return new Result(Status.RETRY, "saodg.reward.journal_unavailable"); }
+        RewardTransactionPort assets;
+        try {
+            assets = assetResolver.get();
+            if (assets == null || !original.transactionPort().equals(assets.id())) { return new Result(Status.RETRY, "saodg.reward.adapter_unavailable"); }
+        } catch (RuntimeException error) { return new Result(Status.RETRY, "saodg.reward.adapter_unavailable"); }
+        if (!inFlight.add(player.getUUID())) { return rejected("saodg.reward.busy"); }
+        RewardOperation selected;
+        try { selected = original.select(choice, revision); }
+        catch (RuntimeException error) { inFlight.remove(player.getUUID()); return rejected("saodg.reward.selection_conflict"); }
+        UUID otherLock = AssetGuard.owner(server, player.getUUID());
+        if (otherLock != null && !otherLock.equals(operationId)) { inFlight.remove(player.getUUID()); return rejected("saodg.reward.busy"); }
+        boolean applied = false;
+        try {
+            var receipt = assets.receipt(player, selected);
+            if (receipt == null) { return new Result(Status.RETRY, "saodg.reward.adapter_unavailable"); }
+            if (receipt == RewardTransactionPort.Receipt.CONFLICT) { return quarantine(player, selected); }
+            if (selected.state() == RewardOperation.State.CONFIRMED) {
+                if (receipt != RewardTransactionPort.Receipt.MATCH) { return quarantine(player, selected); }
+                AssetGuard.unlock(server, player.getUUID(), operationId); return new Result(Status.ALREADY_APPLIED, "saodg.reward.already_applied");
+            }
+            if (facts.size() >= 10000 && facts.values().stream().noneMatch(f -> operationId.toString().equals(f.data().get("operation")))) {
+                return rejected("saodg.reward.history_capacity");
+            }
+            if (receipt == RewardTransactionPort.Receipt.NONE && selected.state() == RewardOperation.State.APPLIED_UNCONFIRMED) {
+                if (!recoveredApplications.contains(operationId) || !assets.canReplayAbsentReceipt(player, selected)) { return quarantine(player, selected); }
+                selected = new RewardOperation(selected.id(), selected.runId(), selected.playerId(), selected.kind(), selected.choices(),
+                        RewardOperation.State.INTENT, selected.selected(), Math.incrementExact(selected.revision()), selected.transactionPort());
+                operations.put(operationId, selected); AssetGuard.unlock(server, player.getUUID(), operationId);
+            }
+            RewardTransactionPort.Plan plan = null;
+            if (receipt == RewardTransactionPort.Receipt.NONE) {
+                try { plan = assets.prepare(player, selected); }
+                catch (Exception error) { return rejected(reason(error, "saodg.reward.rejected")); }
+                if (plan == null) { return rejected("saodg.reward.adapter_unavailable"); }
+            }
+            AssetGuard.lock(server, player.getUUID(), operationId);
+            if (original.state() == RewardOperation.State.OFFERED || !durableIntents.contains(operationId)) {
+                operations.put(operationId, selected);
+                try { persist(); }
+                catch (Exception error) {
+                    AssetGuard.unlock(server, player.getUUID(), operationId);
+                    Saodg.LOGGER.error("SAODG reward intent unconfirmed: {}", operationId, error);
+                    return new Result(Status.RETRY, "saodg.reward.journal_unavailable");
+                }
+            }
+            if (plan != null) {
+                recoveredApplications.remove(operationId);
+                selected = selected.advance(RewardOperation.State.APPLIED_UNCONFIRMED); operations.put(operationId, selected);
+                plan.apply(); applied = true;
+            }
+            var confirmed = assets.saveAndConfirm(player, selected);
+            if (confirmed == RewardTransactionPort.Confirmation.CONFLICT) { return quarantine(player, selected); }
+            if (confirmed != RewardTransactionPort.Confirmation.CONFIRMED) { return new Result(Status.UNCONFIRMED, "saodg.reward.unconfirmed"); }
+            RewardOperation previous = selected;
+            boolean hasFact = facts.values().stream().anyMatch(f -> f.type().equals("saodg:reward_committed") && operationId.toString().equals(f.data().get("operation")));
+            if (!hasFact) {
+                ConfirmedFact fact = new ConfirmedFact(UUID.randomUUID(), "saodg:reward_committed", selected.runId(), selected.playerId(),
+                        Map.of("operation", operationId.toString(), "hash", selected.payload().hash(), "choice", selected.selected(), "port", assets.id()), false, 0);
+                if (facts.size() >= 10000) { throw new IOException("outbox capacity reached"); } facts.put(fact.id(), fact);
+            }
+            try { operations.put(operationId, selected.advance(RewardOperation.State.CONFIRMED)); persist(); }
+            catch (Exception error) {
+                operations.put(operationId, previous);
+                Saodg.LOGGER.error("SAODG reward world acknowledgement unconfirmed: {}", operationId, error);
+                return new Result(Status.UNCONFIRMED, "saodg.reward.unconfirmed");
+            }
+            AssetGuard.unlock(server, player.getUUID(), operationId); player.inventoryMenu.broadcastFullState();
+            return new Result(applied ? Status.APPLIED : Status.ALREADY_APPLIED, applied ? "saodg.reward.applied" : "saodg.reward.already_applied");
+        } catch (Exception error) {
+            Saodg.LOGGER.error("SAODG reward application pending confirmation: {}", operationId, error);
+            return new Result(Status.UNCONFIRMED, "saodg.reward.unconfirmed");
+        } finally { inFlight.remove(player.getUUID()); }
+    }
+
+    private Result quarantine(ServerPlayer player, RewardOperation operation) {
+        AssetGuard.lock(server, player.getUUID(), operation.id());
+        operations.put(operation.id(), operation.advance(RewardOperation.State.QUARANTINED));
+        try { persist(); } catch (Exception error) { Saodg.LOGGER.error("SAODG conflicting reward frozen: {}", operation.id(), error); }
+        return new Result(Status.CONFLICT, "saodg.reward.conflict");
+    }
+    public void reconcile(ServerPlayer player) {
+        assertThread();
+        for (RewardOperation operation : offers(player.getUUID())) {
+            if (operation.state() != RewardOperation.State.OFFERED && operation.state() != RewardOperation.State.CONFIRMED
+                    && operation.state() != RewardOperation.State.QUARANTINED) { claim(player, operation.id(), operation.selected(), operation.revision()); }
+        }
+    }
+    public void tick() {
+        if (server.getTickCount() % 100 != 0 || !healthy.getAsBoolean()) { return; }
+        for (var player : server.getPlayerList().getPlayers()) {
+            if (AssetGuard.owner(server, player.getUUID()) != null) { reconcile(player); }
+        }
+        deliverPendingFacts();
+    }
+    public void deliverPendingFacts() {
+        assertThread();
+        if (sink == null || !sinkAvailable.getAsBoolean() || !healthy.getAsBoolean()) { return; }
+        int limit = 8;
+        for (ConfirmedFact fact : new ArrayList<>(facts.values())) {
+            if (fact.acknowledged() || !durableFacts.contains(fact.id()) || retryFactsAfter.getOrDefault(fact.id(), 0L) > server.getTickCount() || limit-- <= 0) { continue; }
+            try {
+                boolean ack = sink.deliver(fact); facts.put(fact.id(), fact.attempted(ack)); persist();
+                if (ack) { retryFactsAfter.remove(fact.id()); }
+                else { retryFactsAfter.put(fact.id(), server.getTickCount() + Math.min(6000L, 100L << Math.min(6, fact.attempts()))); }
+            } catch (Exception error) {
+                facts.put(fact.id(), fact.attempted(false)); retryFactsAfter.put(fact.id(), server.getTickCount() + Math.min(6000L, 100L << Math.min(6, fact.attempts())));
+                Saodg.LOGGER.warn("SAODG outbox delivery remains pending: {}", fact.id(), error);
+            }
+        }
+    }
+    public void writeLedger() {
+        ListTag saved = new ListTag(); operations.values().forEach(o -> saved.add(RewardCodec.operation(o))); state.put("rewards", saved);
+        ListTag outbox = new ListTag(); facts.values().forEach(f -> outbox.add(RewardCodec.fact(f))); state.put("outbox", outbox);
+    }
+    public void checkpointConfirmed() {
+        operations.values().stream().filter(o -> o.state() != RewardOperation.State.OFFERED).forEach(o -> durableIntents.add(o.id()));
+        durableFacts.addAll(facts.keySet());
+    }
+    private void persist() throws Exception { writeLedger(); barrier.save(); checkpointConfirmed(); }
+    private void assertThread() { if (!server.isSameThread()) { throw new IllegalStateException("reward service is server-thread only"); } }
+    private static String reason(Exception error, String fallback) { return error.getMessage() != null && error.getMessage().startsWith("saodg.") ? error.getMessage() : fallback; }
+    private static Result rejected(String reason) { return new Result(Status.REJECTED, reason); }
+}

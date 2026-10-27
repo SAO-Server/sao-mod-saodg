@@ -4,22 +4,43 @@ import cn.saodg.bootstrap.Saodg;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
+import cn.saodg.platform.forge.network.ClientAction;
+import cn.saodg.platform.forge.network.StateUpdate;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraft.server.level.ServerPlayer;
+import java.util.function.Consumer;
 
-/** M0 registers a mandatory versioned channel; gameplay messages arrive with M1. */
+/** Mandatory protocol with bounded intent packets and per-player snapshot/delta projections. */
 public final class SaodgNetwork {
-    public static final String PROTOCOL_VERSION = "1";
+    public static final String PROTOCOL_VERSION = "2";
     private static SimpleChannel channel;
+    private static Consumer<StateUpdate> clientReceiver = ignored -> {};
 
     public static synchronized void register() {
         if (channel == null) {
             channel = NetworkRegistry.newSimpleChannel(new ResourceLocation(Saodg.MOD_ID, "main"),
                     () -> PROTOCOL_VERSION, SaodgNetwork::accepts, SaodgNetwork::accepts);
+            channel.messageBuilder(StateUpdate.class, 0, NetworkDirection.PLAY_TO_CLIENT).encoder(StateUpdate::encode).decoder(StateUpdate::decode)
+                    .consumerMainThread((packet, context) -> clientReceiver.accept(packet)).add();
+            channel.messageBuilder(ClientAction.class, 1, NetworkDirection.PLAY_TO_SERVER).encoder(ClientAction::encode).decoder(ClientAction::decode)
+                    .consumerMainThread((packet, context) -> {
+                        var player = context.get().getSender();
+                        if (player != null) {
+                            var service = cn.saodg.application.InstanceService.find(player.server);
+                            if (service != null) { service.ui().action(player, packet); }
+                        }
+                    }).add();
         }
     }
 
     public static boolean accepts(String remoteVersion) {
         return PROTOCOL_VERSION.equals(remoteVersion);
     }
+    public static void clientReceiver(Consumer<StateUpdate> receiver) { clientReceiver = receiver; }
+    public static void request(ClientAction action) { channel.sendToServer(action); }
+    public static boolean remotePresent(ServerPlayer player) { return player.connection != null && channel.isRemotePresent(player.connection.connection); }
+    public static void send(ServerPlayer player, StateUpdate update) { channel.send(PacketDistributor.PLAYER.with(() -> player), update); }
 
     private SaodgNetwork() {}
 }

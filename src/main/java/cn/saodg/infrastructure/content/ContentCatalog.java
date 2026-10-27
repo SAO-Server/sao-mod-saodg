@@ -1,0 +1,316 @@
+package cn.saodg.infrastructure.content;
+
+import cn.saodg.bootstrap.Saodg;
+import cn.saodg.domain.layout.*;
+import cn.saodg.domain.reward.RewardProfile;
+import cn.saodg.domain.encounter.EncounterDefinition;
+import cn.saodg.domain.encounter.BossDefinition;
+import cn.saodg.infrastructure.persistence.AtomicNbtStore;
+import com.google.gson.*;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
+
+public final class ContentCatalog extends SimplePreparableReloadListener<DungeonContent.Snapshot> {
+    private volatile DungeonContent.Snapshot snapshot = new DungeonContent.Snapshot("unloaded", Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+    private volatile String lastError = "unloaded";
+
+    public DungeonContent.Snapshot snapshot() { return snapshot; }
+    public String lastError() { return lastError; }
+
+    @Override
+    protected DungeonContent.Snapshot prepare(ResourceManager resources, ProfilerFiller profiler) {
+        try {
+            Map<String, DungeonContent.Definition> dungeons = new TreeMap<>();
+            Map<String, DungeonContent.Room> rooms = new TreeMap<>();
+            Map<String, RewardProfile> rewards = new TreeMap<>();
+            Map<String, EncounterDefinition> encounters = new TreeMap<>(); Map<String, BossDefinition> bosses = new TreeMap<>();
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            var files = new TreeMap<>(resources.listResources("dungeons", id -> id.getNamespace().equals("saodg") && id.getPath().endsWith(".json")));
+            if (files.isEmpty()) { throw new IllegalArgumentException("no saodg dungeon definitions"); }
+            for (ResourceLocation file : files.keySet()) {
+                JsonObject json = readJson(resources, file);
+                schema(json);
+                String id = file.getNamespace() + ":" + file.getPath().substring(9, file.getPath().length() - 5);
+                List<String> pool = new ArrayList<>();
+                json.getAsJsonObject("layout").getAsJsonArray("room_pool").forEach(v -> pool.add(v.getAsString()));
+                if (pool.isEmpty() || pool.size() > 256 || new HashSet<>(pool).size() != pool.size()) { throw new IllegalArgumentException("invalid room pool"); }
+                Map<String, List<Layout.Kind>> sequences = new TreeMap<>();
+                Map<String, Long> targets = new TreeMap<>(), limits = new TreeMap<>();
+                for (var difficulty : json.getAsJsonObject("difficulties").entrySet()) {
+                    JsonObject settings = difficulty.getValue().getAsJsonObject();
+                    List<Layout.Kind> sequence = new ArrayList<>();
+                    settings.getAsJsonArray("sequence").forEach(v -> sequence.add(Layout.Kind.valueOf(v.getAsString().toUpperCase(Locale.ROOT))));
+                    long target = settings.get("target_ticks").getAsLong(), limit = settings.get("limit_ticks").getAsLong();
+                    if (target < 20 || limit <= target || limit > 72000 || sequence.size() > 30
+                            || sequence.stream().filter(k -> k == Layout.Kind.ENTRANCE).count() != 1
+                            || sequence.stream().filter(k -> k == Layout.Kind.OUTPOST).count() != 1
+                            || sequence.stream().filter(k -> k == Layout.Kind.BOSS).count() != 1) {
+                        throw new IllegalArgumentException("invalid difficulty limits/objectives");
+                    }
+                    sequences.put(difficulty.getKey(), List.copyOf(sequence));
+                    targets.put(difficulty.getKey(), target); limits.put(difficulty.getKey(), limit);
+                }
+                if (sequences.isEmpty()) { throw new IllegalArgumentException("no difficulties"); }
+                String canonical = canonical(json);
+                String rewardId = json.get("reward_profile").getAsString();
+                if (!rewards.containsKey(rewardId)) {
+                    ResourceLocation rewardLocation = new ResourceLocation(rewardId);
+                    JsonObject rewardJson = readJson(resources, new ResourceLocation(rewardLocation.getNamespace(), "reward_profiles/" + rewardLocation.getPath() + ".json"));
+                    schema(rewardJson); rewards.put(rewardId, parseRewards(rewardJson));
+                    digest.update((rewardId + canonical(rewardJson)).getBytes(StandardCharsets.UTF_8));
+                }
+                dungeons.put(id, new DungeonContent.Definition(id, json.get("content_version").getAsString(), pool, sequences, targets, limits, rewardId, canonical));
+                digest.update((id + canonical).getBytes(StandardCharsets.UTF_8));
+                for (String roomId : pool) {
+                    if (rooms.containsKey(roomId)) { continue; }
+                    ResourceLocation rid = new ResourceLocation(roomId);
+                    JsonObject roomJson = readJson(resources, new ResourceLocation(rid.getNamespace(), "rooms/" + rid.getPath() + ".json"));
+                    DungeonContent.Room room = parseRoom(roomId, roomJson, resources, digest);
+                    rooms.put(roomId, room);
+                    digest.update((roomId + room.json()).getBytes(StandardCharsets.UTF_8));
+                    if (!room.encounter().isEmpty() && !encounters.containsKey(room.encounter())) {
+                        var reference = new ResourceLocation(room.encounter());
+                        JsonObject encounter = readJson(resources, new ResourceLocation(reference.getNamespace(), "encounters/" + reference.getPath() + ".json"));
+                        schema(encounter); encounters.put(room.encounter(), parseEncounter(encounter)); digest.update(canonical(encounter).getBytes(StandardCharsets.UTF_8));
+                    }
+                    if (!room.boss().isEmpty() && !bosses.containsKey(room.boss())) {
+                        var reference = new ResourceLocation(room.boss());
+                        JsonObject boss = readJson(resources, new ResourceLocation(reference.getNamespace(), "bosses/" + reference.getPath() + ".json"));
+                        schema(boss); bosses.put(room.boss(), parseBoss(boss)); digest.update(canonical(boss).getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+                // Validate existence, connectivity, key ordering and solo content before swapping.
+                for (List<Layout.Kind> sequence : sequences.values()) {
+                    new LayoutGenerator().generate(0, "validation", sequence, pool.stream().map(rooms::get).map(DungeonContent.Room::template).toList());
+                }
+            }
+            return new DungeonContent.Snapshot(HexFormat.of().formatHex(digest.digest()), rooms, dungeons, rewards, encounters, bosses);
+        } catch (Exception error) {
+            lastError = error.getMessage();
+            Saodg.LOGGER.error("SAODG content reload rejected; previous catalog retained", error);
+            return null;
+        }
+    }
+
+    @Override
+    protected void apply(DungeonContent.Snapshot prepared, ResourceManager resources, ProfilerFiller profiler) {
+        if (prepared != null) {
+            snapshot = prepared;
+            lastError = "";
+            Saodg.LOGGER.info("SAODG content: {} rooms, {} dungeons, sha256={}", prepared.rooms().size(), prepared.dungeons().size(), prepared.hash());
+        }
+    }
+
+    private DungeonContent.Room parseRoom(String id, JsonObject json, ResourceManager resources, MessageDigest digest) throws Exception {
+        schema(json);
+        JsonArray footprint = json.getAsJsonArray("footprint");
+        int width = footprint.get(0).getAsInt(), depth = footprint.get(1).getAsInt();
+        Set<Cell> cells = new HashSet<>();
+        if (json.has("cells")) {
+            for (JsonElement item : json.getAsJsonArray("cells")) {
+                JsonArray a = item.getAsJsonArray();
+                if (!cells.add(new Cell(a.get(0).getAsInt(), a.get(1).getAsInt()))) { throw new IllegalArgumentException(id + ": duplicate cell"); }
+            }
+        } else {
+            for (int x = 0; x < width; x++) { for (int z = 0; z < depth; z++) { cells.add(new Cell(x, z)); } }
+        }
+        RoomShape shape = new RoomShape(width, depth, cells);
+        int height = json.getAsJsonArray("size").get(1).getAsInt();
+        if (height < 8 || height > 48 || json.getAsJsonArray("size").get(0).getAsInt() != width * 48
+                || json.getAsJsonArray("size").get(2).getAsInt() != depth * 48) { throw new IllegalArgumentException(id + ": invalid size"); }
+        List<Port> ports = new ArrayList<>();
+        Set<String> portNames = new HashSet<>();
+        for (JsonElement item : json.getAsJsonArray("ports")) {
+            JsonObject p = item.getAsJsonObject();
+            Port port = new Port(p.get("id").getAsString(), point(p.getAsJsonArray("min")), point(p.getAsJsonArray("max")),
+                    Facing.valueOf(p.get("facing").getAsString().toUpperCase(Locale.ROOT)));
+            port.validate(shape, 48, height);
+            if (!portNames.add(port.id())) { throw new IllegalArgumentException(id + ": duplicate port"); }
+            ports.add(port);
+        }
+        List<Integer> rotations = new ArrayList<>();
+        for (JsonElement angle : json.getAsJsonArray("rotations")) {
+            int value = angle.getAsInt();
+            if (value != 0 && value != 90 && value != 180 && value != 270) { throw new IllegalArgumentException(id + ": invalid rotation"); }
+            rotations.add(value / 90);
+        }
+        List<DungeonContent.Part> parts = new ArrayList<>();
+        JsonArray definitions = json.has("parts") ? json.getAsJsonArray("parts") : new JsonArray();
+        if (json.has("template")) {
+            if (!definitions.isEmpty()) { throw new IllegalArgumentException(id + ": template and parts are exclusive"); }
+            JsonObject part = new JsonObject();
+            part.addProperty("template", json.get("template").getAsString());
+            part.add("offset", JsonParser.parseString("[0,0,0]")); definitions.add(part);
+        }
+        if (definitions.isEmpty() || definitions.size() > 36) { throw new IllegalArgumentException(id + ": no template parts"); }
+        Set<Point> occupiedBlocks = new HashSet<>();
+        for (JsonElement item : definitions) {
+            JsonObject part = item.getAsJsonObject();
+            ResourceLocation template = new ResourceLocation(part.get("template").getAsString());
+            Point offset = point(part.getAsJsonArray("offset"));
+            byte[] bytes;
+            try (var input = resources.getResourceOrThrow(new ResourceLocation(template.getNamespace(), "structures/" + template.getPath() + ".nbt")).open()) {
+                bytes = input.readNBytes(2 * 1024 * 1024 + 1);
+            }
+            if (bytes.length > 2 * 1024 * 1024) { throw new IllegalArgumentException(id + ": oversized template"); }
+            var nbt = AtomicNbtStore.decode(bytes);
+            var size = nbt.getList("size", Tag.TAG_INT);
+            if (size.size() != 3 || size.getInt(0) < 1 || size.getInt(1) < 1 || size.getInt(2) < 1
+                    || size.getInt(0) > 48 || size.getInt(1) > 48 || size.getInt(2) > 48
+                    || !nbt.getList("entities", Tag.TAG_COMPOUND).isEmpty() || nbt.contains("palettes")) {
+                throw new IllegalArgumentException(id + ": unsafe/multivariant template");
+            }
+            for (int x = 0; x < size.getInt(0); x++) {
+                for (int z = 0; z < size.getInt(2); z++) {
+                    Point p = new Point(offset.x() + x, offset.y(), offset.z() + z);
+                    if (!shape.contains(p, 48, height) || offset.y() + size.getInt(1) > height) {
+                        throw new IllegalArgumentException(id + ": template writes into unoccupied cell");
+                    }
+                    // Parts must not overlap even where they contain air.
+                    for (int y = 0; y < size.getInt(1); y++) {
+                        if (!occupiedBlocks.add(p.add(new Point(0, y, 0)))) { throw new IllegalArgumentException(id + ": overlapping parts"); }
+                    }
+                }
+            }
+            for (var value : nbt.getList("palette", Tag.TAG_COMPOUND)) {
+                String block = ((net.minecraft.nbt.CompoundTag) value).getString("Name");
+                if (!block.startsWith("minecraft:") || block.contains("command_block") || block.contains("structure_block")
+                        || block.contains("jigsaw") || block.contains("spawner") || block.contains("portal")) {
+                    throw new IllegalArgumentException(id + ": block is not in the initial safe template policy: " + block);
+                }
+            }
+            for (var block : nbt.getList("blocks", Tag.TAG_COMPOUND)) {
+                if (((net.minecraft.nbt.CompoundTag) block).contains("nbt")) {
+                    throw new IllegalArgumentException(id + ": block entities require an audited importer");
+                }
+            }
+            var palette = nbt.getList("palette", Tag.TAG_COMPOUND);
+            var blocks = nbt.getList("blocks", Tag.TAG_COMPOUND);
+            if (palette.isEmpty() || palette.size() > 4096 || blocks.size() != size.getInt(0) * size.getInt(1) * size.getInt(2)) {
+                throw new IllegalArgumentException(id + ": templates must explicitly contain the full bounded volume, including air");
+            }
+            Set<Point> positions = new HashSet<>();
+            for (var value : blocks) {
+                var block = (net.minecraft.nbt.CompoundTag) value;
+                var p = block.getList("pos", Tag.TAG_INT);
+                if (p.size() != 3 || p.getInt(0) < 0 || p.getInt(1) < 0 || p.getInt(2) < 0
+                        || p.getInt(0) >= size.getInt(0) || p.getInt(1) >= size.getInt(1) || p.getInt(2) >= size.getInt(2)
+                        || block.getInt("state") < 0 || block.getInt("state") >= palette.size()
+                        || !positions.add(new Point(p.getInt(0), p.getInt(1), p.getInt(2)))) {
+                    throw new IllegalArgumentException(id + ": invalid block position/palette index");
+                }
+            }
+            digest.update(bytes);
+            parts.add(new DungeonContent.Part(template, offset, nbt));
+        }
+        if (occupiedBlocks.size() != cells.size() * 48 * 48 * height) {
+            throw new IllegalArgumentException(id + ": parts must exactly cover the occupied cells");
+        }
+        List<Point> spawns = points(json.getAsJsonArray("spawns")), secrets = points(json.getAsJsonArray("secrets"));
+        Point arrival = point(json.getAsJsonArray("arrival"));
+        for (Point p : java.util.stream.Stream.concat(java.util.stream.Stream.concat(spawns.stream(), secrets.stream()), java.util.stream.Stream.of(arrival)).toList()) {
+            if (!shape.contains(p, 48, height)) { throw new IllegalArgumentException(id + ": marker outside footprint"); }
+        }
+        int enemies = json.get("enemies").getAsInt();
+        double health = json.get("health").getAsDouble(), attack = json.get("attack").getAsDouble();
+        if (enemies < 0 || enemies > 16 || (enemies > 0 && spawns.isEmpty()) || !Double.isFinite(health)
+                || !Double.isFinite(attack) || health < 1 || health > 100000 || attack < 0 || attack > 1000) {
+            throw new IllegalArgumentException(id + ": invalid encounter stats");
+        }
+        Layout.Kind kind = Layout.Kind.valueOf(json.get("type").getAsString().toUpperCase(Locale.ROOT));
+        String puzzle = json.has("puzzle") ? json.get("puzzle").getAsString() : "none";
+        if (kind == Layout.Kind.PUZZLE && !Set.of("runes", "light", "seals").contains(puzzle)) {
+            throw new IllegalArgumentException(id + ": unknown puzzle type");
+        }
+        List<Point> controls = json.has("puzzle_controls") ? points(json.getAsJsonArray("puzzle_controls")) : List.of();
+        List<Point> seals = json.has("boss_seals") ? points(json.getAsJsonArray("boss_seals")) : List.of();
+        if ((kind == Layout.Kind.PUZZLE && controls.size() != 3) || (kind == Layout.Kind.BOSS && seals.size() != 2)
+                || (Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.OUTPOST, Layout.Kind.BOSS).contains(kind) && enemies < 1)
+                || new HashSet<>(controls).size() != controls.size() || new HashSet<>(seals).size() != seals.size()) {
+            throw new IllegalArgumentException(id + ": invalid puzzle/boss controls or empty required encounter");
+        }
+        for (Point p : java.util.stream.Stream.concat(controls.stream(), seals.stream()).toList()) {
+            if (!shape.contains(p, 48, height)) { throw new IllegalArgumentException(id + ": control outside occupied cells"); }
+        }
+        String encounter = json.has("encounter") ? json.get("encounter").getAsString() : "";
+        String boss = json.has("boss") ? json.get("boss").getAsString() : "";
+        if ((Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.OUTPOST).contains(kind) && encounter.isEmpty()) || (kind == Layout.Kind.BOSS && boss.isEmpty())) {
+            throw new IllegalArgumentException(id + ": missing encounter/boss definition");
+        }
+        return new DungeonContent.Room(id, kind, shape, height, ports, rotations, parts, spawns, arrival, secrets, controls, seals, puzzle, encounter, boss,
+                canonical(json), enemies, health, attack);
+    }
+
+    private static JsonObject readJson(ResourceManager resources, ResourceLocation file) throws Exception {
+        try (var reader = resources.getResourceOrThrow(file).openAsReader()) { return JsonParser.parseReader(reader).getAsJsonObject(); }
+    }
+    private static RewardProfile parseRewards(JsonObject json) throws Exception {
+        List<RewardProfile.Drop> base = drops(json.getAsJsonArray("base"));
+        List<RewardProfile.Chest> chests = new ArrayList<>();
+        for (JsonElement value : json.getAsJsonArray("chests")) {
+            JsonObject chest = value.getAsJsonObject();
+            long delta = chest.get("kol_delta").getAsLong();
+            if (delta != 0) { throw new IllegalArgumentException("paid/currency rewards require a verified wallet adapter and are disabled"); }
+            chests.add(new RewardProfile.Chest(chest.get("id").getAsString(), chest.get("minimum_score").getAsInt(), delta, drops(chest.getAsJsonArray("items"))));
+        }
+        return new RewardProfile(json.get("content_version").getAsString(), base, chests);
+    }
+    private static EncounterDefinition parseEncounter(JsonObject json) {
+        List<EncounterDefinition.Wave> waves = new ArrayList<>();
+        for (JsonElement value : json.getAsJsonArray("waves")) {
+            JsonObject wave = value.getAsJsonObject();
+            waves.add(new EncounterDefinition.Wave(wave.get("entity").getAsString(), wave.get("count").getAsInt(), wave.get("health").getAsDouble(),
+                    wave.get("attack").getAsDouble(), wave.get("prepare_ticks").getAsInt(), wave.get("timeout_ticks").getAsInt()));
+        }
+        return new EncounterDefinition(json.get("content_version").getAsString(), waves);
+    }
+    private static BossDefinition parseBoss(JsonObject json) {
+        JsonObject guards = json.getAsJsonObject("guards"), attacks = json.getAsJsonObject("attacks");
+        return new BossDefinition(json.get("content_version").getAsString(), json.get("health").getAsDouble(), json.get("attack").getAsDouble(),
+                json.get("first_threshold").getAsFloat(), json.get("final_threshold").getAsFloat(), guards.get("count").getAsInt(), guards.get("health").getAsDouble(),
+                guards.get("attack").getAsDouble(), json.get("intermission_ticks").getAsInt(), attacks.get("windup_ticks").getAsInt(),
+                attacks.get("first_interval").getAsInt(), attacks.get("second_interval").getAsInt(), attacks.get("final_interval").getAsInt(),
+                attacks.get("cleave_radius").getAsDouble(), attacks.get("slam_radius").getAsDouble(), attacks.get("charge_distance").getAsDouble(), attacks.get("charge_width").getAsDouble());
+    }
+    private static List<RewardProfile.Drop> drops(JsonArray array) throws Exception {
+        List<RewardProfile.Drop> drops = new ArrayList<>();
+        for (JsonElement value : array) {
+            JsonObject item = value.getAsJsonObject(); String tag = item.has("tag") ? item.get("tag").getAsString() : "";
+            var itemId = new ResourceLocation(item.get("item").getAsString());
+            if (!net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(itemId) || itemId.toString().equals("minecraft:air")) {
+                throw new IllegalArgumentException("unregistered reward item: " + itemId);
+            }
+            if (!tag.isEmpty()) { tag = cn.saodg.infrastructure.persistence.RewardCodec.canonical(net.minecraft.nbt.TagParser.parseTag(tag)); }
+            drops.add(new RewardProfile.Drop(item.get("item").getAsString(), item.get("min").getAsInt(), item.get("max").getAsInt(), tag));
+        }
+        return List.copyOf(drops);
+    }
+    private static void schema(JsonObject json) {
+        if (!json.has("schema_version") || json.get("schema_version").getAsInt() != 1) { throw new IllegalArgumentException("unsupported content schema"); }
+    }
+    public static Point point(JsonArray array) {
+        if (array.size() != 3) { throw new IllegalArgumentException("point must have three coordinates"); }
+        return new Point(array.get(0).getAsInt(), array.get(1).getAsInt(), array.get(2).getAsInt());
+    }
+    private static List<Point> points(JsonArray array) {
+        List<Point> points = new ArrayList<>(); array.forEach(v -> points.add(point(v.getAsJsonArray()))); return List.copyOf(points);
+    }
+    public static String canonical(JsonElement element) {
+        if (element.isJsonObject()) {
+            JsonObject sorted = new JsonObject();
+            new TreeMap<>(element.getAsJsonObject().asMap()).forEach((key, value) -> sorted.add(key, JsonParser.parseString(canonical(value))));
+            return sorted.toString();
+        }
+        if (element.isJsonArray()) {
+            JsonArray result = new JsonArray(); element.getAsJsonArray().forEach(v -> result.add(JsonParser.parseString(canonical(v)))); return result.toString();
+        }
+        return element.toString();
+    }
+}

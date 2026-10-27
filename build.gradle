@@ -1,7 +1,19 @@
+buildscript {
+    repositories { maven { url = 'https://repo.spongepowered.org/repository/maven-public/' } }
+    dependencies { classpath 'org.spongepowered:mixingradle:0.7-20230803.124500-15' }
+}
+
 plugins {
     id 'java'
     id 'idea'
     id 'net.minecraftforge.gradle' version '6.0.54'
+}
+
+apply plugin: 'org.spongepowered.mixin'
+mixin {
+    add sourceSets.main, 'saodg.refmap.json'
+    config 'saodg.mixins.json'
+    config 'saodg.sao.mixins.json'
 }
 
 version = mod_version
@@ -43,10 +55,15 @@ minecraft {
     }
 }
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.latvian.dev/releases' }
+}
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    compileOnly fg.deobf('dev.latvian.mods:kubejs-forge:2001.6.5-build.26')
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -76,6 +93,6 @@ tasks.withType(Jar).configureEach {
 }
 
 tasks.named('jar', Jar) {
-    manifest.attributes('Implementation-Version': mod_version)
+    manifest.attributes('Implementation-Version': mod_version, 'MixinConfigs': 'saodg.mixins.json,saodg.sao.mixins.json')
     finalizedBy 'reobfJar'
 }

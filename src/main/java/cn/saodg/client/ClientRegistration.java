@@ -1,0 +1,35 @@
+package cn.saodg.client;
+
+import cn.saodg.bootstrap.Saodg;
+import cn.saodg.platform.forge.SaodgRegistries;
+import net.minecraft.client.renderer.entity.ZombieRenderer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import cn.saodg.platform.forge.SaodgNetwork;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.settings.KeyConflictContext;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+
+/** Forge only discovers this subscriber on the physical client. */
+@Mod.EventBusSubscriber(modid = Saodg.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class ClientRegistration {
+    public static final KeyMapping MENU = new KeyMapping("key.saodg.menu", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
+            org.lwjgl.glfw.GLFW.GLFW_KEY_UNKNOWN, "key.categories.saodg");
+    public static void registerConfiguration() {
+        net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.CLIENT, ClientOptions.SPEC);
+    }
+    @SubscribeEvent public static void setup(FMLClientSetupEvent event) { event.enqueueWork(() -> SaodgNetwork.clientReceiver(ClientState::accept)); }
+    @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.register(MENU); }
+    @SubscribeEvent public static void overlays(RegisterGuiOverlaysEvent event) { event.registerAboveAll("dungeon", DungeonOverlay::render); }
+    @SubscribeEvent
+    public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(SaodgRegistries.ENEMY.get(), ZombieRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.SENTINEL.get(), SentinelRenderer::new);
+    }
+    private ClientRegistration() {}
+}

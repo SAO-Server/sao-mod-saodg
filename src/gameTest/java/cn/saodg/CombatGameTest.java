@@ -1,0 +1,262 @@
+package cn.saodg;
+
+import cn.saodg.application.InstanceService;
+import cn.saodg.bootstrap.Saodg;
+import cn.saodg.domain.encounter.EncounterProgress;
+import cn.saodg.domain.encounter.SentinelStages;
+import cn.saodg.domain.layout.Layout;
+import cn.saodg.domain.layout.LayoutGenerator;
+import cn.saodg.domain.layout.Point;
+import cn.saodg.domain.run.RunPhase;
+import cn.saodg.platform.forge.InstanceServiceDimension;
+import cn.saodg.platform.forge.SaodgConfig;
+import cn.saodg.platform.forge.StructurePlacer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+
+import java.util.*;
+
+@GameTestHolder(Saodg.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class CombatGameTest {
+    public static final class CancelOneDeath {
+        UUID entity;
+        boolean canceled;
+        @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+        public void cancel(LivingDeathEvent event) {
+            if (event.getEntity().getUUID().equals(entity) && !canceled) {
+                event.setCanceled(true); event.getEntity().setHealth(5); canceled = true;
+            }
+        }
+    }
+
+    @GameTest(template = "empty", batch = "combat", timeoutTicks = 8000)
+    public static void threePuzzleRunsAndBossThresholdsThroughActualService(GameTestHelper helper) throws Exception {
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(InstanceService.require(helper.getLevel().getServer()).runs().stream()
+                        .allMatch(r -> InstanceService.require(helper.getLevel().getServer()).slots().get(r.record.slot).state() == cn.saodg.domain.instance.SlotAllocator.State.QUARANTINED),
+                "Waiting for retained recovery/cleanup jobs"))
+                .thenExecute(() -> {
+                    try { combatCycle(helper); }
+                    catch (Exception error) { throw new GameTestAssertException("Combat fixture setup failed: " + error); }
+                });
+    }
+
+    private static void combatCycle(GameTestHelper helper) throws Exception {
+        var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
+        var level = server.getLevel(InstanceServiceDimension.KEY);
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        var channel = new io.netty.channel.embedded.EmbeddedChannel(); channel.pipeline().addLast("packet_handler", connection);
+        connection.channelActive(channel.pipeline().context(connection)); connection.setProtocol(net.minecraft.network.ConnectionProtocol.PLAY);
+        net.minecraftforge.network.NetworkHooks.registerServerLoginChannel(connection,
+                new net.minecraft.network.protocol.handshake.ClientIntentionPacket("combat-test", 0, net.minecraft.network.ConnectionProtocol.LOGIN));
+        var player = new ServerPlayer(server, helper.getLevel(), new com.mojang.authlib.GameProfile(UUID.randomUUID(), "saodg_combat"));
+        server.getPlayerList().placeNewPlayer(connection, player);
+        BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(origin.below(), Blocks.STONE.defaultBlockState(), 2);
+        helper.getLevel().setBlock(origin, Blocks.AIR.defaultBlockState(), 2); helper.getLevel().setBlock(origin.above(), Blocks.AIR.defaultBlockState(), 2);
+        player.teleportTo(helper.getLevel(), origin.getX() + .5, origin.getY(), origin.getZ() + .5, 0, 0); player.setGameMode(GameType.CREATIVE);
+        boolean previousEnabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get();
+        boolean previousRewards = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
+        var keep = helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY); boolean previousKeep = keep.get();
+        keep.set(true, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(true);
+        var persisted = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+        persisted.putLong("sao_kol_balance", 123456L); player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, persisted);
+        Map<String, Long> puzzleSeeds = new TreeMap<>();
+        var snapshot = Saodg.CONTENT.snapshot(); var definition = snapshot.dungeons().get("saodg:ruins_01");
+        for (long seed = 0; puzzleSeeds.size() < 3 && seed < 1000; seed++) {
+            var layout = new LayoutGenerator().generate(seed, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
+            var puzzle = layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.PUZZLE).findFirst().orElseThrow();
+            puzzleSeeds.putIfAbsent(snapshot.rooms().get(puzzle.definitionId()).puzzle(), seed);
+        }
+        helper.assertTrue(puzzleSeeds.size() == 3, "All three puzzle definitions need reproducible test seeds");
+        var seeds = new ArrayList<>(puzzleSeeds.values()); seeds.add(seeds.get(0)); seeds.add(seeds.get(0));
+        int[] iteration = {0}; UUID[] active = {null}; boolean[] canceledChecked = {false}; boolean[] disappearance = {false};
+        long[] cancelTick = {-1}; UUID[] canceledEntity = {null};
+        boolean[] deathInjected = {false}; ServerPlayer[] respawned = {null}; boolean[] provenanceChecked = {false};
+        CancelOneDeath canceler = new CancelOneDeath(); MinecraftForge.EVENT_BUS.register(canceler);
+        int initialResults = runtime.prototypeResults().size();
+        int originalPendingReturns = runtime.pendingReturns();
+        helper.onEachTick(() -> {
+            if (server.getTickCount() % 5 != 0) { return; }
+            try {
+                if (active[0] == null) {
+                    SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(iteration[0] == 2);
+                    var lobby = runtime.createLobby(player, "trial"); runtime.confirm(player, lobby.revision());
+                    active[0] = runtime.startLobby(player, lobby.revision(), seeds.get(iteration[0])); return;
+                }
+                var run = runtime.run(active[0]);
+                if (run == null) {
+                    var returned = respawned[0] == null ? player : respawned[0];
+                    helper.assertTrue(returned.level() == helper.getLevel() && returned.gameMode.getGameModeForPlayer() == GameType.CREATIVE,
+                            "Every completed/aborted run must restore the original dimension and mode");
+                    helper.assertTrue(runtime.pendingReturns() == originalPendingReturns, "Return marker must clear after confirmed save without deleting other offline returns");
+                    helper.assertTrue(returned.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG).getLong("sao_kol_balance") == 123456L,
+                            "Dungeon combat must not modify the existing wallet");
+                    helper.assertTrue(returned.getInventory().isEmpty(), "Prototype must not secretly pay economic rewards");
+                    if (++iteration[0] == seeds.size()) {
+                        helper.assertTrue(canceledChecked[0] && disappearance[0] && deathInjected[0] && respawned[0] != null && provenanceChecked[0], "All death/provenance fault paths must execute");
+                        helper.assertTrue(runtime.prototypeResults().size() == initialResults + 3, "Three successes and two non-success runs must produce exactly three prototype results");
+                        MinecraftForge.EVENT_BUS.unregister(canceler); server.getPlayerList().remove(returned); channel.finishAndReleaseAll();
+                        keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled);
+                        SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards); helper.succeed();
+                    } else { active[0] = null; }
+                    return;
+                }
+                if (run.record.phase == RunPhase.RETURNING || run.record.phase == RunPhase.CLEANING) {
+                    if (iteration[0] < 3) {
+                        helper.assertTrue(run.record.reason.isEmpty(), "Combat unexpectedly aborted: " + run.record.reason);
+                        var result = runtime.prototypeResults().stream().filter(r -> r.getUUID("id").equals(run.record.id)).findFirst().orElseThrow();
+                        helper.assertTrue(result.getInt("score") == 300 && result.getString("reward_status").equals(iteration[0] == 2 ? "OFFERS_PREPARED" : "NOT_IMPLEMENTED"),
+                                "All objectives must score 300 and disclose whether only offers were prepared");
+                        if (iteration[0] == 2) {
+                            var prepared = runtime.rewards().offers(player.getUUID()).stream().filter(o -> o.runId().equals(run.record.id)).toList();
+                            helper.assertTrue(prepared.size() == 2 && prepared.stream().allMatch(o -> o.state() == cn.saodg.domain.reward.RewardOperation.State.OFFERED),
+                                    "A newly opted-in completed run must persist one base and one chest offer without auto-paying assets");
+                        }
+                        int results = runtime.prototypeResults().size(); runtime.completePrototype(run, runtime.encounters().score(run));
+                        helper.assertTrue(runtime.prototypeResults().size() == results, "Duplicate completion must not duplicate the result");
+                    } else if (iteration[0] == 3) {
+                        helper.assertTrue(run.record.reason.startsWith("required_enemy_missing:"), "Discard must abort diagnostically");
+                        helper.assertTrue(run.record.completed.size() < run.layout.rooms().size(), "Discard must not complete the room or boss");
+                    } else {
+                        helper.assertTrue(run.record.reason.equals("party_defeated") && run.record.deaths == 1
+                                        && run.record.confirmedPlayerDeaths.contains(player.getUUID()), "Confirmed player death must count exactly once and eliminate the member");
+                        if (respawned[0] == null) {
+                            respawned[0] = server.getPlayerList().respawn(player, false);
+                            // The vanilla client-command handler performs this assignment after PlayerList.respawn returns.
+                            respawned[0].connection.player = respawned[0];
+                        }
+                    }
+                    return;
+                }
+                if (!run.record.phase.isCombatTimed()) { return; }
+                if (iteration[0] == 4 && !deathInjected[0]) {
+                    player.hurt(level.damageSources().generic(), 100000); deathInjected[0] = true; return;
+                }
+                if (run.record.phase == RunPhase.BOSS_ACTIVE) {
+                    var bossEntry = runtime.encounters().rooms(run.record.id).entrySet().stream().filter(e -> e.getValue().boss != null).findFirst().orElseThrow();
+                    var bossState = bossEntry.getValue().boss;
+                    var boss = (LivingEntity) level.getEntity(bossState.entity);
+                    if (bossState.stages.phase() == SentinelStages.Phase.SEALS) {
+                        killRegistered(runtime, run, player, true);
+                        for (int seal = 0; seal < 2; seal++) {
+                            if (!bossState.stages.seals().contains(seal)) {
+                                var placed = run.layout.rooms().get(bossEntry.getKey()); var roomDefinition = run.snapshot.rooms().get(placed.definitionId());
+                                click(runtime, run, player, StructurePlacer.world(run.record.slot, placed, roomDefinition, roomDefinition.bossSeals().get(seal)));
+                                break;
+                            }
+                        }
+                    } else if (boss != null && boss.isAlive()) {
+                        float before = boss.getHealth(); var phase = bossState.stages.phase();
+                        boss.invulnerableTime = 0; boss.hurt(level.damageSources().playerAttack(player), 100000);
+                        if (phase == SentinelStages.Phase.FIRST) { helper.assertTrue(boss.getHealth() >= boss.getMaxHealth() * .70F - .02F, "Burst must stop at 70% before seals"); }
+                        if (phase == SentinelStages.Phase.SECOND) { helper.assertTrue(boss.getHealth() >= boss.getMaxHealth() * .35F - .02F, "Burst must stop at 35% before final phase"); }
+                    }
+                    return;
+                }
+                var current = runtime.encounters().roomAt(run, player.blockPosition());
+                if (current == null) { return; }
+                var roomState = runtime.encounters().rooms(run.record.id).get(current.index());
+                if (roomState != null && roomState.encounter != null && roomState.encounter.state() != EncounterProgress.State.COMPLETED) {
+                    var required = roomState.encounter.required().stream().filter(id -> !run.record.confirmedEnemyDeaths.contains(id)).findFirst();
+                    if (iteration[0] == 3 && !disappearance[0] && required.isPresent()) {
+                        level.getEntity(required.get()).discard(); disappearance[0] = true; return;
+                    }
+                    if (disappearance[0] && iteration[0] == 3) { return; }
+                    if (iteration[0] == 0 && !canceler.canceled && required.isPresent()) {
+                        var registered = (LivingEntity) level.getEntity(required.get());
+                        var impostor = cn.saodg.platform.forge.SaodgRegistries.ENEMY.get().create(level);
+                        impostor.getPersistentData().put("saodg", registered.getPersistentData().getCompound("saodg").copy());
+                        helper.assertTrue(!cn.saodg.api.SaodgApi.isManaged(impostor), "Copied managed NBT must not grant authoritative registration");
+                        var stranger = new ServerPlayer(server, level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "stranger"));
+                        float before = registered.getHealth();
+                        helper.assertTrue(!registered.hurt(level.damageSources().playerAttack(stranger), 2) && registered.getHealth() == before,
+                                "Unregistered attacker must not damage a managed encounter");
+                        provenanceChecked[0] = true;
+                        canceler.entity = required.get(); canceledEntity[0] = required.get();
+                        var enemy = (LivingEntity) level.getEntity(required.get()); enemy.invulnerableTime = 0;
+                        enemy.hurt(level.damageSources().playerAttack(player), 100000); cancelTick[0] = server.getTickCount(); return;
+                    }
+                    if (canceler.canceled && !canceledChecked[0]) {
+                        if (server.getTickCount() < cancelTick[0] + 2) { return; }
+                        helper.assertTrue(!run.record.confirmedEnemyDeaths.contains(canceledEntity[0]) && level.getEntity(canceledEntity[0]).isAlive(),
+                                "Late-canceled death and restored health must not produce a kill fact");
+                        canceledChecked[0] = true;
+                    }
+                    killRegistered(runtime, run, player, false); return;
+                }
+                var roomDefinition = run.snapshot.rooms().get(current.definitionId());
+                for (int i = 0; i < roomDefinition.secrets().size(); i++) {
+                    if (!run.record.secrets.contains(current.index() + ":" + i)) {
+                        BlockPos marker = StructurePlacer.world(run.record.slot, current, roomDefinition, roomDefinition.secrets().get(i));
+                        click(runtime, run, player, marker); return;
+                    }
+                }
+                if (roomState != null && roomState.puzzle != null && !roomState.puzzle.completed()) {
+                    var puzzle = roomState.puzzle; int control;
+                    if (puzzle.type().equals("light")) {
+                        control = 0; while (control < 3 && puzzle.mirrors().get(control) == (control == 2 ? 1 : 0)) { control++; }
+                        helper.assertTrue(control < 3, "Unsolved light puzzle must have a valid mirror rotation");
+                    } else { control = puzzle.sequence().get(puzzle.progress()); }
+                    Point point = roomDefinition.controls().get(control);
+                    click(runtime, run, player, StructurePlacer.world(run.record.slot, current, roomDefinition, point)); return;
+                }
+                var target = run.layout.rooms().stream().filter(r -> r.kind() != Layout.Kind.BOSS && !run.record.completed.contains(r.index())).findFirst();
+                if (target.isEmpty()) {
+                    helper.assertTrue(run.record.phase == RunPhase.BOSS_READY && run.record.keys == 1, "Completed outpost must award one shared key");
+                    runtime.encounters().readyBoss(player, run.record.revision); helper.assertTrue(run.record.keys == 0 && run.record.bossGateOpened, "Boss start must consume its key once");
+                } else if (target.get().index() != current.index()) {
+                    int step = nextStep(run.layout, current.index(), target.get().index()); runtime.teleportToRoom(run, player, step);
+                }
+            } catch (Exception error) {
+                keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled); MinecraftForge.EVENT_BUS.unregister(canceler);
+                SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards);
+                throw new GameTestAssertException("Combat integration iteration " + iteration[0] + " failed: " + error);
+            }
+        });
+    }
+
+    private static void killRegistered(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, boolean onlyAdds) {
+        var level = player.server.getLevel(InstanceServiceDimension.KEY);
+        var current = runtime.encounters().roomAt(run, player.blockPosition());
+        for (var registration : new ArrayList<>(run.record.managed.values())) {
+            if (registration.boss() || current == null || registration.room() != current.index() || run.record.confirmedEnemyDeaths.contains(registration.id())) { continue; }
+            var entity = level.getEntity(registration.id());
+            if (entity instanceof LivingEntity living && living.isAlive()) {
+                living.invulnerableTime = 0;
+                var arrow = new net.minecraft.world.entity.projectile.Arrow(level, player);
+                living.hurt(level.damageSources().arrow(arrow, player), 100000);
+            }
+        }
+    }
+    private static void click(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, BlockPos marker) throws Exception {
+        var level = player.server.getLevel(InstanceServiceDimension.KEY);
+        player.teleportTo(level, marker.getX() + .5, marker.getY(), marker.getZ() + 1.5, 0, 0);
+        if (!runtime.encounters().interact(player, marker)) { throw new IllegalStateException("expected controlled interaction at " + marker); }
+    }
+    private static int nextStep(Layout layout, int from, int goal) {
+        Map<Integer, Integer> parent = new HashMap<>(); ArrayDeque<Integer> queue = new ArrayDeque<>(); parent.put(from, -1); queue.add(from);
+        while (!queue.isEmpty()) {
+            int current = queue.remove();
+            for (var link : layout.links()) {
+                if (link.bossLock()) { continue; }
+                int neighbor = link.a() == current ? link.b() : link.b() == current ? link.a() : -1;
+                if (neighbor >= 0 && !parent.containsKey(neighbor)) { parent.put(neighbor, current); queue.add(neighbor); }
+            }
+        }
+        int at = goal; while (parent.get(at) != from) { at = parent.get(at); } return at;
+    }
+}

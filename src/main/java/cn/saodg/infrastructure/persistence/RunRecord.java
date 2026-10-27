@@ -1,0 +1,204 @@
+package cn.saodg.infrastructure.persistence;
+
+import cn.saodg.domain.layout.Cell;
+import cn.saodg.domain.layout.Layout;
+import cn.saodg.domain.run.RunPhase;
+import cn.saodg.infrastructure.content.DungeonContent;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+
+import java.io.IOException;
+import java.util.*;
+
+/** Persisted scalar state; server/world/entity objects belong only to runtime services. */
+public final class RunRecord {
+    public final UUID id;
+    public final int slot;
+    public final List<UUID> members;
+    public final List<Region> regions;
+    public final String dungeonId;
+    public final String difficulty;
+    public final String contentHash;
+    public final String definitionJson;
+    public final long seed;
+    public final long targetTicks;
+    public final long limitTicks;
+    public RunPhase phase = RunPhase.GENERATING;
+    public long revision;
+    public long elapsed;
+    public String reason = "";
+    public final Set<UUID> eliminated = new HashSet<>();
+    public final Set<Integer> completed = new HashSet<>();
+    public final Set<Integer> discovered = new HashSet<>();
+    public final Set<String> secrets = new HashSet<>();
+    public final Map<UUID, Integer> actions = new HashMap<>();
+    private final Map<UUID, Set<String>> actionProofs = new HashMap<>();
+    public final Map<UUID, Long> present = new HashMap<>();
+    public final Map<UUID, CompoundTag> memberProfiles = new HashMap<>();
+    public final Map<UUID, String> displayNames = new HashMap<>();
+    public int deaths;
+    public int keys;
+    public boolean bossGateOpened;
+    public boolean rewardsEnabled;
+    public String rewardPort = "saodg:native";
+    public int participationVersion = 2;
+    public final Map<UUID, ManagedEntity> managed = new LinkedHashMap<>();
+    public final Map<UUID, CompanionLease> companions = new LinkedHashMap<>();
+    public final Set<UUID> confirmedEnemyDeaths = new HashSet<>();
+    public final Set<UUID> confirmedPlayerDeaths = new HashSet<>();
+    public CompoundTag encounterDiagnostics = new CompoundTag();
+    public record ManagedEntity(UUID id, UUID encounterId, int room, String entityType, boolean boss) {
+        public ManagedEntity {
+            Objects.requireNonNull(id); Objects.requireNonNull(encounterId);
+            if (room < 0 || room >= 36 || entityType == null || !entityType.startsWith("saodg:")) {
+                throw new IllegalArgumentException("invalid managed entity registration");
+            }
+        }
+    }
+
+    public record Region(int room, Cell cell, int height) {
+        public Region {
+            if (room < 0 || room > 35 || cell.x() < 0 || cell.z() < 0 || cell.x() >= 6 || cell.z() >= 6
+                    || height < 8 || height > 48) { throw new IllegalArgumentException("invalid placement region"); }
+        }
+    }
+
+    public RunRecord(UUID id, int slot, List<UUID> members, Layout layout, DungeonContent.Snapshot snapshot,
+                     DungeonContent.Definition definition, String difficulty) {
+        this(id, slot, members, layout.rooms().stream().flatMap(room -> room.occupied().stream()
+                        .map(cell -> new Region(room.index(), cell, snapshot.rooms().get(room.definitionId()).height()))).toList(),
+                definition.id(), difficulty, snapshot.hash(), definition.json(), layout.seed(),
+                definition.targets().get(difficulty), definition.limits().get(difficulty));
+    }
+
+    private RunRecord(UUID id, int slot, List<UUID> members, List<Region> regions, String dungeonId,
+                      String difficulty, String contentHash, String definitionJson, long seed, long targetTicks, long limitTicks) {
+        this.id = Objects.requireNonNull(id); this.slot = slot; this.members = List.copyOf(members); this.regions = List.copyOf(regions);
+        this.dungeonId = dungeonId; this.difficulty = difficulty; this.contentHash = contentHash;
+        this.definitionJson = definitionJson; this.seed = seed; this.targetTicks = targetTicks; this.limitTicks = limitTicks;
+        if (slot < 0 || slot >= 4 || members.isEmpty() || members.size() > 4 || new HashSet<>(members).size() != members.size()
+                || regions.isEmpty() || regions.size() > 36 || regions.stream().map(Region::cell).distinct().count() != regions.size()
+                || targetTicks < 0 || limitTicks <= targetTicks) { throw new IllegalArgumentException("invalid run snapshot"); }
+    }
+
+    public CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        tag.putUUID("id", id); tag.putInt("slot", slot);
+        tag.putString("dungeon", dungeonId); tag.putString("difficulty", difficulty); tag.putString("content_hash", contentHash);
+        tag.putString("definition", definitionJson); tag.putLong("seed", seed);
+        tag.putLong("target_ticks", targetTicks); tag.putLong("limit_ticks", limitTicks);
+        tag.putString("phase", phase.name()); tag.putLong("revision", revision); tag.putLong("elapsed", elapsed);
+        tag.putString("reason", reason); tag.putInt("deaths", deaths); tag.putInt("keys", keys);
+        tag.putBoolean("boss_gate_opened", bossGateOpened);
+        tag.putBoolean("rewards_enabled", rewardsEnabled);
+        tag.putString("reward_port", rewardPort);
+        tag.putInt("participation_version", participationVersion);
+        ListTag entities = new ListTag();
+        for (ManagedEntity entity : managed.values()) {
+            CompoundTag entry = new CompoundTag(); entry.putUUID("id", entity.id()); entry.putUUID("encounter", entity.encounterId());
+            entry.putInt("room", entity.room()); entry.putString("type", entity.entityType()); entry.putBoolean("boss", entity.boss());
+            entry.putBoolean("confirmed_dead", confirmedEnemyDeaths.contains(entity.id())); entities.add(entry);
+        }
+        tag.put("managed_entities", entities); tag.put("encounters", encounterDiagnostics.copy());
+        ListTag companionList = new ListTag(); companions.values().forEach(lease -> companionList.add(lease.save())); tag.put("companions", companionList);
+        ListTag roster = new ListTag();
+        for (UUID player : members) {
+            CompoundTag member = new CompoundTag(); member.putUUID("id", player);
+            member.putBoolean("eliminated", eliminated.contains(player));
+            member.putBoolean("confirmed_dead", confirmedPlayerDeaths.contains(player));
+            member.putLong("present", present.getOrDefault(player, 0L)); member.putInt("actions", actions.getOrDefault(player, 0)); roster.add(member);
+            ListTag proofs = new ListTag(); actionProofs.getOrDefault(player, Set.of()).stream().sorted().forEach(value -> proofs.add(StringTag.valueOf(value))); member.put("action_proofs", proofs);
+            member.putString("display_name", displayNames.getOrDefault(player, player.toString().substring(0, 8)));
+            if (memberProfiles.containsKey(player)) { member.put("profile", memberProfiles.get(player).copy()); }
+        }
+        tag.put("members", roster);
+        ListTag manifest = new ListTag();
+        for (Region region : regions) {
+            CompoundTag entry = new CompoundTag(); entry.putInt("room", region.room());
+            entry.putInt("x", region.cell().x()); entry.putInt("z", region.cell().z()); entry.putInt("height", region.height()); manifest.add(entry);
+        }
+        tag.put("regions", manifest);
+        tag.putIntArray("completed", completed.stream().mapToInt(Integer::intValue).sorted().toArray());
+        tag.putIntArray("discovered", discovered.stream().mapToInt(Integer::intValue).sorted().toArray());
+        ListTag secretList = new ListTag(); secrets.stream().sorted().forEach(s -> secretList.add(StringTag.valueOf(s))); tag.put("secrets", secretList);
+        return tag;
+    }
+
+    public boolean recordAction(UUID player, String proof) {
+        if (!members.contains(player) || proof == null || !proof.matches("[a-z0-9_:./-]{1,128}")) { throw new IllegalArgumentException("invalid participation proof"); }
+        Set<String> proofs = actionProofs.computeIfAbsent(player, ignored -> new HashSet<>());
+        if (proofs.size() >= 1024 || !proofs.add(proof)) { return false; }
+        actions.merge(player, 1, Math::addExact); return true;
+    }
+
+    public static RunRecord load(CompoundTag tag) throws IOException {
+        try {
+            if (!tag.hasUUID("id") || !tag.contains("slot", Tag.TAG_INT) || !tag.contains("phase", Tag.TAG_STRING)) {
+                throw new IllegalArgumentException("missing run identity/phase");
+            }
+            List<UUID> members = new ArrayList<>();
+            for (Tag entry : tag.getList("members", Tag.TAG_COMPOUND)) {
+                CompoundTag member = (CompoundTag) entry;
+                if (!member.hasUUID("id")) { throw new IllegalArgumentException("missing member id"); }
+                members.add(member.getUUID("id"));
+            }
+            List<Region> regions = new ArrayList<>();
+            for (Tag entry : tag.getList("regions", Tag.TAG_COMPOUND)) {
+                CompoundTag region = (CompoundTag) entry;
+                regions.add(new Region(region.getInt("room"), new Cell(region.getInt("x"), region.getInt("z")), region.getInt("height")));
+            }
+            RunRecord run = new RunRecord(tag.getUUID("id"), tag.getInt("slot"), members, regions, tag.getString("dungeon"),
+                    tag.getString("difficulty"), tag.getString("content_hash"), tag.getString("definition"), tag.getLong("seed"),
+                    tag.getLong("target_ticks"), tag.getLong("limit_ticks"));
+            run.phase = RunPhase.valueOf(tag.getString("phase")); run.revision = tag.getLong("revision");
+            run.elapsed = tag.getLong("elapsed"); run.reason = tag.getString("reason");
+            run.deaths = tag.getInt("deaths"); run.keys = tag.getInt("keys");
+            run.bossGateOpened = tag.getBoolean("boss_gate_opened"); run.encounterDiagnostics = tag.getCompound("encounters").copy();
+            run.rewardsEnabled = tag.getBoolean("rewards_enabled");
+            run.rewardPort = tag.contains("reward_port", Tag.TAG_STRING) ? tag.getString("reward_port") : "saodg:native";
+            if (!run.rewardPort.matches("[a-z0-9_.-]+:[a-z0-9_/.-]+")) { throw new IllegalArgumentException("invalid run reward owner"); }
+            run.participationVersion = tag.contains("participation_version", Tag.TAG_INT) ? tag.getInt("participation_version") : 1;
+            if (run.participationVersion < 1 || run.participationVersion > 2) { throw new IllegalArgumentException("unknown participation evidence version"); }
+            if (tag.contains("companions")) {
+                RewardCodec.requireList(tag, "companions"); Set<UUID> active = new HashSet<>();
+                for (Tag value : tag.getList("companions", Tag.TAG_COMPOUND)) {
+                    CompanionLease lease = CompanionLease.load((CompoundTag) value);
+                    if (!members.contains(lease.binding.owner()) || run.companions.size() >= 128 || run.companions.put(lease.id, lease) != null
+                            || lease.state != CompanionLease.State.CONFIRMED && !active.add(lease.binding.entity())) { throw new IllegalArgumentException("invalid/duplicate companion lease"); }
+                }
+            }
+            for (Tag value : tag.getList("managed_entities", Tag.TAG_COMPOUND)) {
+                CompoundTag entry = (CompoundTag) value;
+                ManagedEntity entity = new ManagedEntity(entry.getUUID("id"), entry.getUUID("encounter"), entry.getInt("room"), entry.getString("type"), entry.getBoolean("boss"));
+                if (run.managed.size() >= 512 || run.managed.put(entity.id(), entity) != null) { throw new IllegalArgumentException("duplicate/excess managed entities"); }
+                if (entry.getBoolean("confirmed_dead")) { run.confirmedEnemyDeaths.add(entity.id()); }
+            }
+            if (run.revision < 0 || run.elapsed < 0 || run.deaths < 0 || run.keys < 0) { throw new IllegalArgumentException("negative counters"); }
+            for (Tag entry : tag.getList("members", Tag.TAG_COMPOUND)) {
+                CompoundTag member = (CompoundTag) entry; UUID id = member.getUUID("id");
+                if (member.getBoolean("eliminated")) { run.eliminated.add(id); }
+                if (member.getBoolean("confirmed_dead")) { run.confirmedPlayerDeaths.add(id); }
+                if (member.getLong("present") < 0 || member.getInt("actions") < 0) { throw new IllegalArgumentException("invalid participation"); }
+                run.present.put(id, member.getLong("present")); run.actions.put(id, member.getInt("actions"));
+                if (member.contains("action_proofs")) {
+                    if (!(member.get("action_proofs") instanceof ListTag proofs) || proofs.size() > 1024
+                            || (!proofs.isEmpty() && proofs.getElementType() != Tag.TAG_STRING)) { throw new IllegalArgumentException("invalid action proof list"); }
+                    Set<String> loaded = new HashSet<>();
+                    for (Tag proof : proofs) {
+                        if (!proof.getAsString().matches("[a-z0-9_:./-]{1,128}") || !loaded.add(proof.getAsString())) { throw new IllegalArgumentException("invalid/duplicate action proof"); }
+                    }
+                    if (loaded.size() > member.getInt("actions")) { throw new IllegalArgumentException("action counter below proof count"); }
+                    run.actionProofs.put(id, loaded);
+                }
+                run.displayNames.put(id, member.getString("display_name"));
+                if (member.contains("profile", Tag.TAG_COMPOUND)) { run.memberProfiles.put(id, member.getCompound("profile").copy()); }
+            }
+            for (int i : tag.getIntArray("completed")) { run.completed.add(i); }
+            for (int i : tag.getIntArray("discovered")) { run.discovered.add(i); }
+            for (Tag entry : tag.getList("secrets", Tag.TAG_STRING)) { run.secrets.add(entry.getAsString()); }
+            return run;
+        } catch (RuntimeException error) { throw new IOException("corrupt run record preserved", error); }
+    }
+}

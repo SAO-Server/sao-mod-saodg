@@ -1,0 +1,115 @@
+package cn.saodg.domain.layout;
+
+import com.google.gson.JsonParser;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class LayoutTest {
+    private static final RoomShape SINGLE = new RoomShape(1, 1, Set.of(new Cell(0, 0)));
+    private static final List<Port> PORTS = List.of(
+            new Port("n", new Point(21, 2, 0), new Point(26, 6, 0), Facing.NORTH),
+            new Port("e", new Point(47, 2, 21), new Point(47, 6, 26), Facing.EAST),
+            new Port("s", new Point(21, 2, 47), new Point(26, 6, 47), Facing.SOUTH),
+            new Port("w", new Point(0, 2, 21), new Point(0, 6, 26), Facing.WEST));
+
+    @ParameterizedTest
+    @ValueSource(strings = {"trial", "standard", "elite"})
+    void tenThousandActualContentSeedsAreReachableAndKeysPrecedeLocks(String difficulty) throws Exception {
+        var json = JsonParser.parseString(Files.readString(Path.of("src/main/resources/data/saodg/dungeons/ruins_01.json"))).getAsJsonObject();
+        var sequence = new ArrayList<Layout.Kind>();
+        json.getAsJsonObject("difficulties").getAsJsonObject(difficulty).getAsJsonArray("sequence")
+                .forEach(v -> sequence.add(Layout.Kind.valueOf(v.getAsString().toUpperCase(Locale.ROOT))));
+        List<LayoutGenerator.Template> pool = new ArrayList<>();
+        for (var id : json.getAsJsonObject("layout").getAsJsonArray("room_pool")) {
+            String roomId = id.getAsString();
+            var room = JsonParser.parseString(Files.readString(Path.of("src/main/resources/data/saodg/rooms/" + roomId.substring(6) + ".json"))).getAsJsonObject();
+            var ports = new ArrayList<Port>();
+            room.getAsJsonArray("ports").forEach(value -> {
+                var p = value.getAsJsonObject();
+                var min = p.getAsJsonArray("min"); var max = p.getAsJsonArray("max");
+                ports.add(new Port(p.get("id").getAsString(), new Point(min.get(0).getAsInt(), min.get(1).getAsInt(), min.get(2).getAsInt()),
+                        new Point(max.get(0).getAsInt(), max.get(1).getAsInt(), max.get(2).getAsInt()), Facing.valueOf(p.get("facing").getAsString().toUpperCase(Locale.ROOT))));
+            });
+            var rotations = new ArrayList<Integer>(); room.getAsJsonArray("rotations").forEach(angle -> rotations.add(angle.getAsInt() / 90));
+            var footprint = room.getAsJsonArray("footprint");
+            int width = footprint.get(0).getAsInt(), depth = footprint.get(1).getAsInt();
+            Set<Cell> cells = new HashSet<>();
+            if (room.has("cells")) {
+                room.getAsJsonArray("cells").forEach(value -> cells.add(new Cell(value.getAsJsonArray().get(0).getAsInt(), value.getAsJsonArray().get(1).getAsInt())));
+            } else {
+                for (int x = 0; x < width; x++) { for (int z = 0; z < depth; z++) { cells.add(new Cell(x, z)); } }
+            }
+            var shape = new RoomShape(width, depth, cells);
+            ports.forEach(port -> port.validate(shape, 48, room.getAsJsonArray("size").get(1).getAsInt()));
+            pool.add(new LayoutGenerator.Template(roomId, Layout.Kind.valueOf(room.get("type").getAsString().toUpperCase(Locale.ROOT)),
+                    shape, ports, rotations));
+        }
+        var generator = new LayoutGenerator();
+        for (long seed = 0; seed < 10000; seed++) {
+            Layout layout = generator.generate(seed, "actual-dev-rooms", sequence, pool);
+            layout.validate(6);
+            assertEquals(sequence.size(), layout.rooms().size());
+            int boss = layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.BOSS).findFirst().orElseThrow().index();
+            assertFalse(layout.reachable(false).contains(boss));
+            assertEquals(sequence.size(), layout.reachable(true).size());
+        }
+    }
+
+    @Test
+    void identicalSeedAndCanonicalInputHaveIdenticalGraph() {
+        List<LayoutGenerator.Template> pool = new ArrayList<>();
+        for (Layout.Kind kind : Layout.Kind.values()) { pool.add(new LayoutGenerator.Template(kind.name(), kind, SINGLE, PORTS, List.of(0, 1, 2, 3))); }
+        var generator = new LayoutGenerator();
+        List<Layout.Kind> sequence = List.of(Layout.Kind.ENTRANCE, Layout.Kind.COMBAT, Layout.Kind.SAFE, Layout.Kind.OUTPOST, Layout.Kind.BOSS);
+        Layout expected = generator.generate(875143L, "v1", sequence, pool);
+        Collections.reverse(pool);
+        assertEquals(expected, generator.generate(875143L, "v1", sequence, pool));
+        assertNotEquals(expected, generator.generate(875143L, "v2", sequence, pool));
+    }
+
+    @Test
+    void sparseShapeRotatesMarkersAndHolesTogether() {
+        RoomShape shape = new RoomShape(2, 2, Set.of(new Cell(0, 0), new Cell(1, 0), new Cell(0, 1)));
+        assertEquals(shape, shape.rotate(4));
+        assertEquals(Set.of(new Cell(1, 0), new Cell(1, 1), new Cell(0, 0)), shape.rotate(1).cells());
+        RoomShape rotated = shape;
+        Point marker = new Point(4, 2, 6);
+        for (int turn = 0; turn < 4; turn++) {
+            marker = rotated.rotatePoint(marker, 1, 48); rotated = rotated.rotate(1);
+        }
+        assertEquals(new Point(4, 2, 6), marker);
+        assertFalse(shape.contains(new Point(60, 2, 60), 48, 24));
+        Port concave = new Port("concave", new Point(47, 2, 69), new Point(47, 6, 74), Facing.EAST);
+        assertDoesNotThrow(() -> concave.validate(shape, 48, 24));
+        for (int turn = 0; turn < 4; turn++) { concave.rotate(shape, turn, 48).validate(shape.rotate(turn), 48, 24); }
+    }
+
+    @Test
+    void standardPortIntervalsAlignAfterAllRotations() {
+        for (Port port : PORTS) {
+            for (int rotation = 0; rotation < 4; rotation++) { port.rotate(SINGLE, rotation, 48).validate(SINGLE.rotate(rotation), 48, 24); }
+        }
+        assertEquals(PORTS.get(2).min(), PORTS.get(1).rotate(SINGLE, 1, 48).min());
+    }
+
+    @Test
+    void disconnectedShapesAndInternalPortsAreRejected() {
+        assertThrows(IllegalArgumentException.class, () -> new RoomShape(2, 2, Set.of(new Cell(0, 0), new Cell(1, 1))));
+        RoomShape rectangle = new RoomShape(2, 1, Set.of(new Cell(0, 0), new Cell(1, 0)));
+        assertThrows(IllegalArgumentException.class, () -> PORTS.get(1).validate(rectangle, 48, 24));
+    }
+
+    @Test
+    void exhaustedAttemptsFailExplicitly() {
+        var pool = List.of(new LayoutGenerator.Template("entrance", Layout.Kind.ENTRANCE, SINGLE, List.of(PORTS.get(0)), List.of(0)));
+        assertThrows(IllegalStateException.class, () -> new LayoutGenerator().generate(1, "invalid", List.of(Layout.Kind.ENTRANCE,
+                Layout.Kind.OUTPOST, Layout.Kind.BOSS), pool));
+    }
+}

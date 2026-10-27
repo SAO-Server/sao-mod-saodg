@@ -15,9 +15,13 @@ public final class CompatibilityService {
     }
 
     public static List<String> admissionBlockers() {
+        return admissionBlockers(SaodgConfig.PRESET.get());
+    }
+
+    public static List<String> admissionBlockers(SaodgConfig.Preset preset) {
         List<String> blockers = new ArrayList<>();
         blockers.add("saodg.status.blocker.engine");
-        if (SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER) {
+        if (preset == SaodgConfig.Preset.SAO_SERVER) {
             blockers.add("saodg.status.blocker.sao_profile");
             blockers.add("saodg.status.blocker.sao_downed");
             blockers.add("saodg.status.blocker.sao_party");

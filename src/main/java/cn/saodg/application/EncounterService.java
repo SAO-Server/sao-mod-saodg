@@ -1,0 +1,698 @@
+package cn.saodg.application;
+
+import cn.saodg.bootstrap.Saodg;
+import cn.saodg.domain.encounter.EncounterProgress;
+import cn.saodg.domain.encounter.SentinelStages;
+import cn.saodg.domain.encounter.BossDefinition;
+import cn.saodg.domain.layout.Cell;
+import cn.saodg.domain.layout.Layout;
+import cn.saodg.domain.layout.Point;
+import cn.saodg.domain.puzzle.PuzzleProgress;
+import cn.saodg.domain.run.RunPhase;
+import cn.saodg.domain.score.Score;
+import cn.saodg.infrastructure.persistence.RunRecord;
+import cn.saodg.platform.forge.ReturnLocation;
+import cn.saodg.platform.forge.SaodgRegistries;
+import cn.saodg.platform.forge.StructurePlacer;
+import cn.saodg.platform.forge.entity.DungeonEnemy;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+
+import java.io.IOException;
+import java.util.*;
+
+/** Runtime encounters and interactions; all calls execute on the owning server thread. */
+public final class EncounterService {
+    private final MinecraftServer server;
+    private final InstanceService instances;
+    private final Map<UUID, Map<Integer, RoomRuntime>> rooms = new HashMap<>();
+    private final Map<UUID, Integer> lastRoom = new HashMap<>();
+    private final Map<UUID, Integer> requestTicks = new HashMap<>();
+    private final Map<UUID, DeathCandidate> deaths = new LinkedHashMap<>();
+    private final Map<String, DamageCandidate> participation = new LinkedHashMap<>();
+    private final Map<UUID, RescueCandidate> rescues = new LinkedHashMap<>();
+
+    public static final class RoomRuntime {
+        public final EncounterProgress encounter;
+        public final PuzzleProgress puzzle;
+        public long started;
+        public long nextWave;
+        public final Map<UUID, Integer> missing = new HashMap<>();
+        public BossRuntime boss;
+        private RoomRuntime(EncounterProgress encounter, PuzzleProgress puzzle, long tick) {
+            this.encounter = encounter; this.puzzle = puzzle; started = tick;
+        }
+    }
+    public static final class BossRuntime {
+        public final UUID entity;
+        public final SentinelStages stages;
+        public final BossDefinition definition;
+        private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.saodg.ruin_sentinel"),
+                BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.NOTCHED_10);
+        public EncounterProgress adds;
+        public long phaseStarted;
+        public long nextAttack;
+        private Telegraph telegraph;
+        private int attackNumber;
+        private BossRuntime(UUID entity, long tick, BossDefinition definition) {
+            this.entity = entity; this.definition = definition; stages = new SentinelStages(definition.firstThreshold(), definition.finalThreshold());
+            nextAttack = tick + definition.firstInterval(); phaseStarted = tick;
+        }
+    }
+    private record Telegraph(int kind, Vec3 from, Vec3 toward, long impact) {}
+    private record DeathCandidate(UUID runId, LivingDeathEvent event, long due) {}
+    private record DamageCandidate(UUID run, UUID actor, String proof, LivingDamageEvent event, float before, long due) {}
+    private record RescueCandidate(UUID run, UUID actor, ServerPlayer rescued, long due) {}
+
+    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; }
+    public Map<Integer, RoomRuntime> rooms(UUID runId) { return Map.copyOf(rooms.getOrDefault(runId, Map.of())); }
+    public void entered(InstanceService.RuntimeRun run) { run.record.members.forEach(id -> lastRoom.put(id, 0)); }
+    public void closed(UUID runId, List<UUID> members) {
+        rooms.getOrDefault(runId, Map.of()).values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } });
+        rooms.remove(runId); members.forEach(lastRoom::remove); members.forEach(requestTicks::remove);
+        deaths.values().removeIf(candidate -> candidate.runId().equals(runId));
+        participation.values().removeIf(candidate -> candidate.run().equals(runId));
+        rescues.values().removeIf(candidate -> candidate.run().equals(runId));
+    }
+    public void stopPresentation() {
+        rooms.values().forEach(byRoom -> byRoom.values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } }));
+    }
+    /** Small public presentation state, restricted to participants actually in this boss room. */
+    public void synchronizePresentation() {
+        for (var entry : rooms.entrySet()) {
+            var run = instances.run(entry.getKey());
+            for (var roomEntry : entry.getValue().entrySet()) {
+                BossRuntime state = roomEntry.getValue().boss;
+                if (state == null) { continue; }
+                Entity found = level().getEntity(state.entity);
+                if (run == null || !instances.healthy() || run.record.phase != RunPhase.BOSS_ACTIVE
+                        || !(found instanceof DungeonEnemy boss) || !boss.isAlive()) { state.bar.removeAllPlayers(); continue; }
+                boss.sentinelPresentation(state.stages.phase().ordinal(), state.telegraph == null ? -1 : state.telegraph.kind());
+                state.bar.setName(Component.translatable("saodg.boss.bar", Component.translatable("entity.saodg.ruin_sentinel"),
+                        Component.translatable("saodg.boss.phase." + state.stages.phase().name().toLowerCase(Locale.ROOT))));
+                state.bar.setProgress(Math.max(0, Math.min(1, boss.getHealth() / boss.getMaxHealth())));
+                state.bar.setColor(switch (state.stages.phase()) {
+                    case SEALS -> BossEvent.BossBarColor.PURPLE; case SECOND -> BossEvent.BossBarColor.YELLOW;
+                    case FINAL -> BossEvent.BossBarColor.RED; default -> BossEvent.BossBarColor.BLUE;
+                });
+                Set<ServerPlayer> visible = new HashSet<>();
+                for (UUID member : run.record.members) {
+                    ServerPlayer player = server.getPlayerList().getPlayer(member);
+                    if (player == null || !player.isAlive() || run.record.eliminated.contains(member) || player.level() != level()) { continue; }
+                    var placed = roomAt(run, player.blockPosition());
+                    if (placed != null && placed.index() == roomEntry.getKey()) { visible.add(player); }
+                }
+                for (ServerPlayer player : new ArrayList<>(state.bar.getPlayers())) { if (!visible.contains(player)) { state.bar.removePlayer(player); } }
+                visible.forEach(state.bar::addPlayer);
+            }
+        }
+    }
+    private ServerLevel level() { return Objects.requireNonNull(server.getLevel(cn.saodg.platform.forge.InstanceServiceDimension.KEY)); }
+    private Map<Integer, RoomRuntime> mutableRooms(InstanceService.RuntimeRun run) { return rooms.computeIfAbsent(run.record.id, ignored -> new HashMap<>()); }
+
+    public void tick(InstanceService.RuntimeRun run) throws IOException {
+        if (run.layout == null || !run.record.phase.isCombatTimed()) { return; }
+        long tick = server.getTickCount();
+        if (tick % 5 == 0) {
+            for (UUID id : run.record.members) {
+                ServerPlayer player = server.getPlayerList().getPlayer(id);
+                if (player == null || !player.isAlive() || run.record.eliminated.contains(id) || !instances.canAct(id)) { continue; }
+                Layout.PlacedRoom current = roomAt(run, player.blockPosition());
+                int previous = lastRoom.getOrDefault(id, 0);
+                if (run.record.phase == RunPhase.BOSS_ACTIVE) {
+                    int boss = bossRoom(run).index();
+                    if (current == null || current.index() != boss) { instances.teleportToRoom(run, player, boss); }
+                    lastRoom.put(id, boss); continue;
+                }
+                if (current == null || (current.index() != previous && !canCross(run, previous, current.index()))) {
+                    instances.teleportToRoom(run, player, previous); continue;
+                }
+                lastRoom.put(id, current.index());
+                discover(run, current, player, tick);
+            }
+        }
+        for (var entry : new ArrayList<>(mutableRooms(run).entrySet())) {
+            int roomId = entry.getKey(); RoomRuntime room = entry.getValue();
+            if (room.encounter != null && room.encounter.state() == EncounterProgress.State.ACTIVE) {
+                inspectRequired(run, roomId, room.encounter, room);
+                var placed = run.layout.rooms().get(roomId); var definition = run.snapshot.rooms().get(placed.definitionId());
+                long timeout = placed.kind() == Layout.Kind.BOSS ? run.record.limitTicks
+                        : run.snapshot.encounters().get(definition.encounter()).waves().get(Math.max(0, room.encounter.wave() - 1)).timeoutTicks();
+                if (tick - room.started > timeout) { instances.abort(run.record.id, "encounter_timeout"); return; }
+            }
+            if (room.encounter != null && (room.encounter.state() == EncounterProgress.State.PREPARING || room.encounter.state() == EncounterProgress.State.BETWEEN_WAVES) && tick >= room.nextWave) {
+                if (!onlineAlive(run).isEmpty()) { spawnWave(run, roomId, room.encounter, false); room.started = tick; }
+            }
+            if (room.boss != null && run.record.phase == RunPhase.BOSS_ACTIVE) { bossTick(run, roomId, room); }
+        }
+    }
+
+    private void discover(InstanceService.RuntimeRun run, Layout.PlacedRoom placed, ServerPlayer player, long tick) throws IOException {
+        if (placed.kind() == Layout.Kind.BOSS) { return; }
+        if (run.record.discovered.add(placed.index())) {
+            player.sendSystemMessage(Component.translatable("saodg.room.discovered", placed.index(), Component.translatable("saodg.room.kind." + placed.kind().name().toLowerCase(Locale.ROOT))));
+        }
+        if (run.record.completed.contains(placed.index()) || mutableRooms(run).containsKey(placed.index())) { return; }
+        if (placed.kind() == Layout.Kind.ENTRANCE || placed.kind() == Layout.Kind.SAFE) {
+            completeRoom(run, placed.index()); return;
+        }
+        if (placed.kind() == Layout.Kind.OUTPOST && !ordinaryCombatCleared(run)) { return; }
+        var definition = run.snapshot.rooms().get(placed.definitionId());
+        if (placed.kind() == Layout.Kind.PUZZLE) {
+            PuzzleProgress puzzle = new PuzzleProgress(definition.puzzle(), run.record.seed ^ (placed.index() * 0x9E3779B97F4A7C15L), run.record.members.size());
+            mutableRooms(run).put(placed.index(), new RoomRuntime(null, puzzle, tick));
+            renderPuzzle(run, placed.index(), puzzle);
+            showPuzzle(player, puzzle); return;
+        }
+        var encounterDefinition = run.snapshot.encounters().get(definition.encounter());
+        EncounterProgress progress = new EncounterProgress(UUID.randomUUID(), encounterDefinition.waves().size());
+        RoomRuntime runtime = new RoomRuntime(progress, null, tick); runtime.nextWave = tick + encounterDefinition.waves().get(0).prepareTicks();
+        mutableRooms(run).put(placed.index(), runtime);
+        updateDoors(run);
+    }
+
+    private void spawnWave(InstanceService.RuntimeRun run, int roomId, EncounterProgress progress, boolean boss) throws IOException {
+        Layout.PlacedRoom placed = run.layout.rooms().get(roomId);
+        var definition = run.snapshot.rooms().get(placed.definitionId());
+        var bossDefinition = boss ? run.snapshot.bosses().get(definition.boss()) : null;
+        var waveDefinition = boss ? null : run.snapshot.encounters().get(definition.encounter()).waves().get(progress.wave());
+        int count = boss ? 1 : waveDefinition.count();
+        if (count < 1 || count > 16 || aliveRegistered(run) + count > 64 || globalAlive() + count > 160) {
+            throw new IOException("managed enemy budget or encounter definition invalid");
+        }
+        List<DungeonEnemy> prepared = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            DungeonEnemy enemy = (boss ? SaodgRegistries.SENTINEL : SaodgRegistries.ENEMY).get().create(level());
+            if (enemy == null) { throw new IOException("enemy factory failed"); }
+            Point marker = boss ? definition.spawns().get(0) : definition.spawns().get(i % definition.spawns().size());
+            BlockPos spawn = StructurePlacer.world(run.record.slot, placed, definition, marker);
+            enemy.moveTo(spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 180, 0);
+            if (!ReturnLocation.safe(level(), enemy.getX(), enemy.getY(), enemy.getZ()) || !level().noCollision(enemy)) {
+                throw new IOException("unsafe enemy spawn: " + spawn);
+            }
+            double scaled = (boss ? bossDefinition.health() : waveDefinition.health()) * (1 + .55 * (run.record.members.size() - 1));
+            Objects.requireNonNull(enemy.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(scaled);
+            Objects.requireNonNull(enemy.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(boss ? bossDefinition.attack() : waveDefinition.attack());
+            enemy.setHealth((float) scaled); enemy.setBaby(false); enemy.setNoAi(boss);
+            var reinforcement = enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SPAWN_REINFORCEMENTS_CHANCE);
+            if (reinforcement != null) { reinforcement.setBaseValue(0); }
+            String type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(enemy.getType()).toString();
+            RunRecord.ManagedEntity registration = new RunRecord.ManagedEntity(enemy.getUUID(), progress.id(), roomId, type, boss);
+            instances.registerEnemy(run, registration);
+            CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
+            tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : "required_enemy");
+            tag.putString("reward_policy", "managed_completion"); enemy.getPersistentData().put("saodg", tag);
+            prepared.add(enemy);
+        }
+        progress.beginWave(prepared.stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet()));
+        diagnose(run, roomId); instances.checkpoint(); // Persist planned UUIDs before entity joins/world callbacks.
+        for (DungeonEnemy enemy : prepared) {
+            if (!level().addFreshEntity(enemy)) { throw new IOException("managed entity insertion failed"); }
+        }
+        broadcast(run, "saodg.encounter.wave", roomId, progress.wave(), count);
+    }
+
+    private void inspectRequired(InstanceService.RuntimeRun run, int roomId, EncounterProgress progress, RoomRuntime room) throws IOException {
+        for (UUID id : progress.required()) {
+            if (progress.confirmed().contains(id)) { continue; }
+            Entity entity = level().getEntity(id);
+            if (entity == null || entity.isRemoved()) {
+                if (deaths.containsKey(id)) { continue; }
+                int missing = room.missing.merge(id, 1, Integer::sum);
+                if (missing >= 20) {
+                    progress.missing(id); diagnose(run, roomId); instances.checkpoint();
+                    instances.abort(run.record.id, "required_enemy_missing:" + id); return;
+                }
+            } else {
+                room.missing.remove(id);
+                Layout.PlacedRoom actual = roomAt(run, entity.blockPosition());
+                if (actual == null || actual.index() != roomId || entity.getY() < 65 || entity.getY() > 86) {
+                    var placed = run.layout.rooms().get(roomId); var definition = run.snapshot.rooms().get(placed.definitionId());
+                    BlockPos spawn = StructurePlacer.world(run.record.slot, placed, definition, definition.spawns().get(0));
+                    if (!ReturnLocation.safe(level(), spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5)) { throw new IOException("enemy recovery point unsafe"); }
+                    entity.moveTo(spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 0, 0);
+                }
+            }
+        }
+    }
+
+    public void candidateDeath(LivingDeathEvent event) {
+        UUID runId = instances.ownerOf(event.getEntity());
+        if (runId == null) { return; }
+        deaths.putIfAbsent(event.getEntity().getUUID(), new DeathCandidate(runId, event, server.getTickCount() + 1L));
+    }
+
+    public boolean hasPendingPlayerDeath(UUID runId) {
+        return deaths.values().stream().anyMatch(c -> c.runId().equals(runId) && c.event().getEntity() instanceof ServerPlayer);
+    }
+
+    public void confirmDeaths() throws IOException {
+        for (var candidate : new ArrayList<>(deaths.entrySet())) {
+            DeathCandidate death = candidate.getValue();
+            if (server.getTickCount() < death.due()) { continue; }
+            if (death.event().getEntity() instanceof ServerPlayer && instances.profiles().detected()) {
+                var state = instances.profiles().downed(death.event().getEntity().getUUID());
+                if (!state.known()) {
+                    if (server.getTickCount() - death.due() <= 20) { continue; }
+                    deaths.remove(candidate.getKey()); var pendingRun = instances.run(death.runId());
+                    if (pendingRun != null) { instances.abort(pendingRun.record.id, "death_state_unknown"); } continue;
+                }
+                if (state.value()) { deaths.remove(candidate.getKey()); continue; }
+            }
+            deaths.remove(candidate.getKey());
+            var run = instances.run(death.runId());
+            if (run == null || !run.record.phase.isCombatTimed()) { continue; }
+            LivingEntity entity = death.event().getEntity();
+            boolean dead = entity.isDeadOrDying() && entity.getHealth() <= 0 && !entity.isAlive();
+            if (death.event().isCanceled() || !dead || death.event().getSource().is(DamageTypes.GENERIC_KILL)) { continue; }
+            if (entity instanceof ServerPlayer) {
+                if (run.record.confirmedPlayerDeaths.add(entity.getUUID())) {
+                    run.record.eliminated.add(entity.getUUID()); run.record.deaths++;
+                    instances.checkpoint(); broadcast(run, "saodg.run.member_died", entity.getDisplayName(), run.record.deaths);
+                }
+                continue;
+            }
+            if (entity.getRemovalReason() != null && entity.getRemovalReason() != Entity.RemovalReason.KILLED) { continue; }
+            RunRecord.ManagedEntity registration = run.record.managed.get(entity.getUUID());
+            if (registration == null || !instances.isRegisteredEnemy(run, entity)) { continue; }
+            RoomRuntime room = mutableRooms(run).get(registration.room());
+            if (room == null) { continue; }
+            EncounterProgress progress = room.encounter;
+            if (room.boss != null) {
+                if (registration.boss()) {
+                    if (!room.boss.stages.finalDeath()) { instances.abort(run.record.id, "boss_early_death"); continue; }
+                } else { progress = room.boss.adds; }
+            }
+            if (progress != null && progress.confirmDeath(registration.encounterId(), entity.getUUID(), false, true)) {
+                run.record.confirmedEnemyDeaths.add(entity.getUUID());
+                UUID actor = playerOwner(death.event().getSource().getEntity());
+                if (actor != null && run.record.members.contains(actor) && !run.record.eliminated.contains(actor)
+                        && run.record.id.equals(instances.ownerOf(death.event().getSource().getEntity()))) { run.record.recordAction(actor, "combat:" + entity.getUUID()); }
+                if (progress.state() == EncounterProgress.State.COMPLETED && (room.boss == null || registration.boss())) {
+                    completeRoom(run, registration.room());
+                } else if (progress.state() == EncounterProgress.State.BETWEEN_WAVES) {
+                    var placed = run.layout.rooms().get(registration.room()); var definition = run.snapshot.rooms().get(placed.definitionId());
+                    room.nextWave = server.getTickCount() + (long) run.snapshot.encounters().get(definition.encounter()).waves().get(progress.wave()).prepareTicks();
+                }
+                diagnose(run, registration.room()); instances.checkpoint();
+            }
+        }
+    }
+
+    private UUID playerOwner(Entity entity) { return instances.contributingPlayer(entity); }
+
+    public void damage(LivingDamageEvent event) {
+        UUID owner = instances.ownerOf(event.getEntity());
+        var run = instances.run(owner);
+        if (run == null || !run.record.phase.isCombatTimed()) { return; }
+        var registration = run.record.managed.get(event.getEntity().getUUID());
+        if (registration != null && registration.boss()) {
+            RoomRuntime room = mutableRooms(run).get(registration.room());
+            if (room != null && room.boss != null) {
+                event.setAmount(room.boss.stages.permittedDamage(event.getEntity().getHealth(), event.getEntity().getMaxHealth(), event.getAmount()));
+            }
+        }
+        if (!Float.isFinite(event.getAmount()) || event.getAmount() <= 0 || participation.size() >= 2048) { return; }
+        Entity source = event.getSource().getEntity();
+        if (source == null) { source = event.getSource().getDirectEntity(); }
+        for (int depth = 0; depth < 8 && source instanceof Projectile projectile; depth++) { source = projectile.getOwner(); }
+        if (source == null || !canDamage(source, event.getEntity())) { return; }
+        UUID actor = null; String proof = "";
+        UUID sourcePlayer = playerOwner(source);
+        if (registration != null && sourcePlayer != null && instances.canAct(sourcePlayer)) {
+            actor = sourcePlayer; proof = "combat:" + event.getEntity().getUUID();
+        } else if (event.getEntity() instanceof ServerPlayer player && run.record.managed.containsKey(source.getUUID()) && instances.canAct(player.getUUID())) {
+            actor = player.getUUID(); proof = "defend:" + source.getUUID();
+        }
+        if (actor != null && run.record.members.contains(actor) && !run.record.eliminated.contains(actor)) {
+            participation.putIfAbsent(actor + ":" + proof, new DamageCandidate(run.record.id, actor, proof, event, event.getEntity().getHealth(), server.getTickCount() + 1L));
+        }
+    }
+
+    public void candidateRescue(ServerPlayer helper, ServerPlayer rescued) {
+        if (!server.isSameThread() || helper == rescued || helper.server != server || rescued.server != server
+                || server.getPlayerList().getPlayer(helper.getUUID()) != helper || server.getPlayerList().getPlayer(rescued.getUUID()) != rescued
+                || !helper.isAlive() || !rescued.isAlive() || helper.distanceToSqr(rescued) > 9.00001 || rescues.size() >= 16
+                || !cn.saodg.api.SaodgApi.canSupport(helper, rescued)) { return; }
+        var run = instances.run(instances.ownerOf(rescued));
+        if (run == null || !run.record.phase.isCombatTimed() || !run.record.members.contains(helper.getUUID())
+                || run.record.eliminated.contains(helper.getUUID()) || run.record.eliminated.contains(rescued.getUUID())) { return; }
+        rescues.putIfAbsent(rescued.getUUID(), new RescueCandidate(run.record.id, helper.getUUID(), rescued, server.getTickCount() + 1L));
+    }
+
+    public void confirmParticipation() {
+        for (var entry : new ArrayList<>(rescues.entrySet())) {
+            var proof = entry.getValue(); if (server.getTickCount() < proof.due()) { continue; }
+            var state = instances.profiles().downed(proof.rescued().getUUID());
+            if (!state.known() && server.getTickCount() - proof.due() <= 20) { continue; }
+            rescues.remove(entry.getKey()); var run = instances.run(proof.run());
+            if (run == null || !run.record.phase.isCombatTimed() || !state.known() || state.value()
+                    || server.getPlayerList().getPlayer(proof.rescued().getUUID()) != proof.rescued() || !proof.rescued().isAlive()
+                    || proof.rescued().getHealth() <= 0 || !run.record.id.equals(instances.ownerOf(proof.rescued()))) { continue; }
+            run.record.recordAction(proof.actor(), "rescue:" + proof.rescued().getUUID());
+        }
+        for (var value : new ArrayList<>(participation.entrySet())) {
+            var proof = value.getValue();
+            if (server.getTickCount() < proof.due()) { continue; }
+            participation.remove(value.getKey()); var run = instances.run(proof.run());
+            if (run == null || !run.record.phase.isCombatTimed() || proof.event().isCanceled()
+                    || !Float.isFinite(proof.event().getAmount()) || proof.event().getAmount() <= 0
+                    || !Float.isFinite(proof.before()) || proof.event().getEntity().getHealth() >= proof.before()) { continue; }
+            run.record.recordAction(proof.actor(), proof.proof());
+        }
+    }
+
+    private void completeRoom(InstanceService.RuntimeRun run, int index) throws IOException {
+        if (!run.record.completed.add(index)) { return; }
+        Layout.PlacedRoom placed = run.layout.rooms().get(index);
+        if (placed.kind() == Layout.Kind.OUTPOST) {
+            run.record.keys++; run.record.phase = RunPhase.BOSS_READY; run.record.revision++; run.bossReady.clear();
+        }
+        instances.checkpoint(); updateDoors(run); broadcast(run, "saodg.room.completed", index);
+        if (placed.kind() == Layout.Kind.OUTPOST) { broadcast(run, "saodg.boss.ready", run.record.revision); }
+        if (placed.kind() == Layout.Kind.BOSS) { instances.completePrototype(run, score(run)); }
+    }
+
+    public Score score(InstanceService.RuntimeRun run) {
+        int total = 0, done = 0, puzzles = 0, solved = 0, secrets = 0;
+        for (var placed : run.layout.rooms()) {
+            if (Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.OUTPOST).contains(placed.kind())) { total++; if (run.record.completed.contains(placed.index())) { done++; } }
+            if (placed.kind() == Layout.Kind.PUZZLE) { puzzles++; if (run.record.completed.contains(placed.index())) { solved++; } }
+            secrets += run.snapshot.rooms().get(placed.definitionId()).secrets().size();
+        }
+        return Score.calculate(done, total, run.record.completed.contains(bossRoom(run).index()), run.record.secrets.size(), secrets,
+                solved, puzzles, run.record.elapsed, run.record.targetTicks, run.record.limitTicks, run.record.deaths);
+    }
+
+    private boolean ordinaryCombatCleared(InstanceService.RuntimeRun run) {
+        return run.layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.COMBAT || r.kind() == Layout.Kind.ELITE).allMatch(r -> run.record.completed.contains(r.index()));
+    }
+    private int aliveRegistered(InstanceService.RuntimeRun run) { return (int) run.record.managed.keySet().stream().filter(id -> !run.record.confirmedEnemyDeaths.contains(id)).count(); }
+    private int globalAlive() { return instances.runs().stream().mapToInt(this::aliveRegistered).sum(); }
+    public Layout.PlacedRoom roomAt(InstanceService.RuntimeRun run, BlockPos pos) {
+        Cell cell = new Cell(Math.floorDiv(pos.getX() - run.record.slot * 1024, 48), Math.floorDiv(pos.getZ(), 48));
+        return run.layout.rooms().stream().filter(r -> r.occupied().contains(cell)).findFirst().orElse(null);
+    }
+    private Layout.PlacedRoom bossRoom(InstanceService.RuntimeRun run) { return run.layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.BOSS).findFirst().orElseThrow(); }
+    private List<ServerPlayer> onlineAlive(InstanceService.RuntimeRun run) {
+        return run.record.members.stream().filter(id -> !run.record.eliminated.contains(id)).map(server.getPlayerList()::getPlayer)
+                .filter(Objects::nonNull).filter(ServerPlayer::isAlive).filter(p -> p.level() == level()).filter(p -> instances.canAct(p.getUUID())).toList();
+    }
+    private boolean locked(InstanceService.RuntimeRun run, Layout.Link link) {
+        if (link.bossLock() && !run.record.bossGateOpened) { return true; }
+        for (int endpoint : new int[] {link.a(), link.b()}) {
+            RoomRuntime room = mutableRooms(run).get(endpoint);
+            if (room != null && room.encounter != null && !run.record.completed.contains(endpoint)) { return true; }
+        }
+        return false;
+    }
+    public boolean isLinkLocked(InstanceService.RuntimeRun run, Layout.Link link) { return locked(run, link); }
+    private boolean canCross(InstanceService.RuntimeRun run, int from, int to) {
+        return run.layout.links().stream().anyMatch(link -> ((link.a() == from && link.b() == to) || (link.b() == from && link.a() == to)) && !locked(run, link));
+    }
+    public boolean canMoveBetween(InstanceService.RuntimeRun run, int from, int to) { return from == to || canCross(run, from, to); }
+    public boolean canDamage(Entity source, Entity target) {
+        var run = instances.run(instances.ownerOf(target));
+        UUID actor = instances.contributingPlayer(source);
+        if (run == null || !run.record.phase.isCombatTimed() || source.level() != level() || target.level() != level()
+                || actor != null && !instances.canAct(actor)
+                || !instances.inside(run, source.blockPosition()) || !instances.inside(run, target.blockPosition())
+                || !run.record.id.equals(instances.ownerOf(source))) { return false; }
+        Layout.PlacedRoom from = roomAt(run, source.blockPosition()), to = roomAt(run, target.blockPosition());
+        return from != null && to != null && (from.index() == to.index() || canCross(run, from.index(), to.index()));
+    }
+    private void updateDoors(InstanceService.RuntimeRun run) {
+        for (Layout.Link link : run.layout.links()) {
+            boolean closed = locked(run, link);
+            for (int endpoint : new int[] {link.a(), link.b()}) {
+                var placed = run.layout.rooms().get(endpoint); var port = Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB());
+                BlockPos base = StructurePlacer.origin(run.record.slot, placed);
+                for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
+                    level().setBlock(pos, (closed ? Blocks.BARRIER : Blocks.AIR).defaultBlockState(), 2 | 16);
+                }
+            }
+        }
+    }
+
+    public boolean interact(ServerPlayer player, BlockPos position) throws IOException {
+        var run = instances.run(instances.ownerOf(player));
+        if (run == null || !run.record.phase.isCombatTimed() || player.level() != level()
+                || !instances.canAct(player.getUUID())
+                || player.distanceToSqr(position.getX() + .5, position.getY() + .5, position.getZ() + .5) > 36) { return false; }
+        int tick = server.getTickCount();
+        if (tick - requestTicks.getOrDefault(player.getUUID(), Integer.MIN_VALUE / 2) < 4) { return false; }
+        requestTicks.put(player.getUUID(), tick);
+        Layout.PlacedRoom placed = roomAt(run, player.blockPosition());
+        if (placed == null || roomAt(run, position) == null || roomAt(run, position).index() != placed.index()) { return false; }
+        var definition = run.snapshot.rooms().get(placed.definitionId());
+        if (run.record.phase != RunPhase.BOSS_ACTIVE) {
+            for (int i = 0; i < definition.secrets().size(); i++) {
+                if (position.equals(StructurePlacer.world(run.record.slot, placed, definition, definition.secrets().get(i)))) {
+                    if (run.record.secrets.add(placed.index() + ":" + i)) {
+                        run.record.recordAction(player.getUUID(), "secret:" + placed.index() + ":" + i); instances.checkpoint();
+                        broadcast(run, "saodg.secret.found", player.getDisplayName(), run.record.secrets.size());
+                    }
+                    return true;
+                }
+            }
+        }
+        RoomRuntime room = mutableRooms(run).get(placed.index());
+        if (room != null && room.boss != null && room.boss.stages.phase() == SentinelStages.Phase.SEALS) {
+            for (int seal = 0; seal < 2; seal++) {
+                BlockPos marker = StructurePlacer.world(run.record.slot, placed, definition, definition.bossSeals().get(seal));
+                if (position.equals(marker)) {
+                    if (room.boss.stages.activateSeal(seal, false)) {
+                        run.record.recordAction(player.getUUID(), "boss_seal:" + placed.index() + ":" + seal); diagnose(run, placed.index()); instances.checkpoint();
+                        broadcast(run, "saodg.boss.seal", seal + 1);
+                    }
+                    return true;
+                }
+            }
+        }
+        if (room == null || room.puzzle == null || run.record.phase == RunPhase.BOSS_ACTIVE) { return false; }
+        for (int control = 0; control < 3; control++) {
+            Point local = definition.controls().get(control);
+            if (position.equals(StructurePlacer.world(run.record.slot, placed, definition, local))) {
+                if (room.puzzle.interact(control, player.getUUID(), tick)) {
+                    for (UUID contributor : room.puzzle.contributors()) { run.record.recordAction(contributor, "puzzle:" + placed.index()); }
+                    completeRoom(run, placed.index());
+                }
+                renderPuzzle(run, placed.index(), room.puzzle);
+                showPuzzle(player, room.puzzle); diagnose(run, placed.index()); return true;
+            }
+        }
+        return false;
+    }
+    public void resetPuzzle(ServerPlayer player) throws IOException {
+        var run = instances.run(instances.ownerOf(player));
+        if (run == null || run.record.phase == RunPhase.BOSS_ACTIVE || !run.record.phase.isCombatTimed()) { throw new IllegalStateException("saodg.error.puzzle_state"); }
+        var placed = roomAt(run, player.blockPosition());
+        RoomRuntime room = placed == null ? null : mutableRooms(run).get(placed.index());
+        if (room == null || room.puzzle == null) { throw new IllegalStateException("saodg.error.puzzle_state"); }
+        room.puzzle.reset(); renderPuzzle(run, placed.index(), room.puzzle); showPuzzle(player, room.puzzle); diagnose(run, placed.index());
+    }
+    private void renderPuzzle(InstanceService.RuntimeRun run, int index, PuzzleProgress puzzle) {
+        if (!puzzle.type().equals("light")) { return; }
+        var placed = run.layout.rooms().get(index); var definition = run.snapshot.rooms().get(placed.definitionId());
+        for (int i = 0; i < 3; i++) {
+            var marker = StructurePlacer.world(run.record.slot, placed, definition, definition.controls().get(i));
+            level().setBlock(marker, (puzzle.mirrors().get(i) == 0 ? Blocks.WHITE_WOOL : Blocks.BLACK_WOOL).defaultBlockState(), 2);
+        }
+    }
+    private void showPuzzle(ServerPlayer player, PuzzleProgress puzzle) {
+        if (puzzle.completed()) { player.sendSystemMessage(Component.translatable("saodg.puzzle.completed")); return; }
+        if (puzzle.type().equals("light")) {
+            player.sendSystemMessage(Component.translatable("saodg.puzzle.light", puzzle.mirrors().get(0) == 0 ? "/" : "\\",
+                    puzzle.mirrors().get(1) == 0 ? "/" : "\\", puzzle.mirrors().get(2) == 0 ? "/" : "\\"));
+        } else {
+            player.sendSystemMessage(Component.translatable("saodg.puzzle." + puzzle.type(), puzzle.sequence().get(0) + 1,
+                    puzzle.sequence().get(1) + 1, puzzle.sequence().get(2) + 1, puzzle.progress()));
+        }
+    }
+
+    public void readyBoss(ServerPlayer player, long expectedRevision) throws IOException {
+        var run = instances.run(instances.ownerOf(player));
+        if (run == null || run.record.phase != RunPhase.BOSS_READY || run.record.revision != expectedRevision
+                || !instances.canAct(player.getUUID())
+                || run.record.eliminated.contains(player.getUUID())) { throw new IllegalStateException("saodg.error.boss_state"); }
+        run.bossReady.add(player.getUUID());
+        if (!onlineAlive(run).stream().allMatch(p -> run.bossReady.contains(p.getUUID()))) { return; }
+        if (run.record.keys < 1 || run.record.bossGateOpened) { throw new IllegalStateException("saodg.error.boss_state"); }
+        run.record.keys--; run.record.bossGateOpened = true; run.record.phase = RunPhase.BOSS_ACTIVE; run.record.revision++;
+        instances.checkpoint(); updateDoors(run);
+        Layout.PlacedRoom boss = bossRoom(run);
+        for (ServerPlayer member : onlineAlive(run)) { instances.teleportToRoom(run, member, boss.index()); lastRoom.put(member.getUUID(), boss.index()); }
+        EncounterProgress encounter = new EncounterProgress(UUID.randomUUID(), 1);
+        RoomRuntime room = new RoomRuntime(encounter, null, server.getTickCount()); mutableRooms(run).put(boss.index(), room);
+        spawnWave(run, boss.index(), encounter, true);
+        room.boss = new BossRuntime(encounter.required().iterator().next(), server.getTickCount(), run.snapshot.bosses().get(run.snapshot.rooms().get(boss.definitionId()).boss()));
+        run.record.discovered.add(boss.index()); diagnose(run, boss.index()); instances.checkpoint();
+        broadcast(run, "saodg.boss.started");
+    }
+
+    public void rejoined(InstanceService.RuntimeRun run, ServerPlayer player) throws IOException {
+        int room = run.record.phase == RunPhase.BOSS_ACTIVE ? bossRoom(run).index() : 0;
+        instances.teleportToRoom(run, player, room); lastRoom.put(player.getUUID(), room);
+    }
+
+    private void bossTick(InstanceService.RuntimeRun run, int index, RoomRuntime room) throws IOException {
+        BossRuntime state = room.boss;
+        Entity found = level().getEntity(state.entity);
+        if (!(found instanceof DungeonEnemy boss) || !boss.isAlive()) { return; }
+        if (onlineAlive(run).isEmpty()) { return; }
+        long tick = server.getTickCount();
+        if (state.stages.observeHealth(boss.getHealth(), boss.getMaxHealth())) {
+            state.phaseStarted = tick; state.telegraph = null;
+            if (state.stages.phase() == SentinelStages.Phase.SEALS) {
+                boss.setInvulnerable(true); state.adds = new EncounterProgress(UUID.randomUUID(), 1);
+                // The boss-room definition has one boss; intermission creates exactly two bounded guards.
+                spawnAdds(run, index, state.adds);
+                var placed = run.layout.rooms().get(index); var definition = run.snapshot.rooms().get(placed.definitionId());
+                for (int seal = 0; seal < 2; seal++) {
+                    level().setBlock(StructurePlacer.world(run.record.slot, placed, definition, definition.bossSeals().get(seal)), Blocks.AMETHYST_BLOCK.defaultBlockState(), 2);
+                }
+                broadcast(run, "saodg.boss.intermission");
+            } else { broadcast(run, "saodg.boss.final"); }
+            diagnose(run, index); instances.checkpoint();
+        }
+        if (state.stages.phase() == SentinelStages.Phase.SEALS) {
+            inspectRequired(run, index, state.adds, room);
+            state.stages.releaseSeals(state.adds.state() == EncounterProgress.State.COMPLETED);
+            if (state.stages.phase() == SentinelStages.Phase.SECOND) {
+                boss.setInvulnerable(false); state.phaseStarted = tick; state.nextAttack = tick + state.definition.secondInterval();
+                broadcast(run, "saodg.boss.resumed"); diagnose(run, index); instances.checkpoint();
+            } else if (tick - state.phaseStarted > state.definition.intermissionTicks()) { instances.abort(run.record.id, "boss_intermission_timeout"); }
+            return;
+        }
+        List<ServerPlayer> players = onlineAlive(run);
+        if (players.isEmpty()) { return; }
+        if (state.telegraph == null && tick >= state.nextAttack) {
+            ServerPlayer target = players.get(Math.floorMod(state.attackNumber, players.size()));
+            int kind = state.stages.phase() == SentinelStages.Phase.FIRST ? state.attackNumber % 2 : state.attackNumber % 3;
+            Vec3 toward = target.position().subtract(boss.position()); toward = new Vec3(toward.x, 0, toward.z).normalize();
+            float yaw = (float) (Math.toDegrees(Math.atan2(toward.z, toward.x)) - 90);
+            boss.setYRot(yaw); boss.setYBodyRot(yaw); boss.setYHeadRot(yaw);
+            state.telegraph = new Telegraph(kind, boss.position(), toward, tick + state.definition.windupTicks());
+            level().playSound(null, boss.blockPosition(), net.minecraft.sounds.SoundEvents.IRON_GOLEM_ATTACK,
+                    net.minecraft.sounds.SoundSource.HOSTILE, .8F, kind == 2 ? .65F : 1.1F);
+            state.attackNumber++; broadcast(run, "saodg.boss.telegraph." + kind);
+        }
+        if (state.telegraph != null) {
+            Telegraph attack = state.telegraph;
+            if (tick % 5 == 0) { warningParticles(attack, state.definition); }
+            if (tick >= attack.impact()) {
+                impact(run, index, boss, attack, players, state.definition);
+                state.telegraph = null; state.nextAttack = tick + switch (state.stages.phase()) {
+                    case FIRST -> state.definition.firstInterval(); case FINAL -> state.definition.finalInterval(); default -> state.definition.secondInterval();
+                };
+            }
+        }
+    }
+
+    private void spawnAdds(InstanceService.RuntimeRun run, int roomId, EncounterProgress adds) throws IOException {
+        var placed = run.layout.rooms().get(roomId); var definition = run.snapshot.rooms().get(placed.definitionId());
+        List<DungeonEnemy> prepared = new ArrayList<>();
+        var boss = run.snapshot.bosses().get(definition.boss());
+        if (aliveRegistered(run) + boss.guardCount() > 64 || globalAlive() + boss.guardCount() > 160) { throw new IOException("guard budget exceeded"); }
+        for (int i = 1; i <= boss.guardCount(); i++) {
+            DungeonEnemy enemy = SaodgRegistries.ENEMY.get().create(level());
+            if (enemy == null) { throw new IOException("guard factory failed"); }
+            BlockPos p = StructurePlacer.world(run.record.slot, placed, definition, definition.spawns().get(i % definition.spawns().size()));
+            enemy.moveTo(p.getX() + .5, p.getY(), p.getZ() + .5, 0, 0);
+            if (!ReturnLocation.safe(level(), enemy.getX(), enemy.getY(), enemy.getZ()) || !level().noCollision(enemy)) { throw new IOException("unsafe intermission guard spawn"); }
+            Objects.requireNonNull(enemy.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(boss.guardHealth() * (1 + .55 * (run.record.members.size() - 1)));
+            Objects.requireNonNull(enemy.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(boss.guardAttack());
+            enemy.setHealth(enemy.getMaxHealth());
+            var reinforcement = enemy.getAttribute(Attributes.SPAWN_REINFORCEMENTS_CHANCE);
+            if (reinforcement != null) { reinforcement.setBaseValue(0); }
+            instances.registerEnemy(run, new RunRecord.ManagedEntity(enemy.getUUID(), adds.id(), roomId, "saodg:ruins_enemy", false)); prepared.add(enemy);
+            CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
+            tag.putUUID("encounter_id", adds.id()); tag.putInt("room_id", roomId); tag.putString("role", "required_enemy");
+            tag.putString("reward_policy", "managed_completion"); enemy.getPersistentData().put("saodg", tag);
+        }
+        adds.beginWave(prepared.stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet())); instances.checkpoint();
+        for (DungeonEnemy enemy : prepared) { if (!level().addFreshEntity(enemy)) { throw new IOException("guard insertion rejected"); } }
+    }
+
+    private void warningParticles(Telegraph attack, BossDefinition definition) {
+        if (attack.kind() == 2) {
+            for (int i = 0; i <= (int) Math.ceil(definition.chargeDistance()); i++) {
+                Vec3 p = attack.from().add(attack.toward().scale(i)); level().sendParticles(ParticleTypes.END_ROD, p.x, p.y + .2, p.z, 2, .1, .05, .1, 0);
+            }
+        } else {
+            for (int i = 0; i < 24; i++) {
+                double angle = i * Math.PI / 12; double radius = attack.kind() == 0 ? definition.cleaveRadius() : definition.slamRadius();
+                Vec3 p = attack.from().add(Math.cos(angle) * radius, .2, Math.sin(angle) * radius);
+                if (attack.kind() == 0 && new Vec3(Math.cos(angle), 0, Math.sin(angle)).dot(attack.toward()) < .35) { continue; }
+                level().sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+            }
+        }
+    }
+    private void impact(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, Telegraph attack, List<ServerPlayer> players, BossDefinition definition) {
+        level().playSound(null, boss.blockPosition(), net.minecraft.sounds.SoundEvents.IRON_GOLEM_DAMAGE,
+                net.minecraft.sounds.SoundSource.HOSTILE, .9F, attack.kind() == 1 ? .6F : 1);
+        double amount = Objects.requireNonNull(boss.getAttribute(Attributes.ATTACK_DAMAGE)).getValue();
+        double chargeDistance = 0;
+        if (attack.kind() == 2) {
+            for (double step = .5; step <= definition.chargeDistance(); step += .5) {
+                Vec3 p = attack.from().add(attack.toward().scale(step));
+                var candidate = roomAt(run, BlockPos.containing(p));
+                if (candidate == null || candidate.index() != room || !ReturnLocation.safe(level(), p.x, p.y, p.z)
+                        || !level().noCollision(boss, boss.getBoundingBox().move(p.subtract(boss.position())))) { break; }
+                chargeDistance = step;
+            }
+        }
+        for (ServerPlayer player : players) {
+            var placed = roomAt(run, player.blockPosition());
+            if (placed == null || placed.index() != room || !boss.hasLineOfSight(player)) { continue; }
+            Vec3 difference = player.position().subtract(attack.from()); Vec3 horizontal = new Vec3(difference.x, 0, difference.z);
+            boolean hit = attack.kind() == 0 ? horizontal.lengthSqr() <= definition.cleaveRadius() * definition.cleaveRadius() && horizontal.normalize().dot(attack.toward()) >= .35
+                    : attack.kind() == 1 ? horizontal.lengthSqr() <= definition.slamRadius() * definition.slamRadius()
+                    : horizontal.dot(attack.toward()) >= 0 && horizontal.dot(attack.toward()) <= chargeDistance
+                    && horizontal.subtract(attack.toward().scale(horizontal.dot(attack.toward()))).lengthSqr() <= definition.chargeWidth() * definition.chargeWidth();
+            if (hit && Math.abs(difference.y) < 3) { player.hurt(level().damageSources().mobAttack(boss), (float) amount); }
+        }
+        if (attack.kind() == 2) {
+            Vec3 destination = attack.from().add(attack.toward().scale(chargeDistance));
+            var targetRoom = roomAt(run, BlockPos.containing(destination));
+            if (targetRoom != null && targetRoom.index() == room && ReturnLocation.safe(level(), destination.x, destination.y, destination.z)
+                    && level().noCollision(boss, boss.getBoundingBox().move(destination.subtract(boss.position())))) {
+                boss.moveTo(destination.x, destination.y, destination.z, boss.getYRot(), 0);
+            }
+        }
+    }
+
+    private void diagnose(InstanceService.RuntimeRun run, int roomId) {
+        RoomRuntime room = mutableRooms(run).get(roomId); if (room == null) { return; }
+        CompoundTag tag = new CompoundTag();
+        if (room.encounter != null) {
+            tag.putUUID("encounter", room.encounter.id()); tag.putString("state", room.encounter.state().name());
+            tag.putInt("wave", room.encounter.wave()); tag.putInt("required", room.encounter.required().size()); tag.putInt("confirmed", room.encounter.confirmed().size());
+        }
+        if (room.puzzle != null) { tag.putString("puzzle", room.puzzle.type()); tag.putInt("progress", room.puzzle.progress()); tag.putBoolean("failed", room.puzzle.failed()); }
+        if (room.boss != null) {
+            tag.putString("boss_phase", room.boss.stages.phase().name()); tag.putUUID("boss", room.boss.entity);
+            tag.putIntArray("boss_seals", room.boss.stages.seals().stream().mapToInt(Integer::intValue).sorted().toArray());
+        }
+        run.record.encounterDiagnostics.put(Integer.toString(roomId), tag);
+    }
+    private void broadcast(InstanceService.RuntimeRun run, String key, Object... args) {
+        for (UUID id : run.record.members) { var player = server.getPlayerList().getPlayer(id); if (player != null) { player.sendSystemMessage(Component.translatable(key, args)); } }
+    }
+}

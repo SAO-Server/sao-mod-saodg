@@ -1,0 +1,211 @@
+{
+    "schema_version": 1,
+    "type": "combat",
+    "parts": [
+        {
+            "template": "saodg:ruins/combat_l/p00",
+            "offset": [
+                0,
+                0,
+                0
+            ]
+        },
+        {
+            "template": "saodg:ruins/combat_l/p10",
+            "offset": [
+                48,
+                0,
+                0
+            ]
+        },
+        {
+            "template": "saodg:ruins/combat_l/p01",
+            "offset": [
+                0,
+                0,
+                48
+            ]
+        }
+    ],
+    "footprint": [
+        2,
+        2
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ],
+        [
+            1,
+            0
+        ],
+        [
+            0,
+            1
+        ]
+    ],
+    "size": [
+        96,
+        24,
+        96
+    ],
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "ports": [
+        {
+            "id": "north_0_0",
+            "min": [
+                21,
+                2,
+                0
+            ],
+            "max": [
+                26,
+                6,
+                0
+            ],
+            "facing": "north"
+        },
+        {
+            "id": "west_0_0",
+            "min": [
+                0,
+                2,
+                21
+            ],
+            "max": [
+                0,
+                6,
+                26
+            ],
+            "facing": "west"
+        },
+        {
+            "id": "north_1_0",
+            "min": [
+                69,
+                2,
+                0
+            ],
+            "max": [
+                74,
+                6,
+                0
+            ],
+            "facing": "north"
+        },
+        {
+            "id": "east_1_0",
+            "min": [
+                95,
+                2,
+                21
+            ],
+            "max": [
+                95,
+                6,
+                26
+            ],
+            "facing": "east"
+        },
+        {
+            "id": "south_1_0",
+            "min": [
+                69,
+                2,
+                47
+            ],
+            "max": [
+                74,
+                6,
+                47
+            ],
+            "facing": "south"
+        },
+        {
+            "id": "east_0_1",
+            "min": [
+                47,
+                2,
+                69
+            ],
+            "max": [
+                47,
+                6,
+                74
+            ],
+            "facing": "east"
+        },
+        {
+            "id": "south_0_1",
+            "min": [
+                21,
+                2,
+                95
+            ],
+            "max": [
+                26,
+                6,
+                95
+            ],
+            "facing": "south"
+        },
+        {
+            "id": "west_0_1",
+            "min": [
+                0,
+                2,
+                69
+            ],
+            "max": [
+                0,
+                6,
+                74
+            ],
+            "facing": "west"
+        }
+    ],
+    "spawns": [
+        [
+            16,
+            2,
+            30
+        ],
+        [
+            64,
+            2,
+            30
+        ],
+        [
+            16,
+            2,
+            78
+        ],
+        [
+            31,
+            2,
+            36
+        ]
+    ],
+    "arrival": [
+        24,
+        2,
+        24
+    ],
+    "secrets": [
+        [
+            10,
+            2,
+            10
+        ]
+    ],
+    "enemies": 4,
+    "health": 45,
+    "attack": 4,
+    "encounter": "saodg:ruins/combat_skirmish"
+}

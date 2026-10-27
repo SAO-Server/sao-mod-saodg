@@ -1,0 +1,55 @@
+{
+    id: "683EEDE92094E21B"
+    filename: "saodg_dungeons"
+    title: "迷宫区·遗迹回廊"
+    group: ""
+    order_index: 30
+    icon: "minecraft:echo_shard"
+    default_hide_dependency_lines: false
+    quests: [
+        {
+            id: "4C35104432E93B88"
+            title: "遗迹入门"
+            description: ["完成一次合格的试炼通关。", "奖励由地牢个人事务发放，此任务不额外支付珂尔、物品或SAO经验。"]
+            x: 0.0d
+            y: 0.0d
+            shape: "square"
+            dependencies: []
+            tasks: [{id: "4294D92082D48F61", type: "custom", title: "服务端地牢事实确认"}]
+            rewards: []
+        },
+        {
+            id: "07844C641FE55163"
+            title: "正式攻略"
+            description: ["完成一次合格的标准或精锐通关。", "奖励由地牢个人事务发放，此任务不额外支付珂尔、物品或SAO经验。"]
+            x: 3.0d
+            y: 0.0d
+            shape: "square"
+            dependencies: []
+            tasks: [{id: "06EE75D48335E57B", type: "custom", title: "服务端地牢事实确认"}]
+            rewards: []
+        },
+        {
+            id: "630182810B905F84"
+            title: "无暇攻略"
+            description: ["取得至少290分的合格通关记录。", "奖励由地牢个人事务发放，此任务不额外支付珂尔、物品或SAO经验。"]
+            x: 6.0d
+            y: 0.0d
+            shape: "square"
+            dependencies: []
+            tasks: [{id: "539FCDB6016EED64", type: "custom", title: "服务端地牢事实确认"}]
+            rewards: []
+        },
+        {
+            id: "2AFB8E2EA86BE43B"
+            title: "熟练攻略者"
+            description: ["同一FTB团队累计完成10个不同运行实例；同队多人完成同一局只记一次。", "奖励由地牢个人事务发放，此任务不额外支付珂尔、物品或SAO经验。"]
+            x: 9.0d
+            y: 0.0d
+            shape: "square"
+            dependencies: []
+            tasks: [{id: "0B8D11A5AE6388A8", type: "custom", title: "服务端地牢事实确认"}]
+            rewards: []
+        }
+    ]
+}

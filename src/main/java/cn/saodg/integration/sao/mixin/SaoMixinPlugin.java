@@ -1,0 +1,39 @@
+package cn.saodg.integration.sao.mixin;
+
+import cn.saodg.integration.sao.SaoHookStatus;
+import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** The local-slot hook is intentionally restricted to the exact read-only r234 reference. */
+public final class SaoMixinPlugin implements IMixinConfigPlugin {
+    private static final Map<String, String> HASHES = Map.of(
+            "cn.blockforge.generated.mod1cab0b39.SocialSystem", "4d5dd9b2536adf405a385496da846a6c9cd187e62e890870f852f034d952783c",
+            "cn.blockforge.generated.mod1cab0b39.PetSystem", "83c8cb2dc213d4e0530bcb4d35eb43cd6e9dc010c0cd582c407912658df9b057",
+            "cn.blockforge.generated.mod1cab0b39.SaoMount", "d412117ec79e474d15f04824d08cebf16f13a7c3847a718f303720b5f7701f8f",
+            "cn.blockforge.generated.mod1cab0b39.SpiritPets", "80be1b8dff7a30805cf92502ad97af45e93af8e3628813e7054d6d3e8956420a",
+            "cn.blockforge.generated.mod1cab0b39.PetSkills", "4ac8afbd5cc46eb55615baa51cb314c90b3e245af2c1f40db5a91ec2aab3d20f");
+    @Override public void onLoad(String mixinPackage) { HASHES.keySet().forEach(target -> SaoHookStatus.binary(target, "PENDING_BINARY_MATCH")); }
+    @Override public String getRefMapperConfig() { return null; }
+    @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        String hash = HASHES.get(targetClassName); if (hash == null) { return false; }
+        try (var input = getClass().getClassLoader().getResourceAsStream(targetClassName.replace('.', '/') + ".class")) {
+            if (input == null) { SaoHookStatus.binary(targetClassName, "TARGET_UNAVAILABLE"); return false; }
+            byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
+            if (bytes.length > 2 * 1024 * 1024 || !hash.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)))) {
+                SaoHookStatus.binary(targetClassName, "UNSUPPORTED_BINARY"); return false;
+            }
+            SaoHookStatus.binary(targetClassName, "BINARY_MATCH_HOOKS_UNOBSERVED"); return true;
+        } catch (Exception error) { SaoHookStatus.binary(targetClassName, "BINARY_LOOKUP_FAILED"); return false; }
+    }
+    @Override public void acceptTargets(Set<String> mine, Set<String> others) {}
+    @Override public List<String> getMixins() { return null; }
+    @Override public void preApply(String name, ClassNode target, String mixin, IMixinInfo info) {}
+    @Override public void postApply(String name, ClassNode target, String mixin, IMixinInfo info) {}
+}

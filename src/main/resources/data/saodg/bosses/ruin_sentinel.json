@@ -1,0 +1,24 @@
+{
+    "schema_version": 1,
+    "content_version": "ruin-sentinel-1",
+    "health": 320,
+    "attack": 6,
+    "first_threshold": 0.7,
+    "final_threshold": 0.35,
+    "intermission_ticks": 1200,
+    "guards": {
+        "count": 2,
+        "health": 30,
+        "attack": 3
+    },
+    "attacks": {
+        "windup_ticks": 30,
+        "first_interval": 100,
+        "second_interval": 80,
+        "final_interval": 60,
+        "cleave_radius": 6,
+        "slam_radius": 5,
+        "charge_distance": 6,
+        "charge_width": 1.5
+    }
+}

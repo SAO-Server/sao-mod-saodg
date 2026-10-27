@@ -1,0 +1,110 @@
+{
+    "schema_version": 1,
+    "content_version": "ruins-dev-3",
+    "display_name": "dungeon.saodg.ruins_01",
+    "party": {
+        "min": 1,
+        "max": 4
+    },
+    "layout": {
+        "grid": [
+            6,
+            6
+        ],
+        "cell_size": 48,
+        "attempt_limit": 32,
+        "room_pool": [
+            "saodg:ruins/entrance_01",
+            "saodg:ruins/combat_01",
+            "saodg:ruins/combat_02",
+            "saodg:ruins/combat_03",
+            "saodg:ruins/combat_04",
+            "saodg:ruins/combat_05",
+            "saodg:ruins/combat_06",
+            "saodg:ruins/combat_07",
+            "saodg:ruins/combat_08",
+            "saodg:ruins/combat_09",
+            "saodg:ruins/combat_10",
+            "saodg:ruins/combat_11",
+            "saodg:ruins/combat_12",
+            "saodg:ruins/elite_01",
+            "saodg:ruins/elite_02",
+            "saodg:ruins/elite_03",
+            "saodg:ruins/puzzle_01",
+            "saodg:ruins/puzzle_02",
+            "saodg:ruins/puzzle_03",
+            "saodg:ruins/safe_01",
+            "saodg:ruins/safe_02",
+            "saodg:ruins/outpost_01",
+            "saodg:ruins/boss_01",
+            "saodg:ruins/combat_l",
+            "saodg:ruins/combat_t",
+            "saodg:ruins/combat_cross",
+            "saodg:ruins/elite_hall",
+            "saodg:ruins/safe_gallery"
+        ]
+    },
+    "reward_profile": "saodg:ruins_01",
+    "difficulties": {
+        "trial": {
+            "sequence": [
+                "entrance",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "elite",
+                "puzzle",
+                "safe",
+                "outpost",
+                "boss"
+            ],
+            "target_ticks": 14400,
+            "limit_ticks": 30000
+        },
+        "standard": {
+            "sequence": [
+                "entrance",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "elite",
+                "elite",
+                "puzzle",
+                "puzzle",
+                "safe",
+                "outpost",
+                "boss"
+            ],
+            "target_ticks": 21600,
+            "limit_ticks": 36000
+        },
+        "elite": {
+            "sequence": [
+                "entrance",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "elite",
+                "elite",
+                "elite",
+                "puzzle",
+                "puzzle",
+                "safe",
+                "outpost",
+                "boss"
+            ],
+            "target_ticks": 26400,
+            "limit_ticks": 42000
+        }
+    }
+}

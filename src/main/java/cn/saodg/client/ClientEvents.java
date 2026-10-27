@@ -1,0 +1,31 @@
+package cn.saodg.client;
+
+import cn.saodg.bootstrap.Saodg;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+@Mod.EventBusSubscriber(modid = Saodg.MOD_ID, value = Dist.CLIENT)
+public final class ClientEvents {
+    private static boolean joined;
+    private static ResourceKey<Level> dimension;
+    @SubscribeEvent public static void disconnected(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientState.clear(); joined = false; dimension = null;
+    }
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) { return; }
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.getConnection() == null) { return; }
+        if (!joined) { joined = true; dimension = minecraft.player.level().dimension(); ClientState.requestFull(); }
+        if (!minecraft.player.level().dimension().equals(dimension)) {
+            dimension = minecraft.player.level().dimension(); ClientState.data().remove("run"); ClientState.requestFull();
+        }
+        while (ClientRegistration.MENU.consumeClick()) { minecraft.setScreen(new DungeonScreen()); }
+    }
+    private ClientEvents() {}
+}

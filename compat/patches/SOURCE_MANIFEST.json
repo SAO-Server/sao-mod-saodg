@@ -1,0 +1,67 @@
+{
+    "created_on": "2026-10-27",
+    "updated_on": "2026-10-28",
+    "applied": false,
+    "files": [
+        {
+            "file": "kubejs/server_scripts/sao_battle_monitor.js",
+            "sha256": "5c8e6dbf6f20468ba5faa09c7d3d451a628502fa5928f622cc161821da1de22d",
+            "purpose": "Skip old scaling/enrage/extra income/armor on authoritative managed entities only."
+        },
+        {
+            "file": "kubejs/server_scripts/sao_boss_enrage.js",
+            "sha256": "1350ccfe45846ed1bb6bb1f726a8d8fd032ba4c60c43f238318724871f238fd4",
+            "purpose": "Skip old scaling/enrage/extra income/armor on authoritative managed entities only."
+        },
+        {
+            "file": "kubejs/server_scripts/sao_combat_income.js",
+            "sha256": "fd8c703fbabd4744e6c1bd9b4c978eaa4e594aa999b4e5952c7695546d9e247e",
+            "purpose": "Skip old scaling/enrage/extra income/armor on authoritative managed entities only."
+        },
+        {
+            "file": "kubejs/server_scripts/sao_boss_armor_drops.js",
+            "sha256": "89a3b7059b6f298d8281096aea54db1b0bd918091b396a83fdba4263a29d2e06",
+            "purpose": "Skip old scaling/enrage/extra income/armor on authoritative managed entities only."
+        },
+        {
+            "file": "kubejs/server_scripts/sao_wallet.js",
+            "sha256": "55d8e8742efe141561ba6f66543e941fe02dca74d2bbaf3d8589513dfe404443",
+            "purpose": "Reject all wallet-owned commits, shops, armor, buyback, combat credit, deposits, grants and recovery while dungeon assets are frozen."
+        }
+    ],
+    "native_hooks": {
+        "source_jar": "mod_1cab0b39_1cab0b39-1.2.0-r234.jar",
+        "class": "cn/blockforge/generated/mod1cab0b39/SocialSystem.class",
+        "class_sha256": "4d5dd9b2536adf405a385496da846a6c9cd187e62e890870f852f034d952783c",
+        "purpose": "Optional binary-gated native rescue candidate filter and actual success-branch observation; no upstream code or assets copied.",
+        "runtime_verified": false,
+        "installed": false
+    },
+    "pet_menu_hook": {
+        "source_jar": "mod_1cab0b39_1cab0b39-1.2.0-r234.jar",
+        "class": "cn/blockforge/generated/mod1cab0b39/PetSystem.class",
+        "class_sha256": "83c8cb2dc213d4e0530bcb4d35eb43cd6e9dc010c0cd582c407912658df9b057",
+        "ledger_reference_class_sha256": "fbc97f246957d99092d4949e1457fc7974e8336b14c9150df98f9ce0f055f89e",
+        "purpose": "Binary-gated player pet-menu asset guard; the adapter calls native ledger storage and confirms its existing SavedData file. No upstream code copied.",
+        "runtime_verified": false,
+        "installed": false
+    },
+    "spirit_and_pet_skill_hooks": {
+        "source_jar": "mod_1cab0b39_1cab0b39-1.2.0-r234.jar",
+        "classes": {
+            "cn/blockforge/generated/mod1cab0b39/SaoMount.class": "d412117ec79e474d15f04824d08cebf16f13a7c3847a718f303720b5f7701f8f",
+            "cn/blockforge/generated/mod1cab0b39/SpiritPets.class": "80be1b8dff7a30805cf92502ad97af45e93af8e3628813e7054d6d3e8956420a",
+            "cn/blockforge/generated/mod1cab0b39/PetSkills.class": "4ac8afbd5cc46eb55615baa51cb314c90b3e245af2c1f40db5a91ec2aab3d20f"
+        },
+        "purpose": "Observe finite fresh spirit births and native ends, preserve unexpected assets, and filter every native pet-skill recipient/apply call. No upstream code or assets copied.",
+        "runtime_verified": false,
+        "installed": false
+    },
+    "wallet_transaction_extension": {
+        "file": "kubejs/server_scripts/sao_wallet.js",
+        "source_sha256": "55d8e8742efe141561ba6f66543e941fe02dca74d2bbaf3d8589513dfe404443",
+        "patch": "saodg-wallet-transaction.patch",
+        "applied": false,
+        "purpose": "Wallet owner supplies balance, one player-asset application and save callbacks; SAODG verifies the whole player-file receipt."
+    }
+}

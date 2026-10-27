@@ -1,6 +1,10 @@
 # Third-party material
 
 SAODG 的领域规则、Forge 接线和空白 GameTest 结构均为本项目新写。
+`tools/generate_ruins.py` 与其生成的遗迹开发结构、分片和配置也是本项目新写。
+开发物品模型暂引用 Minecraft 自带紫水晶碎片/回响碎片纹理，怪物暂用原版僵尸渲染器；
+开发试炼凭证引用原版纸张纹理，结构使用原版方块与对应游戏内模型。
+不复制或重新分发对应原版纹理文件。这些临时表现不等于最终美术内容。
 未复制 `references/` 中三个模组的代码或资源；DimDungeons 继续仅作设计参考。
 本文件不授予 SAODG 项目本身额外许可；当前模组元数据保留 `All Rights Reserved`。
 
@@ -18,3 +22,16 @@ SAODG 的领域规则、Forge 接线和空白 GameTest 结构均为本项目新�
 构建脚本参考官方 MDK 的 ForgeGradle 配置方式后按本项目源集重写。
 未使用 MDK 示例模组代码、资源或其示例模组标识。
 Minecraft、Forge、ForgeGradle、JUnit 由 Gradle 解析，不打包进 SAODG JAR。
+
+## Mixin 构建集成
+
+构建声明引入 `org.spongepowered:mixingradle:0.7-20230803.124500-15` 和 `org.spongepowered:mixin:0.8.5:processor`，
+用于本项目自行编写的服务端资产入口 hook 与 refmap，不复制或内嵌这两个依赖的源码/JAR。
+配置方式参考 [MixinGradle 官方文档](https://github.com/SpongePowered/MixinGradle)，
+依赖从 SpongePowered/Forge Maven 解析。新增三份 Mixin 的游戏逻辑均为本项目自行编写。
+
+## 可选集成
+
+KubeJS `2001.6.5-build.26` 声明为可选编译依赖，不内嵌到发布 JAR。
+本轮只读本地 KubeJS 与 SAO r234 的公开成员声明，用于编写隔离的查询和注册桥接，未复制或再分发这些模组的代码/二进制。
+`compat/patches/SOURCE_MANIFEST.json` 记录生成兼容补丁时的本地脚本文件散列；补丁尚未应用到外部整合包仓库。

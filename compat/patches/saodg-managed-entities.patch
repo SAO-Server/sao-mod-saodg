@@ -1,0 +1,55 @@
+--- a/kubejs/server_scripts/sao_battle_monitor.js
++++ b/kubejs/server_scripts/sao_battle_monitor.js
+@@ -162,6 +162,7 @@
+   console.info('[SAO_BATTLE] '+JSON.stringify(record))
+ }
+ EntityEvents.hurt(function(event) {
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+   try {
+     var entity=event.entity
+     if (!SAOFightBudget.bosses[String(entity.type)]) return
+@@ -180,6 +181,7 @@
+   } catch(err) {saoPartyError(err)}
+ })
+ EntityEvents.death(function(event) {
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+   try {
+     var entity=event.entity, id=saoFightKey(entity)
+     if (String(entity.type)==='minecraft:player') {
+--- a/kubejs/server_scripts/sao_boss_enrage.js
++++ b/kubejs/server_scripts/sao_boss_enrage.js
+@@ -34,6 +34,7 @@
+ ENRAGE_IDS.forEach(function(id) { saoEnrageLookup[id] = true })
+ 
+ EntityEvents.hurt(event => {
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+   try {
+     var entity = event.entity
+     if (!entity) return
+--- a/kubejs/server_scripts/sao_combat_income.js
++++ b/kubejs/server_scripts/sao_combat_income.js
+@@ -88,6 +88,7 @@
+ // Native SAO bosses not in the quest balance table still pay the whole party.
+ // Confirm real health loss so immune/cancelled hits do not register participants.
+ EntityEvents.hurt(function(event){
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+   try {
+     var entity=event.entity,id=saoIncomeId(entity),attacker=saoIncomeActor(event.source.actual,event.server)
+     if(saoIncomeProfiles[id] || !saoIncomeConfig.nativeBossFloors[id] || !saoIncomePlayer(attacker) || saoIncomeExcluded(entity,id))return
+@@ -109,6 +110,7 @@
+   data.putString('saoKolContributors',JSON.stringify(Object.keys(ids).slice(-64)))
+ }
+ EntityEvents.death(function(event){
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+   try {
+     var entity=event.entity,id=saoIncomeId(entity),killer=saoIncomeActor(event.source.actual,event.server)
+     if(saoIncomeProfiles[id] || saoIncomeExcluded(entity,id))return
+--- a/kubejs/server_scripts/sao_boss_armor_drops.js
++++ b/kubejs/server_scripts/sao_boss_armor_drops.js
+@@ -1,5 +1,6 @@
+ var SAOArmorDrops=JsonIO.read('kubejs/config/sao_boss_armor_drops.json');
+ EntityEvents.death(function(e){
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(e.entity)) return;
+  var entity=e.entity,rule=SAOArmorDrops[String(entity.type)];if(!rule)return;
+  var owner=global.saoCombatPlayer?global.saoCombatPlayer(e.source.actual,e.server):e.source.actual;
+  if(!owner||String(owner.type)!=='minecraft:player'||owner.isCreative()||owner.isSpectator())return;

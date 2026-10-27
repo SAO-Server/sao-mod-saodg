@@ -1,22 +1,122 @@
 package cn.saodg.platform.forge;
 
 import cn.saodg.application.CompatibilityService;
+import cn.saodg.application.InstanceService;
 import cn.saodg.bootstrap.Saodg;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.fml.ModList;
+import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.commands.arguments.EntityArgument;
+import java.util.UUID;
 
 public final class SaodgCommands {
+    @FunctionalInterface
+    private interface Action { void execute(CommandContext<CommandSourceStack> context) throws Exception; }
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("saodg")
                 .executes(context -> {
+                    var player = context.getSource().getPlayer();
+                    var service = InstanceService.find(context.getSource().getServer());
+                    if (player != null && service != null) { service.ui().open(player); return 1; }
                     context.getSource().sendSuccess(() -> Component.translatable("saodg.command.intro"), false);
                     return 1;
                 })
+                .then(Commands.literal("create").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("difficulty", StringArgumentType.word()).suggests((c, b) -> {
+                            b.suggest("trial").suggest("standard").suggest("elite"); return b.buildFuture();
+                        }).executes(c -> execute(c, ctx -> {
+                            var lobby = runtime(ctx).createLobby(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "difficulty"));
+                            ctx.getSource().sendSuccess(() -> Component.translatable("saodg.lobby.created", lobby.revision()), false);
+                        }))))
+                .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player())
+                        .executes(c -> execute(c, ctx -> runtime(ctx).invite(ctx.getSource().getPlayerOrException(), EntityArgument.getPlayer(ctx, "player"))))))
+                .then(Commands.literal("difficulty").then(Commands.argument("difficulty", StringArgumentType.word())
+                        .executes(c -> execute(c, ctx -> runtime(ctx).configure(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "difficulty"))))))
+                .then(Commands.literal("ready").then(Commands.argument("revision", LongArgumentType.longArg(0))
+                        .executes(c -> execute(c, ctx -> runtime(ctx).confirm(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
+                .then(Commands.literal("start").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("revision", LongArgumentType.longArg(0))
+                                .executes(c -> start(c, new java.security.SecureRandom().nextLong()))
+                                .then(Commands.argument("seed", LongArgumentType.longArg()).executes(c -> start(c, LongArgumentType.getLong(c, "seed"))))))
+                .then(Commands.literal("leave").executes(c -> execute(c, ctx -> runtime(ctx).leave(ctx.getSource().getPlayerOrException()))))
+                .then(Commands.literal("bossready").then(Commands.argument("revision", LongArgumentType.longArg(0))
+                        .executes(c -> execute(c, ctx -> runtime(ctx).encounters().readyBoss(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
+                .then(Commands.literal("puzzlereset").executes(c -> execute(c, ctx -> runtime(ctx).encounters().resetPuzzle(ctx.getSource().getPlayerOrException()))))
+                .then(Commands.literal("rewards").executes(c -> execute(c, ctx -> showRewards(ctx.getSource()))))
+                .then(Commands.literal("claim").then(Commands.argument("operation", StringArgumentType.word())
+                        .then(Commands.argument("choice", StringArgumentType.word()).then(Commands.argument("revision", LongArgumentType.longArg(0))
+                                .executes(c -> execute(c, ctx -> {
+                                    var result = runtime(ctx).rewards().claim(ctx.getSource().getPlayerOrException(), UUID.fromString(StringArgumentType.getString(ctx, "operation")),
+                                            StringArgumentType.getString(ctx, "choice"), LongArgumentType.getLong(ctx, "revision"));
+                                    ctx.getSource().sendSuccess(() -> Component.translatable(result.reason()), false);
+                                }))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
-                        .then(Commands.literal("status").executes(context -> status(context.getSource())))));
+                        .then(Commands.literal("preview").then(Commands.argument("room", StringArgumentType.word())
+                                .suggests((context, builder) -> {
+                                    var service = InstanceService.find(context.getSource().getServer());
+                                    if (service != null) { service.catalog().snapshot().rooms().keySet().stream().sorted().forEach(builder::suggest); }
+                                    return builder.buildFuture();
+                                }).then(Commands.argument("rotation", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 270))
+                                        .executes(c -> execute(c, ctx -> {
+                                            UUID id = runtime(ctx).authoring().preview(actor(ctx.getSource()), StringArgumentType.getString(ctx, "room"),
+                                                    com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "rotation"));
+                                            ctx.getSource().sendSuccess(() -> Component.translatable("saodg.authoring.created", id.toString()), false);
+                                        })))))
+                        .then(Commands.literal("previews").executes(c -> execute(c, ctx -> {
+                            var previews = runtime(ctx).authoring().views();
+                            if (previews.isEmpty()) { ctx.getSource().sendSuccess(() -> Component.translatable("saodg.authoring.none"), false); }
+                            previews.forEach(view -> ctx.getSource().sendSuccess(() -> Component.literal(view.toString()), false));
+                        })))
+                        .then(Commands.literal("previewvisit").then(Commands.argument("preview", StringArgumentType.word()).executes(c -> execute(c, ctx ->
+                                runtime(ctx).authoring().visit(ctx.getSource().getPlayerOrException(), UUID.fromString(StringArgumentType.getString(ctx, "preview")))))))
+                        .then(Commands.literal("previewclear").then(Commands.argument("preview", StringArgumentType.word())
+                                .then(Commands.argument("reason", StringArgumentType.greedyString()).executes(c -> execute(c, ctx -> {
+                                    UUID id = UUID.fromString(StringArgumentType.getString(ctx, "preview"));
+                                    Saodg.LOGGER.warn("SAODG administrator {} requests preview cleanup {}: {}", ctx.getSource().getTextName(), id, StringArgumentType.getString(ctx, "reason"));
+                                    runtime(ctx).authoring().clear(actor(ctx.getSource()), id);
+                                    ctx.getSource().sendSuccess(() -> Component.translatable("saodg.authoring.cleanup_queued"), false);
+                                })))))
+                        .then(Commands.literal("roominfo").then(Commands.argument("room", StringArgumentType.word()).executes(c -> execute(c, ctx -> {
+                            var definition = runtime(ctx).catalog().snapshot().rooms().get(StringArgumentType.getString(ctx, "room"));
+                            if (definition == null) { throw new IllegalArgumentException("saodg.authoring.room_unavailable"); }
+                            ctx.getSource().sendSuccess(() -> Component.literal(definition.json()), false);
+                        }))))
+                        .then(Commands.literal("cleanup").then(Commands.argument("run", StringArgumentType.word())
+                                .then(Commands.argument("reason", StringArgumentType.greedyString()).executes(c -> execute(c, ctx ->
+                                        runtime(ctx).retryCleanup(actor(ctx.getSource()), UUID.fromString(StringArgumentType.getString(ctx, "run")), StringArgumentType.getString(ctx, "reason")))))))
+                        .then(Commands.literal("recover").then(Commands.argument("operation", StringArgumentType.word()).executes(c -> execute(c, ctx -> {
+                            UUID id = UUID.fromString(StringArgumentType.getString(ctx, "operation"));
+                            var operation = runtime(ctx).rewards().operation(id);
+                            if (operation == null || operation.selected().isEmpty()) { throw new IllegalStateException("saodg.reward.not_started"); }
+                            var player = ctx.getSource().getServer().getPlayerList().getPlayer(operation.playerId());
+                            if (player == null) { throw new IllegalStateException("saodg.reward.await_login"); }
+                            Saodg.LOGGER.warn("SAODG administrator {} retries existing reward operation {}", ctx.getSource().getTextName(), id);
+                            var result = runtime(ctx).rewards().claim(player, id, operation.selected(), operation.revision());
+                            ctx.getSource().sendSuccess(() -> Component.translatable(result.reason()), false);
+                        }))))
+                        .then(Commands.literal("status").executes(context -> status(context.getSource())))
+                        .then(Commands.literal("validate").executes(c -> execute(c, ctx -> {
+                            var catalog = runtime(ctx).catalog();
+                            ctx.getSource().sendSuccess(() -> Component.translatable("saodg.command.content", catalog.snapshot().rooms().size(),
+                                    catalog.snapshot().dungeons().size(), catalog.snapshot().hash(), catalog.lastError()), false);
+                        })))
+                        .then(Commands.literal("inspect").then(Commands.argument("run", StringArgumentType.word()).executes(c -> execute(c, ctx -> {
+                            UUID id = UUID.fromString(StringArgumentType.getString(ctx, "run"));
+                            var run = runtime(ctx).runs().stream().filter(r -> r.record.id.equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("saodg.error.unknown_run"));
+                            ctx.getSource().sendSuccess(() -> Component.literal(run.record.save().toString()), false);
+                        }))))
+                        .then(Commands.literal("abort").then(Commands.argument("run", StringArgumentType.word())
+                                .then(Commands.argument("reason", StringArgumentType.greedyString()).executes(c -> execute(c, ctx -> {
+                                    UUID id = UUID.fromString(StringArgumentType.getString(ctx, "run"));
+                                    String reason = StringArgumentType.getString(ctx, "reason");
+                                    Saodg.LOGGER.warn("SAODG administrator {} aborts {}: {}", ctx.getSource().getTextName(), id, reason);
+                                    runtime(ctx).abort(id, reason);
+                                })))))));
     }
 
     private static int status(CommandSourceStack source) {
@@ -25,10 +125,47 @@ public final class SaodgCommands {
         source.sendSuccess(() -> Component.translatable("saodg.command.status", version,
                 SaodgNetwork.PROTOCOL_VERSION, SaodgConfig.PRESET.get().name(),
                 SaodgConfig.MAX_PLAYERS.get(), SaodgConfig.MAX_CONCURRENT_RUNS.get()), false);
+        var service = InstanceService.find(source.getServer());
+        if (service != null) {
+            source.sendSuccess(() -> Component.literal(service.status()), false);
+            source.sendSuccess(() -> Component.literal("SAO: " + service.profiles().health()), false);
+            source.sendSuccess(() -> Component.literal("KubeJS: " + cn.saodg.integration.kubejs.BridgeRegistry.health(source.getServer())), false);
+        }
         for (String blocker : CompatibilityService.admissionBlockers()) {
             source.sendSuccess(() -> Component.translatable(blocker), false);
         }
         return 1;
+    }
+
+    private static int start(CommandContext<CommandSourceStack> context, long seed) {
+        return execute(context, ctx -> runtime(ctx).startLobby(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"), seed));
+    }
+    private static UUID actor(CommandSourceStack source) { var player = source.getPlayer(); return player == null ? new UUID(0, 0) : player.getUUID(); }
+    private static void showRewards(CommandSourceStack source) throws Exception {
+        var player = source.getPlayerOrException(); var service = InstanceService.require(source.getServer()).rewards();
+        var offers = service.offers(player.getUUID()).stream().filter(o -> o.state() != cn.saodg.domain.reward.RewardOperation.State.CONFIRMED).toList();
+        if (offers.isEmpty()) { source.sendSuccess(() -> Component.translatable("saodg.reward.none"), false); return; }
+        source.sendSuccess(() -> Component.translatable("saodg.reward.pending_count", offers.size()), false);
+        for (var operation : offers.stream().limit(20).toList()) {
+            source.sendSuccess(() -> Component.translatable("saodg.reward.offer", operation.id().toString(), operation.kind().name(), operation.state().name(), operation.revision()), false);
+            for (var payload : operation.choices().values().stream().sorted(java.util.Comparator.comparing(cn.saodg.domain.reward.RewardPayload::choice)).toList()) {
+                String items = payload.items().stream().map(i -> i.id() + " x" + i.count() + (i.tag().isEmpty() ? "" : " " + i.tag())).collect(java.util.stream.Collectors.joining(", "));
+                source.sendSuccess(() -> Component.translatable("saodg.reward.preview", payload.choice(), items, payload.dungeonXp(), payload.kolDelta())
+                        .withStyle(style -> style.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
+                                "/saodg claim " + operation.id() + " " + payload.choice() + " " + operation.revision()))), false);
+            }
+        }
+    }
+    private static InstanceService runtime(CommandContext<CommandSourceStack> context) { return InstanceService.require(context.getSource().getServer()); }
+    private static int execute(CommandContext<CommandSourceStack> context, Action action) {
+        try { action.execute(context); return 1; }
+        catch (Exception error) {
+            String key = error.getMessage();
+            if (key == null || !key.startsWith("saodg.")) { key = "saodg.error.request"; }
+            context.getSource().sendFailure(Component.translatable(key));
+            Saodg.LOGGER.debug("SAODG command rejected", error);
+            return 0;
+        }
     }
 
     private SaodgCommands() {}

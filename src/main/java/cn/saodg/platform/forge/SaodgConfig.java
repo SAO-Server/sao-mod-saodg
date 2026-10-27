@@ -12,10 +12,18 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.IntValue LOBBY_TIMEOUT_TICKS;
     public static final ForgeConfigSpec.IntValue GENERATION_TIMEOUT_TICKS;
     public static final ForgeConfigSpec.IntValue RECONNECT_WINDOW_TICKS;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_RUNS;
+    public static final ForgeConfigSpec.IntValue BLOCK_BUDGET;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_REWARDS;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
         builder.push("dungeon");
+        ENABLE_DEVELOPMENT_RUNS = builder.comment("Administrator-only development worlds. Keep false until instance and pack acceptance passes.")
+                .define("enableDevelopmentRuns", false);
+        ENABLE_DEVELOPMENT_REWARDS = builder.comment("Only newly started development runs; grants test tokens and dungeon XP, never SAO money.")
+                .define("enableDevelopmentRewards", false);
+        BLOCK_BUDGET = builder.defineInRange("blockChangesPerTick", 2048, 128, 8192);
         PRESET = builder.comment("SAO_SERVER requires verified adapters; mod presence alone is insufficient.")
                 .defineEnum("preset", Preset.STANDALONE);
         MAX_PLAYERS = builder.defineInRange("maxPlayers", 4, 1, 4);

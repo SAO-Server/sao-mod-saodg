@@ -1,0 +1,18 @@
+{
+    "namespace": "saodg/ftb/dungeons/v1/",
+    "meaning": "New SAODG chapter/quest/task IDs, not aliases for existing SAO tasks.",
+    "chapter": "683EEDE92094E21B",
+    "quests": {
+        "trial_first": "4C35104432E93B88",
+        "standard_first": "07844C641FE55163",
+        "s_plus": "630182810B905F84",
+        "ten_clears": "2AFB8E2EA86BE43B"
+    },
+    "tasks": {
+        "trial_first": "4294D92082D48F61",
+        "standard_first": "06EE75D48335E57B",
+        "s_plus": "539FCDB6016EED64",
+        "ten_clears": "0B8D11A5AE6388A8"
+    },
+    "automatic_rewards": false
+}

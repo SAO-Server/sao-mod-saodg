@@ -1,0 +1,14 @@
+{
+    "schema_version": 1,
+    "enabled": false,
+    "dungeon": "saodg:ruins_01",
+    "chapter": "683EEDE92094E21B",
+    "tasks": {
+        "trial_first": "4294D92082D48F61",
+        "standard_first": "06EE75D48335E57B",
+        "s_plus": "539FCDB6016EED64",
+        "ten_clears": "0B8D11A5AE6388A8"
+    },
+    "required_tasks": [],
+    "unknown_audience": "keep_pending"
+}
