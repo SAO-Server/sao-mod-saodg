@@ -129,6 +129,13 @@ public final class InstanceEvents {
             if (run != null) { try { service.abort(run.record.id, "projectile_birth_unconfirmed"); } catch (Exception secondary) { Saodg.LOGGER.error("SAODG projectile scene return pending", secondary); } }
         }
     }
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void escrowedProjectileJoin(EntityJoinLevelEvent event) {
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow) || !(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) { return; }
+        var service = InstanceService.find(level.getServer()); if (service == null || service.itemReturns() == null) { return; }
+        try { if (service.itemReturns().suppressDuplicate(arrow)) { event.setCanceled(true); } }
+        catch (RuntimeException error) { Saodg.LOGGER.warn("SAODG previous projectile copy preserved: {}", arrow.getUUID(), error); }
+    }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void projectileImpact(ProjectileImpactEvent event) {
         if (!(event.getProjectile().level() instanceof net.minecraft.server.level.ServerLevel level)) { return; }

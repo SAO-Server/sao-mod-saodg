@@ -219,6 +219,7 @@ public final class RunRecord {
                     UUID actor = members.contains(rootParent) ? rootParent : run.companions.values().stream().filter(companion -> companion.purpose == CompanionLease.Purpose.INSTANCE
                             && companion.binding.entity().equals(rootParent)).map(companion -> companion.binding.owner()).findFirst().orElse(null);
                     if (!Objects.equals(actor, lease.player) || actor == null && !run.managed.containsKey(parent)) { throw new IllegalArgumentException("unknown projectile parent"); }
+                    if (members.contains(rootParent) && lease.serverGift || !members.contains(rootParent) && lease.debitGroup != null) { throw new IllegalArgumentException("projectile debit source mismatch"); }
                 }
             }
             return run;

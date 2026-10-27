@@ -60,7 +60,8 @@ public final class DungeonScreen extends Screen {
     }
     private String signature() {
         return tab + ":" + root().getCompound("lobby") + ":" + root().getList("nearby", Tag.TAG_COMPOUND)
-                + ":" + root().getList("rewards", Tag.TAG_COMPOUND) + ":" + root().getCompound("run").getString("phase");
+                + ":" + root().getList("rewards", Tag.TAG_COMPOUND) + ":" + root().getCompound("run").getString("phase")
+                + ":" + root().getInt("pending_item_returns") + ":" + root().getBoolean("item_returns_available");
     }
     @Override public void tick() { if (!signature().equals(widgetSignature)) { rebuild(); } }
 
@@ -101,6 +102,10 @@ public final class DungeonScreen extends Screen {
         });
     }
     private void rewardButtons() {
+        var returns = button("saodg.ui.return_items", x + 10, y + panelHeight - 78, 112, () -> {
+            if (minecraft != null && minecraft.player != null) { minecraft.player.connection.sendCommand("saodg itemreturns retry"); }
+        });
+        returns.active = root().getInt("pending_item_returns") > 0 && root().getBoolean("item_returns_available");
         int start = Math.max(0, page * 4); ListTag offers = offers();
         if (selectedOffer().isEmpty() && !offers.isEmpty()) { offer = ClientState.uuid(offers.getCompound(Math.min(start, offers.size() - 1)), "id"); choice = ""; }
         for (int i = start; i < Math.min(start + 4, offers.size()); i++) {
@@ -215,6 +220,7 @@ public final class DungeonScreen extends Screen {
         }
     }
     private void renderRewards(GuiGraphics graphics, int mouseX, int mouseY) {
+        graphics.drawString(font, Component.translatable("saodg.item_return.pending_count", root().getInt("pending_item_returns")), x + 10, y + panelHeight - 96, 0xB9CDD9);
         CompoundTag selected = selectedOffer();
         if (selected.isEmpty()) { graphics.drawString(font, Component.translatable("saodg.reward.none"), x + 12, y + 64, 0xDCEAF0); return; }
         graphics.drawString(font, Component.translatable("saodg.reward.state." + selected.getString("state").toLowerCase(Locale.ROOT)), x + 134, y + 64, 0xA6D6E7);

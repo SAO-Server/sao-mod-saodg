@@ -17,6 +17,10 @@ public final class ProjectileLease {
     public State state = State.ACTIVE;
     public int room;
     public Vec3 position;
+    public String initialItemHash = "";
+    public UUID debitGroup;
+    public long debitSequence;
+    public boolean debitConfirmed, serverGift;
     public ProjectileLease(UUID id, UUID parent, UUID player, UUID nonce, String entityType, String capabilities, boolean disposable,
                            long born, long expires, int room, Vec3 position) {
         if (id == null || parent == null || id.equals(parent) || nonce == null || entityType == null || !entityType.matches("[a-z0-9_.-]+:[a-z0-9_/.-]+")
@@ -30,6 +34,9 @@ public final class ProjectileLease {
         CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("id", id); tag.putUUID("parent", parent); if (player != null) { tag.putUUID("player", player); }
         tag.putUUID("nonce", nonce); tag.putString("type", entityType); tag.putString("caps", capabilities); tag.putBoolean("disposable", disposable);
         tag.putLong("born", born); tag.putLong("expires", expires); tag.putString("state", state.name()); tag.putInt("room", room);
+        tag.putString("initial_pickup_hash", initialItemHash);
+        if (debitGroup != null) { tag.putUUID("debit_group", debitGroup); }
+        tag.putLong("debit_sequence", debitSequence); tag.putBoolean("debit_confirmed", debitConfirmed); tag.putBoolean("server_gift", serverGift);
         tag.putDouble("x", position.x); tag.putDouble("y", position.y); tag.putDouble("z", position.z); return tag;
     }
     public static ProjectileLease load(CompoundTag tag) throws IOException {
@@ -45,7 +52,17 @@ public final class ProjectileLease {
             var lease = new ProjectileLease(tag.getUUID("id"), tag.getUUID("parent"), tag.hasUUID("player") ? tag.getUUID("player") : null, tag.getUUID("nonce"),
                     tag.getString("type"), tag.getString("caps"), tag.getBoolean("disposable"), tag.getLong("born"), tag.getLong("expires"), tag.getInt("room"),
                     new Vec3(tag.getDouble("x"), tag.getDouble("y"), tag.getDouble("z")));
-            lease.state = State.valueOf(tag.getString("state")); return lease;
+            lease.state = State.valueOf(tag.getString("state")); lease.initialItemHash = tag.getString("initial_pickup_hash");
+            if (tag.contains("initial_pickup_hash") && !tag.contains("initial_pickup_hash", Tag.TAG_STRING)
+                    || !lease.initialItemHash.isEmpty() && !ItemReturnRecord.hash(lease.initialItemHash)) { throw new IllegalArgumentException("invalid projectile pickup fingerprint"); }
+            lease.debitGroup = tag.hasUUID("debit_group") ? tag.getUUID("debit_group") : null;
+            lease.debitSequence = tag.getLong("debit_sequence"); lease.debitConfirmed = tag.getBoolean("debit_confirmed"); lease.serverGift = tag.getBoolean("server_gift");
+            if (tag.contains("debit_group") && !tag.hasUUID("debit_group") || lease.debitSequence < 0 || lease.debitGroup == null && lease.debitSequence != 0
+                    || lease.debitGroup != null && lease.debitSequence <= 0 || lease.serverGift && lease.debitGroup != null || lease.debitConfirmed && lease.debitGroup == null
+                    || tag.contains("debit_sequence") && !tag.contains("debit_sequence", Tag.TAG_LONG)
+                    || tag.contains("debit_confirmed") && !tag.contains("debit_confirmed", Tag.TAG_BYTE)
+                    || tag.contains("server_gift") && !tag.contains("server_gift", Tag.TAG_BYTE)) { throw new IllegalArgumentException("invalid projectile debit proof"); }
+            return lease;
         } catch (RuntimeException error) { throw new IOException("corrupt projectile lease preserved", error); }
     }
 }

@@ -49,6 +49,7 @@ public final class InstanceService {
     private final cn.saodg.integration.sao.SaoProviders profiles;
     private final CompanionService companions;
     private final ProjectileService projectiles;
+    private ItemReturnService itemReturns;
     private AuthoringService authoring;
     private final SlotAllocator allocator = new SlotAllocator();
     private final Map<UUID, RuntimeRun> runs = new LinkedHashMap<>();
@@ -145,6 +146,11 @@ public final class InstanceService {
             }
         }
         checkpoint();
+        try {
+            itemReturns = new ItemReturnService(server, new cn.saodg.platform.forge.NativeItemReturnPort(
+                    cn.saodg.infrastructure.persistence.PlayerSaveBarrier.singlePlayerFiles(server)), data::healthy,
+                    this::canDeliverReturnedItem);
+        } catch (Exception error) { Saodg.LOGGER.error("SAODG item returns unavailable; source records and physical assets preserved", error); }
         try { authoring = new AuthoringService(server, this, catalog, this::controlledTeleport); }
         catch (Exception error) { Saodg.LOGGER.error("SAODG authoring tools unavailable; source journal preserved", error); }
     }
@@ -166,6 +172,14 @@ public final class InstanceService {
     public cn.saodg.integration.sao.SaoProviders profiles() { return profiles; }
     public CompanionService companions() { return companions; }
     public ProjectileService projectiles() { return projectiles; }
+    public ItemReturnService itemReturns() { return itemReturns; }
+    public boolean itemReturnsAvailable() { return data.healthy() && itemReturns != null && itemReturns.healthy(); }
+    private boolean canDeliverReturnedItem(UUID player) {
+        var downed = profiles.downed(player);
+        return !pendingRespawns.containsKey(player) && downed.known() && !downed.value()
+                && rewards.offers(player).stream().noneMatch(operation -> operation.state() != cn.saodg.domain.reward.RewardOperation.State.OFFERED
+                && operation.state() != cn.saodg.domain.reward.RewardOperation.State.CONFIRMED);
+    }
     public AuthoringService authoring() {
         if (authoring == null) { throw new IllegalStateException("saodg.authoring.not_ready"); } return authoring;
     }
@@ -421,7 +435,9 @@ public final class InstanceService {
     public void tick() {
         assertThread(); ticks++;
         if (stopped) { return; }
+        cn.saodg.platform.forge.ProjectileDebits.tick(this, server);
         rewards.tick();
+        if (itemReturns != null) { itemReturns.tick(); }
         ui.tick();
         for (var entry : new ArrayList<>(pendingRespawns.entrySet())) {
             if (server.getTickCount() < entry.getValue()) { continue; }
@@ -607,7 +623,9 @@ public final class InstanceService {
     }
 
     public void loggedIn(ServerPlayer player) throws IOException {
+        if (itemReturns != null) { itemReturns.audit(player); }
         rewards.reconcile(player);
+        if (itemReturns != null) { itemReturns.reconcile(player); }
         try { if (returnAuthoringVisitor(player)) { return; } }
         catch (Exception error) { throw new IOException("authoring login return pending", error); }
         assertThread(); UUID member = player.getUUID(); CompoundTag marker = returns.get(member);
@@ -639,7 +657,9 @@ public final class InstanceService {
         controlledTeleport(player, level, location.x(), location.y(), location.z(), location.yaw(), location.pitch());
         if (player.level() != level || player.position().distanceToSqr(location.x(), location.y(), location.z()) > 4) { throw new IOException("return teleport rejected"); }
         player.setGameMode(location.gameMode());
+        if (player.getPersistentData().contains(Player.PERSISTED_NBT_TAG) && !player.getPersistentData().contains(Player.PERSISTED_NBT_TAG, Tag.TAG_COMPOUND)) { throw new IOException("saodg.error.return_pending"); }
         CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        if (persisted.contains("saodg") && !persisted.contains("saodg", Tag.TAG_COMPOUND)) { throw new IOException("saodg.error.return_pending"); }
         CompoundTag dungeon = persisted.getCompound("saodg"); dungeon.remove("active_run"); dungeon.remove("return_location");
         persisted.put("saodg", dungeon); player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
         // PlayerList save may swallow IO failures. Read back this exact position before clearing the return journal.
@@ -659,6 +679,7 @@ public final class InstanceService {
     private void clean(RuntimeRun run) throws IOException {
         if (allocator.snapshot().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED) { return; }
         if (!companions.settled(run)) { return; }
+        if (!projectiles.readyForCleanup(run)) { return; }
         if (run.cleanup == null) {
             run.cleanup = new CleanupJob(dimension(), run.record, entity -> {
                 if (projectiles.canRemove(run, entity)) { return true; }
@@ -779,6 +800,7 @@ public final class InstanceService {
             finally { if (run.placer != null) { run.placer.close(); } if (run.cleanup != null) { run.cleanup.close(); } }
         }
         SERVICES.remove(server);
+        cn.saodg.platform.forge.ProjectileDebits.stopped(server);
         companions.close();
         cn.saodg.integration.kubejs.BridgeRegistry.remove(server);
     }

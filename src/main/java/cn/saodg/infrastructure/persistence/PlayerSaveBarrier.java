@@ -13,6 +13,14 @@ public interface PlayerSaveBarrier {
     void save(ServerPlayer player) throws Exception;
     CompoundTag read(UUID player) throws Exception;
 
+    static PlayerSaveBarrier singlePlayerFiles(MinecraftServer server) {
+        var files = nativeFiles(server);
+        return new PlayerSaveBarrier() {
+            @Override public void save(ServerPlayer player) { ((cn.saodg.platform.forge.mixin.PlayerSaveAccess) server.getPlayerList()).saodg$savePlayer(player); }
+            @Override public CompoundTag read(UUID player) throws Exception { return files.read(player); }
+        };
+    }
+
     static PlayerSaveBarrier nativeFiles(MinecraftServer server) {
         return new PlayerSaveBarrier() {
             @Override public void save(ServerPlayer player) { server.getPlayerList().saveAll(); }

@@ -26,16 +26,29 @@ public final class ProjectileHooks {
         if (!(projectile.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) { return false; }
         var service = InstanceService.find(level.getServer());
         try {
+            if (service != null && service.itemReturns() != null && service.itemReturns().origin(projectile.getUUID()) != null) {
+                if (projectile instanceof AbstractArrow arrow) { service.itemReturns().suppressDuplicate(arrow); }
+                projectile.setDeltaMovement(Vec3.ZERO); projectile.setNoGravity(true); return true;
+            }
             if (service != null && service.projectiles().tracked(projectile)) { return service.projectiles().holdNativeTick(projectile); }
             if (!level.dimension().equals(InstanceServiceDimension.KEY)) { return false; }
         } catch (RuntimeException error) { if (WARNED.add(projectile)) { Saodg.LOGGER.warn("SAODG projectile kept inert: {}", projectile.getUUID(), error); } }
         projectile.setDeltaMovement(Vec3.ZERO); projectile.setNoGravity(true);
-        if (projectile instanceof AbstractArrow arrow) { arrow.setNoPhysics(true); } return true;
+        if (projectile instanceof AbstractArrow arrow && arrow.pickup == AbstractArrow.Pickup.ALLOWED) { arrow.setNoPhysics(true); } return true;
     }
     public static boolean pickup(AbstractArrow arrow, Player player) {
         if (!(player instanceof ServerPlayer serverPlayer) || !serverPlayer.server.isSameThread()) { return true; }
         var service = InstanceService.find(serverPlayer.server);
-        try { return service == null ? !arrow.level().dimension().equals(InstanceServiceDimension.KEY) : service.projectiles().canPickUp(arrow, serverPlayer); }
+        try {
+            if (service == null) { return !arrow.level().dimension().equals(InstanceServiceDimension.KEY); }
+            if (service.itemReturns() != null && service.itemReturns().origin(arrow.getUUID()) != null) { service.itemReturns().suppressDuplicate(arrow); return false; }
+            if (!service.projectiles().scoped(arrow)) { return true; }
+            if (!service.itemReturnsAvailable() || !service.projectiles().canPickUp(arrow, serverPlayer)) { return false; }
+            if (arrow.pickup == AbstractArrow.Pickup.CREATIVE_ONLY) { return true; }
+            if (!ProjectileItems.readyForPickup(arrow, serverPlayer)) { return false; }
+            service.projectiles().capture(arrow, serverPlayer.getUUID()); return false;
+        }
+        catch (java.io.IOException error) { if (WARNED.add(arrow)) { Saodg.LOGGER.warn("SAODG projectile escrow pending: {}", arrow.getUUID(), error); } return false; }
         catch (RuntimeException error) { if (WARNED.add(arrow)) { Saodg.LOGGER.warn("SAODG projectile pickup pending: {}", arrow.getUUID(), error); } return false; }
     }
     private ProjectileHooks() {}

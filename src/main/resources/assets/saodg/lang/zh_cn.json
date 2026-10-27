@@ -215,5 +215,22 @@
     "saodg.projectile.capacity": "本局投射物记录或在场数量已达到上限，新的弹体没有获得作战权限。",
     "saodg.projectile.parent_chain": "投射物父链超出支持深度，未授予作战权限。",
     "saodg.projectile.asset_changed": "投射物资产或归属数据发生变化，已保留实体等待恢复。",
-    "saodg.projectile.held": "有投射物被保留在副本。离开前请拾取可回收的箭与三叉戟；未知资产请联系管理员，保留的实体会阻止实例清理。"
+    "saodg.projectile.held": "有投射物等待恢复。可回收物品会先托管再归还；若凭证或额外数据不明，实体将留在现场，请联系管理员。",
+    "saodg.ui.return_items": "重试物品归还",
+    "saodg.item_return.pending_count": "待归还物品：%s",
+    "saodg.item_return.entry": "%s · %s · %s",
+    "saodg.item_return.pending": "原物品已托管，保留背包空位并关闭容器后会自动归还；也可在奖励页重试。保存未确认时请等待，不会额外补发。",
+    "saodg.item_return.applied": "物品归还已保存确认。",
+    "saodg.item_return.applied_count": "已确认归还 %s 件投射物物品。",
+    "saodg.item_return.already": "该归还操作已经确认，不会重复添加物品。",
+    "saodg.item_return.unavailable": "物品托管日志不可用或容量不足，原物品与已有记录会保留。",
+    "saodg.item_return.unconfirmed": "物品归还保存尚未确认，已保留原操作，请等待恢复。",
+    "saodg.item_return.conflict": "物品归还凭证发生冲突，已停止操作并保留数据，请联系管理员。",
+    "saodg.item_return.payload_unavailable": "原物品的数据或能力目前无法完整还原，已保留托管数据，不会发放简化替代品。",
+    "saodg.item_return.debit_unconfirmed": "原发射动作的物品扣除尚未确认，投射物会保留在现场，暂不补发。",
+    "saodg.item_return.state.escrowed": "已托管 · 等待空位",
+    "saodg.item_return.state.intent": "归还意图已保存",
+    "saodg.item_return.state.applied_unconfirmed": "物品已应用 · 等待保存确认",
+    "saodg.item_return.state.confirmed": "已确认归还",
+    "saodg.item_return.state.conflict": "凭证冲突 · 已冻结"
 }

@@ -25,8 +25,15 @@ public final class AssetGuard {
         var leases = LOCKS.get(serverPlayer.server);
         if (leases != null && leases.containsKey(player.getUUID())) { return true; }
         // If the journal cannot load, receipt owners must not move possibly unconfirmed assets.
-        return InstanceService.find(serverPlayer.server) == null
-                && player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound("saodg").contains("reward_receipts");
+        var root = player.getPersistentData();
+        if (root.contains(Player.PERSISTED_NBT_TAG) && !root.contains(Player.PERSISTED_NBT_TAG, net.minecraft.nbt.Tag.TAG_COMPOUND)) { return true; }
+        var persisted = root.getCompound(Player.PERSISTED_NBT_TAG);
+        if (persisted.contains("saodg") && !persisted.contains("saodg", net.minecraft.nbt.Tag.TAG_COMPOUND)) { return true; }
+        var service = InstanceService.find(serverPlayer.server); var data = persisted.getCompound("saodg");
+        boolean itemReceipts = data.contains("item_return_receipts") && (!data.contains("item_return_receipts", net.minecraft.nbt.Tag.TAG_COMPOUND) || !data.getCompound("item_return_receipts").isEmpty());
+        if (service == null) { return data.contains("reward_receipts") || itemReceipts; }
+        return !service.itemReturnsAvailable() && itemReceipts
+                || service.itemReturns() != null && service.itemReturns().receiptConflict(player.getUUID());
     }
     public static boolean denyDrop(Player player) {
         return player instanceof ServerPlayer && (frozen(player) || player.level().dimension().equals(InstanceServiceDimension.KEY));

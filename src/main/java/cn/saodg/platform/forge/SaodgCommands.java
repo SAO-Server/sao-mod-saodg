@@ -48,6 +48,8 @@ public final class SaodgCommands {
                         .executes(c -> execute(c, ctx -> runtime(ctx).encounters().readyBoss(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
                 .then(Commands.literal("puzzlereset").executes(c -> execute(c, ctx -> runtime(ctx).encounters().resetPuzzle(ctx.getSource().getPlayerOrException()))))
                 .then(Commands.literal("rewards").executes(c -> execute(c, ctx -> showRewards(ctx.getSource()))))
+                .then(Commands.literal("itemreturns").executes(c -> execute(c, ctx -> showItemReturns(ctx.getSource(), false)))
+                        .then(Commands.literal("retry").executes(c -> execute(c, ctx -> showItemReturns(ctx.getSource(), true)))))
                 .then(Commands.literal("claim").then(Commands.argument("operation", StringArgumentType.word())
                         .then(Commands.argument("choice", StringArgumentType.word()).then(Commands.argument("revision", LongArgumentType.longArg(0))
                                 .executes(c -> execute(c, ctx -> {
@@ -56,6 +58,15 @@ public final class SaodgCommands {
                                     ctx.getSource().sendSuccess(() -> Component.translatable(result.reason()), false);
                                 }))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("recoveritem").then(Commands.argument("return", StringArgumentType.word()).executes(c -> execute(c, ctx -> {
+                            var service = runtime(ctx).itemReturns(); if (service == null) { throw new IllegalStateException("saodg.item_return.unavailable"); }
+                            UUID id = UUID.fromString(StringArgumentType.getString(ctx, "return")); var entry = service.entry(id);
+                            if (entry == null) { throw new IllegalStateException("saodg.reward.not_started"); }
+                            var player = ctx.getSource().getServer().getPlayerList().getPlayer(entry.recipient);
+                            if (player == null) { throw new IllegalStateException("saodg.reward.await_login"); }
+                            Saodg.LOGGER.warn("SAODG administrator {} retries sealed item return {}", actor(ctx.getSource()), id);
+                            var result = service.claim(player, id); ctx.getSource().sendSuccess(() -> Component.translatable(result.reason()), false);
+                        }))))
                         .then(Commands.literal("preview").then(Commands.argument("room", StringArgumentType.word())
                                 .suggests((context, builder) -> {
                                     var service = InstanceService.find(context.getSource().getServer());
@@ -154,6 +165,18 @@ public final class SaodgCommands {
                         .withStyle(style -> style.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
                                 "/saodg claim " + operation.id() + " " + payload.choice() + " " + operation.revision()))), false);
             }
+        }
+    }
+    private static void showItemReturns(CommandSourceStack source, boolean retry) throws Exception {
+        var player = source.getPlayerOrException(); var service = InstanceService.require(source.getServer()).itemReturns();
+        if (service == null || !service.healthy()) { throw new IllegalStateException("saodg.item_return.unavailable"); }
+        if (retry) { service.reconcile(player); }
+        if (service.receiptConflict(player.getUUID())) { throw new IllegalStateException("saodg.item_return.conflict"); }
+        int count = service.pending(player.getUUID());
+        source.sendSuccess(() -> Component.translatable("saodg.item_return.pending_count", count), false);
+        for (var entry : service.pendingEntries(player.getUUID()).stream().limit(10).toList()) {
+            source.sendSuccess(() -> Component.translatable("saodg.item_return.entry", entry.id.toString(), entry.item().getString("id"),
+                    Component.translatable("saodg.item_return.state." + entry.state.name().toLowerCase(java.util.Locale.ROOT))), false);
         }
     }
     private static InstanceService runtime(CommandContext<CommandSourceStack> context) { return InstanceService.require(context.getSource().getServer()); }
