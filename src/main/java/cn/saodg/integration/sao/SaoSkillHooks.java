@@ -95,6 +95,40 @@ public final class SaoSkillHooks {
         boolean permitted = source == target ? self(source) : SaodgApi.canHarm(source, target) || SaodgApi.canSupport(source, target);
         return permitted && SkillMovementPolicy.allows(target, target.position().add(velocity), false);
     }
+    /** Bind only at the native effect write, never from a later owner UUID lookup. */
+    public static boolean bindEffect(ServerPlayer source, LivingEntity target, String family) {
+        if (!cast(source) || !SaodgApi.canHarm(source, target)) { return false; }
+        var data = target.getPersistentData();
+        if (data.contains("saodg_skill_effects") && !data.contains("saodg_skill_effects", Tag.TAG_COMPOUND)) { return false; }
+        var effects = data.getCompound("saodg_skill_effects"); var marker = new CompoundTag();
+        marker.putInt("schema", 1); marker.putUUID("caster", source.getUUID());
+        var value = origin(source); marker.putString("dimension", value.dimension());
+        if (value.run() != null) { marker.putUUID("run", value.run()); }
+        effects.put(family, marker); data.put("saodg_skill_effects", effects); return true;
+    }
+    public static boolean boundEffect(LivingEntity target, String family) {
+        var data = target.getPersistentData();
+        if (!data.contains("saodg_skill_effects")) { return !scoped(target); }
+        if (!data.contains("saodg_skill_effects", Tag.TAG_COMPOUND)) { return false; }
+        var effects = data.getCompound("saodg_skill_effects");
+        if (!effects.contains(family)) { return !scoped(target); }
+        if (!effects.contains(family, Tag.TAG_COMPOUND)) { return false; }
+        var marker = effects.getCompound(family);
+        if (marker.getInt("schema") != 1 || !marker.hasUUID("caster") || marker.contains("run") && !marker.hasUUID("run")
+                || !marker.getString("dimension").equals(target.level().dimension().location().toString())) { return false; }
+        UUID runId = marker.hasUUID("run") ? marker.getUUID("run") : null;
+        if (!Objects.equals(runId, SaodgApi.runId(target))) { return false; }
+        if (runId == null) { return !scoped(target); }
+        if (!(target.level() instanceof net.minecraft.server.level.ServerLevel level) || !level.getServer().isSameThread()) { return false; }
+        var service = InstanceService.find(level.getServer()); var run = service == null ? null : service.run(runId);
+        return run != null && service.healthy() && run.record.phase.isCombatTimed() && service.encounters().legalPosition(run, target);
+    }
+    public static boolean boundDamage(ServerPlayer source, LivingEntity target, String family) {
+        if (!boundEffect(target, family) || !SaodgApi.canHarm(source, target)) { return false; }
+        var effects = target.getPersistentData().getCompound("saodg_skill_effects");
+        if (!effects.contains(family)) { return !scoped(source) && !scoped(target); }
+        return effects.getCompound(family).getUUID("caster").equals(source.getUUID());
+    }
     public static void teleport(ServerPlayer source, double x, double y, double z) {
         observed(source, "teleport");
         Vec3 destination = new Vec3(x, y, z);

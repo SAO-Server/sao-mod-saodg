@@ -5,6 +5,21 @@
     "plugin": "cn.saodg.integration.sao.mixin.SaoMixinPlugin",
     "compatibilityLevel": "JAVA_17",
     "refmap": "saodg.refmap.json",
-    "mixins": ["SaoRescueMixin", "SaoPetAssetMixin", "SaoSpiritMixin", "SaoSpiritSummonMixin", "SaoPetSkillsMixin", "SaoFireShotAccess", "SaoProfessionsMixin", "SaoProfessionExpansionMixin", "SaoBreathArtsMixin", "SaoBreathMovesMixin"],
-    "injectors": {"defaultRequire": 0}
+    "mixins": [
+        "SaoRescueMixin",
+        "SaoPetAssetMixin",
+        "SaoSpiritMixin",
+        "SaoSpiritSummonMixin",
+        "SaoPetSkillsMixin",
+        "SaoFireShotAccess",
+        "SaoProfessionsMixin",
+        "SaoProfessionExpansionMixin",
+        "SaoBreathArtsMixin",
+        "SaoBreathMovesMixin",
+        "SaoCombatMixin",
+        "SaoBladeArtsMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 0
+    }
 }

@@ -55,6 +55,8 @@ public final class SaoProviders implements PlayerProfileProvider, PartyProvider 
         result.put("profession-support", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.ProfessionExpansion"));
         result.put("breath-effects", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.BreathArts"));
         result.put("breath-movement", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.BreathMoves"));
+        result.put("sword-combat", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.Combat"));
+        result.put("blade-effects", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.BladeArts"));
         result.put("skill-observation", SaoSkillHooks.health(server)); return Map.copyOf(result);
     }
     private <T> Query<T> invoke(String key, Method method, Class<T> expected, Object... args) {
