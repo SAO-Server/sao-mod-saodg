@@ -93,6 +93,7 @@ public final class CombatGameTest {
         CancelOneDeath canceler = new CancelOneDeath(); MinecraftForge.EVENT_BUS.register(canceler);
         SentinelRuntimeProbe[] chargeProbe = {null};
         boolean[] routeChecked = {false}, bloodEarlyChecked = {false};
+        boolean[] bloodBetweenChecked = {false}, bloodSecondChecked = {false};
         PortalPeer[] portalPeer = {null}; boolean[] portalGroupChecked = {false}, portalPending = {false}; long[] portalSince = {0}; BlockPos[] activatedPortal = {null};
         UUID[] optionalKilled = {null}; int[] priorStarDeaths = {0}; boolean[] optionalDeathChecked = {false}, optionalClearChecked = {false};
         int[] revisitStage = {0}, revisitRoom = {-1}, revisitCount = {0}; boolean[] revisitChecked = {false};
@@ -133,6 +134,7 @@ public final class CombatGameTest {
                         helper.assertTrue(runtime.prototypeResults().size() == initialResults + 3, "Three successes and two non-success runs must produce exactly three prototype results");
                         helper.assertTrue(chargeProbe[0] != null && chargeProbe[0].done(), "The real sentinel charge probe must execute before success");
                         helper.assertTrue(routeChecked[0] && bloodEarlyChecked[0], "Blocked main gates, open side branches and early blood completion must execute");
+                        helper.assertTrue(bloodBetweenChecked[0] && bloodSecondChecked[0], "Blood must retain its round wait and actually spawn the second fixed roster before opening the portal");
                         helper.assertTrue(portalGroupChecked[0], "One portal contact must actually warp both online members");
                         helper.assertTrue(optionalDeathChecked[0] && optionalClearChecked[0], "Ordinary enemy death and star-only completion must both execute");
                         helper.assertTrue(revisitChecked[0], "The fixed room roster must also be checked after a real exit and return");
@@ -219,7 +221,29 @@ public final class CombatGameTest {
                 if (current == null) { return; }
                 var roomState = runtime.encounters().rooms(run.record.id).get(current.index());
                 if (roomState != null && roomState.encounter != null && roomState.encounter.state() != EncounterProgress.State.COMPLETED) {
-                    if (current.kind() != Layout.Kind.ELITE) { helper.assertTrue(roomState.encounter.totalWaves() == 1, "Only elite rooms may use multiple rounds"); }
+                    if (current.kind() != Layout.Kind.ELITE && current.kind() != Layout.Kind.OUTPOST) { helper.assertTrue(roomState.encounter.totalWaves() == 1, "Ordinary rooms may only use one fixed batch"); }
+                    if (iteration[0] == 0 && current.kind() == Layout.Kind.OUTPOST) {
+                        helper.assertTrue(roomState.encounter.totalWaves() == 2, "Blood keeps its two-round encounter");
+                        if (roomState.encounter.state() == EncounterProgress.State.BETWEEN_WAVES) {
+                            helper.assertTrue(run.record.phase == RunPhase.EXPLORING && run.record.keys == 0 && !run.record.completed.contains(current.index()),
+                                    "The first blood round must not complete the room or issue a boss key");
+                            var bossLink = run.layout.links().stream().filter(Layout.Link::bossLock).findFirst().orElseThrow();
+                            var port = Layout.port(current, bossLink.a() == current.index() ? bossLink.portA() : bossLink.portB());
+                            var bloodOrigin = cn.saodg.platform.forge.StructurePlacer.origin(run.record.slot, current);
+                            for (var block : BlockPos.betweenClosed(bloodOrigin.offset(port.min().x(), port.min().y(), port.min().z()), bloodOrigin.offset(port.max().x(), port.max().y(), port.max().z()))) {
+                                helper.assertTrue(!level.getBlockState(block).is(cn.saodg.platform.forge.SaodgRegistries.BLOOD_PORTAL.get()), "The boss portal must remain absent between blood rounds");
+                            }
+                            var view = runtime.encounters().roomInteraction().view(player);
+                            helper.assertTrue(view.getString("objective").equals("saodg.objective.wave_wait") && view.getInt("waves") == 2,
+                                    "Blood must project its next round rather than a single-batch objective");
+                            bloodBetweenChecked[0] = true;
+                        }
+                        if (roomState.encounter.wave() == 2 && roomState.encounter.state() == EncounterProgress.State.ACTIVE) {
+                            helper.assertTrue(bloodBetweenChecked[0] && run.record.managed.values().stream().filter(value -> value.room() == current.index()).count() == 8,
+                                    "The second blood batch must add four new enemies after the real inter-round wait");
+                            bloodSecondChecked[0] = true;
+                        }
+                    }
                     if (iteration[0] == 0 && !optionalDeathChecked[0] && roomState.encounter.state() == EncounterProgress.State.ACTIVE) {
                         if (optionalKilled[0] == null) {
                             var normal = run.record.managed.values().stream().filter(value -> value.room() == current.index() && !value.required()).findFirst().orElseThrow();

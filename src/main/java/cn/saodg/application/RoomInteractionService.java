@@ -73,9 +73,10 @@ public final class RoomInteractionService {
             tag.putInt("remaining", Math.max(0, progress.required().size() - progress.confirmed().size()));
             tag.putString("encounter_state", progress.state().name()); tag.putLong("prepare", Math.max(0, room.nextWave - server.getTickCount()));
             if (!tag.getBoolean("completed")) {
+                boolean multiRound = placed.kind() == Layout.Kind.ELITE || placed.kind() == Layout.Kind.OUTPOST;
                 objective = progress.state() == cn.saodg.domain.encounter.EncounterProgress.State.ACTIVE
-                        ? placed.kind() == Layout.Kind.ELITE ? "saodg.objective.combat" : "saodg.objective.starred"
-                        : placed.kind() == Layout.Kind.ELITE ? "saodg.objective.wave_wait" : "saodg.objective.fixed_wait";
+                        ? multiRound ? "saodg.objective.combat" : "saodg.objective.starred"
+                        : multiRound ? "saodg.objective.wave_wait" : "saodg.objective.fixed_wait";
             } else { objective = "saodg.objective.starred_clear"; }
         }
         if (room != null && room.puzzle != null) {

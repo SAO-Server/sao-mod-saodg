@@ -1,6 +1,6 @@
 {
     "schema_version": 3,
-    "content_version": "ruins-encounters-3",
+    "content_version": "ruins-encounters-4",
     "waves": [
         {
             "entity": "saodg:ruins_enemy",

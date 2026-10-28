@@ -257,6 +257,7 @@ public final class EncounterService {
             if (!level().addFreshEntity(enemy)) { throw new IOException("managed entity insertion failed"); }
         }
         if (placed.kind() == Layout.Kind.ELITE) { broadcast(run, "saodg.encounter.elite_round", roomId, progress.wave(), waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
+        else if (placed.kind() == Layout.Kind.OUTPOST) { broadcast(run, "saodg.encounter.blood_round", roomId, progress.wave(), waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
         else if (!boss) { broadcast(run, "saodg.encounter.fixed", roomId, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
     }
 

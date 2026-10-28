@@ -22,7 +22,8 @@ public final class StarredEnemyGameTest {
         for (var room : snapshot.rooms().values()) {
             if (room.encounter().isEmpty()) { continue; }
             var waves = snapshot.encounters().get(room.encounter()).waves();
-            helper.assertTrue(room.kind() == Layout.Kind.ELITE ? waves.size() > 1 : waves.size() == 1, "Only elite rooms have multiple rounds");
+            boolean multiRound = room.kind() == Layout.Kind.ELITE || room.kind() == Layout.Kind.OUTPOST;
+            helper.assertTrue(multiRound ? waves.size() > 1 : waves.size() == 1, "Elite and blood rooms have multiple rounds; ordinary rooms have one fixed batch");
             helper.assertTrue(waves.get(0).prepareTicks() == 0 && waves.get(0).starredCount() < waves.get(0).count(), "Initial fixed roster contains both starred and ordinary enemies");
         }
         var definition = snapshot.dungeons().get("saodg:ruins_01");

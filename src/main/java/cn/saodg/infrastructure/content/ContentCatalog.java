@@ -94,8 +94,8 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                         JsonObject boss = readJson(resources, new ResourceLocation(reference.getNamespace(), "bosses/" + reference.getPath() + ".json"));
                         bosses.put(room.boss(), parseBoss(boss)); digest.update(canonical(boss).getBytes(StandardCharsets.UTF_8));
                     }
-                    if (!room.encounter().isEmpty() && room.kind() != Layout.Kind.ELITE && encounters.get(room.encounter()).waves().size() != 1) {
-                        throw new IllegalArgumentException("only elite rooms may define multiple enemy rounds: " + roomId);
+                    if (!room.encounter().isEmpty() && room.kind() != Layout.Kind.ELITE && room.kind() != Layout.Kind.OUTPOST && encounters.get(room.encounter()).waves().size() != 1) {
+                        throw new IllegalArgumentException("only elite and blood rooms may define multiple enemy rounds: " + roomId);
                     }
                 }
                 // Validate existence, connectivity, key ordering and solo content before swapping.
