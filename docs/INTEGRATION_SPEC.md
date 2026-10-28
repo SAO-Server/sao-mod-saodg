@@ -20,7 +20,7 @@
 | 社交队伍 | `com.sao.saomenu.party.SAOTeamManager.teamOf(server, player)` | 返回原生队伍或null；选定在线成员后固定本次UUID名单 |
 | 客户端原生同步 | `SaoNetwork.sync(ServerPlayer)` | 仅在合法改变SAO状态的适配流程中调用；地牢地图使用自己的网络 |
 | SAO经验 | `PlayerData.xp(ServerPlayer, int)` | 首发不通过此方法追加通关经验，避免与已有击杀路径叠加 |
-| 珂尔余额 | `PlayerPersisted.sao_kol_balance`，现有钱包模块拥有 | 不由SAODG核心直接读写或发旧币 |
+| 珂尔余额 | 当前 KubeJS 2001.6.5-build.26 钱包为玩家文件 `KubeJSPersistentData.PlayerPersisted.sao_kol_balance`，现有钱包模块拥有 | 不由SAODG核心直接读写或发旧币；不能与 ForgeData 中同名字段混用 |
 | 钱包公开函数 | `global.saoWalletBalance`、`global.saoWalletTransact`、`global.saoWalletSavePlayer` | 可作扩展基础，但当前不等于通用持久领奖事务 |
 | FTB进度 | 现有任务线 ports 使用FTB `TeamData` | 由脚本适配事实与解锁条件，不让引擎依赖FTB队伍 |
 

@@ -20,6 +20,8 @@
 
 新增 packTest 夹具仅显式 `-Dsaodg.packWalletAcceptance=true` 且目录名精确匹配私有副本、没有真实在线玩家或副本时运行。临时人物通过真实 PlayerList 登录；预留不同值的 Forge 同名字段，避免两个命名空间碰巧相等掩盖错误。夹具直接调用端口，不开放准入、不绕过正式 RewardService 的外部资产门禁；不宣称证明完整世界意图日志或崩溃恢复。
 
+首个命名空间修复包的实际日志 `logs/pack-native-wallet-namespace-fixed-20261028.log` 确认内存/磁盘回调余额均为 500，但应用时又发现 Rhino 无法反射 JDK 17 的非公开 `ImmutableCollections$ListN` 实现。ScriptBridge 在脚本边界传入独立的公开 ArrayList，不改变规则层不可变快照和事务后的资产校验。该失败保留，不作为成功事务证据。
+
 ## 验证状态
 
 两个 profile 的源散列、精确补丁及合并后语法检查通过；Node 夹具确认七个冻结入口、缺少材料策略拒绝、材料交易与快照保护和登记元数据。新增 packTest 编译通过。0.41.7 完整回归和实际钱包事务复测待执行，所有失败 JSON/日志保留；正式开本与奖励保持关闭，市场仍为 UNKNOWN，任务事实桥仍关闭。

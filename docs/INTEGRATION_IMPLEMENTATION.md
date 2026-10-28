@@ -282,6 +282,7 @@ OP 的 `admin recoveritem <id>` 也只能重试原收件人/原物品，不能�
 
 `PackWalletTransactionPort` 复用原生端口的完整背包预检、地牢 XP、固定操作回执和玩家文件回读。
 余额字段只由原钱包模块的回调访问；Java 协调者不硬编码旧钱包字段，也不新建第二个币种。
+0.41.7 根据实际 Rhino/人物文件检查区分两个命名空间：当前 KubeJS 的 `player.getPersistentData()` 使用顶层 `KubeJSPersistentData`，原钱包不迁移；磁盘余额回调读取同一位置。Java `PackWalletTransactionPort` 在所有者完成余额/库存内存写入后、保存前，将地牢 XP/回执写入原生 `ForgeData.PlayerPersisted.saodg`，脚本不再写另一份地牢回执。[实际失败与修复记录](validation/LEGACY_WALLET_2026-10-28.md)。
 回执的资产哈希包含物品、地牢成长及钱包所有者/余额；内存与实际玩家文件均须匹配。
 
 顺序为：固定选择 → 世界 INTENT 保存 → 获得资产锁 → 应用物品/余额/回执 → 钱包所有者保存 →

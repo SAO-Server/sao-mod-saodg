@@ -55,7 +55,8 @@ public final class ScriptBridge {
             @Override public long maximum() { current(); return maximum.getAsLong(); }
             @Override public long diskBalance(CompoundTag file) { current(); return diskBalance.applyAsLong(file); }
             @Override public void apply(net.minecraft.server.level.ServerPlayer player, java.util.List<net.minecraft.world.item.ItemStack> main, CompoundTag dungeon, long before, long after) throws Exception {
-                current(); writer.apply(player, main, dungeon, before, after);
+                // Rhino cannot reflect on JDK 17's package-private ImmutableCollections$ListN implementation.
+                current(); writer.apply(player, new java.util.ArrayList<>(main), dungeon, before, after);
             }
         });
         wallet(port); return port;
