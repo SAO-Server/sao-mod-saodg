@@ -37,6 +37,10 @@ public final class RunReviewGameTest {
         helper.assertTrue(restored.recent(player, 10).equals(java.util.List.of(review)) && restored.recent(UUID.randomUUID(), 10).isEmpty(), "A verified journal retains only this member's review projection");
         var encoded = RunReviewCodec.encode(review);
         helper.assertTrue(!encoded.contains("score") && !encoded.contains("grade") && !encoded.contains("rewards") && !encoded.contains("progression_schema"), "Review data must not contain success/economy state");
+        var legacy = new RunReview(UUID.randomUUID(), "saodg:ruins_01", "trial", RunReview.Outcome.ABORTED, RunPhase.EXPLORING,
+                "server_restart", 100, 20000, 10, RunReview.Progress.unknown(), 1, Map.of(player, new RunReview.Member(101, 2000)));
+        helper.assertTrue(RunReviewCodec.decode(RunReviewCodec.encode(legacy)).equals(legacy),
+                "Informational recovery cannot reject counters accepted by the legacy run reader or invent missing room totals");
         helper.succeed();
     }
     @GameTest(template = "empty")

@@ -651,6 +651,7 @@ public final class InstanceService {
                 Saodg.LOGGER.error("SAODG run failure: {} phase={}", run.record.id, run.record.phase, error);
                 try {
                     if (error instanceof StructurePlacer.ForeignContentException) {
+                        archiveReview(run, cn.saodg.domain.run.RunReview.Outcome.ABORTED, "preflight_foreign_content");
                         run.record.phase = RunPhase.RETURNING; run.record.revision++;
                         quarantine(run, "preflight_foreign_content");
                     } else if (run.record.phase == RunPhase.CLEANING) { quarantine(run, "cleanup_error"); }

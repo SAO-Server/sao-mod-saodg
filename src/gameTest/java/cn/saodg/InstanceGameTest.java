@@ -60,18 +60,32 @@ public final class InstanceGameTest {
                         .allMatch(r -> InstanceService.require(helper.getLevel().getServer()).slots().get(r.record.slot).state() == cn.saodg.domain.instance.SlotAllocator.State.QUARANTINED),
                 "Waiting for retained recovery/cleanup jobs from a previous test process"))
                 .thenExecute(() -> {
-                    try { actualCycle(helper); }
+                    try { actualCycle(helper, false); }
                     catch (Exception error) { throw new net.minecraft.gametest.framework.GameTestAssertException("Instance fixture setup failed: " + error); }
                 });
     }
 
-    private static void actualCycle(GameTestHelper helper) throws Exception {
+    @GameTest(template = "empty", batch = "review_foreign", timeoutTicks = 3000)
+    public static void foreignAssetQuarantineArchivesAbortWithoutChangingContainer(GameTestHelper helper) {
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(InstanceService.require(helper.getLevel().getServer()).runs().stream()
+                        .allMatch(r -> InstanceService.require(helper.getLevel().getServer()).slots().get(r.record.slot).state() == cn.saodg.domain.instance.SlotAllocator.State.QUARANTINED),
+                "Waiting for active instance jobs"))
+                .thenExecute(() -> {
+                    try { actualCycle(helper, true); }
+                    catch (Exception error) { throw new net.minecraft.gametest.framework.GameTestAssertException("Foreign asset fixture setup failed: " + error); }
+                });
+    }
+
+    private static void actualCycle(GameTestHelper helper, boolean obstruction) throws Exception {
         var server = helper.getLevel().getServer();
         var runtime = InstanceService.require(server);
         int originalPendingReturns = runtime.pendingReturns();
         boolean enabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get();
         var rules = helper.getLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY);
         boolean previousKeep = rules.get();
+        int previousGenerationTimeout = SaodgConfig.GENERATION_TIMEOUT_TICKS.get();
+        // GameTest advances ticks faster than asynchronous disk/chunk loading.
+        SaodgConfig.GENERATION_TIMEOUT_TICKS.set(1800);
         // Vanilla's helper supplies a Connection without a Netty channel; Forge login hooks require one.
         var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
         var channel = new io.netty.channel.embedded.EmbeddedChannel();
@@ -93,10 +107,41 @@ public final class InstanceGameTest {
         var lobby = runtime.createLobby(player, "trial"); runtime.confirm(player, lobby.revision());
         UUID id = runtime.startLobby(player, lobby.revision(), 88413);
         int ownSlot = runtime.run(id).record.slot;
+        var dungeon = server.getLevel(InstanceServiceDimension.KEY);
+        var firstRoom = runtime.run(id).layout.rooms().get(0);
+        var firstDefinition = runtime.run(id).snapshot.rooms().get(firstRoom.definitionId());
+        BlockPos foreign = StructurePlacer.world(ownSlot, firstRoom, firstDefinition, firstDefinition.arrival());
+        if (obstruction) {
+            dungeon.setBlock(foreign, Blocks.CHEST.defaultBlockState(), 2 | 16);
+            ((net.minecraft.world.level.block.entity.ChestBlockEntity) dungeon.getBlockEntity(foreign))
+                    .setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 3));
+        }
         helper.assertTrue(runtime.pendingReturns() == originalPendingReturns + 1, "Return journal must precede block generation and teleport");
         boolean[] entered = {false};
         helper.onEachTick(() -> {
             try {
+                if (obstruction && !entered[0]) {
+                    var run = runtime.run(id);
+                    helper.assertTrue(run != null && !run.record.phase.isCombatTimed(), "Foreign assets must stop placement before admission");
+                    if (runtime.slots().get(ownSlot).state() != cn.saodg.domain.instance.SlotAllocator.State.QUARANTINED
+                            || runtime.pendingReturns() != originalPendingReturns) { return; }
+                    helper.assertTrue(run.record.reason.equals("preflight_foreign_content") && player.level() == helper.getLevel()
+                                    && player.blockPosition().equals(origin) && player.gameMode.getGameModeForPlayer() == GameType.CREATIVE,
+                            "Quarantine must retain its reason and safely restore the actual player");
+                    var chest = dungeon.getBlockEntity(foreign);
+                    helper.assertTrue(dungeon.getBlockState(foreign).is(Blocks.CHEST)
+                                    && chest instanceof net.minecraft.world.level.block.entity.ChestBlockEntity container
+                                    && container.getItem(0).is(net.minecraft.world.item.Items.DIAMOND) && container.getItem(0).getCount() == 3,
+                            "Preflight must preserve the foreign chest and its complete contents");
+                    var reviews = runtime.resultSummaries(player.getUUID(), 100).stream().map(value -> (CompoundTag) value)
+                            .filter(value -> value.getUUID("id").equals(id)).toList();
+                    helper.assertTrue(reviews.size() == 1 && reviews.get(0).getString("outcome").equals("ABORTED")
+                                    && !reviews.get(0).contains("score") && !reviews.get(0).getBoolean("clear_certified"),
+                            "Quarantine before entry still needs one system-abort review without success state");
+                    // Only this test's known container is removed, after preservation has been proved.
+                    dungeon.removeBlockEntity(foreign); dungeon.setBlock(foreign, Blocks.AIR.defaultBlockState(), 2 | 16);
+                    runtime.retryCleanup(player.getUUID(), id, "fixture_removed_own_chest"); entered[0] = true; return;
+                }
                 if (!entered[0]) {
                     var run = runtime.runs().stream().filter(r -> r.record.id.equals(id)).findFirst().orElseThrow();
                     helper.assertTrue(run.record.phase != cn.saodg.domain.run.RunPhase.RETURNING
@@ -117,6 +162,14 @@ public final class InstanceGameTest {
                         helper.assertTrue(player.gameMode.getGameModeForPlayer() == GameType.CREATIVE, "Original game mode must be restored");
                         helper.assertTrue(player.blockPosition().equals(origin), "Valid original position must be restored");
                         helper.assertTrue(runtime.pendingReturns() == originalPendingReturns, "Return journal may clear only after verified player-file save");
+                        var reviews = runtime.resultSummaries(player.getUUID(), 100).stream().map(value -> (CompoundTag) value)
+                                .filter(value -> value.getUUID("id").equals(id)).toList();
+                        helper.assertTrue(reviews.size() == 1 && reviews.get(0).getString("outcome").equals("WITHDRAWN")
+                                        && !reviews.get(0).contains("score") && !reviews.get(0).getBoolean("clear_certified"),
+                                "Voluntary final departure must preserve one non-success review without a score or certificate");
+                        helper.assertTrue(runtime.resultSummaries(UUID.randomUUID(), 100).stream().map(value -> (CompoundTag) value)
+                                        .noneMatch(value -> value.getUUID("id").equals(id)),
+                                "An unrelated player cannot read this run's review");
                     }
                 } else if (runtime.runs().stream().noneMatch(r -> r.record.id.equals(id))) {
                     helper.assertTrue(runtime.slots().get(ownSlot).state() == cn.saodg.domain.instance.SlotAllocator.State.FREE,
@@ -124,10 +177,12 @@ public final class InstanceGameTest {
                     server.getPlayerList().remove(player);
                     channel.finishAndReleaseAll();
                     rules.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(enabled);
+                    SaodgConfig.GENERATION_TIMEOUT_TICKS.set(previousGenerationTimeout);
                     helper.succeed();
                 }
             } catch (Exception error) {
                 rules.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(enabled);
+                SaodgConfig.GENERATION_TIMEOUT_TICKS.set(previousGenerationTimeout);
                 throw new net.minecraft.gametest.framework.GameTestAssertException("Actual instance cycle failed: " + error);
             }
         });
@@ -236,9 +291,20 @@ public final class InstanceGameTest {
         helper.assertTrue(!ReturnLocation.safe(helper.getLevel(), original.x(), original.y(), original.z()), "Lava must invalidate a return point");
         var missing = new ReturnLocation(ResourceKey.create(Registries.DIMENSION, new ResourceLocation("saodg:missing_test_dimension")),
                 0, 70, 0, 15, 20, GameType.CREATIVE);
-        var fallback = missing.safeDestination(helper.getLevel().getServer());
+        var overworld = helper.getLevel().getServer().overworld();
+        var previousSpawn = overworld.getSharedSpawnPos(); float previousAngle = overworld.getSharedSpawnAngle();
+        BlockPos landing = helper.absolutePos(new BlockPos(2, 1, 1));
+        helper.getLevel().setBlock(landing.below(), Blocks.STONE.defaultBlockState(), 2);
+        helper.getLevel().setBlock(landing, Blocks.AIR.defaultBlockState(), 2);
+        helper.getLevel().setBlock(landing.above(), Blocks.AIR.defaultBlockState(), 2);
+        ReturnLocation fallback;
+        try {
+            overworld.setDefaultSpawnPos(landing, previousAngle);
+            fallback = missing.safeDestination(helper.getLevel().getServer());
+        } finally { overworld.setDefaultSpawnPos(previousSpawn, previousAngle); }
         helper.assertTrue(fallback.dimension().equals(net.minecraft.world.level.Level.OVERWORLD), "Missing dimension must fall back safely");
         helper.assertTrue(fallback.gameMode() == GameType.CREATIVE, "Fallback must preserve original game mode");
+        helper.assertTrue(ReturnLocation.safe(overworld, fallback.x(), fallback.y(), fallback.z()), "Fallback must actually be collision/fluid safe");
         helper.getLevel().setBlock(safe, Blocks.AIR.defaultBlockState(), 2); helper.succeed();
     }
 }

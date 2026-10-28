@@ -5,7 +5,7 @@
 # Local Forge/Gradle development output.
 .gradle/
 build/
-run/
+/run/
 run-data/
 
 # Local tools and IDE state; never publish optional mod binaries or worlds.
