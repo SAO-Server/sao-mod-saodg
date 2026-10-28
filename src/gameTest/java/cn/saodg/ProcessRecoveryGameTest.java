@@ -1,0 +1,145 @@
+package cn.saodg;
+
+import cn.saodg.application.InstanceService;
+import cn.saodg.infrastructure.persistence.AtomicNbtStore;
+import cn.saodg.infrastructure.persistence.PlayerSaveBarrier;
+import cn.saodg.platform.forge.InstanceServiceDimension;
+import cn.saodg.platform.forge.ReturnLocation;
+import cn.saodg.platform.forge.SaodgConfig;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
+/** Explicit isolated two-process experiment. Never registered by the normal saodg namespace suite. */
+@GameTestHolder("saodg_recovery")
+@PrefixGameTestTemplate(false)
+public final class ProcessRecoveryGameTest {
+    private record Actor(ServerPlayer player, io.netty.channel.embedded.EmbeddedChannel channel) {}
+
+    @GameTest(template = "empty", timeoutTicks = 4000)
+    public static void interruptedInstanceReturnsMemberAndReleasesOnlyItsSlot(GameTestHelper helper) throws Exception {
+        var server = helper.getLevel().getServer();
+        var directory = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getParent();
+        if (!directory.getFileName().toString().startsWith("gameTestServer-recovery-")) {
+            throw new IllegalStateException("Recovery experiment requires its dedicated gameTestServer-recovery-* directory");
+        }
+        var marker = new AtomicNbtStore(directory.resolve("recovery-fixture.nbt"));
+        String stage = System.getProperty("saodg.recoveryStage", "");
+        if (stage.equals("crash")) { prepareAndHalt(helper, marker, directory); }
+        else if (stage.equals("recover")) { verifyRecovery(helper, marker, directory); }
+        else { throw new IllegalStateException("Explicit crash/recover stage required"); }
+    }
+
+    private static Actor login(MinecraftServer server, UUID id) throws Exception {
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        var channel = new io.netty.channel.embedded.EmbeddedChannel(); channel.pipeline().addLast("packet_handler", connection);
+        connection.channelActive(channel.pipeline().context(connection)); connection.setProtocol(net.minecraft.network.ConnectionProtocol.PLAY);
+        net.minecraftforge.network.NetworkHooks.registerServerLoginChannel(connection,
+                new net.minecraft.network.protocol.handshake.ClientIntentionPacket("recovery-test", 0, net.minecraft.network.ConnectionProtocol.LOGIN));
+        var player = new ServerPlayer(server, server.overworld(), new com.mojang.authlib.GameProfile(id, "saodg_recovery"));
+        server.getPlayerList().placeNewPlayer(connection, player); return new Actor(player, channel);
+    }
+
+    private static void prepareAndHalt(GameTestHelper helper, AtomicNbtStore marker, Path directory) throws Exception {
+        if (marker.load() != null || Files.exists(directory.resolve("recovery-passed.json"))) { throw new IllegalStateException("Never overwrite an existing recovery experiment"); }
+        var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
+        helper.assertTrue(runtime.runs().isEmpty() && runtime.pendingReturns() == 0, "Crash stage requires a new private world");
+        SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(true); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(false);
+        SaodgConfig.GENERATION_TIMEOUT_TICKS.set(1800);
+        helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
+        var actor = login(server, UUID.randomUUID()); var player = actor.player();
+        // Remain outside GameTest's reused structure area on the second process.
+        BlockPos home = new BlockPos(1000, 70, 1000);
+        helper.getLevel().setBlock(home.below(), Blocks.STONE.defaultBlockState(), 2);
+        helper.getLevel().setBlock(home, Blocks.AIR.defaultBlockState(), 2); helper.getLevel().setBlock(home.above(), Blocks.AIR.defaultBlockState(), 2);
+        player.teleportTo(helper.getLevel(), home.getX() + .5, home.getY(), home.getZ() + .5, 27, 13); player.setGameMode(GameType.CREATIVE);
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 3));
+        var persisted = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+        persisted.putLong("sao_kol_balance", 456789L); player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, persisted);
+        ReturnLocation original = ReturnLocation.capture(player);
+        server.saveEverything(false, true, true);
+        var lobby = runtime.createLobby(player, "trial"); runtime.confirm(player, lobby.revision());
+        UUID runId = runtime.startLobby(player, lobby.revision(), 88413); int slot = runtime.run(runId).record.slot;
+        helper.onEachTick(() -> {
+            try {
+                var run = runtime.run(runId);
+                helper.assertTrue(run != null && run.record.phase != cn.saodg.domain.run.RunPhase.RETURNING, "The fixture must enter before deliberate interruption");
+                if (run.record.phase != cn.saodg.domain.run.RunPhase.EXPLORING) { return; }
+                runtime.checkpoint(); server.saveEverything(false, true, true);
+                var disk = PlayerSaveBarrier.singlePlayerFiles(server).read(player.getUUID());
+                helper.assertTrue(disk != null && disk.getString("Dimension").equals("saodg:dungeon") && disk.getInt("playerGameType") == GameType.ADVENTURE.getId(),
+                        "The crash must leave a real player file inside the active dungeon");
+                var fixture = new CompoundTag(); fixture.putUUID("player", player.getUUID()); fixture.putUUID("run", runId); fixture.putInt("slot", slot);
+                fixture.put("home", original.save()); marker.save(fixture);
+                Files.writeString(directory.resolve("recovery-prepared.json"), "{\"run\":\"" + runId + "\",\"player\":\"" + player.getUUID() + "\"}");
+                System.out.println("SAODG_RECOVERY_CRASH_READY " + runId); System.out.flush();
+                Runtime.getRuntime().halt(73); // Explicit experiment only: skip all shutdown/stop/return callbacks.
+            } catch (Exception error) { throw new GameTestAssertException("Recovery preparation failed: " + error); }
+        });
+    }
+
+    private static void verifyRecovery(GameTestHelper helper, AtomicNbtStore marker, Path directory) throws Exception {
+        var fixture = marker.load(); if (fixture == null) { throw new IllegalStateException("Crash fixture is missing; do not fabricate a baseline"); }
+        var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
+        UUID playerId = fixture.getUUID("player"), runId = fixture.getUUID("run"); int slot = fixture.getInt("slot");
+        ReturnLocation home = ReturnLocation.load(fixture.getCompound("home"));
+        var initial = review(runtime, playerId, runId);
+        helper.assertTrue(initial.getString("outcome").equals("ABORTED") && initial.getString("reason_key").equals("saodg.review.reason.restart")
+                        && !initial.getCompound("progress").getBoolean("known") && !initial.contains("score") && !initial.getBoolean("clear_certified"),
+                "Startup must persist one restart abort with unknown room statistics, no score or clear certificate");
+        helper.assertTrue(runtime.rewards().offers(playerId).isEmpty()
+                        && runtime.rewards().facts().stream().noneMatch(value -> value.runId().equals(runId)), "Interrupted encounters cannot create success assets/facts");
+        var actor = login(server, playerId); var player = actor.player();
+        helper.onEachTick(() -> {
+            try {
+                if (runtime.run(runId) != null || runtime.pendingReturns() != 0) { return; }
+                helper.assertTrue(player.level().dimension().equals(home.dimension()) && player.position().distanceToSqr(home.x(), home.y(), home.z()) < .01
+                                && player.gameMode.getGameModeForPlayer() == home.gameMode(), "Actual re-login must restore saved location and game mode");
+                helper.assertTrue(player.getInventory().getItem(0).is(Items.DIAMOND) && player.getInventory().getItem(0).getCount() == 3
+                                && player.getInventory().items.stream().skip(1).allMatch(ItemStack::isEmpty)
+                                && player.getInventory().armor.stream().allMatch(ItemStack::isEmpty) && player.getInventory().offhand.stream().allMatch(ItemStack::isEmpty),
+                        "Recovery must retain the original three diamonds without a duplicate reward");
+                helper.assertTrue(player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG).getLong("sao_kol_balance") == 456789L,
+                        "The existing owner wallet field is preserved");
+                helper.assertTrue(runtime.slots().get(slot).state() == cn.saodg.domain.instance.SlotAllocator.State.FREE
+                                && runtime.runs().stream().allMatch(value -> (value.placer == null || value.placer.ticketCount() == 0)
+                                && (value.cleanup == null || value.cleanup.ticketCount() == 0)),
+                        "Only verified cleanup releases the crashed run's slot and tickets");
+                runtime.loggedIn(player); runtime.checkpoint();
+                helper.assertTrue(review(runtime, playerId, runId).equals(initial), "Repeated login/checkpoint cannot rewrite or duplicate the review");
+                var disk = PlayerSaveBarrier.singlePlayerFiles(server).read(playerId);
+                helper.assertTrue(disk.getString("Dimension").equals(home.dimension().location().toString()) && disk.getInt("playerGameType") == home.gameMode().getId(),
+                        "The returned position/mode must also have a real player-file receipt");
+                var inventory = disk.getList("Inventory", Tag.TAG_COMPOUND);
+                helper.assertTrue(inventory.size() == 1 && inventory.getCompound(0).getByte("Slot") == 0
+                                && ItemStack.of(inventory.getCompound(0)).is(Items.DIAMOND) && ItemStack.of(inventory.getCompound(0)).getCount() == 3,
+                        "The read-back player file must preserve exactly the original inventory too");
+                server.getPlayerList().remove(player); actor.channel().finishAndReleaseAll();
+                Files.writeString(directory.resolve("recovery-passed.json"), "{\"passed\":true,\"run\":\"" + runId + "\",\"player\":\"" + playerId + "\"}"); helper.succeed();
+            } catch (Exception error) { throw new GameTestAssertException("Process recovery verification failed: " + error); }
+        });
+    }
+
+    private static CompoundTag review(InstanceService runtime, UUID player, UUID run) {
+        var matches = runtime.resultSummaries(player, 100).stream().map(value -> (CompoundTag) value).filter(value -> value.getUUID("id").equals(run)).toList();
+        if (matches.size() != 1) { throw new IllegalStateException("Expected exactly one durable recovery review"); } return matches.get(0);
+    }
+    private ProcessRecoveryGameTest() {}
+}

@@ -10,6 +10,10 @@
 
 ## 环境
 
+独立的两进程中断/重启验收可执行 `python tools/verify_process_recovery.py --java-home D:/Java/jdk-17`。
+该工具新建 `run/gameTestServer-recovery-*`，故意让第一个专用测试 JVM 以 73 退出，再启动同目录恢复验证；不会对运行中的客户端执行此动作。
+默认 GameTest 不包含该故障夹具，范围与实际结果见[进程恢复记录](validation/PROCESS_RECOVERY_2026-10-28.md)。
+
 本模组中文以 `src/main/resources/assets/saodg/lang/zh_cn.json` 为唯一源。
 `processResources` 同时生成内容相同的 `en_us.json`，作为 Minecraft 默认语言及其他未翻译语言的基础回退，避免显示 `saodg.*` 翻译键。
 新增/修改中文只维护源文件，构建同步回退；开发客户端可重载资源检查，新安装产物随包包含两份资源。
