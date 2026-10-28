@@ -18,7 +18,7 @@ final class ProfilePartyProbe {
     private boolean done; private int ticks;
     ProfilePartyProbe() { MinecraftForge.EVENT_BUS.addListener(this::tick); }
     private void tick(TickEvent.ServerTickEvent event) {
-        if (done || event.phase != TickEvent.Phase.END || !Boolean.getBoolean("saodg.packProfilePartyAcceptance") || ++ticks < 40) { return; }
+        if (done || event.phase != TickEvent.Phase.END || !Boolean.getBoolean("saodg.packProfilePartyAcceptance") && !Boolean.getBoolean("saodg.packDownedAcceptance") || ++ticks < 40) { return; }
         done = true;
         var server = event.getServer(); var report = new LinkedHashMap<String, Object>(); var actors = new ArrayList<NativeOwnerProbe.Actor>();
         Class<?> teams = null;
@@ -53,6 +53,23 @@ final class ProfilePartyProbe {
             require(a.known() && b.known() && !a.value().socialId().isEmpty() && a.value().socialId().equals(b.value().socialId()), "Native invite/accept must yield one shared SAO social identity");
             require(new HashSet<>(a.value().onlineMembers()).equals(Set.of(owner.getUUID(), member.getUUID())) && a.value().unresolvedMembers() == 0, "Adapter reports the actual two online party members");
             require(!a.value().leaderKnown(), "Adapter must not fabricate leader authority");
+            if (Boolean.getBoolean("saodg.packDownedAcceptance")) {
+                owner.setGameMode(net.minecraft.world.level.GameType.SURVIVAL); member.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                member.teleportTo(server.overworld(), owner.getX() + 1, owner.getY(), owner.getZ(), 0, 0); member.setShiftKeyDown(true);
+                var down = social.getMethod("tryDown", ServerPlayer.class, net.minecraft.world.damagesource.DamageSource.class);
+                require(Boolean.TRUE.equals(down.invoke(null, owner, owner.damageSources().generic())), "Native owner must enter downed state");
+                require(provider.downed(owner.getUUID()).known() && provider.downed(owner.getUUID()).value() && owner.getHealth() == 1F && owner.isAlive(), "Adapter observes the living downed player without treating it as final death");
+                require(Boolean.FALSE.equals(down.invoke(null, owner, owner.damageSources().generic())), "Repeated tryDown must not reset an existing downed state");
+                var data = (net.minecraft.nbt.CompoundTag) nativeData.getMethod("get", Player.class).invoke(null, owner);
+                var tickDowned = social.getDeclaredMethod("tickDowned", ServerPlayer.class, net.minecraft.nbt.CompoundTag.class); tickDowned.setAccessible(true);
+                int calls = 0;
+                while (provider.downed(owner.getUUID()).value() && calls < 100) { tickDowned.invoke(null, owner, data); calls++; }
+                require(calls > 0 && calls < 100 && !provider.downed(owner.getUUID()).value() && owner.getHealth() > 1 && owner.isAlive(), "Native rescue handler restores the actual living player and adapter state");
+                member.setShiftKeyDown(false);
+                report.put("native_try_down_observed", true); report.put("repeat_down_rejected", true);
+                report.put("rescue_handler_calls", calls); report.put("rescued_health", owner.getHealth()); report.put("rescued_max_health", owner.getMaxHealth());
+                report.put("native_rescue_observed", true); report.put("scope", "accelerated_native_handler_outside_instances_not_elapsed_tick_or_cross_instance_acceptance");
+            }
             report.put("native_party", a.value()); report.put("offline_unavailable", true); report.put("native_profiles_match", true); report.put("passed", true);
         } catch (Throwable error) { report.put("passed", false); report.put("error", error.toString()); LoggerFactory.getLogger("SAODG-Profile-Probe").error("SAODG_PROFILE_PARTY_FAILED", error); }
         finally {
