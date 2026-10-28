@@ -1,6 +1,6 @@
 {
-    "schema_version": 1,
-    "content_version": "ruin-sentinel-1",
+    "schema_version": 2,
+    "content_version": "ruin-sentinel-2",
     "health": 320,
     "attack": 6,
     "first_threshold": 0.7,
@@ -10,6 +10,13 @@
         "count": 2,
         "health": 30,
         "attack": 3
+    },
+    "cadence": {
+        "charge_ticks": 12,
+        "second_charges": 2,
+        "chain_recovery_ticks": 35,
+        "final_window_ticks": 90,
+        "targeted_slam": true
     },
     "attacks": {
         "windup_ticks": 30,

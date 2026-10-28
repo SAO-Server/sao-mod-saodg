@@ -49,6 +49,8 @@ public final class SentinelModel extends HierarchicalModel<DungeonEnemy> {
             case 0 -> { rightArm.xRot = -1.6F; rightArm.zRot = -.45F; }
             case 1 -> { leftArm.xRot = -2.5F; rightArm.xRot = -2.5F; }
             case 2 -> { leftArm.xRot = -1.2F; rightArm.xRot = -1.2F; }
+            case 3 -> { head.xRot = -.15F; leftArm.xRot = -1.5F; rightArm.xRot = -1.5F; leftLeg.xRot = -.45F; rightLeg.xRot = .45F; }
+            case 4 -> { head.xRot = .25F; leftArm.xRot = .3F; rightArm.xRot = .3F; leftArm.zRot = -.12F; rightArm.zRot = .12F; }
             default -> { if (entity.sentinelPhase() == 1) { leftArm.zRot = -.25F; rightArm.zRot = .25F; } }
         }
         core.zRot = (float) Math.PI / 4;

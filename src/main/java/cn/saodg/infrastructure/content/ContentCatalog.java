@@ -92,7 +92,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                     if (!room.boss().isEmpty() && !bosses.containsKey(room.boss())) {
                         var reference = new ResourceLocation(room.boss());
                         JsonObject boss = readJson(resources, new ResourceLocation(reference.getNamespace(), "bosses/" + reference.getPath() + ".json"));
-                        schema(boss); bosses.put(room.boss(), parseBoss(boss)); digest.update(canonical(boss).getBytes(StandardCharsets.UTF_8));
+                        bosses.put(room.boss(), parseBoss(boss)); digest.update(canonical(boss).getBytes(StandardCharsets.UTF_8));
                     }
                 }
                 // Validate existence, connectivity, key ordering and solo content before swapping.
@@ -418,13 +418,27 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) { throw new IllegalArgumentException("number required: " + key); }
         return value.getAsDouble();
     }
-    private static BossDefinition parseBoss(JsonObject json) {
+    static BossDefinition parseBoss(JsonObject json) {
+        int schema = integer(json, "schema_version", -1);
+        if (schema != 1 && schema != 2) { throw new IllegalArgumentException("unsupported boss schema"); }
+        requireKeys(json, Set.of("schema_version", "content_version", "health", "attack", "first_threshold", "final_threshold", "intermission_ticks", "guards", "attacks", "cadence"));
+        if (schema == 1 && json.has("cadence") || schema == 2 && !json.has("cadence")) { throw new IllegalArgumentException("boss cadence requires schema 2"); }
         JsonObject guards = json.getAsJsonObject("guards"), attacks = json.getAsJsonObject("attacks");
-        return new BossDefinition(json.get("content_version").getAsString(), json.get("health").getAsDouble(), json.get("attack").getAsDouble(),
-                json.get("first_threshold").getAsFloat(), json.get("final_threshold").getAsFloat(), guards.get("count").getAsInt(), guards.get("health").getAsDouble(),
-                guards.get("attack").getAsDouble(), json.get("intermission_ticks").getAsInt(), attacks.get("windup_ticks").getAsInt(),
-                attacks.get("first_interval").getAsInt(), attacks.get("second_interval").getAsInt(), attacks.get("final_interval").getAsInt(),
-                attacks.get("cleave_radius").getAsDouble(), attacks.get("slam_radius").getAsDouble(), attacks.get("charge_distance").getAsDouble(), attacks.get("charge_width").getAsDouble());
+        requireKeys(guards, Set.of("count", "health", "attack"));
+        requireKeys(attacks, Set.of("windup_ticks", "first_interval", "second_interval", "final_interval", "cleave_radius", "slam_radius", "charge_distance", "charge_width"));
+        double chargeDistance = number(attacks, "charge_distance"); int second = integer(attacks, "second_interval", -1), last = integer(attacks, "final_interval", -1);
+        var cadence = new cn.saodg.domain.encounter.SentinelCadence(Math.max(12, (int) Math.ceil(chargeDistance)), 1, second, last);
+        if (schema == 2) {
+            var data = json.getAsJsonObject("cadence");
+            requireKeys(data, Set.of("charge_ticks", "second_charges", "chain_recovery_ticks", "final_window_ticks", "targeted_slam"));
+            var targeted = data.get("targeted_slam");
+            if (targeted == null || !targeted.isJsonPrimitive() || !targeted.getAsJsonPrimitive().isBoolean()) { throw new IllegalArgumentException("targeted_slam must be boolean"); }
+            cadence = new cn.saodg.domain.encounter.SentinelCadence(integer(data, "charge_ticks", -1), integer(data, "second_charges", -1), integer(data, "chain_recovery_ticks", -1), integer(data, "final_window_ticks", -1), targeted.getAsBoolean());
+        }
+        return new BossDefinition(json.get("content_version").getAsString(), number(json, "health"), number(json, "attack"),
+                (float) number(json, "first_threshold"), (float) number(json, "final_threshold"), integer(guards, "count", -1), number(guards, "health"),
+                number(guards, "attack"), integer(json, "intermission_ticks", -1), integer(attacks, "windup_ticks", -1),
+                integer(attacks, "first_interval", -1), second, last, number(attacks, "cleave_radius"), number(attacks, "slam_radius"), chargeDistance, number(attacks, "charge_width"), cadence);
     }
     private static List<RewardProfile.Drop> drops(JsonArray array, int schema) throws Exception {
         List<RewardProfile.Drop> drops = new ArrayList<>();

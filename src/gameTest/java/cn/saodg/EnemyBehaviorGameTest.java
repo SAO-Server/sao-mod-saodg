@@ -13,6 +13,22 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class EnemyBehaviorGameTest {
     @GameTest(template = "empty")
+    public static void sentinelCannotFallBackToNativeMeleeOrResumeSavedAttackAnimation(GameTestHelper helper) {
+        var boss = SaodgRegistries.SENTINEL.get().create(helper.getLevel()); var victim = EntityType.PIG.create(helper.getLevel());
+        helper.assertTrue(boss != null && victim != null, "Test entities must be constructible");
+        boss.setNoAi(false); float health = victim.getHealth();
+        helper.assertTrue(!boss.doHurtTarget(victim) && victim.getHealth() == health, "Changing NoAI cannot enable untelegraphed zombie melee");
+        boss.setDeltaMovement(0, 0, 0); boss.knockback(.5, 1, 0);
+        boss.setPos(0, 2, 0); victim.setPos(.5, 2, 0); boss.push(victim);
+        helper.assertTrue(!boss.isPushable() && boss.getDeltaMovement().lengthSqr() == 0, "Body contact and ordinary knockback must not permanently cancel every telegraph");
+        boss.sentinelPresentation(3, 3); helper.assertTrue(boss.sentinelAttack() == 3, "Charge movement needs a distinct presentation");
+        boss.sentinelPresentation(3, 4); helper.assertTrue(boss.sentinelAttack() == 4, "Recovery needs a distinct presentation");
+        var saved = new CompoundTag(); boss.addAdditionalSaveData(saved);
+        var loaded = SaodgRegistries.SENTINEL.get().create(helper.getLevel()); loaded.readAdditionalSaveData(saved);
+        helper.assertTrue(loaded.sentinelAttack() == -1 && !loaded.doHurtTarget(victim), "Loading appearance cannot resume movement or grant native damage");
+        helper.succeed();
+    }
+    @GameTest(template = "empty")
     public static void tacticalRoleSuppressesNativeMeleeAndDoesNotReloadAWindup(GameTestHelper helper) {
         var enemy = SaodgRegistries.ENEMY.get().create(helper.getLevel()); var victim = EntityType.PIG.create(helper.getLevel());
         helper.assertTrue(enemy != null && victim != null, "Test entities must be constructible");

@@ -30,7 +30,7 @@ public final class SaodgRegistries {
     }
     private static void attributes(EntityAttributeCreationEvent event) {
         event.put(ENEMY.get(), DungeonEnemy.createAttributes().build());
-        event.put(SENTINEL.get(), DungeonEnemy.createAttributes().build());
+        event.put(SENTINEL.get(), DungeonEnemy.createAttributes().add(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE, 1).build());
     }
     private SaodgRegistries() {}
 }

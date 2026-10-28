@@ -41,7 +41,10 @@ public final class DungeonEnemy extends Zombie {
         if (level().isClientSide || role < 0 || role > 2 || state < 0 || state > 3) { return; }
         entityData.set(COMBAT_ROLE, role); entityData.set(COMBAT_STATE, state);
     }
-    @Override public boolean doHurtTarget(Entity target) { return combatRole() < 0 && super.doHurtTarget(target); }
+    @Override public boolean doHurtTarget(Entity target) { return getType() != cn.saodg.platform.forge.SaodgRegistries.SENTINEL.get() && combatRole() < 0 && super.doHurtTarget(target); }
+    @Override public boolean isPushable() { return getType() != cn.saodg.platform.forge.SaodgRegistries.SENTINEL.get() && super.isPushable(); }
+    @Override public void push(Entity other) { if (getType() != cn.saodg.platform.forge.SaodgRegistries.SENTINEL.get()) { super.push(other); } }
+    @Override protected void pushEntities() { if (getType() != cn.saodg.platform.forge.SaodgRegistries.SENTINEL.get()) { super.pushEntities(); } }
     @Override public boolean hurt(DamageSource source, float amount) {
         float before = getHealth(); boolean result = super.hurt(source, amount);
         if (!level().isClientSide && getHealth() < before) { damageSequence++; }
@@ -58,7 +61,7 @@ public final class DungeonEnemy extends Zombie {
     }
     /** Presentation only. AI decisions and damage always remain in EncounterService. */
     public void sentinelPresentation(int phase, int attack) {
-        if (level().isClientSide || phase < 0 || phase > 4 || attack < -1 || attack > 2) { return; }
+        if (level().isClientSide || phase < 0 || phase > 4 || attack < -1 || attack > 4) { return; }
         entityData.set(SENTINEL_PHASE, phase); entityData.set(SENTINEL_ATTACK, attack);
     }
 

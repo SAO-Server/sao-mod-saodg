@@ -16,7 +16,6 @@ import cn.saodg.platform.forge.SaodgRegistries;
 import cn.saodg.platform.forge.StructurePlacer;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -30,7 +29,6 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 
@@ -42,6 +40,7 @@ public final class EncounterService {
     private final MinecraftServer server;
     private final InstanceService instances;
     private final EnemyCombatService enemyCombat;
+    private final SentinelCombatService sentinelCombat;
     private final RoomInteractionService roomInteraction;
     private final Map<UUID, Map<Integer, RoomRuntime>> rooms = new HashMap<>();
     private record MemberKey(UUID run, UUID player) {}
@@ -72,20 +71,17 @@ public final class EncounterService {
                 BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.NOTCHED_10);
         public EncounterProgress adds;
         public long phaseStarted;
-        public long nextAttack;
-        private Telegraph telegraph;
-        private int attackNumber;
+        public final SentinelCombatService.State combat;
         private BossRuntime(UUID entity, long tick, BossDefinition definition) {
             this.entity = entity; this.definition = definition; stages = new SentinelStages(definition.firstThreshold(), definition.finalThreshold());
-            nextAttack = tick + definition.firstInterval(); phaseStarted = tick;
+            combat = new SentinelCombatService.State(tick, definition); phaseStarted = tick;
         }
     }
-    private record Telegraph(int kind, Vec3 from, Vec3 toward, long impact) {}
     private record DeathCandidate(UUID runId, LivingDeathEvent event, long due, UUID actor, UUID sourceRun) {}
     private record DamageCandidate(UUID run, UUID actor, String proof, LivingDamageEvent event, float before, long due) {}
     private record RescueCandidate(UUID run, UUID actor, ServerPlayer rescued, long due) {}
 
-    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); roomInteraction = new RoomInteractionService(server, instances, this); }
+    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); sentinelCombat = new SentinelCombatService(server, instances, this); roomInteraction = new RoomInteractionService(server, instances, this); }
     public RoomInteractionService roomInteraction() { return roomInteraction; }
     public Map<Integer, RoomRuntime> rooms(UUID runId) { return Map.copyOf(rooms.getOrDefault(runId, Map.of())); }
     public void entered(InstanceService.RuntimeRun run) { run.record.members.forEach(id -> lastRoom.put(new MemberKey(run.record.id, id), 0)); }
@@ -114,7 +110,7 @@ public final class EncounterService {
                 Entity found = level().getEntity(state.entity);
                 if (run == null || !instances.healthy() || run.record.phase != RunPhase.BOSS_ACTIVE
                         || !(found instanceof DungeonEnemy boss) || !boss.isAlive()) { state.bar.removeAllPlayers(); continue; }
-                boss.sentinelPresentation(state.stages.phase().ordinal(), state.telegraph == null ? -1 : state.telegraph.kind());
+                boss.sentinelPresentation(state.stages.phase().ordinal(), state.combat.presentation(server.getTickCount(), state.stages.phase()));
                 state.bar.setName(Component.translatable("saodg.boss.bar", Component.translatable("entity.saodg.ruin_sentinel"),
                         Component.translatable("saodg.boss.phase." + state.stages.phase().name().toLowerCase(Locale.ROOT))));
                 state.bar.setProgress(Math.max(0, Math.min(1, boss.getHealth() / boss.getMaxHealth())));
@@ -171,7 +167,10 @@ public final class EncounterService {
             if (room.encounter != null && (room.encounter.state() == EncounterProgress.State.PREPARING || room.encounter.state() == EncounterProgress.State.BETWEEN_WAVES) && tick >= room.nextWave) {
                 if (!onlineAlive(run).isEmpty()) { spawnWave(run, roomId, room.encounter, false); room.started = tick; }
             }
-            if (room.boss != null && run.record.phase == RunPhase.BOSS_ACTIVE) { bossTick(run, roomId, room); }
+            if (room.boss != null && run.record.phase == RunPhase.BOSS_ACTIVE) {
+                bossTick(run, roomId, room);
+                if (run.record.phase == RunPhase.BOSS_ACTIVE && tick % 10 == 0) { diagnose(run, roomId); }
+            }
         }
         enemyCombat.tick(run);
         roomInteraction.tick(run);
@@ -657,10 +656,13 @@ public final class EncounterService {
         BossRuntime state = room.boss;
         Entity found = level().getEntity(state.entity);
         if (!(found instanceof DungeonEnemy boss) || !boss.isAlive()) { return; }
-        if (onlineAlive(run).isEmpty()) { return; }
         long tick = server.getTickCount();
+        if (onlineAlive(run).isEmpty()) {
+            state.combat.reset(tick, state.stages.phase() == SentinelStages.Phase.FIRST ? state.definition.firstInterval()
+                    : state.stages.phase() == SentinelStages.Phase.FINAL ? state.definition.finalInterval() : state.definition.secondInterval()); return;
+        }
         if (state.stages.observeHealth(boss.getHealth(), boss.getMaxHealth())) {
-            state.phaseStarted = tick; state.telegraph = null;
+            state.phaseStarted = tick; state.combat.reset(tick, state.stages.phase() == SentinelStages.Phase.FINAL ? state.definition.finalInterval() : state.definition.secondInterval());
             if (state.stages.phase() == SentinelStages.Phase.SEALS) {
                 boss.setInvulnerable(true); state.adds = new EncounterProgress(UUID.randomUUID(), 1);
                 // The boss-room definition has one boss; intermission creates exactly two bounded guards.
@@ -677,34 +679,12 @@ public final class EncounterService {
             inspectRequired(run, index, state.adds, room);
             state.stages.releaseSeals(state.adds.state() == EncounterProgress.State.COMPLETED);
             if (state.stages.phase() == SentinelStages.Phase.SECOND) {
-                boss.setInvulnerable(false); state.phaseStarted = tick; state.nextAttack = tick + state.definition.secondInterval();
+                boss.setInvulnerable(false); state.phaseStarted = tick; state.combat.reset(tick, state.definition.secondInterval());
                 broadcast(run, "saodg.boss.resumed"); diagnose(run, index); instances.checkpoint();
             } else if (tick - state.phaseStarted > state.definition.intermissionTicks()) { instances.abort(run.record.id, "boss_intermission_timeout"); }
             return;
         }
-        List<ServerPlayer> players = onlineAlive(run);
-        if (players.isEmpty()) { return; }
-        if (state.telegraph == null && tick >= state.nextAttack) {
-            ServerPlayer target = players.get(Math.floorMod(state.attackNumber, players.size()));
-            int kind = state.stages.phase() == SentinelStages.Phase.FIRST ? state.attackNumber % 2 : state.attackNumber % 3;
-            Vec3 toward = target.position().subtract(boss.position()); toward = new Vec3(toward.x, 0, toward.z).normalize();
-            float yaw = (float) (Math.toDegrees(Math.atan2(toward.z, toward.x)) - 90);
-            boss.setYRot(yaw); boss.setYBodyRot(yaw); boss.setYHeadRot(yaw);
-            state.telegraph = new Telegraph(kind, boss.position(), toward, tick + state.definition.windupTicks());
-            level().playSound(null, boss.blockPosition(), net.minecraft.sounds.SoundEvents.IRON_GOLEM_ATTACK,
-                    net.minecraft.sounds.SoundSource.HOSTILE, .8F, kind == 2 ? .65F : 1.1F);
-            state.attackNumber++; broadcast(run, "saodg.boss.telegraph." + kind);
-        }
-        if (state.telegraph != null) {
-            Telegraph attack = state.telegraph;
-            if (tick % 5 == 0) { warningParticles(attack, state.definition); }
-            if (tick >= attack.impact()) {
-                impact(run, index, boss, attack, players, state.definition);
-                state.telegraph = null; state.nextAttack = tick + switch (state.stages.phase()) {
-                    case FIRST -> state.definition.firstInterval(); case FINAL -> state.definition.finalInterval(); default -> state.definition.secondInterval();
-                };
-            }
-        }
+        sentinelCombat.tick(run, index, boss, state.definition, state.stages.phase(), state.combat);
     }
 
     private void spawnAdds(InstanceService.RuntimeRun run, int roomId, EncounterProgress adds) throws IOException {
@@ -732,54 +712,6 @@ public final class EncounterService {
         for (DungeonEnemy enemy : prepared) { if (!level().addFreshEntity(enemy)) { throw new IOException("guard insertion rejected"); } }
     }
 
-    private void warningParticles(Telegraph attack, BossDefinition definition) {
-        if (attack.kind() == 2) {
-            for (int i = 0; i <= (int) Math.ceil(definition.chargeDistance()); i++) {
-                Vec3 p = attack.from().add(attack.toward().scale(i)); level().sendParticles(ParticleTypes.END_ROD, p.x, p.y + .2, p.z, 2, .1, .05, .1, 0);
-            }
-        } else {
-            for (int i = 0; i < 24; i++) {
-                double angle = i * Math.PI / 12; double radius = attack.kind() == 0 ? definition.cleaveRadius() : definition.slamRadius();
-                Vec3 p = attack.from().add(Math.cos(angle) * radius, .2, Math.sin(angle) * radius);
-                if (attack.kind() == 0 && new Vec3(Math.cos(angle), 0, Math.sin(angle)).dot(attack.toward()) < .35) { continue; }
-                level().sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
-            }
-        }
-    }
-    private void impact(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, Telegraph attack, List<ServerPlayer> players, BossDefinition definition) {
-        level().playSound(null, boss.blockPosition(), net.minecraft.sounds.SoundEvents.IRON_GOLEM_DAMAGE,
-                net.minecraft.sounds.SoundSource.HOSTILE, .9F, attack.kind() == 1 ? .6F : 1);
-        double amount = Objects.requireNonNull(boss.getAttribute(Attributes.ATTACK_DAMAGE)).getValue();
-        double chargeDistance = 0;
-        if (attack.kind() == 2) {
-            for (double step = .5; step <= definition.chargeDistance(); step += .5) {
-                Vec3 p = attack.from().add(attack.toward().scale(step));
-                var candidate = roomAt(run, BlockPos.containing(p));
-                if (candidate == null || candidate.index() != room || !ReturnLocation.safe(level(), p.x, p.y, p.z)
-                        || !level().noCollision(boss, boss.getBoundingBox().move(p.subtract(boss.position())))) { break; }
-                chargeDistance = step;
-            }
-        }
-        for (ServerPlayer player : players) {
-            var placed = roomAt(run, player.blockPosition());
-            if (placed == null || placed.index() != room || !boss.hasLineOfSight(player)) { continue; }
-            Vec3 difference = player.position().subtract(attack.from()); Vec3 horizontal = new Vec3(difference.x, 0, difference.z);
-            boolean hit = attack.kind() == 0 ? horizontal.lengthSqr() <= definition.cleaveRadius() * definition.cleaveRadius() && horizontal.normalize().dot(attack.toward()) >= .35
-                    : attack.kind() == 1 ? horizontal.lengthSqr() <= definition.slamRadius() * definition.slamRadius()
-                    : horizontal.dot(attack.toward()) >= 0 && horizontal.dot(attack.toward()) <= chargeDistance
-                    && horizontal.subtract(attack.toward().scale(horizontal.dot(attack.toward()))).lengthSqr() <= definition.chargeWidth() * definition.chargeWidth();
-            if (hit && Math.abs(difference.y) < 3) { player.hurt(level().damageSources().mobAttack(boss), (float) amount); }
-        }
-        if (attack.kind() == 2) {
-            Vec3 destination = attack.from().add(attack.toward().scale(chargeDistance));
-            var targetRoom = roomAt(run, BlockPos.containing(destination));
-            if (targetRoom != null && targetRoom.index() == room && ReturnLocation.safe(level(), destination.x, destination.y, destination.z)
-                    && level().noCollision(boss, boss.getBoundingBox().move(destination.subtract(boss.position())))) {
-                boss.moveTo(destination.x, destination.y, destination.z, boss.getYRot(), 0);
-            }
-        }
-    }
-
     private void diagnose(InstanceService.RuntimeRun run, int roomId) {
         RoomRuntime room = mutableRooms(run).get(roomId); if (room == null) { return; }
         CompoundTag tag = new CompoundTag();
@@ -790,6 +722,7 @@ public final class EncounterService {
         if (room.puzzle != null) { tag.putString("puzzle", room.puzzle.type()); tag.putInt("progress", room.puzzle.progress()); tag.putBoolean("failed", room.puzzle.failed()); tag.putBoolean("failure_recorded", room.puzzle.failureRecorded()); tag.putLong("puzzle_revision", room.puzzle.revision()); }
         if (room.boss != null) {
             tag.putString("boss_phase", room.boss.stages.phase().name()); tag.putUUID("boss", room.boss.entity);
+            tag.putString("boss_attack", room.boss.combat.diagnostic(server.getTickCount())); tag.putLong("boss_ready_at", room.boss.combat.readyAt());
             tag.putIntArray("boss_seals", room.boss.stages.seals().stream().mapToInt(Integer::intValue).sorted().toArray());
         }
         run.record.encounterDiagnostics.put(Integer.toString(roomId), tag);

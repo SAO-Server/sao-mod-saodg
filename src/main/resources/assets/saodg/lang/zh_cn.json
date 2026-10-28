@@ -58,7 +58,7 @@
     "saodg.boss.resumed": "封印已解除，守门者重新进入战斗。",
     "saodg.boss.final": "守门者进入最后阶段，注意组合攻击！",
     "saodg.boss.telegraph.0": "预警：扇形劈砍，离开首领面向区域！",
-    "saodg.boss.telegraph.1": "预警：地面冲击，离开首领周围的光圈！",
+    "saodg.boss.telegraph.1": "预警：地面冲击，离开已经标出的固定光圈！",
     "saodg.boss.telegraph.2": "预警：直线冲锋，横向避开地面光路！",
     "saodg.puzzle.runes": "房内线索：红=1、绿=2、蓝=3，按 %s → %s → %s 依次点亮。当前进度 %s，错序后可重新尝试；需要清空时靠近红色陶瓦重置。",
     "saodg.puzzle.seals": "房内线索：单人按 %s → %s → %s 点亮；多人需不同成员在 5 秒内共同点亮三个控制点。当前进度 %s，人数要求与倒计时可在当前房间页查看。",
@@ -356,5 +356,8 @@
     "saodg.guide.rewards_material": "实验材料奖励：合格成员领取绑定遗迹碎片与地牢经验，另选一档个人宝箱；封印核只在标准/精锐按表概率生成。全部珂尔变更为零，数量/概率未通过经济采样，材料暂无正式兑换用途。",
     "saodg.external_assets.pending": "钱包或市场事务仍在处理，地牢奖励、原物品归还与原生经验记录已保留，稍后重试。",
     "saodg.external_assets.unavailable": "外部资产状态尚不能确认；等待当前脚本代际与市场一致副本就绪，不改变或重发资产。",
-    "saodg.external_assets.config": "外部资产检查配置无效，地牢资产操作保持待处理。"
+    "saodg.external_assets.config": "外部资产检查配置无效，地牢资产操作保持待处理。",
+    "saodg.boss.charge_target": "守门者冲锋锁定：%s。方向固定，请横向避开光线通道；后续冲锋会重新预警。",
+    "saodg.boss.recovery": "守门者暂时休整：%s 秒。可以调整站位或继续输出。",
+    "saodg.boss.target_unknown": "原锁定成员"
 }

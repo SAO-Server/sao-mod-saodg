@@ -24,7 +24,7 @@ public final class SentinelRenderer extends MobRenderer<DungeonEnemy, SentinelMo
                 if (entity.sentinelPhase() == 1) { red = .8F; green = .35F; }
                 else if (entity.sentinelPhase() == 2) { red = 1; green = .7F; blue = .25F; }
                 else if (entity.sentinelPhase() == 3) { red = 1; green = .25F; blue = .15F; }
-                float pulse = entity.sentinelAttack() >= 0 ? .8F + .2F * (float) Math.sin(age * .5F) : 1;
+                float pulse = entity.sentinelAttack() == 4 ? .45F : entity.sentinelAttack() >= 0 ? .8F + .2F * (float) Math.sin(age * .5F) : 1;
                 getParentModel().renderCore(pose, buffers.getBuffer(RenderType.eyes(CORE)), LightTexture.FULL_BRIGHT,
                         OverlayTexture.NO_OVERLAY, red * pulse, green * pulse, blue * pulse);
             }
