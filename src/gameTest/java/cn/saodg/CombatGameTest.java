@@ -88,10 +88,11 @@ public final class CombatGameTest {
         Set<String> readSecretClues = new HashSet<>();
         boolean[] deathInjected = {false}; ServerPlayer[] respawned = {null}; boolean[] provenanceChecked = {false};
         CancelOneDeath canceler = new CancelOneDeath(); MinecraftForge.EVENT_BUS.register(canceler);
+        SentinelRuntimeProbe[] chargeProbe = {null};
         int initialResults = runtime.prototypeResults().size();
         int originalPendingReturns = runtime.pendingReturns();
         helper.onEachTick(() -> {
-            if (server.getTickCount() % 5 != 0) { return; }
+            if (server.getTickCount() % 5 != 0 && (chargeProbe[0] == null || chargeProbe[0].done())) { return; }
             try {
                 if (active[0] == null) {
                     SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(iteration[0] == 2);
@@ -110,6 +111,7 @@ public final class CombatGameTest {
                     if (++iteration[0] == seeds.size()) {
                         helper.assertTrue(canceledChecked[0] && disappearance[0] && deathInjected[0] && respawned[0] != null && provenanceChecked[0], "All death/provenance fault paths must execute");
                         helper.assertTrue(runtime.prototypeResults().size() == initialResults + 3, "Three successes and two non-success runs must produce exactly three prototype results");
+                        helper.assertTrue(chargeProbe[0] != null && chargeProbe[0].done(), "The real sentinel charge probe must execute before success");
                         MinecraftForge.EVENT_BUS.unregister(canceler); server.getPlayerList().remove(returned); channel.finishAndReleaseAll();
                         keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled);
                         SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards); helper.succeed();
@@ -163,6 +165,12 @@ public final class CombatGameTest {
                             }
                         }
                     } else if (boss != null && boss.isAlive()) {
+                        if (iteration[0] == 0 && bossState.stages.phase() == SentinelStages.Phase.SECOND
+                                && (chargeProbe[0] == null || !chargeProbe[0].done())) {
+                            var sentinel = (cn.saodg.platform.forge.entity.DungeonEnemy) boss;
+                            if (chargeProbe[0] == null) { chargeProbe[0] = new SentinelRuntimeProbe(helper, sentinel, player); }
+                            chargeProbe[0].tick(helper, sentinel, bossState, player); return;
+                        }
                         float before = boss.getHealth(); var phase = bossState.stages.phase();
                         boss.invulnerableTime = 0; boss.hurt(level.damageSources().playerAttack(player), 100000);
                         if (phase == SentinelStages.Phase.FIRST) { helper.assertTrue(boss.getHealth() >= boss.getMaxHealth() * .70F - .02F, "Burst must stop at 70% before seals"); }
