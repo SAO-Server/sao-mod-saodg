@@ -103,6 +103,7 @@ public final class CombatGameTest {
         PortalPeer[] portalPeer = {null}; boolean[] portalGroupChecked = {false}, portalPending = {false}; long[] portalSince = {0}; BlockPos[] activatedPortal = {null};
         UUID[] optionalKilled = {null}; int[] priorStarDeaths = {0}; boolean[] optionalDeathChecked = {false}, optionalClearChecked = {false};
         int[] revisitStage = {0}, revisitRoom = {-1}, revisitCount = {0}; boolean[] revisitChecked = {false};
+        boolean[] reconnectCheckpointChecked = {false};
         int initialResults = runtime.prototypeResults().size();
         int originalPendingReturns = runtime.pendingReturns();
         helper.onEachTick(() -> {
@@ -166,6 +167,7 @@ public final class CombatGameTest {
                         helper.assertTrue(portalGroupChecked[0], "One portal contact must actually warp both online members");
                         helper.assertTrue(optionalDeathChecked[0] && optionalClearChecked[0], "Ordinary enemy death and star-only completion must both execute");
                         helper.assertTrue(revisitChecked[0], "The fixed room roster must also be checked after a real exit and return");
+                        helper.assertTrue(reconnectCheckpointChecked[0], "Exploration reconnection must restore a server-confirmed room checkpoint");
                         MinecraftForge.EVENT_BUS.unregister(canceler); server.getPlayerList().remove(returned); channel.finishAndReleaseAll();
                         keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled);
                         mobLoot.set(previousLoot, server);
@@ -276,6 +278,19 @@ public final class CombatGameTest {
                 }
                 var current = runtime.encounters().roomAt(run, player.blockPosition());
                 if (current == null) { return; }
+                if (iteration[0] == 0 && !reconnectCheckpointChecked[0] && current.index() != 0 && run.record.completed.contains(current.index())) {
+                    runtime.encounters().authorizedSkillLocation(run, player);
+                    long revision = run.record.revision; int keys = run.record.keys;
+                    runtime.loggedOut(player); runtime.loggedIn(player);
+                    var checkpointRoom = runtime.encounters().roomAt(run, player.blockPosition());
+                    var checkpoint = StructurePlacer.world(run.record.slot, current, run.snapshot.rooms().get(current.definitionId()),
+                            run.snapshot.rooms().get(current.definitionId()).arrival());
+                    helper.assertTrue(checkpointRoom != null && checkpointRoom.index() == current.index()
+                                    && player.position().distanceToSqr(checkpoint.getX() + .5, checkpoint.getY(), checkpoint.getZ() + .5) < .01
+                                    && run.record.keys == keys && run.record.revision == revision,
+                            "Same-process logout/login callbacks must use the last trusted room arrival without resetting route progress");
+                    reconnectCheckpointChecked[0] = true;
+                }
                 var roomState = runtime.encounters().rooms(run.record.id).get(current.index());
                 if (roomState != null && roomState.encounter != null && roomState.encounter.state() != EncounterProgress.State.COMPLETED) {
                     if (current.kind() != Layout.Kind.ELITE && current.kind() != Layout.Kind.OUTPOST) { helper.assertTrue(roomState.encounter.totalWaves() == 1, "Ordinary rooms may only use one fixed batch"); }

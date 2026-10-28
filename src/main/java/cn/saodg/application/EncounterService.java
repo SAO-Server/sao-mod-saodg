@@ -765,7 +765,14 @@ public final class EncounterService {
     }
 
     public void rejoined(InstanceService.RuntimeRun run, ServerPlayer player) throws IOException {
-        int room = run.record.phase == RunPhase.BOSS_ACTIVE ? bossRoom(run).index() : 0;
+        int room;
+        if (run.record.phase == RunPhase.BOSS_ACTIVE) { room = bossRoom(run).index(); }
+        else {
+            // Only server-confirmed room progress is a checkpoint; saved player coordinates and NBT cannot select it.
+            int previous = lastRoom.getOrDefault(new MemberKey(run.record.id, player.getUUID()), 0);
+            room = run.layout.rooms().stream().filter(placed -> placed.index() == previous && placed.kind() != Layout.Kind.BOSS
+                    && run.record.discovered.contains(placed.index())).mapToInt(Layout.PlacedRoom::index).findFirst().orElse(0);
+        }
         instances.teleportToRoom(run, player, room); lastRoom.put(new MemberKey(run.record.id, player.getUUID()), room);
     }
 
