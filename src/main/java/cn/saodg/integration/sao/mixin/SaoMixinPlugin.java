@@ -1,6 +1,7 @@
 package cn.saodg.integration.sao.mixin;
 
 import cn.saodg.integration.sao.SaoHookStatus;
+import cn.saodg.integration.sao.PatchedHealingGuard;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;

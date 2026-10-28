@@ -1,4 +1,4 @@
-package cn.saodg.integration.sao.mixin;
+package cn.saodg.integration.sao;
 
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
@@ -6,15 +6,15 @@ import java.util.List;
 import java.util.Map;
 
 /** Guards the pinned balance owner's merged methods without replacing its calculations. */
-final class PatchedHealingGuard {
-    static final String STATUS = "sao_gameplay_fixes:ProfessionExpansionHealing";
-    static final String PATCH = "local.sao.gameplay.mixin.ExpansionBalanceMixin";
-    static final String HASH = "a2e95a6721488dd0574f4a776fd59f5cb9964a1a1e28c1b7eabf058827e7ceb3";
+public final class PatchedHealingGuard {
+    public static final String STATUS = "sao_gameplay_fixes:ProfessionExpansionHealing";
+    public static final String PATCH = "local.sao.gameplay.mixin.ExpansionBalanceMixin";
+    public static final String HASH = "a2e95a6721488dd0574f4a776fd59f5cb9964a1a1e28c1b7eabf058827e7ceb3";
     private static final String PLAYER = "Lnet/minecraft/server/level/ServerPlayer;";
     private static final Map<String, String> METHODS = Map.of(
             "sao_selfHeal", "(" + PLAYER + "F)V", "sao_shamanPassive", "(" + PLAYER + "F)V",
             "sao_partyHealing", "(" + PLAYER + "F" + PLAYER + "Lnet/minecraft/world/phys/Vec3;DF)V");
-    static boolean apply(ClassNode target) {
+    public static boolean apply(ClassNode target) {
         var found = new java.util.LinkedHashMap<String, MethodNode>();
         for (var method : target.methods) {
             for (var entry : METHODS.entrySet()) {

@@ -1,4 +1,4 @@
-package cn.saodg.integration.sao.mixin;
+package cn.saodg.integration.sao;
 
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Opcodes;
