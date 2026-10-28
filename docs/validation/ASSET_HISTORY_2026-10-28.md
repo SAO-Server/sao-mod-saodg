@@ -9,3 +9,5 @@
 定向命令 `gradlew.bat test --tests cn.saodg.integration.kubejs.ExternalAssetHistoryTest --offline --console=plain`：两个测试通过，覆盖两种命名空间、只读不变、空状态、畸形根/PlayerPersisted，以及类型未知的既有回执仍要求门禁。日志 `logs/external-asset-history-targeted-20261028.log`。后续补充人物文件 UUID 不符拒绝，相同定向测试再次通过（`logs/external-asset-history-final-20261028.log`），该人物 UUID 分支未做实际玩家文件故障注入。
 
 遵照减少重复检查要求，未运行全量构建、默认 GameTest 或整合包服务器；尚未在实际移除 KubeJS 的原生环境验证回读分支，不宣称市场事务兼容已通过。当前已安装私有运行时仍为 0.41.7-dev，修复未部署，正式入场和奖励继续关闭。
+
+后续已在实际 0.41.8 私有包验证内存双根与磁盘单独保留回执读取；引擎卸载场景仍未覆盖。见[合并记录](JOINT_0.41.8_2026-10-28.md)。

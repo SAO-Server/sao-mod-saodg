@@ -42,6 +42,7 @@ public final class NativeOwnerProbe {
         new LegacyKillProbe();
         new SpawnPublicationProbe();
         new ProfilePartyProbe();
+        new BindingAssetProbe();
     }
     private void started(ServerStartedEvent event) {
         if (!Boolean.getBoolean("saodg.packAcceptance")) { return; }
