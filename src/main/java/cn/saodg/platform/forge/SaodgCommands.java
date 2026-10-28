@@ -69,6 +69,8 @@ public final class SaodgCommands {
                                     ctx.getSource().sendSuccess(() -> Component.translatable(result.reason()), false);
                                 }))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("member").then(Commands.argument("player", EntityArgument.player())
+                                .executes(c -> execute(c, ctx -> memberStatus(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))))
                         .then(Commands.literal("recoverexperience").then(Commands.argument("operation", StringArgumentType.word()).executes(c -> execute(c, ctx -> {
                             var service = runtime(ctx).nativeExperience(); if (service == null || !service.healthy()) { throw new IllegalStateException("saodg.native_xp.unavailable"); }
                             UUID id = UUID.fromString(StringArgumentType.getString(ctx, "operation")); var entry = service.entry(id);
@@ -169,6 +171,29 @@ public final class SaodgCommands {
             source.sendSuccess(() -> Component.translatable(blocker), false);
         }
         return 1;
+    }
+
+    private static void memberStatus(CommandSourceStack source, net.minecraft.server.level.ServerPlayer player) {
+        var service = InstanceService.require(source.getServer());
+        var profile = service.profiles().profile(player.getUUID());
+        var party = service.profiles().party(player.getUUID());
+        source.sendSuccess(() -> Component.translatable("saodg.admin.member.identity", player.getGameProfile().getName(), player.getUUID()), false);
+        source.sendSuccess(() -> Component.translatable("saodg.admin.member.profile",
+                queryValue(profile.level()), queryValue(profile.professionName()), queryValue(profile.downed())), false);
+        if (party.known()) {
+            source.sendSuccess(() -> Component.translatable("saodg.admin.member.party", party.value().socialId().isEmpty() ? "—" : party.value().socialId(),
+                    party.value().onlineMembers().size(), party.value().unresolvedMembers()), false);
+        } else { source.sendSuccess(() -> Component.translatable("saodg.admin.member.party_unknown", party.status().name(), party.reason()), false); }
+        var run = service.runForPlayer(player.getUUID());
+        if (run == null) { source.sendSuccess(() -> Component.translatable("saodg.admin.member.no_run"), false); }
+        else {
+            source.sendSuccess(() -> Component.translatable("saodg.admin.member.run", run.record.id, run.record.phase.name(),
+                    run.record.eliminated.contains(player.getUUID()), run.record.members.size()), false);
+        }
+        source.sendSuccess(() -> Component.translatable("saodg.admin.member.note"), false);
+    }
+    private static Object queryValue(cn.saodg.api.Query<?> value) {
+        return value.known() ? String.valueOf(value.value()) : value.status().name() + " (" + value.reason() + ")";
     }
 
     private static int start(CommandContext<CommandSourceStack> context, long seed) {
