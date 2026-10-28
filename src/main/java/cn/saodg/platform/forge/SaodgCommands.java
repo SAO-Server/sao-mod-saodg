@@ -69,6 +69,7 @@ public final class SaodgCommands {
                                     ctx.getSource().sendSuccess(() -> Component.translatable(result.reason()), false);
                                 }))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("metrics").executes(c -> execute(c, ctx -> metrics(ctx.getSource()))))
                         .then(Commands.literal("member").then(Commands.argument("player", EntityArgument.player())
                                 .executes(c -> execute(c, ctx -> memberStatus(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))))
                         .then(Commands.literal("recoverexperience").then(Commands.argument("operation", StringArgumentType.word()).executes(c -> execute(c, ctx -> {
@@ -192,6 +193,20 @@ public final class SaodgCommands {
         }
         source.sendSuccess(() -> Component.translatable("saodg.admin.member.note"), false);
     }
+    private static void metrics(CommandSourceStack source) {
+        var service = InstanceService.require(source.getServer());
+        source.sendSuccess(() -> Component.translatable("saodg.admin.metrics.note"), false);
+        metricLine(source, Component.translatable("saodg.admin.metrics.server"), cn.saodg.domain.metrics.TickWindow.summarize(source.getServer().tickTimes, true));
+        for (var phase : InstanceService.TimingPhase.values()) {
+            metricLine(source, Component.translatable("saodg.admin.metrics." + phase.name().toLowerCase(java.util.Locale.ROOT)), service.timing(phase));
+        }
+    }
+    private static void metricLine(CommandSourceStack source, Component name, cn.saodg.domain.metrics.TickWindow.Summary value) {
+        if (value.samples() == 0) { source.sendSuccess(() -> Component.translatable("saodg.admin.metrics.empty", name), false); return; }
+        source.sendSuccess(() -> Component.translatable("saodg.admin.metrics.line", name, value.samples(), milliseconds(value.meanMs()),
+                milliseconds(value.p50Ms()), milliseconds(value.p95Ms()), milliseconds(value.p99Ms()), milliseconds(value.maxMs())), false);
+    }
+    private static String milliseconds(double value) { return String.format(java.util.Locale.ROOT, "%.3f", value); }
     private static Object queryValue(cn.saodg.api.Query<?> value) {
         return value.known() ? String.valueOf(value.value()) : value.status().name() + " (" + value.reason() + ")";
     }

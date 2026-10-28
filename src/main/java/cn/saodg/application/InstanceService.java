@@ -65,6 +65,21 @@ public final class InstanceService {
     private final Map<UUID, Long> pendingRespawns = new HashMap<>();
     private long ticks;
     private boolean stopped;
+    public enum TimingPhase { IDLE, ACTIVE, GENERATING, CLEANING }
+    private final EnumMap<TimingPhase, cn.saodg.domain.metrics.TickWindow> timing = new EnumMap<>(TimingPhase.class);
+
+    public TimingPhase timingPhase() {
+        if (runs.values().stream().anyMatch(run -> run.record.phase == RunPhase.GENERATING)) { return TimingPhase.GENERATING; }
+        if (runs.values().stream().anyMatch(run -> run.record.phase == RunPhase.CLEANING)) { return TimingPhase.CLEANING; }
+        return runs.isEmpty() ? TimingPhase.IDLE : TimingPhase.ACTIVE;
+    }
+    public void recordTiming(TimingPhase phase, long nanos) {
+        timing.computeIfAbsent(phase, ignored -> new cn.saodg.domain.metrics.TickWindow(1200)).add(Math.max(0, nanos));
+    }
+    public cn.saodg.domain.metrics.TickWindow.Summary timing(TimingPhase phase) {
+        var window = timing.get(phase);
+        return window == null ? new cn.saodg.domain.metrics.TickWindow.Summary(0, 0, 0, 0, 0, 0) : window.snapshot();
+    }
 
     public static final class RuntimeRun {
         public final RunRecord record;

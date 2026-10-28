@@ -36,7 +36,9 @@ public final class Saodg {
         MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(CONTENT));
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {
             if (event.phase == TickEvent.Phase.END && InstanceService.find(event.getServer()) != null) {
-                InstanceService.find(event.getServer()).tick();
+                var runtime = InstanceService.find(event.getServer()); var phase = runtime.timingPhase(); long started = System.nanoTime();
+                try { runtime.tick(); }
+                finally { runtime.recordTiming(phase, System.nanoTime() - started); }
             }
         });
         MinecraftForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> {

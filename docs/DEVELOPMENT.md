@@ -1,5 +1,7 @@
 # 开发与构建
 
+0.41.9 源码新增 `/saodg admin metrics`，记录有界调度耗时及分位数。[统计范围和比较方式](PERFORMANCE_MEASUREMENT.md)。两项统计单测通过，未进行真实负载采样或部署。
+
 需要汇总已提交修复供人工测试、且本轮不重复单测时，可用 `python tools/build_verified_release.py --java-home D:/Java/jdk-17 --package-only`。仍从干净 Git 导出编译/reobf 并核对结构、语言、版本、Mixin/refmap 和测试夹具排除；报告明确写 validation_scope=packaging_only、junit_passed=null、JUnit/运行时测试未执行。默认不加此参数仍执行原完整 build/JUnit，不得把仅打包报告当发布验收。
 
 领奖执行边界可单独运行 `runGameTestServer -PgameTestNamespaces=saodg_reward_boundary -PgameTestRunDirectory=run/自定新目录`，本轮实际 1 项通过；未指定命名空间的默认套件同时包含 saodg 和 saodg_reward_boundary。[修复及定向结果](validation/REWARD_BOUNDARY_2026-10-28.md)。
