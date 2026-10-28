@@ -32,7 +32,7 @@ public abstract class TaczBulletMixin {
     @Inject(method = "onHitBlock", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private void saodg$block(BlockHitResult hit, Vec3 from, Vec3 to, CallbackInfo callback) { if (!TaczHooks.impact((Projectile) (Object) this, hit)) { callback.cancel(); } }
     @Inject(method = "tacAttackEntity", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
-    private void saodg$actualTarget(@Coerce Object target, CallbackInfo callback) { if (!TaczHooks.multipart((Projectile) (Object) this, target)) { callback.cancel(); } }
+    private void saodg$actualTarget(@Coerce Object target, float damage, @Coerce Object damageTypes, CallbackInfo callback) { if (!TaczHooks.multipart((Projectile) (Object) this, target)) { callback.cancel(); } }
     @Redirect(method = "onHitEntity", at = @At(value = "INVOKE", target = "Lnet/minecraftforge/eventbus/api/IEventBus;post(Lnet/minecraftforge/eventbus/api/Event;)Z", remap = false), remap = false, require = 0)
     private boolean saodg$afterEvent(IEventBus bus, Event event) { return bus.post(event) || !TaczHooks.targetAfterEvent((Projectile) (Object) this, event); }
     @Redirect(method = {"onHitEntity", "tacAttackEntity"}, at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;f_19802_:I", opcode = Opcodes.PUTFIELD, remap = false), remap = false, require = 0)
