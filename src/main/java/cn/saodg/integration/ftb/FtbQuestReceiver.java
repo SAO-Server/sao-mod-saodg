@@ -24,6 +24,7 @@ import java.util.*;
 /** Optional FTB 2001 boundary. Durable fact set -> monotonic target states, never addProgress. */
 public final class FtbQuestReceiver implements ConfirmedFactSink, QuestAudienceProvider {
     private final MinecraftServer server;
+    private final Runnable binding;
     private final AtomicNbtStore journal;
     private final LinkedHashMap<UUID, CompoundTag> received = new LinkedHashMap<>();
     private final String dungeon;
@@ -46,12 +47,14 @@ public final class FtbQuestReceiver implements ConfirmedFactSink, QuestAudienceP
     private final Class<?> teamClass;
     private boolean healthy = true;
 
-    public static FtbQuestReceiver create(MinecraftServer server, String json) throws Exception {
+    public static FtbQuestReceiver create(MinecraftServer server, String json, Runnable binding) throws Exception {
+        Objects.requireNonNull(binding).run();
         JsonObject config = JsonParser.parseString(json).getAsJsonObject();
         if (config.get("schema_version").getAsInt() != 1 || !config.get("enabled").getAsBoolean()) { return null; }
-        return new FtbQuestReceiver(server, config);
+        return new FtbQuestReceiver(server, config, binding);
     }
-    private FtbQuestReceiver(MinecraftServer server, JsonObject config) throws Exception {
+    private FtbQuestReceiver(MinecraftServer server, JsonObject config, Runnable binding) throws Exception {
+        this.binding = binding;
         this.server = server; this.dungeon = config.get("dungeon").getAsString(); this.chapter = id(config.get("chapter").getAsString());
         Map<String, String> tasks = new LinkedHashMap<>();
         for (String key : List.of("trial_first", "standard_first", "s_plus", "ten_clears")) { tasks.put(key, id(config.getAsJsonObject("tasks").get(key).getAsString())); }
@@ -131,7 +134,7 @@ public final class FtbQuestReceiver implements ConfirmedFactSink, QuestAudienceP
             return team.isPresent() ? ((UUID) teamClass.getMethod("getId").invoke(team.get())).toString() : "";
         } catch (ReflectiveOperationException | RuntimeException error) { return ""; }
     }
-    @Override public String route() { return routeHash; }
+    @Override public String route() { assertThread(); return routeHash; }
     public boolean checkAdmission(AdmissionPolicy.Request request) {
         assertThread();
         try {
@@ -233,5 +236,8 @@ public final class FtbQuestReceiver implements ConfirmedFactSink, QuestAudienceP
         } else if (!payload.getString("type").equals("saodg:reward_committed")) { throw new IOException("unsupported quest fact type"); }
         return RewardPayload.sha256(RewardCodec.canonical(payload));
     }
-    private void assertThread() { if (!server.isSameThread()) { throw new IllegalStateException("quest receiver is server-thread only"); } }
+    private void assertThread() {
+        binding.run();
+        if (!server.isSameThread()) { throw new IllegalStateException("quest receiver is server-thread only"); }
+    }
 }

@@ -66,7 +66,7 @@ public final class ScriptBridge {
     public cn.saodg.integration.ftb.FtbQuestReceiver connectFtb(String json) {
         current();
         try {
-            var receiver = cn.saodg.integration.ftb.FtbQuestReceiver.create(server, json);
+            var receiver = cn.saodg.integration.ftb.FtbQuestReceiver.create(server, json, this::current);
             if (receiver != null) { questAudience(receiver); facts(receiver); }
             return receiver;
         } catch (Exception | LinkageError error) {
