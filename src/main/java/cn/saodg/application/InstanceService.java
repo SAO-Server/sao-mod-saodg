@@ -78,6 +78,8 @@ public final class InstanceService {
         public final Map<UUID, Long> downedSince = new HashMap<>();
         public final Map<UUID, Long> uncertainSince = new HashMap<>();
         public final Map<UUID, String> socialTeams = new HashMap<>();
+        public net.minecraft.core.BlockPos rewardChest;
+        public long rewardUntil;
         public RuntimeRun(RunRecord record, Layout layout, DungeonContent.Snapshot snapshot) {
             this.record = record; this.layout = layout; this.snapshot = snapshot;
             bloodRoute = layout == null ? null : cn.saodg.domain.layout.BloodRoute.of(layout);
@@ -199,6 +201,7 @@ public final class InstanceService {
     public boolean healthy() { return data.healthy(); }
     public EncounterService encounters() { return encounters; }
     public RewardService rewards() { return rewards; }
+    public SettlementService settlement() { return new SettlementService(this); }
     public ProgressionService progression() { return progression; }
     public DungeonContent.Snapshot content() { return catalog.snapshot(); }
     public cn.saodg.platform.forge.UiSyncService ui() { return ui; }
@@ -388,7 +391,7 @@ public final class InstanceService {
         run.record.phase = RunPhase.SETTLING; run.record.revision++; checkpoint();
         if (certified != null) { progression.index(certified); }
         broadcast(run.record.members, run.record.rewardsEnabled ? "saodg.run.rewards_prepared" : "saodg.run.prototype_completed", score.total(), score.grade());
-        run.record.phase = RunPhase.RETURNING; run.record.revision++; checkpoint();
+        settlement().begin(run, server);
     }
 
     public UUID ownerOf(Entity entity) {
@@ -634,6 +637,8 @@ public final class InstanceService {
                         worldJobUsed = true;
                         if (run.placer.tick(SaodgConfig.BLOCK_BUDGET.get())) { enter(run); }
                     }
+                } else if (run.record.phase == RunPhase.SETTLING) {
+                    settlement().tick(run, server);
                 } else if (run.record.phase == RunPhase.RETURNING) {
                     for (UUID member : run.record.members) {
                         ServerPlayer player = server.getPlayerList().getPlayer(member);
@@ -781,7 +786,10 @@ public final class InstanceService {
         RuntimeRun run = runs.get(id); run.record.eliminated.add(player.getUUID()); checkpoint();
         companions.requestReturn(run, player.getUUID());
         returnPlayer(player);
-        if (run.record.members.stream().allMatch(run.record.eliminated::contains)) { abort(id, "all_left"); }
+        if (run.record.members.stream().allMatch(run.record.eliminated::contains)) {
+            if (run.record.phase == RunPhase.SETTLING) { run.record.phase = RunPhase.RETURNING; run.record.revision++; checkpoint(); }
+            else { abort(id, "all_left"); }
+        }
     }
 
     public void loggedOut(ServerPlayer player) {

@@ -596,6 +596,7 @@ public final class EncounterService {
     }
 
     public boolean interact(ServerPlayer player, BlockPos position) throws IOException {
+        if (instances.settlement().interact(player, position)) { return true; }
         if (!server.isSameThread() || player.server != server || server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive() || player.isSpectator() || player.hasDisconnected()) { return false; }
         var run = instances.run(instances.ownerOf(player));
         if (run == null || !instances.healthy() || !run.record.phase.isCombatTimed() || player.level() != level()

@@ -65,6 +65,10 @@ public final class InstanceEvents {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void attack(LivingAttackEvent event) {
         Entity target = event.getEntity();
+        if (target instanceof ServerPlayer member && target.level() instanceof net.minecraft.server.level.ServerLevel world) {
+            var service = InstanceService.find(world.getServer()); var run = service == null ? null : service.runForPlayer(member.getUUID());
+            if (run != null && run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) { event.setCanceled(true); return; }
+        }
         if (target instanceof ServerPlayer player && AssetGuard.frozen(player)) { event.setCanceled(true); return; }
         Entity source = event.getSource().getEntity();
         if (event.getSource().getDirectEntity() instanceof Projectile projectile && projectile.level() instanceof net.minecraft.server.level.ServerLevel projectileLevel) {

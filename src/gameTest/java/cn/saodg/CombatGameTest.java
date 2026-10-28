@@ -88,6 +88,8 @@ public final class CombatGameTest {
         var seeds = new ArrayList<>(puzzleSeeds.values()); seeds.add(seeds.get(0)); seeds.add(seeds.get(0));
         int[] iteration = {0}; UUID[] active = {null}; boolean[] canceledChecked = {false}; boolean[] disappearance = {false};
         InstanceService.RuntimeRun[] lastRun = {null};
+        long[] settlementObserved = {-1};
+        net.minecraft.nbt.ListTag[] expectedInventory = {new net.minecraft.nbt.ListTag()};
         long[] cancelTick = {-1}; UUID[] canceledEntity = {null};
         Set<String> readSecretClues = new HashSet<>();
         boolean[] deathInjected = {false}; ServerPlayer[] respawned = {null}; boolean[] provenanceChecked = {false};
@@ -124,6 +126,20 @@ public final class CombatGameTest {
                     revisitStage[0] = 0; revisitChecked[0] = true;
                 }
                 if (run == null) {
+                    if (iteration[0] == 2) {
+                        var retained = runtime.rewards().offers(player.getUUID()).stream().filter(value -> value.runId().equals(active[0])).toList();
+                        helper.assertTrue(retained.size() == 2 && player.level() == helper.getLevel(), "Both personal fixed offers must survive leaving the reward chest scene");
+                        var baseOffer = retained.stream().filter(value -> value.kind() == cn.saodg.domain.reward.RewardOperation.Kind.BASE).findFirst().orElseThrow();
+                        var rewardChoice = baseOffer.choices().keySet().iterator().next();
+                        var applied = runtime.rewards().claim(player, baseOffer.id(), rewardChoice, baseOffer.revision());
+                        helper.assertTrue(applied.status() == cn.saodg.application.RewardService.Status.APPLIED, "A completed personal reward must actually be claimable outside the dungeon");
+                        var inventoryAfter = player.getInventory().save(new net.minecraft.nbt.ListTag()).copy();
+                        var operationAfter = runtime.rewards().operation(baseOffer.id());
+                        var repeat = runtime.rewards().claim(player, baseOffer.id(), rewardChoice, operationAfter.revision());
+                        helper.assertTrue(repeat.status() == cn.saodg.application.RewardService.Status.ALREADY_APPLIED && inventoryAfter.equals(player.getInventory().save(new net.minecraft.nbt.ListTag())),
+                                "Repeated outside reward claim must not grant another item");
+                        expectedInventory[0] = (net.minecraft.nbt.ListTag) inventoryAfter;
+                    }
                     var arena = lastRun[0].layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
                     var arenaBase = StructurePlacer.origin(lastRun[0].record.slot, arena);
                     int arenaHeight = lastRun[0].snapshot.rooms().get(arena.definitionId()).height();
@@ -137,7 +153,7 @@ public final class CombatGameTest {
                     helper.assertTrue(runtime.pendingReturns() == originalPendingReturns, "Return marker must clear after confirmed save without deleting other offline returns");
                     helper.assertTrue(returned.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG).getLong("sao_kol_balance") == 123456L,
                             "Dungeon combat must not modify the existing wallet");
-                    helper.assertTrue(returned.getInventory().isEmpty(), "Prototype must not secretly pay economic rewards");
+                    helper.assertTrue(expectedInventory[0].equals(returned.getInventory().save(new net.minecraft.nbt.ListTag())), "Only the explicit personal claim may change inventory; later runs and death must preserve those granted items");
                     if (++iteration[0] == seeds.size()) {
                         helper.assertTrue(canceledChecked[0] && disappearance[0] && deathInjected[0] && respawned[0] != null && provenanceChecked[0], "All death/provenance fault paths must execute");
                         helper.assertTrue(runtime.prototypeResults().size() == initialResults + 3, "Three successes and two non-success runs must produce exactly three prototype results");
@@ -154,6 +170,25 @@ public final class CombatGameTest {
                         SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards); helper.succeed();
                     } else { active[0] = null; }
                     return;
+                }
+                if (run.record.phase == RunPhase.SETTLING) {
+                    helper.assertTrue(run.rewardChest != null && level.getBlockState(run.rewardChest).is(cn.saodg.platform.forge.SaodgRegistries.REWARD_CHEST.get())
+                                    && level.getBlockEntity(run.rewardChest) == null && player.level() == level,
+                            "A completed run must retain the party and generate a reward chest with no shared inventory");
+                    if (settlementObserved[0] < 0) { settlementObserved[0] = server.getTickCount(); return; }
+                    if (server.getTickCount() - settlementObserved[0] < 20) { return; }
+                    helper.assertTrue(run.record.phase == RunPhase.SETTLING, "Completion must not immediately teleport members away");
+                    int resultCount = runtime.prototypeResults().size(); int offerCount = runtime.rewards().offers(player.getUUID()).size();
+                    runtime.completePrototype(run, runtime.encounters().score(run));
+                    helper.assertTrue(runtime.prototypeResults().size() == resultCount && runtime.rewards().offers(player.getUUID()).size() == offerCount,
+                            "Repeated completion during reward viewing must not reroll offers or duplicate the result");
+                    var chest = run.rewardChest; player.setPos(chest.getX() + .5, chest.getY(), chest.getZ() + 2);
+                    helper.assertTrue(runtime.settlement().interact(player, chest), "A real nearby member must open their personal reward entrance");
+                    var fake = new ServerPlayer(server, level, new com.mojang.authlib.GameProfile(player.getUUID(), "reward_copy")); fake.setPos(player.position());
+                    helper.assertTrue(!runtime.settlement().interact(fake, chest), "A copied UUID object must not open the settlement entrance");
+                    if (iteration[0] == 0) { run.rewardUntil = server.getTickCount(); }
+                    else { runtime.leave(player); }
+                    settlementObserved[0] = -1; return;
                 }
                 if (run.record.phase == RunPhase.RETURNING || run.record.phase == RunPhase.CLEANING) {
                     if (iteration[0] < 3) {

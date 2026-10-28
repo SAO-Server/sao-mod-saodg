@@ -53,7 +53,7 @@
     "saodg.ui.map_boss_arena": "当前位于独立首领场地，与探索地图没有走廊连接。",
     "saodg.run.member_died": "%s 已确认阵亡；本局累计阵亡 %s 次。重生后返回大厅。",
     "saodg.run.failed": "挑战失败，正在安排回程。原因：%s。",
-    "saodg.run.prototype_completed": "原型挑战完成：%s 分，评级 %s。结果已保存；经济奖励尚未实现，本次不发放材料或珂尔。",
+    "saodg.run.prototype_completed": "挑战完成：%s 分，评级 %s。结果已保存；本局未启用开发奖励。",
     "saodg.secret.found": "%s 找到了秘密，团队已发现 %s 处。",
     "saodg.boss.ready": "血房完成，首领传送门已开启！任一成员走入紫色传送门，即带本局全体在线未淘汰成员进入首领房。",
     "block.saodg.blood_portal": "血房首领传送门",
@@ -416,5 +416,9 @@
     "saodg.review.no_rewards": "未击败首领，不生成成功评级、通关凭证或成功宝箱；已确认的原生经验与物品归还仍按原日志处理。",
     "saodg.review.no_failure": "这条记录只供复盘，不计挑战失败，也不生成评级、通关凭证或成功宝箱。",
     "saodg.ui.qualification.no_completion": "仅记录本局参与；未形成成功通关资格。",
-    "saodg.review.command": "%s · %s · 用时 %s 秒 · 阵亡 %s"
+    "saodg.review.command": "%s · %s · 用时 %s 秒 · 阵亡 %s",
+    "block.saodg.reward_chest": "个人奖励箱",
+    "saodg.settlement.begin": "挑战完成！首领房奖励箱已出现。可停留 %s 秒，右键查看个人奖励，使用 /saodg leave 主动返回；外面也可用 /saodg rewards 查看。",
+    "saodg.settlement.remaining": "奖励查看时间：%s 秒 · 右键奖励箱 · /saodg leave 返回，未领奖励保留。",
+    "saodg.objective.settlement": "挑战已完成 · 查看首领房奖励箱，未领方案可在外面继续领取"
 }

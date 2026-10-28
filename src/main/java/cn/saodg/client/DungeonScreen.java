@@ -16,7 +16,7 @@ public final class DungeonScreen extends Screen {
     private final String clientVersion = net.minecraftforge.fml.ModList.get().getModContainerById("saodg")
             .map(container -> container.getModInfo().getVersion().toString()).orElse("dev");
     private enum Tab { GUIDE, LOBBY, MAP, ROOM, REWARDS, RESULTS }
-    private Tab tab = Tab.GUIDE;
+    private Tab tab = ClientState.data().getBoolean("open_rewards") ? Tab.REWARDS : Tab.GUIDE;
     private UUID offer = ClientState.EMPTY;
     private String choice = "";
     private int page;
@@ -311,6 +311,11 @@ public final class DungeonScreen extends Screen {
         for (int i = 0; i <= Math.min(512, steps); i++) { graphics.fill(x0 + dx * i, y0 + dy * i, x0 + dx * i + 2, y0 + dy * i + 2, color); }
     }
     private void rewardButtons() {
+        if (run().getString("phase").equals("SETTLING")) {
+            button(confirmLeave ? "saodg.ui.confirm_leave" : "saodg.ui.leave", x + 10, y + panelHeight - 50, 112, () -> {
+                if (confirmLeave) { request(ClientAction.Kind.LEAVE); confirmLeave = false; } else { confirmLeave = true; } rebuild();
+            });
+        }
         if (root().getInt("pending_native_xp") > 0) {
             var experience = button("saodg.ui.native_xp_retry", x + 10, y + panelHeight - 101, 112, () -> {
                 if (minecraft != null && minecraft.player != null) { minecraft.player.connection.sendCommand("saodg experience retry"); }

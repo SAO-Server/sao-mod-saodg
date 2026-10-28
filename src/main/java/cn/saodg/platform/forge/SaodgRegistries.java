@@ -14,6 +14,8 @@ import net.minecraftforge.registries.RegistryObject;
 public final class SaodgRegistries {
     public static final DeferredRegister<net.minecraft.world.level.block.Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, Saodg.MOD_ID);
     public static final RegistryObject<net.minecraft.world.level.block.Block> BLOOD_PORTAL = BLOCKS.register("blood_portal", cn.saodg.platform.forge.block.BloodPortalBlock::new);
+    public static final RegistryObject<net.minecraft.world.level.block.Block> REWARD_CHEST = BLOCKS.register("reward_chest", () -> new net.minecraft.world.level.block.Block(
+            net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().strength(-1, 3600000).noLootTable()));
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, Saodg.MOD_ID);
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, Saodg.MOD_ID);
     public static final RegistryObject<Item> RUINS_FRAGMENT = ITEMS.register("ruins_fragment", () -> new BoundMaterialItem(new Item.Properties()));

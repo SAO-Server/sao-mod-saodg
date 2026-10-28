@@ -34,6 +34,10 @@ public final class UiSyncService {
         }
     }
     public void open(ServerPlayer player) { send(player, true, true); }
+    public void openRewards(ServerPlayer player) {
+        rewardOpen.add(player.getUUID()); try { send(player, true, true); } finally { rewardOpen.remove(player.getUUID()); }
+    }
+    private final java.util.Set<UUID> rewardOpen = new java.util.HashSet<>();
 
     public void action(ServerPlayer player, ClientAction action) {
         Session session = sessions.computeIfAbsent(player.getUUID(), ignored -> new Session());
@@ -91,7 +95,8 @@ public final class UiSyncService {
     }
 
     private CompoundTag snapshot(ServerPlayer player, String notice) {
-        CompoundTag root = new CompoundTag(); root.putString("notice", notice); root.putBoolean("operator", player.hasPermissions(2));
+        boolean showRewards = rewardOpen.contains(player.getUUID());
+        CompoundTag root = new CompoundTag(); root.putBoolean("open_rewards", showRewards); root.putString("notice", notice); root.putBoolean("operator", player.hasPermissions(2));
         root.putBoolean("development_enabled", SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get());
         root.putString("entry_blocker", server.getWorldData().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL ? "saodg.error.peaceful" : "");
         var lobby = instances.lobbyFor(player.getUUID());
@@ -128,6 +133,7 @@ public final class UiSyncService {
         if (run != null && run.layout != null) {
             CompoundTag view = new CompoundTag(); view.putUUID("id", run.record.id); view.putString("phase", run.record.phase.name()); view.putLong("revision", run.record.revision);
             view.putLong("elapsed", run.record.elapsed); view.putLong("limit", run.record.limitTicks); view.putInt("keys", run.record.keys);
+            if (run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) { view.putLong("settlement_remaining", Math.max(0, run.rewardUntil - server.getTickCount())); }
             view.putInt("route_keys", run.record.routePolicy == 1 ? run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors) : 0);
             view.putInt("completed", run.record.completed.size()); view.putInt("total", run.layout.rooms().size());
             view.putInt("secrets", run.record.secrets.size()); view.putInt("deaths", run.record.deaths);
@@ -136,6 +142,9 @@ public final class UiSyncService {
             boolean bossArena = current != null && current.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && current.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN);
             view.putBoolean("boss_arena", bossArena);
             view.put("room_objective", instances.encounters().roomInteraction().view(player));
+            if (run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) {
+                CompoundTag objective = new CompoundTag(); objective.putString("objective", "saodg.objective.settlement"); view.put("room_objective", objective);
+            }
             ListTag rooms = new ListTag();
             for (var placed : run.layout.rooms()) {
                 if (!run.record.discovered.contains(placed.index())) { continue; }

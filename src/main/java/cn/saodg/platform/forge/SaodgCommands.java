@@ -207,6 +207,7 @@ public final class SaodgCommands {
         }
     }
     private static void showRewards(CommandSourceStack source) throws Exception {
+        InstanceService.require(source.getServer()).ui().openRewards(source.getPlayerOrException());
         var player = source.getPlayerOrException(); var service = InstanceService.require(source.getServer()).rewards();
         var offers = service.offers(player.getUUID()).stream().filter(o -> o.state() != cn.saodg.domain.reward.RewardOperation.State.CONFIRMED).toList();
         if (offers.isEmpty()) { source.sendSuccess(() -> Component.translatable("saodg.reward.none"), false); return; }
