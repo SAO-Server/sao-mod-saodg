@@ -10,6 +10,10 @@
 
 ## 环境
 
+本模组中文以 `src/main/resources/assets/saodg/lang/zh_cn.json` 为唯一源。
+`processResources` 同时生成内容相同的 `en_us.json`，作为 Minecraft 默认语言及其他未翻译语言的基础回退，避免显示 `saodg.*` 翻译键。
+新增/修改中文只维护源文件，构建同步回退；开发客户端可重载资源检查，新安装产物随包包含两份资源。
+
 - 64 位 JDK 17。默认系统 Java 25 不适用于此工程，请在当前 PowerShell 中指定 Java 17。
 - Gradle Wrapper 8.8，ForgeGradle 6.0.54，Minecraft 1.20.1 官方映射，Forge 47.4.10。
 - 本机 `SAO-0.76` 客户端 JSON 和 `SAO-server-0.7` 的 Forge libraries/启动脚本均为 47.4.10，故锁定此版本。

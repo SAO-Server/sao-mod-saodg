@@ -93,6 +93,11 @@ tasks.named('check') { dependsOn 'gameTestClasses' }
 tasks.named('processResources', ProcessResources) {
     inputs.property 'mod_version', mod_version
     filesMatching('META-INF/mods.toml') { expand mod_version: mod_version }
+    // Minecraft always loads en_us as its base; keep one canonical Chinese source.
+    from('src/main/resources/assets/saodg/lang/zh_cn.json') {
+        into 'assets/saodg/lang'
+        rename { 'en_us.json' }
+    }
 }
 
 tasks.withType(Jar).configureEach {
