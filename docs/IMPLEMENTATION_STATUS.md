@@ -1,16 +1,18 @@
 # 实现状态与后续开发
 
+0.41.4 已在实际整合包中消除当前观察到的剑技/职业伤害 Redirect 冲突，原平衡补丁方法体逐指令保留；97 项 JUnit、42 项 GameTest 通过，实际施法、多人和完整资产验收仍未完成。[证据](validation/PATCHED_DAMAGE_2026-10-28.md)。
+
 0.41.3 在实际整合包合并后的治疗处理方法前增加权限检查，三个治疗 Redirect 冲突消失；独立导出审计证明原平衡补丁方法体保留，94 项 JUnit 通过。真实治疗效果仍待验收，新发现的剑技/职业伤害 Redirect 冲突未解决。[证据与限制](validation/PATCHED_HEALING_2026-10-28.md)。
 
 完整本机整合包的独立副本已实际启动并正常停服，发现并修复 TACZ 子弹回调签名后，0.41.2 复测确认钩子应用；现有 gameplay-fixes 对职业治疗的 Redirect 冲突及 KubeJS 桥仍待处理。[实际日志与限制](validation/PACK_RUNTIME_2026-10-28.md)明确保留，正式开本继续阻断。
 
-实际放置后的 28 个房间 × 四旋转碰撞/视线检查全部通过，完整构建与 91 项 JUnit / 42 项默认 GameTest 通过；范围见[房间通行记录](validation/ROOM_TRAVERSAL_2026-10-28.md)。尚未代替完整真实客户端可玩性验收。
+实际放置后的 28 个房间 × 四旋转碰撞/视线检查全部通过，完整构建与 97 项 JUnit / 42 项默认 GameTest 通过；范围见[房间通行记录](validation/ROOM_TRAVERSAL_2026-10-28.md)。尚未代替完整真实客户端可玩性验收。
 
-已从固定提交导出全新目录并构建 0.41.1 开发测试包，确认包内目录引用、41 个结构、Mixin/refmap、版本和 422 个语言键，91 项 JUnit 通过；[证据与校验和](validation/VERIFIED_ARTIFACT_2026-10-28.md)。没有部署目标整合包或完成正式发布，M6 仍未完成。
+已从固定提交导出全新目录并构建 0.41.1 开发测试包，确认包内目录引用、41 个结构、Mixin/refmap、版本和 422 个语言键，97 项 JUnit 通过；[证据与校验和](validation/VERIFIED_ARTIFACT_2026-10-28.md)。没有部署目标整合包或完成正式发布，M6 仍未完成。
 
 0.41.1 修复个人奖励页返回/翻页按钮重叠，详情支持裁剪和滚动；见[本轮记录](validation/REWARD_UI_2026-10-28.md)。
 
-另完成一次实际首领通关后的 SETTLING 硬退出/同人物重登，原奖励方案不重掷、成功战绩保留、场地清理后两份奖励可在外界领取且重复请求不多发；91 项 JUnit / 41 项默认 GameTest 回归通过，范围见[结算恢复](validation/SETTLEMENT_RECOVERY_2026-10-28.md)，不替代完整故障或真实多人验收。
+另完成一次实际首领通关后的 SETTLING 硬退出/同人物重登，原奖励方案不重掷、成功战绩保留、场地清理后两份奖励可在外界领取且重复请求不多发；97 项 JUnit / 41 项默认 GameTest 回归通过，范围见[结算恢复](validation/SETTLEMENT_RECOVERY_2026-10-28.md)，不替代完整故障或真实多人验收。
 
 0.41 首领房奖励箱与两分钟结算停留，未领奖励可在外界通过 `/saodg rewards` 打开个人奖励页；见[本轮记录](validation/SETTLEMENT_2026-10-28.md)。
 
@@ -28,7 +30,7 @@
 
 0.37.1 最新主路规划、原版敌人、石砖封墙/煤炭门与实际试玩结果见[本轮记录](validation/SPINE_VANILLA_2026-10-28.md)。
 
-2026-10-28，源码版本 `0.41.1-dev`。完整构建、91 项 JUnit、隔离世界 42 项 Forge GameTest 通过；固定起点、主路钥匙实体门和自由支路的[实现与测试](validation/BLOOD_ROUTE_2026-10-28.md)已重启交由用户人工复测，0.35 界面修复见[原反馈记录](validation/CLIENT_FEEDBACK_2026-10-28.md)。
+2026-10-28，源码版本 `0.41.4-dev`。完整构建、97 项 JUnit、隔离世界 42 项 Forge GameTest 通过；固定起点、主路钥匙实体门和自由支路的[实现与测试](validation/BLOOD_ROUTE_2026-10-28.md)已重启交由用户人工复测，0.35 界面修复见[原反馈记录](validation/CLIENT_FEEDBACK_2026-10-28.md)。
 新增非成功复盘的实际覆盖见[复盘验证记录](validation/RUN_REVIEWS_2026-10-28.md)，0.33 夹具修正见[恢复构建记录](validation/BUILD_RESUMED_2026-10-28.md)。后文分批开发的“未构建/未运行”是当时状态；整合包/客户端/多人/经济与故障矩阵仍待验收。
 另已在生产调度的真实单人首领战中验证 12 步冲锋、实际一次命中和移动后动态墙体中止，37 项 GameTest 通过；具体设置与有限覆盖见[冲锋实体验证](validation/SENTINEL_RUNTIME_2026-10-28.md)。
 默认语言回退已随 0.35 构建，当前 418 个键的生成/一致性通过；新客户端聊天已实际显示中文大厅消息，指南布局仍由用户重测。原 396 键资源任务记录见[回退验证](validation/LOCALIZATION_FALLBACK_2026-10-28.md)。
