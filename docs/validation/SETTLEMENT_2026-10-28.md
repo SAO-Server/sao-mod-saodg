@@ -27,3 +27,4 @@
 本次没有跑两进程结算阶段崩溃、实际两个渲染客户端和奖励箱视觉；重启保留独立奖励日志仍按原流程，不能以单进程通过外推完整故障验收。
 
 为人工检查实际领奖，在客户端已退出时仅把本地 `run/client/saves/New World/serverconfig/saodg-server.toml` 的 enableDevelopmentRewards 改为 true；原文件备份 `logs/New-World-before-reward-preview-2026-10-28.toml`。材料实验保持 false，使用 `ruins-rewards-dev-1` 的试炼凭证表、珂尔变更 0；工程默认仍 false，未部署其他整合包，不补发旧局。
+客户端已在确认无旧进程后启动，日志 `logs/settlement-client-2026-10-28.log` 于 15:26:40 完成声音初始化、报告版本从 0.40.1 更新到 0.41.0，客户端进程存活。此项仅证明实际启动，不替代奖励箱的手动视觉验收。
