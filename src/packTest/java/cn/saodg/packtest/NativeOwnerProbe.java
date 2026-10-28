@@ -40,6 +40,7 @@ public final class NativeOwnerProbe {
         new WalletOwnerProbe();
         new FtbBridgeProbe();
         new LegacyKillProbe();
+        new SpawnPublicationProbe();
     }
     private void started(ServerStartedEvent event) {
         if (!Boolean.getBoolean("saodg.packAcceptance")) { return; }
