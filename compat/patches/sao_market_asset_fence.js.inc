@@ -19,6 +19,6 @@
         owners[id] = true;
       });
       if (!valid) return 'UNKNOWN';
-      return owners[String(player.getUUID())] ? 'BUSY' : 'CLEAR';
+      return owners[String(player.uuid)] ? 'BUSY' : 'CLEAR';
     } catch (err) { return 'UNKNOWN'; }
   }

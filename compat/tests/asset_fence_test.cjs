@@ -18,7 +18,7 @@ const context = { busy: false, building: false, PATH: 'primary', MIRROR: 'mirror
     UUID: { fromString(value) { if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw Error('invalid UUID'); return value.toLowerCase(); } }
 };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../patches/sao_market_asset_fence.js.inc'), 'utf8') + '\nglobal.status = assetFenceStatus;', context);
-const status = (id = owner) => context.global.status({ getUUID() { return id; } });
+const status = (id = owner) => context.global.status({ uuid: id });
 const empty = () => ({ schema: 2, revision: 1, orders: [], pending: {} });
 const set = value => { files.primary = structuredClone(value); files.mirror = structuredClone(value); };
 set(empty()); assert.equal(status(), 'CLEAR');
