@@ -58,8 +58,6 @@ public abstract class SaoProfessionExpansionMixin {
     private static void saodg$ally(ServerPlayer source, Vec3 center, double radius, ServerPlayer candidate, CallbackInfoReturnable<Boolean> callback) {
         if (callback.getReturnValueZ() && !SaoSkillHooks.support(source, candidate)) { callback.setReturnValue(false); }
     }
-    @Redirect(method = {"tick", "shaman", "heal"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;m_5634_(F)V", remap = false), remap = false, require = 0)
-    private static void saodg$heal(ServerPlayer target, float amount, ServerPlayer source) { if (SaoSkillHooks.support(source, target)) { target.heal(amount); } }
     @Redirect(method = {"started", "tick", "shaman", "paladin", "buff"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;m_7292_(Lnet/minecraft/world/effect/MobEffectInstance;)Z", remap = false), remap = false, require = 0)
     private static boolean saodg$effect(ServerPlayer target, MobEffectInstance effect, ServerPlayer source) { return SaoSkillHooks.effect(source, target, effect) && target.addEffect(effect); }
     @Redirect(method = "samurai", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;m_20256_(Lnet/minecraft/world/phys/Vec3;)V", remap = false), remap = false, require = 0)

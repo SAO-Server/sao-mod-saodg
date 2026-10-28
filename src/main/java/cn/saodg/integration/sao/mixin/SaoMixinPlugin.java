@@ -42,6 +42,7 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
     @Override public void onLoad(String mixinPackage) { HASHES.keySet().forEach(target -> SaoHookStatus.binary(target, "PENDING_BINARY_MATCH")); }
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".SaoProfessionHealingMixin") && patchedHealingOwner()) { return false; }
         String hash = HASHES.get(targetClassName); if (hash == null) { return false; }
         try (var input = getClass().getClassLoader().getResourceAsStream(targetClassName.replace('.', '/') + ".class")) {
             if (input == null) { SaoHookStatus.binary(targetClassName, "TARGET_UNAVAILABLE"); return false; }
@@ -55,5 +56,18 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
     @Override public void acceptTargets(Set<String> mine, Set<String> others) {}
     @Override public List<String> getMixins() { return null; }
     @Override public void preApply(String name, ClassNode target, String mixin, IMixinInfo info) {}
-    @Override public void postApply(String name, ClassNode target, String mixin, IMixinInfo info) {}
+    @Override public void postApply(String name, ClassNode target, String mixin, IMixinInfo info) {
+        if (mixin.endsWith(".SaoProfessionExpansionMixin") && patchedHealingOwner()) {
+            boolean applied = PatchedHealingGuard.apply(target);
+            SaoHookStatus.binary(PatchedHealingGuard.STATUS, applied ? "GUARDS_APPLIED_UNVERIFIED" : "GUARD_TARGETS_MISSING");
+            if (!applied) { throw new IllegalStateException("Pinned balance owner healing targets changed; guards cannot be installed"); }
+        }
+    }
+    private boolean patchedHealingOwner() {
+        try (var input = getClass().getClassLoader().getResourceAsStream(PatchedHealingGuard.PATCH.replace('.', '/') + ".class")) {
+            if (input == null) { return false; }
+            byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
+            return bytes.length <= 2 * 1024 * 1024 && PatchedHealingGuard.HASH.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
+        } catch (Exception error) { return false; }
+    }
 }
