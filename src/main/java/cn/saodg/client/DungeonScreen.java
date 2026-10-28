@@ -241,6 +241,8 @@ public final class DungeonScreen extends Screen {
         String key = room.getString("objective");
         if (key.isEmpty()) { return Component.translatable("saodg.ui.room_unavailable"); }
         if (key.equals("saodg.objective.combat")) { return Component.translatable(key, room.getInt("remaining"), room.getInt("wave"), room.getInt("waves")); }
+        if (key.equals("saodg.objective.starred")) { return Component.translatable(key, room.getInt("remaining")); }
+        if (key.equals("saodg.objective.fixed_wait")) { return Component.translatable(key, ClientState.time(room.getLong("prepare"))); }
         if (key.equals("saodg.objective.wave_wait")) { return Component.translatable(key, Math.min(room.getInt("waves"), room.getInt("wave") + 1), room.getInt("waves"), ClientState.time(room.getLong("prepare"))); }
         if (key.equals("saodg.objective.puzzle")) { return Component.translatable(key, Component.translatable("saodg.puzzle.type." + room.getString("puzzle"))); }
         if (key.equals("saodg.objective.boss")) { return Component.translatable(key, Component.translatable("saodg.boss.phase." + room.getString("boss_phase").toLowerCase(Locale.ROOT))); }

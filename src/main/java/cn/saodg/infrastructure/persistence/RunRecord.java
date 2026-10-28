@@ -57,10 +57,11 @@ public final class RunRecord {
     public final Set<UUID> confirmedEnemyDeaths = new HashSet<>();
     public final Set<UUID> confirmedPlayerDeaths = new HashSet<>();
     public CompoundTag encounterDiagnostics = new CompoundTag();
-    public record ManagedEntity(UUID id, UUID encounterId, int room, String entityType, boolean boss) {
+    public record ManagedEntity(UUID id, UUID encounterId, int room, String entityType, boolean boss, boolean required) {
+        public ManagedEntity(UUID id, UUID encounterId, int room, String entityType, boolean boss) { this(id, encounterId, room, entityType, boss, true); }
         public ManagedEntity {
             Objects.requireNonNull(id); Objects.requireNonNull(encounterId);
-            if (room < 0 || room >= 36 || entityType == null || !(entityType.startsWith("saodg:") || !boss && entityType.equals("minecraft:zombie"))) {
+            if (room < 0 || room >= 36 || boss && !required || entityType == null || !(entityType.startsWith("saodg:") || !boss && entityType.equals("minecraft:zombie"))) {
                 throw new IllegalArgumentException("invalid managed entity registration");
             }
         }
@@ -114,6 +115,7 @@ public final class RunRecord {
         for (ManagedEntity entity : managed.values()) {
             CompoundTag entry = new CompoundTag(); entry.putUUID("id", entity.id()); entry.putUUID("encounter", entity.encounterId());
             entry.putInt("room", entity.room()); entry.putString("type", entity.entityType()); entry.putBoolean("boss", entity.boss());
+            entry.putBoolean("required", entity.required());
             entry.putBoolean("confirmed_dead", confirmedEnemyDeaths.contains(entity.id())); entities.add(entry);
             if (nativeExperienceLinks.containsKey(entity.id())) { entry.putUUID("native_xp", nativeExperienceLinks.get(entity.id())); }
         }
@@ -212,7 +214,8 @@ public final class RunRecord {
             if (tag.contains("managed_entities")) { RewardCodec.requireList(tag, "managed_entities"); }
             for (Tag value : tag.getList("managed_entities", Tag.TAG_COMPOUND)) {
                 CompoundTag entry = (CompoundTag) value;
-                ManagedEntity entity = new ManagedEntity(entry.getUUID("id"), entry.getUUID("encounter"), entry.getInt("room"), entry.getString("type"), entry.getBoolean("boss"));
+                if (entry.contains("required") && (!entry.contains("required", Tag.TAG_BYTE) || entry.getByte("required") < 0 || entry.getByte("required") > 1)) { throw new IllegalArgumentException("invalid required enemy flag"); }
+                ManagedEntity entity = new ManagedEntity(entry.getUUID("id"), entry.getUUID("encounter"), entry.getInt("room"), entry.getString("type"), entry.getBoolean("boss"), !entry.contains("required") || entry.getBoolean("required"));
                 if (entity.entityType().equals("minecraft:zombie") && !run.vanillaEnemies) { throw new IllegalArgumentException("vanilla enemy requires its frozen policy"); }
                 if (members.contains(entity.id()) || run.managed.size() >= 512 || run.managed.put(entity.id(), entity) != null) { throw new IllegalArgumentException("duplicate/excess managed entities"); }
                 if (entry.getBoolean("confirmed_dead")) { run.confirmedEnemyDeaths.add(entity.id()); }

@@ -94,6 +94,9 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                         JsonObject boss = readJson(resources, new ResourceLocation(reference.getNamespace(), "bosses/" + reference.getPath() + ".json"));
                         bosses.put(room.boss(), parseBoss(boss)); digest.update(canonical(boss).getBytes(StandardCharsets.UTF_8));
                     }
+                    if (!room.encounter().isEmpty() && room.kind() != Layout.Kind.ELITE && encounters.get(room.encounter()).waves().size() != 1) {
+                        throw new IllegalArgumentException("only elite rooms may define multiple enemy rounds: " + roomId);
+                    }
                 }
                 // Validate existence, connectivity, key ordering and solo content before swapping.
                 for (List<Layout.Kind> sequence : sequences.values()) {
@@ -435,17 +438,23 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             JsonObject wave = value.getAsJsonObject();
             if (json.get("schema_version").getAsInt() == 2) {
                 requireKeys(wave, Set.of("entity", "count", "health", "attack", "prepare_ticks", "timeout_ticks", "behaviors"));
+            } else if (json.get("schema_version").getAsInt() == 3) {
+                requireKeys(wave, Set.of("entity", "count", "starred_count", "health", "attack", "prepare_ticks", "timeout_ticks", "behaviors"));
             }
             List<EnemyBehavior> behaviors = new ArrayList<>();
             if (wave.has("behaviors")) { for (var behavior : wave.getAsJsonArray("behaviors")) { behaviors.add(parseBehavior(behavior.getAsJsonObject())); } }
             waves.add(new EncounterDefinition.Wave(wave.get("entity").getAsString(), integer(wave, "count", -1), wave.get("health").getAsDouble(),
-                    wave.get("attack").getAsDouble(), integer(wave, "prepare_ticks", -1), integer(wave, "timeout_ticks", -1), behaviors));
+                    wave.get("attack").getAsDouble(), integer(wave, "prepare_ticks", -1), integer(wave, "timeout_ticks", -1), behaviors,
+                    json.get("schema_version").getAsInt() == 3 ? integer(wave, "starred_count", -1) : integer(wave, "count", -1)));
         }
         return new EncounterDefinition(json.get("content_version").getAsString(), waves);
     }
     private static void encounterSchema(JsonObject json) {
         int version = integer(json, "schema_version", -1);
-        if (version != 1 && version != 2) { throw new IllegalArgumentException("unsupported encounter schema"); }
+        if (version != 1 && version != 2 && version != 3) { throw new IllegalArgumentException("unsupported encounter schema"); }
+        if (version < 3) { for (var value : json.getAsJsonArray("waves")) {
+            if (value.getAsJsonObject().has("starred_count")) { throw new IllegalArgumentException("starred_count requires encounter schema 3"); }
+        } }
         if (version == 1) {
             for (var value : json.getAsJsonArray("waves")) {
                 if (value.getAsJsonObject().has("behaviors")) { throw new IllegalArgumentException("enemy behaviors require encounter schema 2"); }

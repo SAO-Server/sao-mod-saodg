@@ -1,13 +1,13 @@
 {
-    "schema_version": 2,
-    "content_version": "ruins-encounters-2",
+    "schema_version": 3,
+    "content_version": "ruins-encounters-3",
     "waves": [
         {
             "entity": "saodg:ruins_enemy",
-            "count": 2,
+            "count": 3,
             "health": 75,
             "attack": 5,
-            "prepare_ticks": 60,
+            "prepare_ticks": 0,
             "timeout_ticks": 7200,
             "behaviors": [
                 {
@@ -34,7 +34,43 @@
                     "movement_speed": 0.18,
                     "interruptible": true
                 }
-            ]
+            ],
+            "starred_count": 2
+        },
+        {
+            "entity": "saodg:ruins_enemy",
+            "count": 2,
+            "health": 80,
+            "attack": 5,
+            "prepare_ticks": 60,
+            "timeout_ticks": 7200,
+            "behaviors": [
+                {
+                    "role": "channeler",
+                    "windup_ticks": 40,
+                    "recovery_ticks": 40,
+                    "engage_range": 14.0,
+                    "extent": 2.75,
+                    "half_width": 0.8,
+                    "half_angle_degrees": 50,
+                    "damage_scale": 1.1,
+                    "movement_speed": 0.18,
+                    "interruptible": true
+                },
+                {
+                    "role": "duelist",
+                    "windup_ticks": 18,
+                    "recovery_ticks": 26,
+                    "engage_range": 5.5,
+                    "extent": 5.0,
+                    "half_width": 0.65,
+                    "half_angle_degrees": 50,
+                    "damage_scale": 0.9,
+                    "movement_speed": 0.27,
+                    "interruptible": false
+                }
+            ],
+            "starred_count": 2
         }
     ]
 }

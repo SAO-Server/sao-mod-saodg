@@ -65,6 +65,7 @@ public final class CombatGameTest {
                 new net.minecraft.network.protocol.handshake.ClientIntentionPacket("combat-test", 0, net.minecraft.network.ConnectionProtocol.LOGIN));
         var player = new ServerPlayer(server, helper.getLevel(), new com.mojang.authlib.GameProfile(UUID.randomUUID(), "saodg_combat"));
         server.getPlayerList().placeNewPlayer(connection, player);
+        player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(2000); player.setHealth(2000);
         BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
         helper.getLevel().setBlock(origin.below(), Blocks.STONE.defaultBlockState(), 2);
         helper.getLevel().setBlock(origin, Blocks.AIR.defaultBlockState(), 2); helper.getLevel().setBlock(origin.above(), Blocks.AIR.defaultBlockState(), 2);
@@ -93,6 +94,8 @@ public final class CombatGameTest {
         SentinelRuntimeProbe[] chargeProbe = {null};
         boolean[] routeChecked = {false}, bloodEarlyChecked = {false};
         PortalPeer[] portalPeer = {null}; boolean[] portalGroupChecked = {false}, portalPending = {false}; long[] portalSince = {0}; BlockPos[] activatedPortal = {null};
+        UUID[] optionalKilled = {null}; int[] priorStarDeaths = {0}; boolean[] optionalDeathChecked = {false}, optionalClearChecked = {false};
+        int[] revisitStage = {0}, revisitRoom = {-1}, revisitCount = {0}; boolean[] revisitChecked = {false};
         int initialResults = runtime.prototypeResults().size();
         int originalPendingReturns = runtime.pendingReturns();
         helper.onEachTick(() -> {
@@ -109,6 +112,14 @@ public final class CombatGameTest {
                     active[0] = runtime.startLobby(player, lobby.revision(), seeds.get(iteration[0])); return;
                 }
                 var run = runtime.run(active[0]);
+                if (run != null && revisitStage[0] == 1) {
+                    runtime.teleportToRoom(run, player, revisitRoom[0]); revisitStage[0] = 2; return;
+                }
+                if (run != null && revisitStage[0] == 2) {
+                    helper.assertTrue(run.record.managed.values().stream().filter(value -> value.room() == revisitRoom[0]).count() == revisitCount[0],
+                            "Returning to a completed room must not generate a second fixed roster");
+                    revisitStage[0] = 0; revisitChecked[0] = true;
+                }
                 if (run == null) {
                     var returned = respawned[0] == null ? player : respawned[0];
                     helper.assertTrue(returned.level() == helper.getLevel() && returned.gameMode.getGameModeForPlayer() == GameType.CREATIVE,
@@ -123,6 +134,8 @@ public final class CombatGameTest {
                         helper.assertTrue(chargeProbe[0] != null && chargeProbe[0].done(), "The real sentinel charge probe must execute before success");
                         helper.assertTrue(routeChecked[0] && bloodEarlyChecked[0], "Blocked main gates, open side branches and early blood completion must execute");
                         helper.assertTrue(portalGroupChecked[0], "One portal contact must actually warp both online members");
+                        helper.assertTrue(optionalDeathChecked[0] && optionalClearChecked[0], "Ordinary enemy death and star-only completion must both execute");
+                        helper.assertTrue(revisitChecked[0], "The fixed room roster must also be checked after a real exit and return");
                         MinecraftForge.EVENT_BUS.unregister(canceler); server.getPlayerList().remove(returned); channel.finishAndReleaseAll();
                         keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled);
                         mobLoot.set(previousLoot, server);
@@ -206,6 +219,17 @@ public final class CombatGameTest {
                 if (current == null) { return; }
                 var roomState = runtime.encounters().rooms(run.record.id).get(current.index());
                 if (roomState != null && roomState.encounter != null && roomState.encounter.state() != EncounterProgress.State.COMPLETED) {
+                    if (current.kind() != Layout.Kind.ELITE) { helper.assertTrue(roomState.encounter.totalWaves() == 1, "Only elite rooms may use multiple rounds"); }
+                    if (iteration[0] == 0 && !optionalDeathChecked[0] && roomState.encounter.state() == EncounterProgress.State.ACTIVE) {
+                        if (optionalKilled[0] == null) {
+                            var normal = run.record.managed.values().stream().filter(value -> value.room() == current.index() && !value.required()).findFirst().orElseThrow();
+                            optionalKilled[0] = normal.id(); priorStarDeaths[0] = roomState.encounter.confirmed().size();
+                            var target = (LivingEntity) level.getEntity(normal.id()); target.invulnerableTime = 0; target.hurt(level.damageSources().playerAttack(player), 100000); return;
+                        }
+                        helper.assertTrue(run.record.confirmedEnemyDeaths.contains(optionalKilled[0]) && roomState.encounter.confirmed().size() == priorStarDeaths[0]
+                                        && !run.record.completed.contains(current.index()), "An ordinary kill must confirm its real death without advancing the starred room objective");
+                        optionalDeathChecked[0] = true;
+                    }
                     if (iteration[0] == 0 && !routeChecked[0]) {
                         var mainDoor = run.bloodRoute.keySources().entrySet().stream().filter(entry -> entry.getValue() == current.index()).findFirst();
                         if (mainDoor.isPresent()) {
@@ -226,6 +250,7 @@ public final class CombatGameTest {
                         var actualEnemy = level.getEntity(required.get());
                         helper.assertTrue(run.record.vanillaEnemies && actualEnemy != null && actualEnemy.getType() == net.minecraft.world.entity.EntityType.ZOMBIE,
                                 "Ordinary/elite/blood waves must use actual vanilla zombie entities in temporary testing mode");
+                        helper.assertTrue(actualEnemy.hasCustomName() && actualEnemy.getCustomName().getString().startsWith("★"), "Required enemies must visibly carry their star marker");
                     }
                     if (iteration[0] == 3 && !disappearance[0] && required.isPresent()) {
                         level.getEntity(required.get()).discard(); disappearance[0] = true; return;
@@ -254,6 +279,14 @@ public final class CombatGameTest {
                     killRegistered(runtime, run, player, false); return;
                 }
                 var roomDefinition = run.snapshot.rooms().get(current.definitionId());
+                if (iteration[0] == 0 && !optionalClearChecked[0] && roomState != null && roomState.encounter != null && roomState.encounter.state() == EncounterProgress.State.COMPLETED) {
+                    helper.assertTrue(run.record.managed.values().stream().filter(value -> value.room() == current.index() && !value.required())
+                                    .anyMatch(value -> level.getEntity(value.id()) instanceof LivingEntity normal && normal.isAlive()),
+                            "Clearing all starred targets must complete the room while ordinary enemies are still alive");
+                    optionalClearChecked[0] = true;
+                    revisitRoom[0] = current.index(); revisitCount[0] = (int) run.record.managed.values().stream().filter(value -> value.room() == current.index()).count();
+                    runtime.teleportToRoom(run, player, 0); revisitStage[0] = 1; return;
+                }
                 for (int i = 0; i < roomDefinition.secrets().size(); i++) {
                     if (!run.record.secrets.contains(current.index() + ":" + i)) {
                         int selected = i; var scene = roomDefinition.secretScenes().stream().filter(value -> value.index() == selected).findFirst().orElse(null);
@@ -361,7 +394,7 @@ public final class CombatGameTest {
         var level = player.server.getLevel(InstanceServiceDimension.KEY);
         var current = runtime.encounters().roomAt(run, player.blockPosition());
         for (var registration : new ArrayList<>(run.record.managed.values())) {
-            if (registration.boss() || current == null || registration.room() != current.index() || run.record.confirmedEnemyDeaths.contains(registration.id())) { continue; }
+            if (registration.boss() || !registration.required() || current == null || registration.room() != current.index() || run.record.confirmedEnemyDeaths.contains(registration.id())) { continue; }
             var entity = level.getEntity(registration.id());
             if (entity instanceof LivingEntity living && living.isAlive()) {
                 living.invulnerableTime = 0;

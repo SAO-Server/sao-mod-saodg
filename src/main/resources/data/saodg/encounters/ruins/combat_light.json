@@ -1,13 +1,13 @@
 {
-    "schema_version": 2,
-    "content_version": "ruins-encounters-2",
+    "schema_version": 3,
+    "content_version": "ruins-encounters-3",
     "waves": [
         {
             "entity": "saodg:ruins_enemy",
-            "count": 2,
+            "count": 4,
             "health": 28,
             "attack": 3,
-            "prepare_ticks": 30,
+            "prepare_ticks": 0,
             "timeout_ticks": 6000,
             "behaviors": [
                 {
@@ -22,7 +22,8 @@
                     "movement_speed": 0.2,
                     "interruptible": false
                 }
-            ]
+            ],
+            "starred_count": 2
         }
     ]
 }

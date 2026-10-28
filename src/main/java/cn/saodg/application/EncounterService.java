@@ -164,8 +164,8 @@ public final class EncounterService {
             boolean occupied = onlineAlive(run).stream().anyMatch(player -> { var at = roomAt(run, player.blockPosition()); return at != null && at.index() == roomId; });
             boolean paused = run.layout.rooms().get(roomId).kind() != Layout.Kind.BOSS && (run.record.phase == RunPhase.BOSS_ACTIVE || !occupied);
             if (room.puzzle != null && room.puzzle.advance(tick)) { renderPuzzle(run, roomId, room.puzzle); diagnose(run, roomId); }
-            if (room.encounter != null && room.encounter.state() == EncounterProgress.State.ACTIVE) {
-                inspectRequired(run, roomId, room.encounter, room, occupied && !paused);
+            if (room.encounter != null) {
+                inspectRequired(run, roomId, room.encounter, room, occupied && !paused && room.encounter.state() == EncounterProgress.State.ACTIVE);
             }
             if (paused) { room.started += gap; room.nextWave += gap; continue; }
             if (room.encounter != null && room.encounter.state() == EncounterProgress.State.ACTIVE) {
@@ -240,27 +240,33 @@ public final class EncounterService {
             var reinforcement = enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SPAWN_REINFORCEMENTS_CHANCE);
             if (reinforcement != null) { reinforcement.setBaseValue(0); }
             String type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(enemy.getType()).toString();
-            RunRecord.ManagedEntity registration = new RunRecord.ManagedEntity(enemy.getUUID(), progress.id(), roomId, type, boss);
+            boolean required = boss || i < waveDefinition.starredCount();
+            RunRecord.ManagedEntity registration = new RunRecord.ManagedEntity(enemy.getUUID(), progress.id(), roomId, type, boss, required);
             instances.registerEnemy(run, registration);
             if (!boss && enemy instanceof DungeonEnemy tactical && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, tactical, waveDefinition.behaviors().get(i % waveDefinition.behaviors().size())); }
+            if (required) { enemy.setCustomName(Component.literal("★ ").append(enemy.getDisplayName().copy()).withStyle(net.minecraft.ChatFormatting.GOLD)); enemy.setCustomNameVisible(true); }
+            else { enemy.setCustomNameVisible(false); }
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
             tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : "required_enemy");
-            tag.putString("reward_policy", "managed_completion"); enemy.getPersistentData().put("saodg", tag);
+            tag.putString("reward_policy", "managed_completion"); tag.putBoolean("starred", required); tag.putString("role", boss ? "boss" : required ? "required_enemy" : "normal_enemy"); enemy.getPersistentData().put("saodg", tag);
             prepared.add(enemy);
         }
-        progress.beginWave(prepared.stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet()));
+        progress.beginWave(prepared.stream().filter(enemy -> run.record.managed.get(enemy.getUUID()).required()).map(Entity::getUUID).collect(java.util.stream.Collectors.toSet()));
         diagnose(run, roomId); instances.checkpoint(); // Persist planned UUIDs before entity joins/world callbacks.
         for (var enemy : prepared) {
             if (!level().addFreshEntity(enemy)) { throw new IOException("managed entity insertion failed"); }
         }
-        broadcast(run, "saodg.encounter.wave", roomId, progress.wave(), count);
+        if (placed.kind() == Layout.Kind.ELITE) { broadcast(run, "saodg.encounter.elite_round", roomId, progress.wave(), waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
+        else if (!boss) { broadcast(run, "saodg.encounter.fixed", roomId, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
     }
 
     private void inspectRequired(InstanceService.RuntimeRun run, int roomId, EncounterProgress progress, RoomRuntime room, boolean expectLoaded) throws IOException {
-        for (UUID id : progress.required()) {
+        for (UUID id : run.record.managed.values().stream().filter(entity -> entity.room() == roomId).map(RunRecord.ManagedEntity::id).toList()) {
+            if (run.record.confirmedEnemyDeaths.contains(id)) { continue; }
             if (progress.confirmed().contains(id)) { continue; }
             Entity entity = level().getEntity(id);
             if (entity == null || entity.isRemoved()) {
+                if (!progress.required().contains(id)) { continue; }
                 if (!expectLoaded) { continue; }
                 if (deaths.containsKey(id) || enemyDeaths.containsKey(id)) { continue; }
                 int missing = room.missing.merge(id, 1, Integer::sum);
@@ -357,7 +363,9 @@ public final class EncounterService {
                     if (!room.boss.stages.finalDeath()) { instances.abort(run.record.id, "boss_early_death"); continue; }
                 } else { progress = room.boss.adds; }
             }
-            if (progress != null && progress.confirmDeath(registration.encounterId(), entity.getUUID(), false, true)) {
+            boolean accepted = registration.required() ? progress != null && progress.confirmDeath(registration.encounterId(), entity.getUUID(), false, true)
+                    : !run.record.confirmedEnemyDeaths.contains(entity.getUUID());
+            if (accepted) {
                 var nativeExperience = instances.nativeExperience();
                 if (run.record.nativeExperienceReserved > 0 && (nativeExperience == null || !nativeExperience.healthy())) { throw new IOException("native XP journal unavailable before death confirmation"); }
                 UUID nativeOperation;
@@ -369,9 +377,9 @@ public final class EncounterService {
                 if (actor != null && run.record.members.contains(actor) && run.record.id.equals(death.sourceRun())) { run.record.recordAction(actor, "combat:" + entity.getUUID()); }
                 diagnose(run, registration.room()); instances.checkpoint();
                 if (nativeOperation != null) { nativeExperience.confirm(nativeOperation); }
-                if (progress.state() == EncounterProgress.State.COMPLETED && (room.boss == null || registration.boss())) {
+                if (registration.required() && progress.state() == EncounterProgress.State.COMPLETED && (room.boss == null || registration.boss())) {
                     completeRoom(run, registration.room());
-                } else if (progress.state() == EncounterProgress.State.BETWEEN_WAVES) {
+                } else if (registration.required() && progress.state() == EncounterProgress.State.BETWEEN_WAVES) {
                     var placed = run.layout.rooms().get(registration.room()); var definition = run.snapshot.rooms().get(placed.definitionId());
                     room.nextWave = server.getTickCount() + (long) run.snapshot.encounters().get(definition.encounter()).waves().get(progress.wave()).prepareTicks();
                 }
@@ -528,6 +536,7 @@ public final class EncounterService {
         if (area != null) { return area; }
         if (!instances.effectAllowed(source)) { return false; }
         Layout.PlacedRoom from = roomAt(run, source.blockPosition()), to = roomAt(run, target.blockPosition());
+        if (run.record.phase == RunPhase.BOSS_ACTIVE && (from == null || to == null || from.index() != bossRoom(run).index() || to.index() != bossRoom(run).index())) { return false; }
         return from != null && to != null && (from.index() == to.index() || canCross(run, from.index(), to.index()));
     }
     private void verifyDoorBlocks(InstanceService.RuntimeRun run) throws IOException {
@@ -795,6 +804,7 @@ public final class EncounterService {
             Objects.requireNonNull(enemy.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(boss.guardAttack());
             enemy.setHealth(enemy.getMaxHealth());
             enemy.setBaby(false); enemy.setPersistenceRequired(); enemy.setCanPickUpLoot(false); enemy.setCanBreakDoors(false);
+            enemy.setCustomName(Component.literal("★ ").append(enemy.getDisplayName().copy()).withStyle(net.minecraft.ChatFormatting.GOLD)); enemy.setCustomNameVisible(true);
             var reinforcement = enemy.getAttribute(Attributes.SPAWN_REINFORCEMENTS_CHANCE);
             if (reinforcement != null) { reinforcement.setBaseValue(0); }
             String type = Objects.requireNonNull(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(enemy.getType())).toString();
