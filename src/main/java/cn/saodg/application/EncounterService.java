@@ -243,9 +243,6 @@ public final class EncounterService {
             boolean required = boss || i < waveDefinition.starredCount();
             RunRecord.ManagedEntity registration = new RunRecord.ManagedEntity(enemy.getUUID(), progress.id(), roomId, type, boss, required);
             instances.registerEnemy(run, registration);
-            if (!boss && enemy instanceof DungeonEnemy tactical && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, tactical, waveDefinition.behaviors().get(i % waveDefinition.behaviors().size())); }
-            if (required) { enemy.setCustomName(Component.literal("★ ").append(enemy.getDisplayName().copy()).withStyle(net.minecraft.ChatFormatting.GOLD)); enemy.setCustomNameVisible(true); }
-            else { enemy.setCustomNameVisible(false); }
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
             tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : "required_enemy");
             tag.putString("reward_policy", "managed_completion"); tag.putBoolean("starred", required); tag.putString("role", boss ? "boss" : required ? "required_enemy" : "normal_enemy"); enemy.getPersistentData().put("saodg", tag);
@@ -255,6 +252,10 @@ public final class EncounterService {
         diagnose(run, roomId); instances.checkpoint(); // Persist planned UUIDs before entity joins/world callbacks.
         for (var enemy : prepared) {
             if (!level().addFreshEntity(enemy)) { throw new IOException("managed entity insertion failed"); }
+            int index = prepared.indexOf(enemy);
+            if (!boss && enemy instanceof DungeonEnemy tactical && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, tactical, waveDefinition.behaviors().get(index % waveDefinition.behaviors().size())); }
+            if (run.record.managed.get(enemy.getUUID()).required()) { enemy.setCustomName(Component.literal("★ ").append(enemy.getDisplayName().copy()).withStyle(net.minecraft.ChatFormatting.GOLD)); enemy.setCustomNameVisible(true); }
+            else { enemy.setCustomNameVisible(false); }
         }
         if (placed.kind() == Layout.Kind.ELITE) { broadcast(run, "saodg.encounter.elite_round", roomId, progress.wave(), waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
         else if (placed.kind() == Layout.Kind.OUTPOST) { broadcast(run, "saodg.encounter.blood_round", roomId, progress.wave(), waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
