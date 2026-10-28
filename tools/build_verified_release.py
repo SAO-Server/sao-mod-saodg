@@ -23,6 +23,7 @@ def git(*arguments: str) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--java-home", type=Path, required=True)
+    parser.add_argument("--package-only", action="store_true", help="Compile and reobfuscate the committed runtime only; explicitly report that JUnit and runtime tests were not run")
     args = parser.parse_args()
     java_home = args.java_home.resolve(strict=True)
     if not (java_home / "bin/java.exe").is_file():
@@ -58,7 +59,8 @@ def main() -> None:
     Path(environment["TEMP"]).mkdir(parents=True, exist_ok=True)
     log = destination / "build.log"
     print(f"Committed source: {commit}\nPrivate export: {export}\nBuild log: {log}", flush=True)
-    command = ["cmd.exe", "/d", "/c", str(export / "gradlew.bat"), "build", "--offline", "--console=plain"]
+    tasks = ["jar"] if args.package_only else ["build"]
+    command = ["cmd.exe", "/d", "/c", str(export / "gradlew.bat"), *tasks, "--offline", "--console=plain"]
     with log.open("w", encoding="utf-8") as output:
         result = subprocess.run(command, cwd=export, env=environment, stdout=output, stderr=subprocess.STDOUT, check=False)
     if result.returncode != 0:
@@ -73,7 +75,7 @@ def main() -> None:
         structures = {path for path in entries if path.startswith("data/saodg/structures/") and path.endswith(".nbt")}
         if structures != expected_structures or any("/beta/" in path for path in structures):
             raise SystemExit("Packaged structures differ from registered committed content; retained for inspection")
-        if any(path.startswith(("references/", "run/", "logs/", "src/gameTest/")) or path.endswith(".dat") for path in entries):
+        if any(path.startswith(("references/", "run/", "logs/", "src/gameTest/", "cn/saodg/packtest/")) or path.endswith(".dat") for path in entries):
             raise SystemExit("Development/world content entered the JAR")
         for name in ("saodg.mixins.json", "saodg.sao.mixins.json", "saodg.tacz.mixins.json", "saodg.ftb.mixins.json", "saodg.refmap.json"):
             if name not in entries:
@@ -83,10 +85,12 @@ def main() -> None:
             raise SystemExit("Generated fallback differs from canonical localization")
         if f'version="{version}"' not in jar.read("META-INF/mods.toml").decode("utf-8"):
             raise SystemExit("Packaged mod version differs from the exported source")
-    suites = [ET.parse(path).getroot() for path in (export / "build/test-results/test").glob("TEST-*.xml")]
-    tests = sum(int(suite.attrib["tests"]) for suite in suites)
-    if not suites or any(int(suite.attrib["failures"]) or int(suite.attrib["errors"]) or int(suite.attrib["skipped"]) for suite in suites):
-        raise SystemExit("JUnit results are missing, failed or skipped")
+    tests = None
+    if not args.package_only:
+        suites = [ET.parse(path).getroot() for path in (export / "build/test-results/test").glob("TEST-*.xml")]
+        tests = sum(int(suite.attrib["tests"]) for suite in suites)
+        if not suites or any(int(suite.attrib["failures"]) or int(suite.attrib["errors"]) or int(suite.attrib["skipped"]) for suite in suites):
+            raise SystemExit("JUnit results are missing, failed or skipped")
     artifact = destination / candidate.name
     payload = candidate.read_bytes()
     with artifact.open("xb") as output:
@@ -96,10 +100,12 @@ def main() -> None:
     report = {"source_commit": commit, "source_archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
               "version": version, "forge": properties["forge_version"], "minecraft": properties["minecraft_version"],
               "artifact": str(artifact), "sha256": digest, "size": len(payload), "junit_passed": tests,
+              "junit_executed_by_this_tool": not args.package_only, "validation_scope": "packaging_only" if args.package_only else "build_and_junit",
               "structure_count": len(structures), "localization_keys": len(languages[0]), "source_export": str(export),
               "build_log": str(log), "game_test_executed_by_this_tool": False, "release_status": "development_only"}
     (destination / "verification.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"PASS: {artifact}\nSHA256: {digest}\nJUnit: {tests}; structures: {len(structures)}; development only", flush=True)
+    test_summary = "NOT RUN (packaging only)" if args.package_only else str(tests)
+    print(f"PASS: {artifact}\nSHA256: {digest}\nJUnit: {test_summary}; structures: {len(structures)}; development only", flush=True)
 
 
 if __name__ == "__main__":

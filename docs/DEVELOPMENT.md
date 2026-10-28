@@ -1,5 +1,7 @@
 # 开发与构建
 
+需要汇总已提交修复供人工测试、且本轮不重复单测时，可用 `python tools/build_verified_release.py --java-home D:/Java/jdk-17 --package-only`。仍从干净 Git 导出编译/reobf 并核对结构、语言、版本、Mixin/refmap 和测试夹具排除；报告明确写 validation_scope=packaging_only、junit_passed=null、JUnit/运行时测试未执行。默认不加此参数仍执行原完整 build/JUnit，不得把仅打包报告当发布验收。
+
 领奖执行边界可单独运行 `runGameTestServer -PgameTestNamespaces=saodg_reward_boundary -PgameTestRunDirectory=run/自定新目录`，本轮实际 1 项通过；未指定命名空间的默认套件同时包含 saodg 和 saodg_reward_boundary。[修复及定向结果](validation/REWARD_BOUNDARY_2026-10-28.md)。
 
 0.41.8 新增 OP 2 级只读命令 `/saodg admin member <在线玩家>`，控制台也可指定玩家：显示 SAO 资料查询值/失败状态、社交队伍在线及未解析人数、当前实例阶段/淘汰状态/冻结名单人数。它不替目标办理入场或改动成员身份。`admin status` 中的固定阻断项现在明确标为“待完成正式验收”，避免与已绑定接口的健康诊断混淆。仅 `compileJava processResources` 验证通过（`logs/member-diagnostic-compile-20261028.log`），未做客户端或运行时命令复测、未部署。
