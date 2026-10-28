@@ -59,9 +59,7 @@ public final class BridgeRegistry {
     private static boolean requiredExternalAssets(ServerPlayer player) {
         if (requiredExternalAssets()) { return true; }
         // A known market participant does not become ownerless by removing KubeJS or its configuration.
-        var root = player.getPersistentData();
-        return root.contains(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, net.minecraft.nbt.Tag.TAG_COMPOUND)
-                && root.getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG).contains("sao_market_receipt_v2");
+        return ExternalAssetHistory.required(player);
     }
     /** Query once before taking our lease, then validate the registration epoch without repeated market file reads. */
     public static Runnable externalAssets(ServerPlayer player) {

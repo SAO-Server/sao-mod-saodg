@@ -1,5 +1,7 @@
 # SAODG
 
+当前源码 `0.41.8-dev` 修复可选门禁下遗漏 KubeJS 市场回执的问题，仅相关两项定向测试通过，未部署；下方全量结果属于 0.41.7 及历史版本。[修复范围](docs/validation/ASSET_HISTORY_2026-10-28.md)。
+
 自有战术敌人的原生插入/严格注册时序验证通过，AI 与完整标签对照均支持现有即时注册；生产逻辑未改。[证据与夹具问题记录](docs/validation/SPAWN_PUBLICATION_2026-10-28.md)。
 
 同版补齐旧服五份受管实体/历史精确补丁，实际验证旧击杀策略 false/true、受管收益隔离与野外伪造标记对照。[证据与边界](docs/validation/LEGACY_KILLS_2026-10-28.md)；正式开本仍关闭。
@@ -32,7 +34,7 @@
 
 面向 Minecraft 1.20.1 / Forge / Java 17 的独立多人地牢模组，参考 Hypixel SkyBlock 地牢的探索、清房、秘密、Boss 和评分领奖循环，接入现有 SAO 核心与服务器 KubeJS。
 
-当前源码版本 `0.41.7-dev`。完整构建、100 项 JUnit 和隔离世界的 43 项 Forge GameTest 通过；固定起点、通往血房的主路清房钥匙门、自由支路与煤炭实体门已接入，正在进行客户端人工复测。正式开本默认关闭，整合包、实战多人和其余视觉仍待验收。详见[实现状态](docs/IMPLEMENTATION_STATUS.md)和[主路与实体门记录](docs/validation/BLOOD_ROUTE_2026-10-28.md)。
+0.41.7 的完整构建、100 项 JUnit 和隔离世界的 43 项 Forge GameTest 通过；固定起点、通往血房的主路清房钥匙门、自由支路与煤炭实体门已接入，正在进行客户端人工复测。正式开本默认关闭，整合包、实战多人和其余视觉仍待验收。详见[实现状态](docs/IMPLEMENTATION_STATUS.md)和[主路与实体门记录](docs/validation/BLOOD_ROUTE_2026-10-28.md)。
 
 ## 开发
 
