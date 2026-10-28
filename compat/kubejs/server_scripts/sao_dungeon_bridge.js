@@ -40,6 +40,14 @@
     if (!current) return;
     var epoch = Number(current.generation());
     if (Number(global.saoDungeonBridgeInstalledGeneration) === epoch) return;
+    var assets = global.saoDungeonExternalAssetsRegistration;
+    if (assets && Number(assets.generation) === epoch && typeof assets.status === 'function') {
+      if (typeof current.externalAssets !== 'function') return;
+      current.externalAssets(function (player) {
+        var active = global.saoDungeonExternalAssetsRegistration;
+        return active && Number(active.generation) === epoch && typeof active.status === 'function' ? String(active.status(player)) : 'UNKNOWN';
+      });
+    }
     var quests = global.saoDungeonQuestFactoryRegistration;
     if (quests && Number(quests.generation) === epoch && typeof quests.attach === 'function' && quests.attach(current) !== true) return;
     var admission = global.saoDungeonAdmissionRegistration;

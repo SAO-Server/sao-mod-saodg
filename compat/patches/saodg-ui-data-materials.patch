@@ -1,5 +1,14 @@
 --- a/kubejs/server_scripts/sao_ui_data.js
 +++ b/kubejs/server_scripts/sao_ui_data.js
+@@ -3,7 +3,7 @@
+ (function () {
+   var UUID = Java.loadClass('java.util.UUID'), Tag = Java.loadClass('net.minecraft.nbt.CompoundTag');
+   var PATH = 'kubejs/data/sao_market_store.json', MIRROR = 'kubejs/data/sao_market_recovery.json';
+-  var RECEIPT = 'sao_market_receipt_v2', busy = false, ticks = 0;
++  var RECEIPT = 'sao_market_receipt_v2', busy = false, building = false, ticks = 0;
+   global.saoAnnouncements = [
+     { title: '欢迎来到 SAO 主城', lines: ['善用 /sao 打开主菜单', '任务进度以任务书为准'] },
+     { title: '珂尔与商店', lines: ['战斗、任务和收购可以获得珂尔', '交易前请检查商品与数量'] },
 @@ -64,6 +64,15 @@
      if (!root.contains('PlayerPersisted')) root.put('PlayerPersisted', new Tag());
      return root.getCompound('PlayerPersisted');
@@ -29,23 +38,77 @@
          var pd = data(p);
          if (pd.getString(RECEIPT) !== tx.id) {
            var decoded = a.slots.map(global.saoAssets.unpack);
-@@ -102,6 +113,7 @@
+@@ -102,6 +113,10 @@
      } finally { busy = false; }
    }
    function transact(players, mutate) {
++    if (building) dungeonMaterials().fail('saodg.external_assets.pending');
++    building = true;
++    try {
 +    players.forEach(dungeonAssetReady);
      recover(null); // Metadata-only expiry intents can recover with nobody online.
      players.forEach(recover);
      if (busy) throw Error('市场正在结算，请稍后重试');
-@@ -113,6 +125,11 @@
+@@ -111,8 +126,16 @@
+       seen[String(p.uuid)] = true;
+       return { owner: String(p.uuid), balance: Number(data(p).getInt('sao_kol_balance')), slots: global.saoAssets.snapshot(p) };
      });
++    var baselines = accounts.map(function (a) { return { balance: a.balance, slots: a.slots.map(global.saoAssets.pack) }; });
      var next = { orders: clone(s.orders), pending: clone(s.pending) };
      mutate(next, accounts); accounts.forEach(validate);
 +    dungeonMaterials().assertMarketPreserved(s, next);
 +    accounts.forEach(function (a, i) {
 +      dungeonAssetReady(players[i]);
++      if (Number(data(players[i]).getInt('sao_kol_balance')) !== baselines[i].balance ||
++          canonical(global.saoAssets.snapshot(players[i]).map(global.saoAssets.pack)) !== canonical(baselines[i].slots)) dungeonMaterials().fail('saodg.external_assets.changed');
 +      dungeonMaterials().assertPreserved(global.saoAssets.snapshot(players[i]), a.slots);
 +    });
      s.transaction = { id: String(UUID.randomUUID()), accounts: accounts.map(function (a) {
        return { owner: a.owner, balance: a.balance, slots: a.slots.map(global.saoAssets.pack), saved: false };
      }), next: next };
+@@ -123,18 +146,43 @@
+     }
+     players.forEach(recover);
+     if (load().transaction) throw Error('结算已记录，等待保存恢复，请勿重复操作');
++    } finally { building = false; }
+   }
+   function pending(s, id) {
+     id = String(id); if (!s.pending[id]) s.pending[id] = { money: 0, stacks: [] };
+     return s.pending[id];
++  }
++// Insert inside the market owner's scope; read-only. The owner retains all journal/recovery authority.
++  function assetFenceStatus(player) {
++    if (busy || building) return 'BUSY';
++    try {
++      // No fallback to an older primary: missing, malformed or disagreeing copies provide no CLEAR proof.
++      var a = read(PATH), b = read(MIRROR);
++      if (!a || !b || canonical(a) !== canonical(b)) return 'UNKNOWN';
++      var tx = a.transaction;
++      if (typeof tx === 'undefined') return 'CLEAR';
++      if (!tx || typeof tx !== 'object' || Array.isArray(tx)) return 'UNKNOWN';
++      if (!tx.id || String(UUID.fromString(String(tx.id))) !== String(tx.id) || !Array.isArray(tx.accounts) ||
++          !tx.next || !Array.isArray(tx.next.orders) || !tx.next.pending || typeof tx.next.pending !== 'object' || Array.isArray(tx.next.pending)) return 'UNKNOWN';
++      var owners = {}, valid = true;
++      tx.accounts.forEach(function (account) {
++        var id = String(account.owner), value = Number(account.balance);
++        if (String(UUID.fromString(id)) !== id || owners[id] || typeof account.saved !== 'boolean' || typeof account.balance !== 'number' ||
++            !Array.isArray(account.slots) || account.slots.length !== 36 || account.slots.some(function (slot) { return typeof slot !== 'string'; }) ||
++            !isFinite(value) || value < 0 || value > 2000000000 || Math.floor(value) !== value) valid = false;
++        owners[id] = true;
++      });
++      if (!valid) return 'UNKNOWN';
++      return owners[String(player.getUUID())] ? 'BUSY' : 'CLEAR';
++    } catch (err) { return 'UNKNOWN'; }
+   }
+   global.saoMarket = {
+     genId: function () { return String(UUID.randomUUID()).replace(/-/g, '').toUpperCase(); },
+     list: function () { return load().orders; },
+     get: function (id) { var list = load().orders; for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; },
+     pendingMoney: function (id) { var p = load().pending[String(id)]; return p ? Number(p.money || 0) : 0; },
+-    transact: transact, pending: pending, recover: recover,
+-    status: function () { var s = load(); return { revision: s.revision, recovering: !!s.transaction }; }
++    transact: transact, pending: pending, recover: recover, assetFenceStatus: assetFenceStatus,
++    status: function () { var s = load(); return { revision: s.revision, recovering: building || busy || !!s.transaction }; }
+   };
+   PlayerEvents.loggedIn(function (e) { try { recover(e.player); } catch (err) { console.error('[SAO market recovery] ' + err); } });
+   ServerEvents.tick(function (e) {

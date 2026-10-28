@@ -9,5 +9,7 @@
   "saodg.material.assets_frozen": "地牢资产保存待确认，市场操作保持待处理。",
   "saodg.material.policy_missing": "地牢材料约束脚本未加载，普通交易暂停。",
   "saodg.material.bridge_missing": "地牢资产桥未加载，市场暂停。",
-  "saodg.material.messages_missing": "地牢材料简体中文文本文件未加载，普通交易暂停。"
+  "saodg.material.messages_missing": "地牢材料简体中文文本文件未加载，普通交易暂停。",
+  "saodg.external_assets.pending": "钱包或市场事务仍在处理，当前资产操作保持待处理。",
+  "saodg.external_assets.changed": "准备交易期间真实库存或余额已改变，市场尚未提交，请重新确认。"
 }

@@ -1,6 +1,6 @@
 --- a/kubejs/server_scripts/sao_wallet.js
 +++ b/kubejs/server_scripts/sao_wallet.js
-@@ -361,3 +361,53 @@
+@@ -361,3 +361,54 @@
  global.saoWalletBuyback=saoWalletBuyback;
  global.saoWalletBuybackList=saoWalletReadList;
  function saoWalletMarketReady(){if(global.saoMarket&&global.saoMarket.status().recovering)throw Error('市场资产正在恢复，请稍后再交易');}
@@ -21,6 +21,7 @@
 +  }
 +  global.saoWalletDungeonAccessRegistration = {
 +    generation: epoch,
++    busy: function (player) { return Boolean(SAOWalletLocks[String(player.getUUID())]); },
 +    access: {
 +      id: 'sao:pack_wallet_v1',
 +      maximum: function () { return SAOWalletLimit; },

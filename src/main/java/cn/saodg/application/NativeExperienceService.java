@@ -186,21 +186,27 @@ public final class NativeExperienceService {
         if (applications >= 2 || other != null && !other.equals(id) || AssetGuard.writing(player) || !deliveryAllowed.test(entry.run, player.getUUID()) || !inFlight.add(player.getUUID())) { return new Result(false, "saodg.reward.busy"); }
         applications++;
         try {
+            var external = cn.saodg.integration.kubejs.BridgeRegistry.externalAssets(player);
             AssetGuard.lock(server, player.getUUID(), id); var receipt = assets.receipt(player, entry);
             if (receipt == NativeExperiencePort.Receipt.CONFLICT) { return conflict(player, entry); }
             if (receipt == NativeExperiencePort.Receipt.NONE) {
                 if (entry.state != NativeExperienceRecord.State.READY && (!recovered.contains(id) || !assets.freshBefore(player, entry))) { return conflict(player, entry); }
                 var plan = assets.prepare(player, entry);
                 if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
+                external.run();
                 if (entry.state == NativeExperienceRecord.State.READY) {
                     if (!assets.saveBaseline(player, entry, plan)) { AssetGuard.unlock(server, player.getUUID(), id); return new Result(false, "saodg.native_xp.unconfirmed"); }
+                    external.run();
                     entry.before = plan.before().copy(); entry.inventoryBefore = plan.inventory(); entry.expectedXp = plan.expectedXp(); entry.state = NativeExperienceRecord.State.INTENT; persist(entry);
                 } else if (!entry.before.equals(plan.before()) || !entry.inventoryBefore.equals(plan.inventory()) || entry.expectedXp != plan.expectedXp()) { return conflict(player, entry); }
-                recovered.remove(id); entry.state = NativeExperienceRecord.State.APPLIED_UNCONFIRMED; persist(entry); assets.apply(player, entry);
+                external.run();
+                recovered.remove(id); entry.state = NativeExperienceRecord.State.APPLIED_UNCONFIRMED; persist(entry); external.run(); assets.apply(player, entry);
             }
+            external.run();
             var confirmation = assets.saveAndConfirm(player, entry);
             if (confirmation == NativeExperiencePort.Confirmation.CONFLICT) { return conflict(player, entry); }
             if (confirmation != NativeExperiencePort.Confirmation.CONFIRMED) { persist(entry); return new Result(false, "saodg.native_xp.unconfirmed"); }
+            external.run();
             var previous = entry.state; entry.state = NativeExperienceRecord.State.CONFIRMED;
             try { persist(entry); } catch (IOException error) { entry.state = previous; throw error; }
             removePending(entry); AssetGuard.unlock(server, player.getUUID(), id);

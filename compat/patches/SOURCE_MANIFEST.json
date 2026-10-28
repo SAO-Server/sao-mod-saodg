@@ -196,5 +196,15 @@
             }
         ],
         "purpose": "Keep bound materials unchanged in ordinary wallet/market inventories; reject sale, trade, buyback, AH/BZ and protected escrow mutations before intent. Preserve anomalous records; no deployment or runtime certification."
+    },
+    "external_asset_fence": {
+        "applied": false,
+        "runtime_verified": false,
+        "script": "kubejs/server_scripts/sao_dungeon_asset_fence.js",
+        "config": "kubejs/config/sao_dungeon_asset_fence.json",
+        "source_fragment": "sao_market_asset_fence.js.inc",
+        "market_patch": "saodg-ui-data-materials.patch",
+        "wallet_patch": "saodg-wallet-integrated.patch",
+        "purpose": "Read-only same-epoch fence for dungeon rewards, item returns and native XP. Require matching readable market replicas and no participant intent; block transient market/wallet writers. No repair, acknowledgement, fallback to older data or deployment."
     }
 }

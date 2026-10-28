@@ -170,9 +170,12 @@ public final class RewardService {
         catch (RuntimeException error) { inFlight.remove(player.getUUID()); return rejected("saodg.reward.selection_conflict"); }
         UUID otherLock = AssetGuard.owner(server, player.getUUID());
         if (otherLock != null && !otherLock.equals(operationId)) { inFlight.remove(player.getUUID()); return rejected("saodg.reward.busy"); }
-        boolean applied = false;
+        boolean applied = false, observedReceipt = false, leaseTaken = false;
         try {
+            var external = cn.saodg.integration.kubejs.BridgeRegistry.externalAssets(player);
+            AssetGuard.lock(server, player.getUUID(), operationId); leaseTaken = true;
             var receipt = assets.receipt(player, selected);
+            observedReceipt = receipt == RewardTransactionPort.Receipt.MATCH;
             if (receipt == null) { return new Result(Status.RETRY, "saodg.reward.adapter_unavailable"); }
             if (receipt == RewardTransactionPort.Receipt.CONFLICT) { return quarantine(player, selected); }
             if (receipt == RewardTransactionPort.Receipt.NONE && selected.payload().hasBoundMaterials() && !assets.supportsBoundMaterials()) { return new Result(Status.RETRY, "saodg.reward.binding_port_unavailable"); }
@@ -187,7 +190,7 @@ public final class RewardService {
                 if (!recoveredApplications.contains(operationId) || !assets.canReplayAbsentReceipt(player, selected)) { return quarantine(player, selected); }
                 selected = new RewardOperation(selected.id(), selected.runId(), selected.playerId(), selected.kind(), selected.choices(),
                         RewardOperation.State.INTENT, selected.selected(), Math.incrementExact(selected.revision()), selected.transactionPort());
-                operations.put(operationId, selected); AssetGuard.unlock(server, player.getUUID(), operationId);
+                operations.put(operationId, selected);
             }
             RewardTransactionPort.Plan plan = null;
             if (receipt == RewardTransactionPort.Receipt.NONE) {
@@ -196,6 +199,7 @@ public final class RewardService {
                 if (plan == null) { return rejected("saodg.reward.adapter_unavailable"); }
                 if (player.isUsingItem()) { return rejected("saodg.reward.finish_item_use"); }
             }
+            external.run();
             AssetGuard.lock(server, player.getUUID(), operationId);
             if (original.state() == RewardOperation.State.OFFERED || !durableIntents.contains(operationId)) {
                 operations.put(operationId, selected);
@@ -207,13 +211,16 @@ public final class RewardService {
                 }
             }
             if (plan != null) {
+                external.run();
                 recoveredApplications.remove(operationId);
                 selected = selected.advance(RewardOperation.State.APPLIED_UNCONFIRMED); operations.put(operationId, selected);
                 plan.apply(); applied = true;
             }
+            external.run();
             var confirmed = assets.saveAndConfirm(player, selected);
             if (confirmed == RewardTransactionPort.Confirmation.CONFLICT) { return quarantine(player, selected); }
             if (confirmed != RewardTransactionPort.Confirmation.CONFIRMED) { return new Result(Status.UNCONFIRMED, "saodg.reward.unconfirmed"); }
+            external.run();
             RewardOperation previous = selected;
             boolean hasFact = facts.values().stream().anyMatch(f -> f.type().equals("saodg:reward_committed") && operationId.toString().equals(f.data().get("operation")));
             if (!hasFact) {
@@ -230,9 +237,13 @@ public final class RewardService {
             AssetGuard.unlock(server, player.getUUID(), operationId); player.inventoryMenu.broadcastFullState();
             return new Result(applied ? Status.APPLIED : Status.ALREADY_APPLIED, applied ? "saodg.reward.applied" : "saodg.reward.already_applied");
         } catch (Exception error) {
+            if (error.getMessage() != null && error.getMessage().startsWith("saodg.external_assets.")) { return new Result(Status.RETRY, error.getMessage()); }
             Saodg.LOGGER.error("SAODG reward application pending confirmation: {}", operationId, error);
             return new Result(Status.UNCONFIRMED, "saodg.reward.unconfirmed");
-        } finally { inFlight.remove(player.getUUID()); }
+        } finally {
+            if (leaseTaken && !observedReceipt && !applied && operations.get(operationId).state() == RewardOperation.State.OFFERED) { AssetGuard.unlock(server, player.getUUID(), operationId); }
+            inFlight.remove(player.getUUID());
+        }
     }
 
     private Result quarantine(ServerPlayer player, RewardOperation operation) {

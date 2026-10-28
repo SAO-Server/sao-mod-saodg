@@ -13,6 +13,7 @@ public interface RewardTransactionPort {
     Receipt receipt(ServerPlayer player, RewardOperation operation);
     /** Only true when disk has no receipt and its asset snapshot matches the freshly loaded player. */
     default boolean canReplayAbsentReceipt(ServerPlayer player, RewardOperation operation) throws Exception { return false; }
+    /** Stage without applying assets. The operation already holds its player lease; that same lease is not a foreign conflict. */
     Plan prepare(ServerPlayer player, RewardOperation operation) throws Exception;
     Confirmation saveAndConfirm(ServerPlayer player, RewardOperation operation) throws Exception;
 }

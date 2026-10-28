@@ -353,5 +353,8 @@
     "saodg.reward.invalid_binding": "材料奖励的绑定归属无效，未改变库存。",
     "saodg.reward.binding_port_unavailable": "当前发奖接口尚未声明支持绑定材料，固定奖励记录已保留。",
     "saodg.reward.material_profile_missing": "此地牢未声明可用的开发材料奖励表，当前材料模式不能开始新局。",
-    "saodg.guide.rewards_material": "实验材料奖励：合格成员领取绑定遗迹碎片与地牢经验，另选一档个人宝箱；封印核只在标准/精锐按表概率生成。全部珂尔变更为零，数量/概率未通过经济采样，材料暂无正式兑换用途。"
+    "saodg.guide.rewards_material": "实验材料奖励：合格成员领取绑定遗迹碎片与地牢经验，另选一档个人宝箱；封印核只在标准/精锐按表概率生成。全部珂尔变更为零，数量/概率未通过经济采样，材料暂无正式兑换用途。",
+    "saodg.external_assets.pending": "钱包或市场事务仍在处理，地牢奖励、原物品归还与原生经验记录已保留，稍后重试。",
+    "saodg.external_assets.unavailable": "外部资产状态尚不能确认；等待当前脚本代际与市场一致副本就绪，不改变或重发资产。",
+    "saodg.external_assets.config": "外部资产检查配置无效，地牢资产操作保持待处理。"
 }

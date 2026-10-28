@@ -1,6 +1,6 @@
 # 开发与构建
 
-当前源码：`0.30.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
+当前源码：`0.31.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
 新增界面、协议与多格房间尚未构建，已有 JAR 不代表当前源码。
 范围见[实现状态](IMPLEMENTATION_STATUS.md)与[内容清单](CONTENT_CATALOG.md)。
 [战斗记录](validation/M2_COMBAT_2026-10-27.md)只证明对应历史版本，不覆盖本轮新增部分。
@@ -29,7 +29,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 历史构建通过不等于本轮源码已通过，普通客户端与目标整合包也仍待统一验收。
 普通专服首次启动会要求开服者自行阅读并接受 Minecraft EULA 后再启动。
 
-本轮没有生成 `0.30.0-dev` 产物。开发运行目录按配置隔离：
+本轮没有生成 `0.31.0-dev` 产物。开发运行目录按配置隔离：
 `run/client`、`run/server`、`run/gameTestServer`，均不应纳入版本控制。
 测试使用独立生成的世界，不指向现有客户端存档或实际服务器目录。
 
@@ -391,3 +391,23 @@ ui-data 补丁在持久意图前按每名实际玩家主背包比较材料单位
 现有异常订单和待领保留；当前未提供自动归还/删除命令。已应用旧市场意图、旧回执、市场反向持久互斥以及原市场本身的保存故障仍需独立审计。
 `compat/tests/material_policy_test.cjs` 是未执行的策略夹具，假的 Tag/Stack 不覆盖真实 SNBT、Rhino、脚本优先级、源补丁应用、存盘、升级和多人行为。
 协议仍为 5，世界主日志 schema 2、地牢内容 ruins-dev-7 不变；这些脚本没有提供正式开本许可。
+
+## 外部资产所有者检查（0.31 新增源码，未运行）
+
+ExternalAssetFence 提供只读 CLEAR/BUSY/UNKNOWN 状态，ScriptBridge.externalAssets 注册到当前代际。
+BridgeRegistry 在服务端查询一次，随后返回只验证相同注册/代际的检查对象；递归、缺注册、未知/错返回值与回调内重载拒绝继续。
+注册过的要求在 beginReload 保留，注册钱包也要求外部检查；默认 KubeJS 存在即要求，SAO_SERVER 始终要求，人物市场回执也使移除 KubeJS 不能自动免除约束。
+默认纯独立没有 KubeJS/市场历史时可使用原生事务；配置的独立实验例外不替代正式预设的硬门槛。
+
+RewardService 在预检前持有玩家锁，新的 OFFERED 预检拒绝会释放临时锁；既有持久意图/匹配回执/未知应用仍保留原锁。
+RewardService、ItemReturnService、NativeExperienceService 在准备/基线、应用和人物确认到世界 ACK 的边界检查当前代际。
+市场/钱包活跃事务期间返回待处理原因，不更改固定奖品/收件人，也不追加猜测发放。
+
+新增资产 fence 脚本 priority -89，桥在 finish 前注册它。owner=market 使用更新的同代钱包 busy 查询和市场查询，owner=none 只适用于没有相关模块的明确独立存档。
+市场只读查询来自同作用域 .inc，不用降级 load 结果：两份有效一致数据是 CLEAR 的前提；未完成参与者即使 saved=true 也仍 BUSY。
+临时 building/busy 用 finally 结束；新市场提交前比较实际完整主背包和余额基线，以免准备中被回调改写后覆盖。
+不会自动修复副本或初始化空账本；新建市场需由原所有者建立可确认的双副本，混合旧意图需要整组核对。
+
+新增私有注册状态 GameTest、原奖励 GameTest 的预检持锁/拒绝释放断言及脚本逻辑夹具均未运行。
+只再次运行内容补丁生成器，未构建、未做语法检查、未执行 Node/JUnit/GameTest，也未修改源整合包或部署。
+协议 5、世界主日志 schema 2 和 ruins-dev-7 不变；真实生命周期、重启/断电、多人及市场原有持久化故障仍待验收。

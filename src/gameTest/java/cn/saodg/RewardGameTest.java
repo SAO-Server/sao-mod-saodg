@@ -80,7 +80,13 @@ public final class RewardGameTest {
         server.getPlayerList().placeNewPlayer(connection, player); player.setGameMode(GameType.CREATIVE);
         var persisted = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
         persisted.putLong("sao_kol_balance", 98765); player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, persisted);
-        PlayerBarrier playerBarrier = new PlayerBarrier(server); NativeRewardTransactionPort port = new NativeRewardTransactionPort(playerBarrier);
+        PlayerBarrier playerBarrier = new PlayerBarrier(server);
+        NativeRewardTransactionPort port = new NativeRewardTransactionPort(playerBarrier) {
+            @Override public Plan prepare(ServerPlayer source, RewardOperation operation) throws Exception {
+                helper.assertTrue(operation.id().equals(AssetGuard.owner(server, source.getUUID())), "The player lease must already exclude market callbacks during preflight");
+                return super.prepare(source, operation);
+            }
+        };
         Journal journal = new Journal(server); RewardService service = new RewardService(server, journal.state, journal, () -> true, port, new Random(19));
         try {
             var first = prepare(service, player, profile("test-v1"));
@@ -105,6 +111,7 @@ public final class RewardGameTest {
             helper.assertTrue(service.claim(player, full.id(), "base", 0).status() == RewardService.Status.REJECTED, "Partial capacity must reject the entire reward");
             helper.assertTrue(tokens(player) == 63 && xp(player) == beforeXp && service.operation(full.id()).state() == RewardOperation.State.OFFERED,
                     "Full inventory must not partially merge, add XP or lock choice");
+            helper.assertTrue(AssetGuard.owner(server, player.getUUID()) == null, "Rejected uncommitted preflight must release its temporary lease");
             player.getInventory().clearContent();
 
             var failedIntent = prepare(service, player, profile("test-v1")); journal.failNext = true;

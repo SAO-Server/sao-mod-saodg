@@ -19,11 +19,17 @@ public final class BridgeRegistry {
         volatile RewardTransactionPort wallet;
         volatile ConfirmedFactSink facts;
         volatile QuestAudienceProvider audience;
+        volatile ExternalAssetFence externalAssets;
+        boolean externalAssetsExpected;
+        boolean checkingAssets;
+        void beginReload() {
+            reloading = true; generation = GENERATIONS.incrementAndGet(); admission = null; wallet = null; facts = null; audience = null; externalAssets = null;
+        }
     }
     private static synchronized State state(MinecraftServer server) { return STATES.computeIfAbsent(server, ignored -> new State()); }
     public static void beginReload(MinecraftServer server) {
         State state = state(server);
-        synchronized (state) { state.reloading = true; state.generation = GENERATIONS.incrementAndGet(); state.admission = null; state.wallet = null; state.facts = null; state.audience = null; }
+        synchronized (state) { state.beginReload(); }
     }
     public static ScriptBridge bind(MinecraftServer server) { State state = state(server); return new ScriptBridge(server, state, state.generation); }
     public static synchronized void remove(MinecraftServer server) { STATES.remove(server); }
@@ -31,7 +37,56 @@ public final class BridgeRegistry {
         State state = state(server);
         return Map.of("generation", Long.toString(state.generation), "scripts", state.reloading ? "RELOADING_OR_NOT_BOUND" : "BOUND_UNVERIFIED",
                 "admission", state.admission == null ? "UNAVAILABLE" : "BOUND_UNVERIFIED", "pack-wallet", state.wallet == null ? "UNAVAILABLE" : "BOUND_UNVERIFIED",
-                "facts", state.facts == null ? "UNAVAILABLE" : "BOUND_UNVERIFIED", "quest-audience", state.audience == null ? "UNAVAILABLE" : "BOUND_UNVERIFIED");
+                "facts", state.facts == null ? "UNAVAILABLE" : "BOUND_UNVERIFIED", "quest-audience", state.audience == null ? "UNAVAILABLE" : "BOUND_UNVERIFIED",
+                "external-assets", state.externalAssets != null ? "BOUND_UNVERIFIED" : (requiredExternalAssets() || state.externalAssetsExpected ? "REQUIRED_UNBOUND" : "NOT_REQUIRED"));
+    }
+    private static boolean requiredExternalAssets() {
+        return cn.saodg.platform.forge.SaodgConfig.PRESET.get() == cn.saodg.platform.forge.SaodgConfig.Preset.SAO_SERVER
+                || net.minecraftforge.fml.ModList.get().isLoaded("kubejs") && cn.saodg.platform.forge.SaodgConfig.REQUIRE_EXTERNAL_ASSET_FENCE_WITH_KUBEJS.get();
+    }
+    private static boolean requiredExternalAssets(ServerPlayer player) {
+        if (requiredExternalAssets()) { return true; }
+        // A known market participant does not become ownerless by removing KubeJS or its configuration.
+        var root = player.getPersistentData();
+        return root.contains(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, net.minecraft.nbt.Tag.TAG_COMPOUND)
+                && root.getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG).contains("sao_market_receipt_v2");
+    }
+    /** Query once before taking our lease, then validate the registration epoch without repeated market file reads. */
+    public static Runnable externalAssets(ServerPlayer player) {
+        if (!player.server.isSameThread()) { throw new IllegalStateException("saodg.external_assets.unavailable"); }
+        return externalAssets(state(player.server), player, () -> requiredExternalAssets(player));
+    }
+    static Runnable externalAssets(State state, ServerPlayer player, java.util.function.BooleanSupplier required) {
+        synchronized (state) {
+            long generation = state.generation; var fence = state.externalAssets; var wallet = state.wallet;
+            if (state.checkingAssets) { throw new IllegalStateException("saodg.external_assets.unavailable"); }
+            if (fence == null) {
+                if (required.getAsBoolean() || state.externalAssetsExpected) { throw new IllegalStateException("saodg.external_assets.unavailable"); }
+                return () -> {
+                    synchronized (state) {
+                        if (!player.server.isSameThread() || state.generation != generation || state.externalAssets != null || state.externalAssetsExpected || required.getAsBoolean()) {
+                            throw new IllegalStateException("saodg.external_assets.unavailable");
+                        }
+                    }
+                };
+            }
+            if (state.reloading) { throw new IllegalStateException("saodg.external_assets.unavailable"); }
+            String status;
+            state.checkingAssets = true;
+            try { status = fence.status(player); }
+            catch (Exception | LinkageError error) { throw new IllegalStateException("saodg.external_assets.unavailable", error); }
+            finally { state.checkingAssets = false; }
+            if (state.generation != generation || state.reloading || state.externalAssets != fence || state.wallet != wallet) { throw new IllegalStateException("saodg.external_assets.unavailable"); }
+            if ("BUSY".equals(status)) { throw new IllegalStateException("saodg.external_assets.pending"); }
+            if (!"CLEAR".equals(status)) { throw new IllegalStateException("saodg.external_assets.unavailable"); }
+            return () -> {
+                synchronized (state) {
+                    if (!player.server.isSameThread() || state.generation != generation || state.reloading || state.externalAssets != fence || state.wallet != wallet) {
+                        throw new IllegalStateException("saodg.external_assets.unavailable");
+                    }
+                }
+            };
+        }
     }
     public static String admission(MinecraftServer server, AdmissionPolicy.Request request, boolean required) {
         State state = state(server);

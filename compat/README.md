@@ -1,6 +1,6 @@
 # 待安装兼容材料
 
-源码版本 `0.30.0-dev`，2026-10-28。此目录没有部署到既有整合包，也未进行构建或运行验收。
+源码版本 `0.31.0-dev`，2026-10-28。此目录没有部署到既有整合包，也未进行构建或运行验收。
 正式 `SAO_SERVER` 开本仍阻断，所有新增配置默认关闭。不要把这些文件的存在当作能力认证。
 
 ## 文件与目标
@@ -10,6 +10,8 @@
 | `kubejs/server_scripts/sao_dungeon_bridge.js` | 同名服务端脚本；受管实体、资产锁与当前注册代际装配 |
 | `kubejs/server_scripts/sao_dungeon_materials.js` | 同名服务端脚本，priority 97；材料普通流通限制与完整 NBT 保全检查 |
 | `kubejs/config/sao_dungeon_materials_zh_cn.json` | 同路径；材料交易拒绝提示的简体中文文本 |
+| `kubejs/server_scripts/sao_dungeon_asset_fence.js` | 同名服务端脚本；注册当前代际外部资产所有者检查 |
+| `kubejs/config/sao_dungeon_asset_fence.json` | 同路径；默认 owner=market，不能靠脚本缺失推断为没有市场 |
 | `kubejs/server_scripts/sao_dungeon_admission.js` | 同名服务端脚本；实际等级/地牢/难度和可选任务条件 |
 | `kubejs/server_scripts/sao_dungeon_wallet.js` | 同名服务端脚本；钱包所有者回调与事务端口装配 |
 | `kubejs/server_scripts/sao_dungeon_quests.js` | 同名服务端脚本；FTB 事实接收器与前置条件装配 |
@@ -24,6 +26,7 @@
 | `patches/saodg-wallet-integrated.patch` | 原始钱包上的完整合并补丁，包含资产锁、材料限制和事务扩展；替代上述两个旧钱包补丁 |
 | `patches/saodg-assets-materials.patch` | 共享资产模块：禁止材料 take/add/交易选择，普通库存写入保留材料完整 NBT 与总量 |
 | `patches/saodg-ui-data-materials.patch` | 市场持久意图前检查及恢复边界；资产锁待确认时暂停该人物的市场写入 |
+| `patches/sao_market_asset_fence.js.inc` | 上一补丁内的只读查询源码，必须处于市场模块作用域；不要另存独立脚本或重复追加 |
 | `patches/saodg-commerce-materials.patch` | AH/BZ 入口限制；异常材料订单不自动到期结算，保留原记录 |
 | `patches/SOURCE_MANIFEST.json` | 补丁所针对的源文件散列与 `applied=false` 状态 |
 
@@ -105,6 +108,27 @@ KubeJS 服务端绑定新增 isBoundMaterial(item)、mayUseBoundMaterial(player,
 领取遇到受限栈保留待领，未把材料记录标成已领取。异常历史必须另做可审计的原归属恢复，当前没有自动修复命令。
 安装前已确认转移、已经应用/带人物回执的旧市场意图不能由这些补丁追溯证明安全；需要一致备份与人工核对，不能删回执/重置旧意图试发。
 
-这些补丁没有建立市场对地牢资产事务的反向持久互斥，也没有修复原市场的所有存盘故障模型；原市场恢复期与新地牢事务竞争仍属联合验收项。
+0.30 的补丁还没有地牢向市场查询的反向约束；0.31 源码与当前重新生成补丁增加下述检查。原市场的所有存盘故障模型和联合恢复仍未验收。
 材料之外的其他直接库存写入、机器/ItemHandler、原生菜单仍需审计，不能据此宣称整合包经济隔离完成。
 `compat/tests/material_policy_test.cjs` 只写入未执行；它使用假的 Tag/Stack 检查策略逻辑，不证明真实 SNBT、Rhino 重映射、回购、市场保存或联机行为。
+
+## 0.31 外部资产事务检查（源码，未安装/运行）
+
+新配置 `integration.requireExternalAssetFenceWithKubeJs=true`：KubeJS 存在时，三种地牢资产事务都要求当前代际的外部检查。
+SAO_SERVER 无条件要求；人物持有 `sao_market_receipt_v2` 时也要求，即使 KubeJS 被移除。不要把移除依赖/配置改 false 当作恢复方法。
+纯独立、无 KubeJS 且无市场人物回执可照旧处理原生免费奖励。注册钱包参与者也要求外部检查；注册过钱包/外部所有者后，本次服务器会话内重载仍保持要求，不能清空注册后自动放行。
+
+`owner=market` 要求当前钱包参与者的 busy 查询及市场 assetFenceStatus 方法；缺任一补丁/注册/代际未知都不返回 CLEAR。
+查询检查临时 building/busy，再读取两个市场文件；缺失、解析失败、结构无效或副本不同都返回 UNKNOWN，不采用旧主文件推断没有事务。
+两个有效一致副本内，本人物仍出现在 transaction.accounts 就返回 BUSY，即使 saved=true；无本人物未完成意图才可继续。
+全新市场尚未建立两份有效副本时保持 UNKNOWN；由原市场所有者通过其正常流程建立/确认基线，检查脚本不自动创建空账本。
+`owner=none` 只供明确没有钱包/市场的独立开发存档，仍检查没有 saoMarket 和 saoWalletTransact；它不是市场损坏/缺脚本的回退模式。
+
+地牢在检查后持有自己的玩家锁，期间市场拒绝写入该人物；准备、应用、人物保存确认及世界 ACK 前检查注册代际。
+一次查询后使用代际校验，避免每个边界重复解析整份市场文件；市场临时构建和恢复阻止嵌套地牢基线捕获，钱包参与者公开原锁的只读 busy 状态。
+普通市场提交还核对开始时的真实库存完整 SNBT/余额，准备期间被其他回调改动则在持久意图前拒绝，不覆盖新资产。
+这些检查不为异常重叠旧意图选择赢家；双方已有未确认日志时保留日志/回执并等待一致备份核对，不能删锁、删回执或反复试发。
+
+新旧补丁不能重复应用；更新合并钱包和 ui-data 补丁、参与者片段、资产桥与新增脚本/配置须作为同一批安装材料。
+本轮只生成本工程文本补丁。新增 ExternalAssetFenceGameTest、奖励预检锁断言及 `compat/tests/asset_fence_test.cjs` 均未执行；
+不证明真实脚本生命周期、两端/双队、原市场保存、断电、升级/回滚或第三方直接写入已通过，正式开本继续关闭。

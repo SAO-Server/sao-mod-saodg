@@ -127,24 +127,30 @@ public final class ItemReturnService {
         applicationsThisTick++;
         boolean applied = false;
         try {
+            var external = cn.saodg.integration.kubejs.BridgeRegistry.externalAssets(player);
             AssetGuard.lock(server, player.getUUID(), id); var receipt = assets.receipt(player, entry);
             if (receipt == NativeItemReturnPort.Receipt.CONFLICT) { return conflict(player, entry); }
             if (receipt == NativeItemReturnPort.Receipt.NONE) {
                 if (entry.state != ItemReturnRecord.State.ESCROWED && (!recovered.contains(id) || !assets.freshBefore(player, entry))) { return conflict(player, entry); }
                 var plan = assets.prepare(player, entry);
                 if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
+                external.run();
                 if (entry.state == ItemReturnRecord.State.ESCROWED) {
                     if (!assets.saveBaseline(player, plan.before())) { AssetGuard.unlock(server, player.getUUID(), id); return new Result(false, "saodg.item_return.unconfirmed"); }
+                    external.run();
                     entry.beforeHash = plan.before(); entry.afterHash = plan.after(); entry.state = ItemReturnRecord.State.INTENT; persist(entry);
                 } else if (!entry.beforeHash.equals(plan.before()) || !entry.afterHash.equals(plan.after())) { return conflict(player, entry); }
+                external.run();
                 recovered.remove(id); entry.state = ItemReturnRecord.State.APPLIED_UNCONFIRMED; plan.apply().run(); applied = true;
             } else if (entry.beforeHash.isEmpty() || entry.afterHash.isEmpty()) {
                 var observed = assets.receiptTag(player, entry); entry.beforeHash = observed.getString("before"); entry.afterHash = observed.getString("after");
                 entry.state = ItemReturnRecord.State.INTENT; persist(entry);
             }
+            external.run();
             var confirmation = assets.saveAndConfirm(player, entry);
             if (confirmation == NativeItemReturnPort.Confirmation.CONFLICT) { return conflict(player, entry); }
             if (confirmation != NativeItemReturnPort.Confirmation.CONFIRMED) { persist(entry); return new Result(false, "saodg.item_return.unconfirmed"); }
+            external.run();
             CompoundTag payload = entry.item(); entry.state = ItemReturnRecord.State.CONFIRMED; entry.forgetPayload();
             try { persist(entry); }
             catch (IOException error) { entry.state = ItemReturnRecord.State.APPLIED_UNCONFIRMED; entry.restorePayload(payload); throw error; }

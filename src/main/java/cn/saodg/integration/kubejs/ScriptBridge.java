@@ -22,12 +22,15 @@ public final class ScriptBridge {
     public int apiVersion() { return API_VERSION; }
     public long generation() { return generation; }
     public void admission(AdmissionPolicy policy) { synchronized (state) { current(); state.admission = policy; } }
+    public void externalAssets(ExternalAssetFence fence) {
+        synchronized (state) { current(); state.externalAssets = java.util.Objects.requireNonNull(fence); state.externalAssetsExpected = true; }
+    }
     public void wallet(RewardTransactionPort port) {
         current();
         if (port == null || port.id() == null || !port.id().matches("[a-z0-9_.-]+:[a-z0-9_/.-]+") || port.id().equals("saodg:native")) {
             throw new IllegalArgumentException("wallet adapter must have its own stable id");
         }
-        synchronized (state) { current(); state.wallet = port; }
+        synchronized (state) { current(); state.wallet = port; state.externalAssetsExpected = true; }
     }
     public RewardTransactionPort walletAccess(String id, java.util.function.ToLongFunction<net.minecraft.server.level.ServerPlayer> balance,
             java.util.function.LongSupplier maximum, PackWalletTransactionPort.Writer writer,

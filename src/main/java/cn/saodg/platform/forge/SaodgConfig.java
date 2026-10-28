@@ -17,6 +17,7 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_REWARDS;
     public static final ForgeConfigSpec.BooleanValue DEVELOPMENT_MATERIAL_REWARDS;
     public static final ForgeConfigSpec.BooleanValue ALLOW_LEGACY_KILL_OBJECTIVES;
+    public static final ForgeConfigSpec.BooleanValue REQUIRE_EXTERNAL_ASSET_FENCE_WITH_KUBEJS;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
@@ -37,6 +38,10 @@ public final class SaodgConfig {
         LOBBY_TIMEOUT_TICKS = builder.defineInRange("lobbyTimeoutTicks", 2400, 20, 72000);
         GENERATION_TIMEOUT_TICKS = builder.defineInRange("generationTimeoutTicks", 600, 20, 72000);
         RECONNECT_WINDOW_TICKS = builder.defineInRange("reconnectWindowTicks", 2400, 20, 72000);
+        builder.pop();
+        builder.push("integration");
+        REQUIRE_EXTERNAL_ASSET_FENCE_WITH_KUBEJS = builder.comment("Require an explicit current-epoch external asset owner check when KubeJS is installed. Pure standalone without KubeJS is unaffected; SAO_SERVER always requires it. Once registered, reload cannot silently remove this constraint.")
+                .define("requireExternalAssetFenceWithKubeJs", true);
         builder.pop();
         SPEC = builder.build();
     }

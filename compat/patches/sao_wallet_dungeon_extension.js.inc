@@ -14,6 +14,7 @@
   }
   global.saoWalletDungeonAccessRegistration = {
     generation: epoch,
+    busy: function (player) { return Boolean(SAOWalletLocks[String(player.getUUID())]); },
     access: {
       id: 'sao:pack_wallet_v1',
       maximum: function () { return SAOWalletLimit; },

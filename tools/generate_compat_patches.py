@@ -75,6 +75,12 @@ function saoWalletDungeonRule(rule) {
         "  if(slots)saoWalletDungeonMaterials().assertPreserved(global.saoAssets.snapshot(player),slots);\n")
     integrated_wallet = replace_once(integrated_wallet, "    if(!entry)throw Error('回购记录已失效');\n",
         "    if(!entry)throw Error('回购记录已失效');\n    entry.stacks.forEach(saoWalletDungeonMaterials().assertOrdinarySerialized);\n")
+    # Cover the shared/armor boundaries; other source entrypoints already check the market before committing metadata.
+    for signature in (
+        "function saoWalletArmorTransact(player,rule) {", "function saoWalletCommit(player, slots, balance) {",
+    ):
+        integrated_wallet = replace_once(integrated_wallet, signature + "\n" + reject,
+            signature + "\n" + reject + "  saoWalletMarketReady();\n")
     # One patch from the original replaces both older wallet patches. Never apply all three.
     outputs["saodg-wallet-integrated.patch"] = patch(relative, original, integrated_wallet + "\n" + extension)
     manifest_path = PATCHES / "SOURCE_MANIFEST.json"
@@ -140,6 +146,8 @@ function saoHistoryLegacyKillAllowed(victim) {
             changed = replace_once(changed, "      if (stack.isEmpty()) return;\n",
                 "      if (stack.isEmpty() || dungeonMaterials().restricted(stack)) return;\n")
         elif filename == "sao_ui_data.js":
+            changed = replace_once(changed, "var RECEIPT = 'sao_market_receipt_v2', busy = false, ticks = 0;",
+                "var RECEIPT = 'sao_market_receipt_v2', busy = false, building = false, ticks = 0;")
             helper = """  function dungeonMaterials() {
     var policy = global.saoDungeonMaterials;
     if (!policy || policy.schema !== 1) throw Error('saodg.material.policy_missing');
@@ -154,13 +162,26 @@ function saoHistoryLegacyKillAllowed(victim) {
             changed = replace_once(changed, "    var s = load(), tx = s.transaction; if (!tx) return;\n",
                 "    var s = load(), tx = s.transaction; if (!tx) return;\n    dungeonMaterials().assertMarketPreserved(s, tx.next);\n")
             changed = replace_once(changed, "        var pd = data(p);\n", "        dungeonAssetReady(p);\n        var pd = data(p);\n")
+            changed = replace_once(changed, "    var next = { orders: clone(s.orders), pending: clone(s.pending) };\n",
+                "    var baselines = accounts.map(function (a) { return { balance: a.balance, slots: a.slots.map(global.saoAssets.pack) }; });\n" +
+                "    var next = { orders: clone(s.orders), pending: clone(s.pending) };\n")
             changed = replace_once(changed, "  function transact(players, mutate) {\n",
-                "  function transact(players, mutate) {\n    players.forEach(dungeonAssetReady);\n")
+                "  function transact(players, mutate) {\n    if (building) dungeonMaterials().fail('saodg.external_assets.pending');\n" +
+                "    building = true;\n    try {\n    players.forEach(dungeonAssetReady);\n")
             changed = replace_once(changed, "    mutate(next, accounts); accounts.forEach(validate);\n",
                 "    mutate(next, accounts); accounts.forEach(validate);\n" +
                 "    dungeonMaterials().assertMarketPreserved(s, next);\n" +
                 "    accounts.forEach(function (a, i) {\n      dungeonAssetReady(players[i]);\n" +
+                "      if (Number(data(players[i]).getInt('sao_kol_balance')) !== baselines[i].balance ||\n" +
+                "          canonical(global.saoAssets.snapshot(players[i]).map(global.saoAssets.pack)) !== canonical(baselines[i].slots)) dungeonMaterials().fail('saodg.external_assets.changed');\n" +
                 "      dungeonMaterials().assertPreserved(global.saoAssets.snapshot(players[i]), a.slots);\n    });\n")
+            changed = replace_once(changed, "    if (load().transaction) throw Error('结算已记录，等待保存恢复，请勿重复操作');\n  }\n",
+                "    if (load().transaction) throw Error('结算已记录，等待保存恢复，请勿重复操作');\n    } finally { building = false; }\n  }\n")
+            fence = (PATCHES / "sao_market_asset_fence.js.inc").read_text(encoding="utf-8")
+            changed = replace_once(changed, "  global.saoMarket = {\n", fence + "  global.saoMarket = {\n")
+            changed = replace_once(changed, "    transact: transact, pending: pending, recover: recover,\n",
+                "    transact: transact, pending: pending, recover: recover, assetFenceStatus: assetFenceStatus,\n")
+            changed = replace_once(changed, "recovering: !!s.transaction", "recovering: building || busy || !!s.transaction")
         else:
             changed = replace_once(changed, "  function ordinary(stack) { return assets().same(stack, Item.of(String(stack.id))); }\n",
                 "  function ordinary(stack) { return !global.saoDungeonMaterials.restricted(stack) && assets().same(stack, Item.of(String(stack.id))); }\n")
@@ -180,6 +201,13 @@ function saoHistoryLegacyKillAllowed(victim) {
         "replaces_wallet_patches": ["saodg-wallet-freeze.patch", "saodg-wallet-transaction.patch"],
         "sources": material_sources,
         "purpose": "Keep bound materials unchanged in ordinary wallet/market inventories; reject sale, trade, buyback, AH/BZ and protected escrow mutations before intent. Preserve anomalous records; no deployment or runtime certification."
+    }
+    manifest["external_asset_fence"] = {
+        "applied": False, "runtime_verified": False,
+        "script": "kubejs/server_scripts/sao_dungeon_asset_fence.js", "config": "kubejs/config/sao_dungeon_asset_fence.json",
+        "source_fragment": "sao_market_asset_fence.js.inc", "market_patch": "saodg-ui-data-materials.patch",
+        "wallet_patch": "saodg-wallet-integrated.patch",
+        "purpose": "Read-only same-epoch fence for dungeon rewards, item returns and native XP. Require matching readable market replicas and no participant intent; block transient market/wallet writers. No repair, acknowledgement, fallback to older data or deployment."
     }
     # Finish all source matching before writing any generated files. The supplied pack remains read-only.
     for name, content in outputs.items():
