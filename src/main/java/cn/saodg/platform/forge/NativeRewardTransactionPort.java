@@ -86,7 +86,11 @@ public class NativeRewardTransactionPort implements RewardTransactionPort {
         CompoundTag afterReceipts = receipts.copy(); afterReceipts.put(operation.id().toString(), receipt); afterDungeon.put("reward_receipts", afterReceipts);
         return () -> {
             if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
+            if (player.containerMenu != player.inventoryMenu || !player.containerMenu.getCarried().isEmpty()) {
+                throw new IllegalStateException("saodg.reward.close_container");
+            }
             if (!beforeHash.equals(assetHash(player.getInventory().save(new ListTag()), dungeonData(player).getCompound("progress"), extraCurrent(player)))
+                    || !oldDungeon.equals(dungeonData(player))
                     || receipt(player, operation) != Receipt.NONE) { throw new IllegalStateException("saodg.reward.conflict"); }
             commitAssets(player, staged.items.stream().map(ItemStack::copy).toList(), afterDungeon.copy(), extraBefore.copy(), extraAfter.copy());
             if (receipt(player, operation) != Receipt.MATCH || !receipt.getString("asset_hash").equals(
