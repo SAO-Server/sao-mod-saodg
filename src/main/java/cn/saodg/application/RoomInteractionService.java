@@ -145,7 +145,7 @@ public final class RoomInteractionService {
         while (!queue.isEmpty()) {
             int current = queue.removeFirst(); if (current == 0) { break; }
             for (var link : scope.run().layout.links()) {
-                if (link.a() != current && link.b() != current || encounters.isLinkLocked(scope.run(), link)) { continue; }
+                if (link.portal() || link.a() != current && link.b() != current || encounters.isLinkLocked(scope.run(), link)) { continue; }
                 int next = link.a() == current ? link.b() : link.a();
                 if (!scope.run().record.discovered.contains(next) || parents.containsKey(next)) { continue; }
                 parents.put(next, current); queue.addLast(next);

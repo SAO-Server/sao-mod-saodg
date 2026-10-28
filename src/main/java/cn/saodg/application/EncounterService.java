@@ -503,7 +503,7 @@ public final class EncounterService {
     }
     public boolean isLinkLocked(InstanceService.RuntimeRun run, Layout.Link link) { return locked(run, link); }
     private boolean canCross(InstanceService.RuntimeRun run, int from, int to) {
-        return run.layout.links().stream().anyMatch(link -> ((link.a() == from && link.b() == to) || (link.b() == from && link.a() == to)) && !locked(run, link));
+        return run.layout.links().stream().anyMatch(link -> !link.portal() && ((link.a() == from && link.b() == to) || (link.b() == from && link.a() == to)) && !locked(run, link));
     }
     public boolean canMoveBetween(InstanceService.RuntimeRun run, int from, int to) { return from == to || canCross(run, from, to); }
     public void authorizedSkillLocation(InstanceService.RuntimeRun run, Entity entity) {
@@ -543,10 +543,11 @@ public final class EncounterService {
     private void verifyDoorBlocks(InstanceService.RuntimeRun run) throws IOException {
         for (var link : run.layout.links()) { for (int endpoint : new int[] {link.a(), link.b()}) {
             var placed = run.layout.rooms().get(endpoint); var port = Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB());
+            if (link.portal() && placed.kind() == Layout.Kind.BOSS) { continue; }
             BlockPos base = StructurePlacer.origin(run.record.slot, placed);
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
                 var actual = level().getBlockState(pos);
-                if (level().getBlockEntity(pos) != null || !cn.saodg.platform.forge.DoorwayBlocks.ownedDoorState(actual)) {
+                if (level().getBlockEntity(pos) != null || !(link.portal() && actual.is(Blocks.STONE_BRICKS)) && !cn.saodg.platform.forge.DoorwayBlocks.ownedDoorState(actual)) {
                     throw new IOException("saodg.route.foreign_door");
                 }
             }
@@ -567,16 +568,27 @@ public final class EncounterService {
     private void updateDoors(InstanceService.RuntimeRun run) throws IOException {
         verifyDoorBlocks(run);
         for (Layout.Link link : run.layout.links()) {
-            boolean closed = locked(run, link);
+            boolean closed = link.portal() || locked(run, link);
             for (int endpoint : new int[] {link.a(), link.b()}) {
                 var placed = run.layout.rooms().get(endpoint); var port = Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB());
+                if (link.portal() && placed.kind() == Layout.Kind.BOSS) { continue; }
                 BlockPos base = StructurePlacer.origin(run.record.slot, placed);
                 for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
                     var state = cn.saodg.platform.forge.DoorwayBlocks.state(port, base, pos, true, closed, link.bossLock(),
                             run.record.routePolicy == 1 && run.bloodRoute.keySources().containsKey(run.layout.links().indexOf(link)));
-                    if (closed && link.bossLock() && placed.kind() == Layout.Kind.OUTPOST && run.record.phase == RunPhase.BOSS_READY
+                    if (link.portal()) { state = Blocks.STONE_BRICKS.defaultBlockState(); }
+                    if (!link.portal() && closed && link.bossLock() && placed.kind() == Layout.Kind.OUTPOST && run.record.phase == RunPhase.BOSS_READY
                             && cn.saodg.platform.forge.DoorwayBlocks.portalCell(port, base, pos)) { state = cn.saodg.platform.forge.DoorwayBlocks.portalState(port); }
                     level().setBlock(pos, state, 2 | 16);
+                }
+                if (link.portal() && placed.kind() == Layout.Kind.OUTPOST) {
+                    BlockPos inner = base.offset(-port.facing().dx, 0, -port.facing().dz);
+                    for (BlockPos pos : BlockPos.betweenClosed(inner.offset(port.min().x(), port.min().y(), port.min().z()), inner.offset(port.max().x(), port.max().y(), port.max().z()))) {
+                        if (!cn.saodg.platform.forge.DoorwayBlocks.portalCell(port, inner, pos)) { continue; }
+                        var actual = level().getBlockState(pos);
+                        if (level().getBlockEntity(pos) != null || !actual.isAir() && !actual.is(SaodgRegistries.BLOOD_PORTAL.get())) { throw new IOException("saodg.route.foreign_door"); }
+                        level().setBlock(pos, run.record.phase == RunPhase.BOSS_READY ? cn.saodg.platform.forge.DoorwayBlocks.portalState(port) : Blocks.AIR.defaultBlockState(), 2 | 16);
+                    }
                 }
             }
         }
@@ -719,6 +731,7 @@ public final class EncounterService {
         for (var link : run.layout.links()) {
             if (!link.bossLock() || link.a() != blood.index() && link.b() != blood.index()) { continue; }
             var port = Layout.port(blood, link.a() == blood.index() ? link.portA() : link.portB()); var origin = StructurePlacer.origin(run.record.slot, blood);
+            if (link.portal()) { origin = origin.offset(-port.facing().dx, 0, -port.facing().dz); }
             if (roomAt(run, position) != null && roomAt(run, position).index() == blood.index()
                     && cn.saodg.platform.forge.DoorwayBlocks.portalCell(port, origin, position)
                     && (port.facing().dx == 0 ? position.getZ() == origin.getZ() + port.min().z() : position.getX() == origin.getX() + port.min().x())) { ownedPortal = true; }

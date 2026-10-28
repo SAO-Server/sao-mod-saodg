@@ -87,6 +87,12 @@ public final class ProcessRecoveryGameTest {
                 helper.assertTrue(disk != null && disk.getString("Dimension").equals("saodg:dungeon") && disk.getInt("playerGameType") == GameType.ADVENTURE.getId(),
                         "The crash must leave a real player file inside the active dungeon");
                 var fixture = new CompoundTag(); fixture.putUUID("player", player.getUUID()); fixture.putUUID("run", runId); fixture.putInt("slot", slot);
+                var arena = run.layout.rooms().stream().filter(room -> room.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS).findFirst().orElseThrow();
+                var arenaBase = cn.saodg.platform.forge.StructurePlacer.origin(slot, arena);
+                helper.assertTrue(arena.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN)
+                                && !server.getLevel(InstanceServiceDimension.KEY).getBlockState(arenaBase).isAir(), "The abrupt exit must include an actually placed detached arena");
+                fixture.putInt("arena_x", arenaBase.getX()); fixture.putInt("arena_y", arenaBase.getY()); fixture.putInt("arena_z", arenaBase.getZ());
+                fixture.putInt("arena_height", run.snapshot.rooms().get(arena.definitionId()).height());
                 fixture.put("home", original.save()); marker.save(fixture);
                 Files.writeString(directory.resolve("recovery-prepared.json"), "{\"run\":\"" + runId + "\",\"player\":\"" + player.getUUID() + "\"}");
                 System.out.println("SAODG_RECOVERY_CRASH_READY " + runId); System.out.flush();
@@ -122,6 +128,13 @@ public final class ProcessRecoveryGameTest {
                                 && runtime.runs().stream().allMatch(value -> (value.placer == null || value.placer.ticketCount() == 0)
                                 && (value.cleanup == null || value.cleanup.ticketCount() == 0)),
                         "Only verified cleanup releases the crashed run's slot and tickets");
+                if (fixture.contains("arena_height")) {
+                    var arenaBase = new BlockPos(fixture.getInt("arena_x"), fixture.getInt("arena_y"), fixture.getInt("arena_z"));
+                    var dungeon = server.getLevel(InstanceServiceDimension.KEY);
+                    for (var at : BlockPos.betweenClosed(arenaBase, arenaBase.offset(47, fixture.getInt("arena_height") - 1, 47))) {
+                        helper.assertTrue(dungeon.getBlockState(at).isAir(), "Process restart must clean the saved detached arena even though no layout snapshot is regenerated");
+                    }
+                }
                 runtime.loggedIn(player); runtime.checkpoint();
                 helper.assertTrue(review(runtime, playerId, runId).equals(initial), "Repeated login/checkpoint cannot rewrite or duplicate the review");
                 var disk = PlayerSaveBarrier.singlePlayerFiles(server).read(playerId);

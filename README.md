@@ -1,5 +1,7 @@
 # SAODG
 
+0.40 首领场地移出探索网格独立生成，血房传送门将全队送入；实际实现与验证见[本轮记录](docs/validation/DETACHED_BOSS_2026-10-28.md)。
+
 0.39.1 按最新要求保留血房多轮：普通房固定一批，精英房和血房分轮生成；规则与验证见[本轮记录](docs/validation/BLOOD_WAVES_2026-10-28.md)。
 
 0.38 多格房间地图和血房全队传送门的实际验证见[本轮记录](docs/validation/MAP_PORTAL_2026-10-28.md)。
@@ -8,7 +10,7 @@
 
 面向 Minecraft 1.20.1 / Forge / Java 17 的独立多人地牢模组，参考 Hypixel SkyBlock 地牢的探索、清房、秘密、Boss 和评分领奖循环，接入现有 SAO 核心与服务器 KubeJS。
 
-当前源码版本 `0.39.1-dev`。完整构建、89 项 JUnit 和隔离世界的 39 项 Forge GameTest 通过；固定起点、通往血房的主路清房钥匙门、自由支路与煤炭实体门已接入，正在进行客户端人工复测。正式开本默认关闭，整合包、实战多人和其余视觉仍待验收。详见[实现状态](docs/IMPLEMENTATION_STATUS.md)和[主路与实体门记录](docs/validation/BLOOD_ROUTE_2026-10-28.md)。
+当前源码版本 `0.40.0-dev`。完整构建、89 项 JUnit 和隔离世界的 40 项 Forge GameTest 通过；固定起点、通往血房的主路清房钥匙门、自由支路与煤炭实体门已接入，正在进行客户端人工复测。正式开本默认关闭，整合包、实战多人和其余视觉仍待验收。详见[实现状态](docs/IMPLEMENTATION_STATUS.md)和[主路与实体门记录](docs/validation/BLOOD_ROUTE_2026-10-28.md)。
 
 ## 开发
 
@@ -22,7 +24,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 ```
 
 Minecraft 1.20.1 / Forge 47.4.10 / Java 17。当前 build 与 runGameTestServer 已实际执行通过，普通客户端和目标整合包仍待验收。
-0.39.1 使用 `runClient`，需重启开发客户端后人工复测。上一轮仅源码快照的 0.34 开发产物路径和散列保留在[复盘验证记录](docs/validation/RUN_REVIEWS_2026-10-28.md)，不包含本轮修复。详见[开发说明](docs/DEVELOPMENT.md)、[内容清单](docs/CONTENT_CATALOG.md)、[集成实现说明](docs/INTEGRATION_IMPLEMENTATION.md)与[待安装兼容材料](compat/README.md)。
+0.40 使用 `runClient` 进行人工复测。上一轮仅源码快照的 0.34 开发产物路径和散列保留在[复盘验证记录](docs/validation/RUN_REVIEWS_2026-10-28.md)，不包含本轮修复。详见[开发说明](docs/DEVELOPMENT.md)、[内容清单](docs/CONTENT_CATALOG.md)、[集成实现说明](docs/INTEGRATION_IMPLEMENTATION.md)与[待安装兼容材料](compat/README.md)。
 
 ## 开发文档
 

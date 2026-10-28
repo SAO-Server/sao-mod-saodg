@@ -85,6 +85,13 @@ class LayoutTest {
                         "Every wither door must be a bridge; no branch may provide an alternate path to blood");
             }
             int boss = layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.BOSS).findFirst().orElseThrow().index();
+            var arena = layout.rooms().get(boss);
+            assertEquals(Layout.BOSS_ARENA_ORIGIN, arena.origin());
+            assertEquals(Set.of(Layout.BOSS_ARENA_ORIGIN), arena.occupied());
+            assertEquals(1, layout.links().stream().filter(Layout.Link::portal).count());
+            assertTrue(layout.links().stream().filter(link -> link.a() == boss || link.b() == boss).allMatch(Layout.Link::portal));
+            assertTrue(layout.rooms().stream().filter(room -> room.kind() != Layout.Kind.BOSS).flatMap(room -> room.occupied().stream())
+                    .allMatch(cell -> cell.x() < 6 && cell.z() < 6 && cell.x() >= 0 && cell.z() >= 0));
             assertFalse(layout.reachable(false).contains(boss));
             assertEquals(sequence.size(), layout.reachable(true).size());
         }

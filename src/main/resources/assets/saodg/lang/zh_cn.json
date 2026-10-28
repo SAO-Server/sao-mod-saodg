@@ -50,6 +50,7 @@
     "saodg.encounter.fixed": "房间 %s 已固定生成：星标敌人 %s，普通敌人 %s。清理星标即可完成房间。",
     "saodg.encounter.elite_round": "精英房 %s：第 %s 轮，星标敌人 %s，普通敌人 %s。",
     "saodg.encounter.blood_round": "血房 %s：第 %s 轮，星标敌人 %s，普通敌人 %s。",
+    "saodg.ui.map_boss_arena": "当前位于独立首领场地，与探索地图没有走廊连接。",
     "saodg.run.member_died": "%s 已确认阵亡；本局累计阵亡 %s 次。重生后返回大厅。",
     "saodg.run.failed": "挑战失败，正在安排回程。原因：%s。",
     "saodg.run.prototype_completed": "原型挑战完成：%s 分，评级 %s。结果已保存；经济奖励尚未实现，本次不发放材料或珂尔。",

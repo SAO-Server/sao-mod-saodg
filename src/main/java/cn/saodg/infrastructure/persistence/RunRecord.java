@@ -67,9 +67,10 @@ public final class RunRecord {
         }
     }
 
-    public record Region(int room, Cell cell, int height) {
+    public record Region(int room, Cell cell, int height, boolean bossArena) {
+        public Region(int room, Cell cell, int height) { this(room, cell, height, false); }
         public Region {
-            if (room < 0 || room > 35 || cell.x() < 0 || cell.z() < 0 || cell.x() >= 6 || cell.z() >= 6
+            if (room < 0 || room > 35 || (bossArena ? !cell.equals(Layout.BOSS_ARENA_ORIGIN) : cell.x() < 0 || cell.z() < 0 || cell.x() >= 6 || cell.z() >= 6)
                     || height < 8 || height > 48) { throw new IllegalArgumentException("invalid placement region"); }
         }
     }
@@ -77,7 +78,7 @@ public final class RunRecord {
     public RunRecord(UUID id, int slot, List<UUID> members, Layout layout, DungeonContent.Snapshot snapshot,
                      DungeonContent.Definition definition, String difficulty) {
         this(id, slot, members, layout.rooms().stream().flatMap(room -> room.occupied().stream()
-                        .map(cell -> new Region(room.index(), cell, snapshot.rooms().get(room.definitionId()).height()))).toList(),
+                        .map(cell -> new Region(room.index(), cell, snapshot.rooms().get(room.definitionId()).height(), room.kind() == Layout.Kind.BOSS && cell.equals(Layout.BOSS_ARENA_ORIGIN)))).toList(),
                 definition.id(), difficulty, snapshot.hash(), definition.json(), layout.seed(),
                 definition.targets().get(difficulty), definition.limits().get(difficulty));
         routePolicy = 1;
@@ -89,7 +90,7 @@ public final class RunRecord {
         this.dungeonId = dungeonId; this.difficulty = difficulty; this.contentHash = contentHash;
         this.definitionJson = definitionJson; this.seed = seed; this.targetTicks = targetTicks; this.limitTicks = limitTicks;
         if (slot < 0 || slot >= 4 || members.isEmpty() || members.size() > 4 || new HashSet<>(members).size() != members.size()
-                || regions.isEmpty() || regions.size() > 36 || regions.stream().map(Region::cell).distinct().count() != regions.size()
+                || regions.isEmpty() || regions.size() > 37 || regions.stream().filter(Region::bossArena).count() > 1 || regions.stream().map(Region::cell).distinct().count() != regions.size()
                 || targetTicks < 0 || limitTicks <= targetTicks) { throw new IllegalArgumentException("invalid run snapshot"); }
     }
 
@@ -136,6 +137,7 @@ public final class RunRecord {
         ListTag manifest = new ListTag();
         for (Region region : regions) {
             CompoundTag entry = new CompoundTag(); entry.putInt("room", region.room());
+            if (region.bossArena()) { entry.putBoolean("boss_arena", true); }
             entry.putInt("x", region.cell().x()); entry.putInt("z", region.cell().z()); entry.putInt("height", region.height()); manifest.add(entry);
         }
         tag.put("regions", manifest);
@@ -166,7 +168,8 @@ public final class RunRecord {
             List<Region> regions = new ArrayList<>();
             for (Tag entry : tag.getList("regions", Tag.TAG_COMPOUND)) {
                 CompoundTag region = (CompoundTag) entry;
-                regions.add(new Region(region.getInt("room"), new Cell(region.getInt("x"), region.getInt("z")), region.getInt("height")));
+                if (region.contains("boss_arena") && (!region.contains("boss_arena", Tag.TAG_BYTE) || region.getByte("boss_arena") != 1)) { throw new IllegalArgumentException("invalid boss arena manifest flag"); }
+                regions.add(new Region(region.getInt("room"), new Cell(region.getInt("x"), region.getInt("z")), region.getInt("height"), region.getBoolean("boss_arena")));
             }
             RunRecord run = new RunRecord(tag.getUUID("id"), tag.getInt("slot"), members, regions, tag.getString("dungeon"),
                     tag.getString("difficulty"), tag.getString("content_hash"), tag.getString("definition"), tag.getLong("seed"),

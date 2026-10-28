@@ -30,14 +30,12 @@ public final class LayoutGenerator {
             List<Layout.PlacedRoom> rooms = new ArrayList<>();
             List<Layout.Link> links = new ArrayList<>();
             Set<Cell> occupied = new HashSet<>();
-            occupied.add(plan.bossCell());
             var branchDepth = new java.util.HashMap<Integer, Integer>();
             Set<String> usedPorts = new HashSet<>();
             boolean failed = false;
             for (Layout.Kind kind : plan.order()) {
                 boolean mainRoom = rooms.size() < plan.cells().size();
                 boolean mainLargeUsed = rooms.stream().limit(plan.cells().size()).anyMatch(room -> room.shape().cells().size() > 1);
-                if (kind == Layout.Kind.BOSS) { occupied.remove(plan.bossCell()); }
                 List<Candidate> candidates = new ArrayList<>();
                 List<Template> available = new ArrayList<>(canonical.stream().filter(t -> t.kind() == kind).toList());
                 if (rooms.isEmpty() && !available.isEmpty()) { available = new ArrayList<>(List.of(available.get(0))); }
@@ -50,7 +48,15 @@ public final class LayoutGenerator {
                         RoomShape shape = template.shape().rotate(rotation);
                         List<Port> ports = template.ports().stream()
                                 .map(p -> p.rotate(template.shape(), rotation, 48)).toList();
-                        if (rooms.isEmpty()) {
+                        if (kind == Layout.Kind.BOSS) {
+                            var blood = rooms.stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
+                            for (var exit : blood.ports()) {
+                                if (usedPorts.contains(blood.index() + ":" + exit.id())) { continue; }
+                                var bossPort = ports.get(0);
+                                candidates.add(new Candidate(template, shape, ports, rotation, Layout.BOSS_ARENA_ORIGIN,
+                                        new Layout.Link(blood.index(), exit.id(), rooms.size(), bossPort.id(), true, true)));
+                            }
+                        } else if (rooms.isEmpty()) {
                             candidates.add(new Candidate(template, shape, ports, rotation, ENTRANCE_ORIGIN, null));
                         } else {
                             for (Layout.PlacedRoom existing : rooms) {
@@ -97,7 +103,7 @@ public final class LayoutGenerator {
                         candidates.removeIf(c -> c.shape.cells().size() == 1);
                     }
                 }
-                else if (kind == Layout.Kind.BOSS) { candidates.removeIf(c -> !c.origin.equals(plan.bossCell())); }
+                else if (kind == Layout.Kind.BOSS) { candidates.removeIf(c -> !c.origin.equals(Layout.BOSS_ARENA_ORIGIN)); }
                 else if (!candidates.isEmpty()) {
                     if (rooms.size() == plan.cells().size()) { candidates.removeIf(c -> c.link.a() != 1 && c.link.a() != 2); }
                     if (candidates.isEmpty()) { failed = true; break; }
@@ -133,6 +139,7 @@ public final class LayoutGenerator {
     }
 
     private boolean fits(Candidate c, Set<Cell> occupied) {
+        if (c.template.kind() == Layout.Kind.BOSS) { return c.origin.equals(Layout.BOSS_ARENA_ORIGIN) && c.shape.cells().size() == 1 && !occupied.contains(c.origin); }
         for (Cell cell : c.shape.cells()) {
             Cell at = cell.add(c.origin);
             if (at.x() < 0 || at.z() < 0 || at.x() >= 6 || at.z() >= 6 || occupied.contains(at)) { return false; }

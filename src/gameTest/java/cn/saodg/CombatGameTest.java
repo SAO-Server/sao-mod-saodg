@@ -87,6 +87,7 @@ public final class CombatGameTest {
         helper.assertTrue(puzzleSeeds.size() == 3, "All three puzzle definitions need reproducible test seeds");
         var seeds = new ArrayList<>(puzzleSeeds.values()); seeds.add(seeds.get(0)); seeds.add(seeds.get(0));
         int[] iteration = {0}; UUID[] active = {null}; boolean[] canceledChecked = {false}; boolean[] disappearance = {false};
+        InstanceService.RuntimeRun[] lastRun = {null};
         long[] cancelTick = {-1}; UUID[] canceledEntity = {null};
         Set<String> readSecretClues = new HashSet<>();
         boolean[] deathInjected = {false}; ServerPlayer[] respawned = {null}; boolean[] provenanceChecked = {false};
@@ -110,7 +111,7 @@ public final class CombatGameTest {
                         lobby = runtime.lobbyFor(player.getUUID()); runtime.confirm(portalPeer[0].player(), lobby.revision());
                     }
                     runtime.confirm(player, lobby.revision()); portalPending[0] = false;
-                    active[0] = runtime.startLobby(player, lobby.revision(), seeds.get(iteration[0])); return;
+                    active[0] = runtime.startLobby(player, lobby.revision(), seeds.get(iteration[0])); lastRun[0] = runtime.run(active[0]); return;
                 }
                 var run = runtime.run(active[0]);
                 if (run != null && revisitStage[0] == 1) {
@@ -122,6 +123,13 @@ public final class CombatGameTest {
                     revisitStage[0] = 0; revisitChecked[0] = true;
                 }
                 if (run == null) {
+                    var arena = lastRun[0].layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
+                    var arenaBase = StructurePlacer.origin(lastRun[0].record.slot, arena);
+                    int arenaHeight = lastRun[0].snapshot.rooms().get(arena.definitionId()).height();
+                    for (var at : BlockPos.betweenClosed(arenaBase, arenaBase.offset(47, arenaHeight - 1, 47))) {
+                        helper.assertTrue(level.getBlockState(at).isAir(), "The detached boss arena must be completely cleaned on success, abort and defeat");
+                    }
+                    helper.assertTrue(lastRun[0].placer.ticketCount() == 0 && lastRun[0].cleanup.ticketCount() == 0, "Detached arena tickets must also be released");
                     var returned = respawned[0] == null ? player : respawned[0];
                     helper.assertTrue(returned.level() == helper.getLevel() && returned.gameMode.getGameModeForPlayer() == GameType.CREATIVE,
                             "Every completed/aborted run must restore the original dimension and mode");
@@ -188,6 +196,15 @@ public final class CombatGameTest {
                                         && runtime.encounters().roomAt(run, player.blockPosition()).index() == bossEntry.getKey()
                                         && run.record.keys == 0 && run.record.bossGateOpened,
                                 "A single portal contact must warp the other member and consume only one team key");
+                        helper.assertTrue(peerRoom.origin().equals(Layout.BOSS_ARENA_ORIGIN) && peerRoom.origin().x() >= 6,
+                                "Both actual players must arrive in the extra detached arena outside the exploration grid");
+                        var projection = cn.saodg.platform.forge.UiSyncService.class.getDeclaredMethod("snapshot", ServerPlayer.class, String.class); projection.setAccessible(true);
+                        for (var member : List.of(player, peer)) {
+                            var view = ((net.minecraft.nbt.CompoundTag) projection.invoke(runtime.ui(), member, "")).getCompound("run");
+                            var mapRooms = view.getList("rooms", net.minecraft.nbt.Tag.TAG_COMPOUND);
+                            helper.assertTrue(view.getBoolean("boss_arena") && mapRooms.size() == 1 && mapRooms.getCompound(0).getString("kind").equals("BOSS")
+                                            && view.getList("links", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty(), "The actual party map must switch to the independent arena without drawing a corridor back to blood");
+                        }
                         helper.assertTrue(!runtime.encounters().enterBossPortal(player, activatedPortal[0]) && run.record.keys == 0
                                         && run.record.managed.values().stream().filter(RunRecord.ManagedEntity::boss).count() == 1,
                                 "Duplicate portal contacts cannot consume another key, start another encounter or duplicate the boss");
@@ -230,6 +247,7 @@ public final class CombatGameTest {
                             var bossLink = run.layout.links().stream().filter(Layout.Link::bossLock).findFirst().orElseThrow();
                             var port = Layout.port(current, bossLink.a() == current.index() ? bossLink.portA() : bossLink.portB());
                             var bloodOrigin = cn.saodg.platform.forge.StructurePlacer.origin(run.record.slot, current);
+                            if (bossLink.portal()) { bloodOrigin = bloodOrigin.offset(-port.facing().dx, 0, -port.facing().dz); }
                             for (var block : BlockPos.betweenClosed(bloodOrigin.offset(port.min().x(), port.min().y(), port.min().z()), bloodOrigin.offset(port.max().x(), port.max().y(), port.max().z()))) {
                                 helper.assertTrue(!level.getBlockState(block).is(cn.saodg.platform.forge.SaodgRegistries.BLOOD_PORTAL.get()), "The boss portal must remain absent between blood rounds");
                             }
@@ -348,8 +366,11 @@ public final class CombatGameTest {
                     var port = Layout.port(blood, bossLink.a() == blood.index() ? bossLink.portA() : bossLink.portB());
                     runtime.teleportToRoom(run, player, blood.index());
                     var base = StructurePlacer.origin(run.record.slot, blood);
+                    if (bossLink.portal()) { base = base.offset(-port.facing().dx, 0, -port.facing().dz); }
                     var portal = base.offset((port.min().x() + port.max().x()) / 2, port.min().y(), (port.min().z() + port.max().z()) / 2);
                     helper.assertTrue(level.getBlockState(portal).is(cn.saodg.platform.forge.SaodgRegistries.BLOOD_PORTAL.get()), "Blood completion must place a real portal in its declared exit");
+                    helper.assertTrue(bossLink.portal() && !level.getBlockState(portal.relative(net.minecraft.core.Direction.fromDelta(port.facing().dx, 0, port.facing().dz))).getCollisionShape(level, portal).isEmpty(),
+                            "The teleport-only blood portal must retain a solid backstop instead of a walkable corridor into empty space");
                     var forgedMember = new ServerPlayer(server, level, new com.mojang.authlib.GameProfile(player.getUUID(), "portal_copy"));
                     forgedMember.setPos(portal.getX() + .5, portal.getY(), portal.getZ() + .5);
                     helper.assertTrue(!runtime.encounters().enterBossPortal(forgedMember, portal) && run.record.keys == 1 && run.record.phase == RunPhase.BOSS_READY,

@@ -403,7 +403,7 @@ public final class DungeonScreen extends Screen {
             wrapped(graphics, Component.translatable("saodg.ui.member", member.getString("name"), Component.translatable("saodg.ui.member." + status)), tx, ty + 45 + i * 25,
                     panelWidth - (tx - x) - 12, 2, member.getBoolean("eliminated") ? 0xC28D8D : 0xDCEAF0);
         }
-        wrapped(graphics, Component.translatable("saodg.ui.map_visibility"), x + 12, y + panelHeight - 72, panelWidth - 24, 2, 0x93ACBD);
+        wrapped(graphics, Component.translatable(run().getBoolean("boss_arena") ? "saodg.ui.map_boss_arena" : "saodg.ui.map_visibility"), x + 12, y + panelHeight - 72, panelWidth - 24, 2, 0x93ACBD);
     }
     public static void drawMap(GuiGraphics graphics, CompoundTag run, int x, int y, int size) {
         graphics.fill(x - 2, y - 2, x + size * 6 + 2, y + size * 6 + 2, 0xAA050A10);

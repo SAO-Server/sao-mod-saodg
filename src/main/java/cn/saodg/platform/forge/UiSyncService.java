@@ -133,21 +133,25 @@ public final class UiSyncService {
             view.putInt("secrets", run.record.secrets.size()); view.putInt("deaths", run.record.deaths);
             view.put("participation", instances.participation(player.getUUID()));
             var current = instances.encounters().roomAt(run, player.blockPosition()); view.putInt("current_room", current == null ? -1 : current.index());
+            boolean bossArena = current != null && current.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && current.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN);
+            view.putBoolean("boss_arena", bossArena);
             view.put("room_objective", instances.encounters().roomInteraction().view(player));
             ListTag rooms = new ListTag();
             for (var placed : run.layout.rooms()) {
                 if (!run.record.discovered.contains(placed.index())) { continue; }
+                if (bossArena != (placed.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && placed.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN))) { continue; }
                 CompoundTag room = new CompoundTag(); room.putInt("id", placed.index()); room.putString("kind", placed.kind().name());
                 room.putBoolean("completed", run.record.completed.contains(placed.index()));
                 ListTag cells = new ListTag();
                 for (var cell : placed.occupied().stream().sorted(Comparator.comparingInt(cn.saodg.domain.layout.Cell::x).thenComparingInt(cn.saodg.domain.layout.Cell::z)).toList()) {
-                    CompoundTag c = new CompoundTag(); c.putInt("x", cell.x()); c.putInt("z", cell.z()); cells.add(c);
+                    CompoundTag c = new CompoundTag(); c.putInt("x", bossArena ? 2 : cell.x()); c.putInt("z", bossArena ? 2 : cell.z()); cells.add(c);
                 }
                 room.put("cells", cells); rooms.add(room);
             }
             view.put("rooms", rooms);
             ListTag links = new ListTag();
             for (var link : run.layout.links()) {
+                if (link.portal() || bossArena) { continue; }
                 if (!run.record.discovered.contains(link.a()) || !run.record.discovered.contains(link.b())) { continue; }
                 CompoundTag edge = new CompoundTag(); edge.putInt("a", link.a()); edge.putInt("b", link.b());
                 var placed = run.layout.rooms().get(link.a()); var port = cn.saodg.domain.layout.Layout.port(placed, link.portA());
@@ -166,9 +170,9 @@ public final class UiSyncService {
                 entry.putBoolean("boss_ready", run.bossReady.contains(id));
                 if (online != null && online.level() == player.level()) {
                     var room = instances.encounters().roomAt(run, online.blockPosition()); entry.putInt("room", room == null ? -1 : room.index());
-                    if (room != null && run.record.discovered.contains(room.index())) {
-                        entry.putInt("cell_x", Math.floorDiv(online.blockPosition().getX() - run.record.slot * 1024, 48));
-                        entry.putInt("cell_z", Math.floorDiv(online.blockPosition().getZ(), 48));
+                    if (room != null && run.record.discovered.contains(room.index()) && bossArena == (room.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && room.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN))) {
+                        entry.putInt("cell_x", bossArena ? 2 : Math.floorDiv(online.blockPosition().getX() - run.record.slot * 1024, 48));
+                        entry.putInt("cell_z", bossArena ? 2 : Math.floorDiv(online.blockPosition().getZ(), 48));
                     }
                 }
                 team.add(entry);

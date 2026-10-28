@@ -15,7 +15,7 @@ small = ImageFont.truetype(str(font_file), 12)
 image = Image.new("RGB", (1030, 180 + 360 * len(seeds)), "#101827")
 draw = ImageDraw.Draw(image)
 draw.text((24, 16), f'主路规划 · {samples[0].get("version", "0.37.0-dev 已游玩记录")}：固定起点 → 唯一主路 → 血房', font=title, fill="#f1f5f9")
-draw.text((24, 48), "真实 Java 生成器输出｜黄线为主路，黑方块为钥匙门，红线通往首领；房间编号与地图一致", font=small, fill="#b7c5d7")
+draw.text((24, 48), "真实 Java 生成器输出｜黄线为主路，黑方块为钥匙门；首领场地独立生成，仅由血房传送进入", font=small, fill="#b7c5d7")
 colors = {"ENTRANCE": "#347c60", "SAFE": "#327d99", "OUTPOST": "#b64d5e", "BOSS": "#702f42"}
 labels = {"ENTRANCE": "起", "SAFE": "安", "OUTPOST": "血", "BOSS": "王", "COMBAT": "战", "ELITE": "精", "PUZZLE": "谜"}
 names = {"trial": "试炼", "standard": "标准", "elite": "精锐"}
@@ -35,6 +35,8 @@ for sample in samples:
         return (ox + (room["origin"]["x"] + sum(c["x"] + .5 for c in cells) / len(cells)) * size,
                 oy + (room["origin"]["z"] + sum(c["z"] + .5 for c in cells) / len(cells)) * size)
     for room in rooms.values():
+        if room["kind"] == "BOSS" and room["origin"]["x"] >= 6:
+            continue
         color = colors.get(room["kind"], "#806c37" if room["index"] in route["rooms"] else "#42536c")
         geometry = sample.get("map", {}).get(str(room["index"]))
         if geometry:
@@ -45,6 +47,8 @@ for sample in samples:
                 x, z = room["origin"]["x"] + cell["x"], room["origin"]["z"] + cell["z"]
                 draw.rectangle((ox + x * size + 2, oy + z * size + 2, ox + (x + 1) * size - 3, oy + (z + 1) * size - 3), fill=color)
     for index, link in enumerate(layout["links"]):
+        if link.get("portal"):
+            continue
         a, b = rooms[link["a"]], rooms[link["b"]]
         pa, pb = center(a), center(b)
         main = link["a"] in route["rooms"] and link["b"] in route["rooms"]
@@ -53,6 +57,9 @@ for sample in samples:
             mx, my = (pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2
             draw.rectangle((mx - 5, my - 5, mx + 5, my + 5), fill="#111827", outline="#e2e8f0", width=2)
     for room in rooms.values():
+        if room["kind"] == "BOSS" and room["origin"]["x"] >= 6:
+            draw.text((ox, oy + 306), f'独立首领场地：王{room["index"] + 1} · 传送进入', font=small, fill="#ee8294")
+            continue
         cx, cy = center(room)
         text = f'{labels[room["kind"]]}{room["index"] + 1}'
         draw.rectangle((cx - 18, cy - 11, cx + 18, cy + 11), fill=colors.get(room["kind"], "#6d592a" if room["index"] in route["rooms"] else "#304159"))
