@@ -1,0 +1,15 @@
+{
+    id: "5A0D6F1E00000001"
+    filename: "saodg_private_legacy_kill_fixture"
+    title: "SAODG 兼容性验收（仅测试）"
+    group: ""
+    order_index: 999
+    quests: [{
+        id: "5A0D6F1E00000002"
+        title: "原生 KillTask 策略对照"
+        x: 0.0d
+        y: 0.0d
+        tasks: [{ id: "5A0D6F1E00000003", type: "kill", entity: "minecraft:zombie", value: 100L }]
+        rewards: []
+    }]
+}

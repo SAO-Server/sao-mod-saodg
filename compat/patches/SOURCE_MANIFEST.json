@@ -214,9 +214,34 @@
                     "file": "kubejs/server_scripts/sao_wallet.js",
                     "sha256": "56aa8354328d6a87a008b7dcc1f037a7944b826b140f52b0661bcb91c8a3f04a",
                     "patch": "saodg-wallet-sao-server-0.7.patch"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_battle_monitor.js",
+                    "sha256": "c162b9fa83ea6c80411d1a7d4500194647f4b02cdba8215d353881ea0becafe8",
+                    "patch": "saodg-sao-server-0.7-battle-monitor.patch"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_boss_enrage.js",
+                    "sha256": "1350ccfe45846ed1bb6bb1f726a8d8fd032ba4c60c43f238318724871f238fd4",
+                    "patch": "saodg-sao-server-0.7-boss-enrage.patch"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_combat_income.js",
+                    "sha256": "5f2af2087baa37ce3fa4653b61bc87ce4b090a1e8e2a8515da2a6ab932a9d65c",
+                    "patch": "saodg-sao-server-0.7-combat-income.patch"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_boss_armor_drops.js",
+                    "sha256": "89a3b7059b6f298d8281096aea54db1b0bd918091b396a83fdba4263a29d2e06",
+                    "patch": "saodg-sao-server-0.7-boss-armor-drops.patch"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_quest_kill_history.js",
+                    "sha256": "525a3ec8e97ba3f9c5931a51b165e8064427c4e4633dcae913049ede167a4449",
+                    "patch": "saodg-sao-server-0.7-quest-kill-history.patch"
                 }
             ],
-            "purpose": "Exact legacy wallet owner transaction registration, frozen asset rejection and bound-material preservation; no market-owner exemption.",
+            "purpose": "Exact legacy wallet owner transaction registration, frozen asset rejection and bound-material preservation; no market-owner exemption. Exact legacy managed-entity scaling/income/drop exclusions and frozen kill-history policy; ordinary-world behavior unchanged.",
             "installed_original": false,
             "runtime_verified": false,
             "verified_scenarios": {
@@ -225,7 +250,12 @@
                 "player_file_readback": true,
                 "duplicate_and_preflight_rejections": true,
                 "full_reward_service_or_crash_matrix": false,
-                "market_owner_accepted": false
+                "market_owner_accepted": false,
+                "native_legacy_stat_score_and_ftb_false_true": true,
+                "managed_legacy_income_and_history_excluded": true,
+                "forged_nbt_retains_ordinary_income": true,
+                "actual_boss_scaling_enrage_and_drops": false,
+                "legacy_kill_evidence": "docs/validation/LEGACY_KILLS_2026-10-28.md"
             }
         }
     }

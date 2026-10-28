@@ -39,6 +39,7 @@ public final class NativeOwnerProbe {
         MinecraftForge.EVENT_BUS.addListener(this::started);
         new WalletOwnerProbe();
         new FtbBridgeProbe();
+        new LegacyKillProbe();
     }
     private void started(ServerStartedEvent event) {
         if (!Boolean.getBoolean("saodg.packAcceptance")) { return; }

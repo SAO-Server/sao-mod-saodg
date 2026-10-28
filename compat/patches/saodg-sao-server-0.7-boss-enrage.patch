@@ -1,0 +1,6 @@
+--- a/kubejs/server_scripts/sao_boss_enrage.js
++++ b/kubejs/server_scripts/sao_boss_enrage.js
+@@ -36,2 +36,3 @@
+ EntityEvents.hurt(event => {
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+   try {
