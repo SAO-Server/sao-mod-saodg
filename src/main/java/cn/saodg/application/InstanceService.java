@@ -65,7 +65,7 @@ public final class InstanceService {
     private final Map<UUID, Long> pendingRespawns = new HashMap<>();
     private long ticks;
     private boolean stopped;
-    public enum TimingPhase { IDLE, ACTIVE, GENERATING, CLEANING }
+    public enum TimingPhase { IDLE, ACTIVE, GENERATING, CLEANING, PLACEMENT_JOB, CLEANUP_JOB, CHUNK_SAVE, CHECKPOINT }
     private final EnumMap<TimingPhase, cn.saodg.domain.metrics.TickWindow> timing = new EnumMap<>(TimingPhase.class);
 
     public TimingPhase timingPhase() {
@@ -650,7 +650,10 @@ public final class InstanceService {
                     if (ticks - run.generationStart > SaodgConfig.GENERATION_TIMEOUT_TICKS.get()) { abort(run.record.id, "generation_timeout"); }
                     else if (!worldJobUsed) {
                         worldJobUsed = true;
-                        if (run.placer.tick(SaodgConfig.BLOCK_BUDGET.get())) { enter(run); }
+                        boolean placed; long started = System.nanoTime();
+                        try { placed = run.placer.tick(SaodgConfig.BLOCK_BUDGET.get()); }
+                        finally { recordTiming(TimingPhase.PLACEMENT_JOB, System.nanoTime() - started); }
+                        if (placed) { enter(run); }
                     }
                 } else if (run.record.phase == RunPhase.SETTLING) {
                     settlement().tick(run, server);
@@ -884,9 +887,14 @@ public final class InstanceService {
                 return true;
             });
         }
-        if (run.cleanup.tick(SaodgConfig.BLOCK_BUDGET.get())) {
+        boolean cleaned; long cleanupStarted = System.nanoTime();
+        try { cleaned = run.cleanup.tick(SaodgConfig.BLOCK_BUDGET.get()); }
+        finally { recordTiming(TimingPhase.CLEANUP_JOB, System.nanoTime() - cleanupStarted); }
+        if (cleaned) {
             // Save chunks before recording FREE. Failure to confirm storage quarantines the slot.
-            dimension().getChunkSource().save(true);
+            long saveStarted = System.nanoTime();
+            try { dimension().getChunkSource().save(true); }
+            finally { recordTiming(TimingPhase.CHUNK_SAVE, System.nanoTime() - saveStarted); }
             run.record.phase = RunPhase.CLOSED; run.record.revision++;
             allocator.transition(run.record.slot, run.record.id, SlotAllocator.State.FREE);
             if (run.placer != null) { run.placer.close(); }
@@ -976,6 +984,11 @@ public final class InstanceService {
 
     public void checkpoint() throws IOException {
         assertThread();
+        long started = System.nanoTime();
+        try { checkpointState(); }
+        finally { recordTiming(TimingPhase.CHECKPOINT, System.nanoTime() - started); }
+    }
+    private void checkpointState() throws IOException {
         ListTag records = new ListTag(); runs.values().forEach(r -> records.add(r.record.save())); data.state().put("runs", records);
         ListTag pending = new ListTag(); returns.values().forEach(r -> pending.add(r.copy())); data.state().put("returns", pending);
         ListTag leases = new ListTag();

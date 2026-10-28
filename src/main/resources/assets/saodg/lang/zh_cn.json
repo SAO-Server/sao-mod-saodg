@@ -428,12 +428,16 @@
     "saodg.admin.member.no_run": "当前没有副本实例绑定。",
     "saodg.admin.member.run": "实例：%s | 阶段 %s | 已淘汰 %s | 冻结名单 %s 人",
     "saodg.admin.member.note": "以上为只读诊断，不改变入场、队伍、资格或兼容验收状态。",
-    "saodg.admin.metrics.note": "只读耗时快照：全服为原版近期窗口；SAODG 每类保留最近 1200 次调度，单位 ms。阶段内可包含其他工作，不代表纯放置/清理耗时；不同负载须分别记录，不据此自动认证性能。",
+    "saodg.admin.metrics.note": "只读耗时快照：全服为原版近期窗口；SAODG 每类最近 1200 个样本，单位 ms。作业与检查点包含于调度内，不能相加；不同负载须分别记录，不据此自动认证性能。",
     "saodg.admin.metrics.server": "全服 tick",
     "saodg.admin.metrics.idle": "SAODG 空闲调度",
     "saodg.admin.metrics.active": "SAODG 活动调度",
     "saodg.admin.metrics.generating": "SAODG 生成阶段调度",
     "saodg.admin.metrics.cleaning": "SAODG 清理阶段调度",
     "saodg.admin.metrics.empty": "%s：尚无样本。",
-    "saodg.admin.metrics.line": "%s | 样本 %s | 均值 %s | P50 %s | P95 %s | P99 %s | 最大 %s"
+    "saodg.admin.metrics.line": "%s | 样本 %s | 均值 %s | P50 %s | P95 %s | P99 %s | 最大 %s",
+    "saodg.admin.metrics.placement_job": "实际结构放置作业",
+    "saodg.admin.metrics.cleanup_job": "实际清理作业",
+    "saodg.admin.metrics.chunk_save": "槽位释放前区块保存",
+    "saodg.admin.metrics.checkpoint": "关键检查点（序列化与保存）"
 }
