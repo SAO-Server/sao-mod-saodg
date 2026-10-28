@@ -132,9 +132,11 @@ public final class CombatGameTest {
                     } else if (iteration[0] == 3) {
                         helper.assertTrue(run.record.reason.startsWith("required_enemy_missing:"), "Discard must abort diagnostically");
                         helper.assertTrue(run.record.completed.size() < run.layout.rooms().size(), "Discard must not complete the room or boss");
+                        verifyReview(helper, runtime, run, player, "ABORTED");
                     } else {
                         helper.assertTrue(run.record.reason.equals("party_defeated") && run.record.deaths == 1
                                         && run.record.confirmedPlayerDeaths.contains(player.getUUID()), "Confirmed player death must count exactly once and eliminate the member");
+                        verifyReview(helper, runtime, run, player, "FAILED");
                         if (respawned[0] == null) {
                             respawned[0] = server.getPlayerList().respawn(player, false);
                             // The vanilla client-command handler performs this assignment after PlayerList.respawn returns.
@@ -255,6 +257,20 @@ public final class CombatGameTest {
                 arrow.discard();
             }
         }
+    }
+    private static void verifyReview(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, String outcome) throws Exception {
+        var matches = runtime.resultSummaries(player.getUUID(), 100).stream().map(value -> (net.minecraft.nbt.CompoundTag) value)
+                .filter(value -> value.getUUID("id").equals(run.record.id)).toList();
+        helper.assertTrue(matches.size() == 1 && matches.get(0).getString("outcome").equals(outcome), "Each failed/aborted run needs exactly one correctly classified review");
+        var review = matches.get(0);
+        helper.assertTrue(!review.contains("score") && !review.contains("grade") && !review.getBoolean("clear_certified")
+                        && !review.getCompound("participation").getBoolean("eligible") && review.getCompound("progress").getBoolean("known"),
+                "A review contains progress, never a grade, clear certificate or success qualification");
+        helper.assertTrue(runtime.rewards().offers(player.getUUID()).stream().noneMatch(value -> value.runId().equals(run.record.id))
+                        && runtime.rewards().facts().stream().noneMatch(value -> value.runId().equals(run.record.id)), "Failed/aborted reviews cannot create reward offers or success facts");
+        runtime.fail(run.record.id, "hard_timeout"); runtime.abort(run.record.id, "duplicate_review_probe");
+        helper.assertTrue(runtime.resultSummaries(player.getUUID(), 100).stream().map(value -> (net.minecraft.nbt.CompoundTag) value)
+                .filter(value -> value.getUUID("id").equals(run.record.id)).allMatch(review::equals), "Duplicate terminal callbacks cannot rewrite the frozen review");
     }
     private static void click(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, BlockPos marker) throws Exception {
         var level = player.server.getLevel(InstanceServiceDimension.KEY);

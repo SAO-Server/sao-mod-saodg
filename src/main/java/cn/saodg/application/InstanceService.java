@@ -46,6 +46,7 @@ public final class InstanceService {
     private final EncounterService encounters;
     private final RewardService rewards;
     private final ProgressionService progression;
+    private final RunReviewLedger reviews;
     private final cn.saodg.platform.forge.UiSyncService ui;
     private final cn.saodg.integration.sao.SaoProviders profiles;
     private final CompanionService companions;
@@ -97,6 +98,7 @@ public final class InstanceService {
     private InstanceService(MinecraftServer server, ContentCatalog catalog) throws IOException {
         this.server = server; this.catalog = catalog; this.data = new DungeonWorldData(server);
         this.progression = new ProgressionService(data.state(), data::healthy);
+        this.reviews = new RunReviewLedger(data.state());
         this.profiles = new cn.saodg.integration.sao.SaoProviders(server);
         this.encounters = new EncounterService(server, this);
         this.companions = new CompanionService(server, this, new cn.saodg.platform.forge.CompanionPorts(List.of(
@@ -136,6 +138,9 @@ public final class InstanceService {
             // Abort unfinished encounters after restart; settled rewards remain in their own ledger.
             Saodg.LOGGER.warn("SAODG recovering unfinished run {} from phase {}; {} registered entities, {} return markers", record.id,
                     record.phase, record.managed.size(), returns.values().stream().filter(r -> r.hasUUID("run") && r.getUUID("run").equals(record.id)).count());
+            if (record.phase.isCombatTimed() || record.phase == RunPhase.GENERATING || record.phase == RunPhase.READY) {
+                archiveReview(new RuntimeRun(record, null, null), cn.saodg.domain.run.RunReview.Outcome.ABORTED, "server_restart");
+            }
             if (record.phase != RunPhase.CLEANING) { record.phase = RunPhase.RETURNING; }
             if (lease.state() != SlotAllocator.State.QUARANTINED) { record.reason = "server_restart"; }
             record.revision++;
@@ -240,6 +245,7 @@ public final class InstanceService {
     }
     public boolean isDowned(UUID player) { var downed = profiles.downed(player); return downed.known() && downed.value(); }
     public ListTag resultSummaries(UUID player, int limit) {
+        if (limit < 0 || limit > 100) { throw new IllegalArgumentException("invalid history page bound"); }
         ListTag result = new ListTag(); ListTag records = data.state().getList("prototype_results", Tag.TAG_COMPOUND);
         for (int i = records.size() - 1; i >= 0 && result.size() < limit; i--) {
             CompoundTag record = records.getCompound(i);
@@ -247,6 +253,7 @@ public final class InstanceService {
                     .filter(value -> value.hasUUID("id") && value.getUUID("id").equals(player)).findFirst().orElse(null);
             if (member == null) { continue; }
             CompoundTag summary = new CompoundTag(); summary.putUUID("id", record.getUUID("id"));
+            summary.putString("outcome", "COMPLETED"); summary.putLong("history_sequence", record.contains("history_sequence", Tag.TAG_LONG) ? record.getLong("history_sequence") : -1);
             for (String key : new String[] {"score", "combat_score", "exploration_score", "time_score", "teamwork_score", "deaths"}) { summary.putInt(key, record.getInt(key)); }
             summary.putLong("elapsed", record.getLong("elapsed")); summary.putString("grade", record.getString("grade"));
             summary.putString("reward_status", record.getString("reward_status"));
@@ -255,7 +262,45 @@ public final class InstanceService {
             summary.put("participation", participation(member.getLong("present"), member.getInt("actions"), record.getLong("elapsed"), record.getInt("participation_version"), true));
             result.add(summary);
         }
-        return result;
+        for (var review : reviews.recent(player, limit)) {
+            var summary = new CompoundTag(); summary.putUUID("id", review.id()); summary.putString("outcome", review.outcome().name()); summary.putLong("history_sequence", review.sequence());
+            summary.putString("reason_key", reviewReason(review.reason())); summary.putString("dungeon", review.dungeon()); summary.putString("difficulty", review.difficulty());
+            summary.putLong("elapsed", review.elapsed()); summary.putInt("deaths", review.deaths()); summary.putString("reward_status", "NO_SUCCESS_REWARDS"); summary.putBoolean("clear_certified", false);
+            var member = review.members().get(player); var evidence = participation(member.present(), member.actions(), review.elapsed(), review.participationVersion(), true);
+            evidence.putBoolean("eligible", false); evidence.putString("reason", "no_completion"); summary.put("participation", evidence);
+            var progress = review.progress(); var details = new CompoundTag(); details.putBoolean("known", progress.known());
+            details.putInt("combat", progress.combat()); details.putInt("combat_total", progress.combatTotal()); details.putInt("puzzles", progress.puzzles()); details.putInt("puzzle_total", progress.puzzleTotal());
+            details.putInt("secrets", progress.secrets()); details.putInt("secret_total", progress.secretTotal()); details.putInt("discovered", progress.discovered()); details.putInt("rooms", progress.rooms()); summary.put("progress", details);
+            result.add(summary);
+        }
+        var sorted = result.stream().map(value -> (CompoundTag) value).sorted(Comparator.comparingLong((CompoundTag value) -> value.getLong("history_sequence")).reversed()).limit(limit).toList();
+        var page = new ListTag(); sorted.forEach(page::add); return page;
+    }
+    public static String reviewReason(String reason) {
+        return "saodg.review.reason." + switch (reason) {
+            case "hard_timeout" -> "timeout"; case "party_defeated" -> "defeated"; case "all_left" -> "withdrawn";
+            case "server_restart", "server_stopping" -> "restart"; case "reconnect_window_expired" -> "disconnected";
+            case "generation_timeout" -> "generation";
+            default -> reason.startsWith("admin:") ? "admin" : "system";
+        };
+    }
+    private void archiveReview(RuntimeRun run, cn.saodg.domain.run.RunReview.Outcome outcome, String reason) throws IOException {
+        if (reviews.contains(run.record.id) || data.state().getList("prototype_results", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
+                .anyMatch(value -> value.hasUUID("id") && value.getUUID("id").equals(run.record.id))) { return; }
+        var progress = cn.saodg.domain.run.RunReview.Progress.unknown();
+        if (run.layout != null && run.snapshot != null) {
+            int combat = 0, combatTotal = 0, puzzles = 0, puzzleTotal = 0, secretTotal = 0;
+            for (var room : run.layout.rooms()) {
+                if (Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.OUTPOST).contains(room.kind())) { combatTotal++; if (run.record.completed.contains(room.index())) { combat++; } }
+                if (room.kind() == Layout.Kind.PUZZLE) { puzzleTotal++; if (run.record.completed.contains(room.index())) { puzzles++; } }
+                secretTotal += run.snapshot.rooms().get(room.definitionId()).secrets().size();
+            }
+            progress = new cn.saodg.domain.run.RunReview.Progress(true, combat, combatTotal, puzzles, puzzleTotal, run.record.secrets.size(), secretTotal, run.record.discovered.size(), run.layout.rooms().size());
+        }
+        Map<UUID, cn.saodg.domain.run.RunReview.Member> members = new LinkedHashMap<>();
+        for (UUID member : run.record.members) { members.put(member, new cn.saodg.domain.run.RunReview.Member(run.record.present.getOrDefault(member, 0L), run.record.actions.getOrDefault(member, 0))); }
+        reviews.stage(new cn.saodg.domain.run.RunReview(run.record.id, run.record.dungeonId, run.record.difficulty, outcome, run.record.phase, reason.substring(0, Math.min(512, reason.length())),
+                run.record.elapsed, run.record.deaths, Math.incrementExact(data.state().getLong("revision")), progress, run.record.participationVersion, members));
     }
     public CompoundTag participation(UUID player) {
         var run = runForPlayer(player); if (run == null) { return new CompoundTag(); }
@@ -309,6 +354,7 @@ public final class InstanceService {
         ProgressionService.Completion certified = null;
         if (!exists) {
             CompoundTag result = run.record.save();
+            result.putLong("history_sequence", Math.incrementExact(data.state().getLong("revision")));
             result.remove("projectiles"); result.putInt("projectile_count", run.record.projectiles.size());
             result.putString("result_type", "prototype_completed"); result.putString("reward_status", run.record.rewardsEnabled ? "OFFERS_PREPARED" : "NOT_IMPLEMENTED");
             result.putInt("score", score.total()); result.putString("grade", score.grade());
@@ -462,6 +508,7 @@ public final class InstanceService {
         requireEntryMembers(roster.members());
         requireProgressionMembers(actor, roster.members(), definition, roster.selection().difficulty());
         if (data.state().getList("prototype_results", Tag.TAG_COMPOUND).size() + runs.size() >= 10000) { throw new IllegalStateException("saodg.reward.history_capacity"); }
+        if (reviews.reserved() + runs.values().stream().filter(run -> !reviews.contains(run.record.id)).count() >= 10000) { throw new IllegalStateException("saodg.reward.history_capacity"); }
         if (SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get()) {
             int active = runs.values().stream().filter(r -> r.record.rewardsEnabled && r.record.phase != RunPhase.RETURNING && r.record.phase != RunPhase.CLEANING && r.record.phase != RunPhase.CLOSED)
                     .mapToInt(r -> r.record.members.size()).sum();
@@ -674,6 +721,7 @@ public final class InstanceService {
         assertThread(); RuntimeRun run = runs.get(runId);
         if (run == null) { throw new IllegalArgumentException("saodg.error.unknown_run"); }
         if (run.record.phase == RunPhase.CLOSED || run.record.phase == RunPhase.RETURNING || run.record.phase == RunPhase.CLEANING) { return; }
+        archiveReview(run, reason.equals("all_left") ? cn.saodg.domain.run.RunReview.Outcome.WITHDRAWN : cn.saodg.domain.run.RunReview.Outcome.ABORTED, reason);
         run.record.phase = RunPhase.ABORTED; run.record.reason = reason; run.record.revision++; checkpoint();
         Saodg.LOGGER.warn("SAODG run aborted: id={}, reason={}, elapsed={}, generationTicks={}, remainingWrites={}", runId,
                 reason, run.record.elapsed, ticks - run.generationStart, run.placer == null ? -1 : run.placer.remaining());
@@ -684,6 +732,7 @@ public final class InstanceService {
     public void fail(UUID runId, String reason) throws IOException {
         assertThread(); RuntimeRun run = runs.get(runId);
         if (run == null || !run.record.phase.isCombatTimed()) { return; }
+        archiveReview(run, cn.saodg.domain.run.RunReview.Outcome.FAILED, reason);
         run.record.phase = RunPhase.FAILED; run.record.reason = reason; run.record.revision++; checkpoint();
         broadcast(run.record.members, "saodg.run.failed", reason);
         run.record.phase = RunPhase.RETURNING; run.record.revision++; checkpoint();
@@ -892,7 +941,7 @@ public final class InstanceService {
             CompoundTag entry = new CompoundTag(); entry.putInt("slot", lease.slot()); entry.putString("state", lease.state().name());
             if (lease.runId() != null) { entry.putUUID("run", lease.runId()); } leases.add(entry);
         });
-        data.state().put("slots", leases); rewards.writeLedger(); data.checkpoint(); rewards.checkpointConfirmed();
+        data.state().put("slots", leases); rewards.writeLedger(); data.checkpoint(); rewards.checkpointConfirmed(); reviews.checkpointConfirmed();
     }
 
     public void stop() {

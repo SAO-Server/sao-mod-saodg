@@ -450,6 +450,7 @@ public final class DungeonScreen extends Screen {
         ListTag results = root().getList("results", Tag.TAG_COMPOUND);
         if (results.isEmpty()) { graphics.drawString(font, Component.translatable("saodg.ui.no_results"), x + 12, y + 65, 0xDCEAF0); return; }
         page = Math.min(page, results.size() - 1); CompoundTag result = results.getCompound(page);
+        if (!result.getString("outcome").isEmpty() && !result.getString("outcome").equals("COMPLETED")) { renderReview(graphics, result); return; }
         graphics.drawCenteredString(font, Component.translatable("saodg.ui.result_title", result.getInt("score"), result.getString("grade")), x + panelWidth / 2, y + 67, 0xF4D483);
         graphics.drawCenteredString(font, Component.translatable(result.getBoolean("clear_certified") ? "saodg.progression.certified" : "saodg.progression.not_certified"), x + panelWidth / 2, y + 83, 0x93ACBD);
         String[] keys = {"combat_score", "exploration_score", "time_score", "teamwork_score"};
@@ -460,6 +461,19 @@ public final class DungeonScreen extends Screen {
                 : result.getCompound("participation").getString("reason").equals("legacy") ? "saodg.ui.result_pending"
                 : result.getCompound("participation").getBoolean("eligible") ? "saodg.ui.result_pending" : "saodg.ui.result_ineligible";
         wrapped(graphics, Component.translatable(rewardNote), x + 20, y + 244, panelWidth - 40, 2, 0xEFB978);
+    }
+    private void renderReview(GuiGraphics graphics, CompoundTag review) {
+        String outcome = review.getString("outcome").toLowerCase(Locale.ROOT);
+        graphics.drawCenteredString(font, Component.translatable("saodg.review.outcome." + outcome), x + panelWidth / 2, y + 67, 0xEFB978);
+        wrapped(graphics, Component.translatable(review.getString("reason_key")), x + 20, y + 85, panelWidth - 40, 2, 0xB9CDD9);
+        var progress = review.getCompound("progress");
+        if (progress.getBoolean("known")) {
+            String[] done = {"combat", "puzzles", "secrets", "discovered"}, totals = {"combat_total", "puzzle_total", "secret_total", "rooms"};
+            for (int i = 0; i < done.length; i++) { graphics.drawString(font, Component.translatable("saodg.review.progress." + done[i], progress.getInt(done[i]), progress.getInt(totals[i])), x + 20, y + 113 + i * 16, 0xDCEAF0); }
+        } else { wrapped(graphics, Component.translatable("saodg.review.progress_unknown"), x + 20, y + 115, panelWidth - 40, 3, 0x93ACBD); }
+        graphics.drawString(font, Component.translatable("saodg.ui.result_time", ClientState.time(review.getLong("elapsed")), review.getInt("deaths")), x + 20, y + 184, 0x93ACBD);
+        drawParticipation(graphics, review.getCompound("participation"), x + 20, y + 204, panelWidth - 40);
+        wrapped(graphics, Component.translatable(review.getString("outcome").equals("FAILED") ? "saodg.review.no_rewards" : "saodg.review.no_failure"), x + 20, y + 248, panelWidth - 40, 2, 0xEFB978);
     }
     private void drawParticipation(GuiGraphics graphics, CompoundTag evidence, int left, int top, int available) {
         if (evidence.isEmpty()) { return; }

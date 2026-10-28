@@ -74,6 +74,7 @@ public final class DungeonWorldData extends SavedData {
     public CompoundTag save(CompoundTag destination) { return state.copy(); }
 
     public static void validate(CompoundTag state) throws IOException {
+        RunReviewCodec.validateLedger(state);
         if (!state.contains("schema_version", Tag.TAG_INT) || state.getInt("schema_version") != 1 && state.getInt("schema_version") != SCHEMA
                 || !state.contains("revision", Tag.TAG_LONG) || state.getLong("revision") < 0) {
             throw new IOException("unknown/corrupt SAODG journal schema; original preserved");
@@ -120,6 +121,9 @@ public final class DungeonWorldData extends SavedData {
                         || (result.getBoolean("rewards_enabled") && result.getString("reward_status").equals("OFFERS_PREPARED")))) {
                     throw new IOException("corrupt prototype result record preserved");
                 }
+            }
+            for (Tag value : state.getList("run_reviews", Tag.TAG_COMPOUND)) {
+                if (resultIds.contains(((CompoundTag) value).getUUID("id"))) { throw new IOException("run cannot have both completion and non-success review"); }
             }
         }
     }

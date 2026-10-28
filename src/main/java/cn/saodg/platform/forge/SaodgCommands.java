@@ -50,6 +50,7 @@ public final class SaodgCommands {
                 .then(Commands.literal("puzzlehint").executes(c -> execute(c, ctx -> runtime(ctx).encounters().hintPuzzle(ctx.getSource().getPlayerOrException()))))
                 .then(Commands.literal("rewards").executes(c -> execute(c, ctx -> showRewards(ctx.getSource()))))
                 .then(Commands.literal("progression").executes(c -> execute(c, ctx -> showProgression(ctx.getSource()))))
+                .then(Commands.literal("history").executes(c -> execute(c, ctx -> showHistory(ctx.getSource()))))
                 .then(Commands.literal("experience").executes(c -> execute(c, ctx -> showNativeExperience(ctx.getSource(), false)))
                         .then(Commands.literal("retry").executes(c -> execute(c, ctx -> showNativeExperience(ctx.getSource(), true)))))
                 .then(Commands.literal("itemreturns").executes(c -> execute(c, ctx -> showItemReturns(ctx.getSource(), false)))
@@ -179,6 +180,19 @@ public final class SaodgCommands {
                 source.sendSuccess(() -> Component.translatable("saodg.progression.route", Component.translatable(definition.displayName()),
                         Component.translatable("saodg.difficulty." + difficulty), clears, Component.translatable(reason.isEmpty() ? "saodg.progression.unlocked" : reason)), false);
             }
+        }
+    }
+    private static void showHistory(CommandSourceStack source) throws Exception {
+        var player = source.getPlayerOrException(); var history = InstanceService.require(source.getServer()).resultSummaries(player.getUUID(), 10);
+        if (history.isEmpty()) { source.sendSuccess(() -> Component.translatable("saodg.ui.no_results"), false); }
+        for (var value : history) {
+            var result = (net.minecraft.nbt.CompoundTag) value;
+            boolean completed = result.getString("outcome").equals("COMPLETED");
+            Component label = completed ? Component.translatable("saodg.ui.result_title", result.getInt("score"), result.getString("grade"))
+                    : Component.translatable("saodg.review.outcome." + result.getString("outcome").toLowerCase(java.util.Locale.ROOT));
+            source.sendSuccess(() -> Component.translatable("saodg.review.command", result.getUUID("id").toString().substring(0, 8), label,
+                    result.getLong("elapsed") / 20, result.getInt("deaths")), false);
+            if (!completed) { source.sendSuccess(() -> Component.translatable(result.getString("reason_key")), false); }
         }
     }
     private static void showRewards(CommandSourceStack source) throws Exception {
