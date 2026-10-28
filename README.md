@@ -1,5 +1,7 @@
 # SAODG
 
+0.41.7 修复钱包脚本的持久数据命名空间和 Rhino 列表互操作，已在私有整合包中实际验证一次扣款、物品/经验发放、文件回读与重复应用拒绝；正式奖励仍关闭。[实测范围与限制](docs/validation/LEGACY_WALLET_2026-10-28.md)。
+
 0.41.6 修复 KubeJS 冷启动漏绑和重载撤销新接口的问题，已在授权整合包副本中验证旧接口失效、新接口有效且入场仍关闭；100 项 JUnit / 43 项 GameTest 通过。[证据与剩余限制](docs/validation/KUBE_BINDING_2026-10-28.md)。
 
 0.41.5 的实际原生行为与 FTB 专服登录修复见[本轮记录](docs/validation/NATIVE_OWNER_BEHAVIOR_2026-10-28.md)，仍为开发验收阶段。
@@ -24,7 +26,7 @@
 
 面向 Minecraft 1.20.1 / Forge / Java 17 的独立多人地牢模组，参考 Hypixel SkyBlock 地牢的探索、清房、秘密、Boss 和评分领奖循环，接入现有 SAO 核心与服务器 KubeJS。
 
-当前源码版本 `0.41.6-dev`。完整构建、100 项 JUnit 和隔离世界的 43 项 Forge GameTest 通过；固定起点、通往血房的主路清房钥匙门、自由支路与煤炭实体门已接入，正在进行客户端人工复测。正式开本默认关闭，整合包、实战多人和其余视觉仍待验收。详见[实现状态](docs/IMPLEMENTATION_STATUS.md)和[主路与实体门记录](docs/validation/BLOOD_ROUTE_2026-10-28.md)。
+当前源码版本 `0.41.7-dev`。完整构建、100 项 JUnit 和隔离世界的 43 项 Forge GameTest 通过；固定起点、通往血房的主路清房钥匙门、自由支路与煤炭实体门已接入，正在进行客户端人工复测。正式开本默认关闭，整合包、实战多人和其余视觉仍待验收。详见[实现状态](docs/IMPLEMENTATION_STATUS.md)和[主路与实体门记录](docs/validation/BLOOD_ROUTE_2026-10-28.md)。
 
 ## 开发
 
@@ -38,7 +40,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 ```
 
 Minecraft 1.20.1 / Forge 47.4.10 / Java 17。当前 build 与 runGameTestServer 已实际执行通过，普通客户端和目标整合包仍待验收。
-最近的 0.41.1 个人奖励页修复仍待用户人工确认；独立整合包专服测试使用 0.41.6，不能代替客户端视觉检查。上一轮仅源码快照的 0.34 开发产物路径和散列保留在[复盘验证记录](docs/validation/RUN_REVIEWS_2026-10-28.md)，不包含本轮修复。详见[开发说明](docs/DEVELOPMENT.md)、[内容清单](docs/CONTENT_CATALOG.md)、[集成实现说明](docs/INTEGRATION_IMPLEMENTATION.md)与[待安装兼容材料](compat/README.md)。
+最近的 0.41.1 个人奖励页修复仍待用户人工确认；独立整合包专服测试使用 0.41.7，不能代替客户端视觉检查。上一轮仅源码快照的 0.34 开发产物路径和散列保留在[复盘验证记录](docs/validation/RUN_REVIEWS_2026-10-28.md)，不包含本轮修复。详见[开发说明](docs/DEVELOPMENT.md)、[内容清单](docs/CONTENT_CATALOG.md)、[集成实现说明](docs/INTEGRATION_IMPLEMENTATION.md)与[待安装兼容材料](compat/README.md)。
 
 ## 开发文档
 

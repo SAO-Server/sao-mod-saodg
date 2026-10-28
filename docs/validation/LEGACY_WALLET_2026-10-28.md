@@ -24,4 +24,22 @@
 
 ## 验证状态
 
-两个 profile 的源散列、精确补丁及合并后语法检查通过；Node 夹具确认七个冻结入口、缺少材料策略拒绝、材料交易与快照保护和登记元数据。新增 packTest 编译通过。0.41.7 完整回归和实际钱包事务复测待执行，所有失败 JSON/日志保留；正式开本与奖励保持关闭，市场仍为 UNKNOWN，任务事实桥仍关闭。
+两个 profile 的源散列、精确补丁及合并后语法检查通过；Node 夹具确认七个冻结入口、缺少材料策略拒绝、材料交易与快照保护和登记元数据。新增 packTest 编译通过。0.41.7 第一次完整回归通过 100 项 JUnit / 43 项 GameTest（`logs/wallet-namespace-default-20261028.log`，应用 ArrayList 修复之前）；最终 Java 修复后的完整 `build runGameTestServer -PgameTestRunDirectory=run/gameTestServer-wallet-public-list-20261028-1821 --offline --console=plain` 退出 0，100 项 JUnit（零失败/错误/跳过）、43 项必需 GameTest 和 112 个房间四旋转实际通行检查全部通过；日志 `logs/wallet-public-list-default-20261028.log`。所有失败 JSON/日志保留；正式开本与奖励保持关闭，市场仍为 UNKNOWN，任务事实桥仍关闭。
+
+## 真实钱包事务通过
+
+源提交 `734f029171088677810be301f63ceba7475a7cc6` 的干净构建产物 `build/verified/0.41.7-dev-734f02917108-20261028-101934-db3c53e9/saodg-0.41.7-dev.jar`，SHA-256 `c9359ab185b9ce0a4058e0e83a7bc53c392381ad11ccbdcc0a99ea6135a871ca`。私有副本安装散列相同，原钱包补丁合并后散列 `0e127d525757465e5a6c1a9fda2155f802148c2c72874e9d24ed93f1c4d0898b`，部署清单 `legacy-wallet-installation-20261028.json` 保留原文件备份路径和夹具散列。
+
+实际启动同一私有目录时增加 `-Dsaodg.packWalletAcceptance=true`（未设置旧 native owner 测试开关），仅测试夹具加载后执行一次。日志 `logs/pack-native-wallet-list-fixed-20261028.log`，结果 `native-wallet-probe-ee0ca2d6-2033-43ea-b3db-02276741d205.json`，临时人物 `15427725-312d-400f-b0a2-86e288cbabd4`，操作 `de3eb533-979a-43fe-b5de-1f268582e202`：
+
+- 原钱包 500→475，获得 2 个钻石、30 地牢 XP；准备阶段无变化，应用后的原钱包保存调用经真实文件回读 CONFIRMED。
+- 原有 7 个带自定义 NBT 的铁锭保留；原持久标记保留。ForgeData 中刻意设为 123 的同名余额字段未改变，KubeJSPersistentData 未出现第二份地牢回执。
+- 同一 Plan 再应用被 conflict 拒绝；原余额、钻石数量不再变化；重复保存确认仍 CONFIRMED。
+- 余额不足、余额超过上限、满背包均在预检拒绝，没有扣款。归还库存快照后仍能确认原操作。
+- 临时人物正常从 PlayerList 移除，没有 cleanup_error，未删除其审计文件。
+
+之后第一次 reload 捕获当前钱包端口，第二次 reload 检查旧引用：代际 3→5，旧端口 id() 返回 adapter_unavailable，新端口仍为 sao:pack_wallet_v1；原脚本 facade 也被撤销。各轮准入始终 pack_disabled，外部资产始终 UNKNOWN。原包 sao_npc.js 的 registerPage 错误仍存在，不隐去。
+
+较新市场补丁中的相同 getUUID 调用也改为 Rhino 的 uuid 属性；市场逻辑夹具和精确合并检查通过，但未在此无市场的旧服中冒充实际市场验收。完整奖励服务的资产租约、世界意图日志、保存失败/崩溃矩阵、任务事实、真实多人经济与客户端仍待独立验收。
+
+实际管理命令确认最终 runs/lobbies/pendingReturns/tickets 为 0，四槽位空闲。独立测试服已正常保存停服、25579 端口释放；临时夹具 JAR 已移入 validation-history，不留在 mods。原钱包原文件散列复查不变。

@@ -218,7 +218,15 @@
             ],
             "purpose": "Exact legacy wallet owner transaction registration, frozen asset rejection and bound-material preservation; no market-owner exemption.",
             "installed_original": false,
-            "runtime_verified": false
+            "runtime_verified": false,
+            "verified_scenarios": {
+                "evidence": "docs/validation/LEGACY_WALLET_2026-10-28.md",
+                "wallet_owner_single_transaction": true,
+                "player_file_readback": true,
+                "duplicate_and_preflight_rejections": true,
+                "full_reward_service_or_crash_matrix": false,
+                "market_owner_accepted": false
+            }
         }
     }
 }

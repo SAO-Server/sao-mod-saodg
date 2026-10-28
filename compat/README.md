@@ -1,6 +1,6 @@
 # 待安装兼容材料
 
-源码版本 `0.41.6-dev`，2026-10-28。100 项 JUnit / 43 项默认 GameTest 通过。本目录的 6 个新增脚本、4 个默认配置仅复制到已授权的私有整合包测试副本，实际冷启动与重载绑定检查通过；原整合包未部署。钱包/市场补丁尚未套用到该副本，其旧钱包不符合补丁基线。[证据与限制](../docs/validation/KUBE_BINDING_2026-10-28.md)。
+源码版本 `0.41.7-dev`，2026-10-28。100 项 JUnit / 43 项默认 GameTest 通过。本目录的 6 个新增脚本、4 个默认配置仅复制到已授权的私有整合包测试副本，实际冷启动与重载绑定检查通过；原整合包未部署。另为旧钱包新增独立的 sao-server-0.7 精确补丁，仅在同一私有副本安装，已通过一次真实事务与读盘检查；市场补丁未安装，外部资产 UNKNOWN 不放行。[钱包记录](../docs/validation/LEGACY_WALLET_2026-10-28.md)。[证据与限制](../docs/validation/KUBE_BINDING_2026-10-28.md)。
 两份策略夹具、6 份独立脚本语法及 5 份实际源散列/补丁上下文/合并后语法检查通过；Rhino 绑定生命周期已有限实测，钱包/市场/FTB 完整运行验收仍未完成。
 正式 `SAO_SERVER` 开本仍阻断，奖励/准入默认关闭，外部资产检查默认要求保留。不要把语法或基础测试通过当作兼容能力认证。
 实测范围见[恢复验证记录](../docs/validation/BUILD_RESUMED_2026-10-28.md)。下文分批开发的“未构建/未执行”是当时状态。
@@ -38,6 +38,7 @@
 `python tools/generate_compat_patches.py <源整合包目录>` 只在本工程生成钱包/材料市场/历史击杀补丁和来源信息，
 全部源定位通过后才开始写生成物；不会修改传入的源目录，也不启动游戏或执行验证。
 `python tools/verify_compat_patches.py <源整合包目录>` 校验当前清单散列与精确补丁上下文，只把合并结果写到忽略的 `build/compat-validation` 后执行 Node 语法检查，不安装或改动源目录。
+旧 `SAO-server-0.7` 钱包必须显式选择 `python tools/verify_compat_patches.py <旧服目录> --profile sao-server-0.7`，输出到 `build/compat-validation/sao-server-0.7`；再用 `node compat/tests/legacy_wallet_policy_test.cjs <输出的 sao_wallet.js>` 验证冻结与材料保护。此工具仍只校验和生成，不安装、不修改源目录。不同 profile 不能混套。
 当前材料补丁来源为本机 `Saomodpackdevidkwhy` 的脚本，源散列见 `material_trade_patches`；
 `SAO-server-0.7` 的旧钱包没有同一套回购/市场入口，不能直接套用此补丁。
 
