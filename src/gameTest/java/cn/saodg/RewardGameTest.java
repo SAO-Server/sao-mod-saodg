@@ -68,7 +68,7 @@ public final class RewardGameTest {
         return player.getInventory().items.stream().filter(s -> s.is(cn.saodg.platform.forge.SaodgRegistries.TRIAL_TOKEN.get())).mapToInt(ItemStack::getCount).sum();
     }
 
-    @GameTest(template = "empty", batch = "rewards", timeoutTicks = 200)
+    @GameTest(template = "empty", batch = "rewards", timeoutTicks = 400)
     public static void nativeTransactionsAndActualDiskFaultRecovery(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer();
         var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
@@ -178,8 +178,15 @@ public final class RewardGameTest {
             });
             journal.failNext = true; service.deliverPendingFacts();
             for (int i = 0; i < 20; i++) { service.deliverPendingFacts(); }
-            helper.assertTrue(service.facts().stream().allMatch(ConfirmedFact::acknowledged) && appliedFacts[0] == service.facts().size(),
-                    "Consumer acknowledgement failure and re-delivery must not increment an idempotent receiver twice");
+            helper.assertTrue(service.facts().stream().anyMatch(fact -> !fact.acknowledged()) && appliedFacts[0] == delivered.size(),
+                    "Same-tick retries must respect outbox backoff and preserve each receiver identity");
+            var retryService = service;
+            helper.startSequence().thenIdle(220).thenExecute(() -> {
+                for (int i = 0; i < 20; i++) { retryService.deliverPendingFacts(); }
+                helper.assertTrue(retryService.facts().stream().allMatch(ConfirmedFact::acknowledged) && appliedFacts[0] == retryService.facts().size(),
+                        "After the real retry deadline, failed acknowledgements must redeliver without a second receiver commit");
+                helper.succeed();
+            });
 
             var taggedProfile = new RewardProfile("tagged-v1", List.of(new RewardProfile.Drop("minecraft:stone", 65, 65, "{test:7}")),
                     List.of(new RewardProfile.Chest("common", 0, 0, List.of(new RewardProfile.Drop("minecraft:stone", 1, 1, "{test:8}")))));
@@ -202,6 +209,5 @@ public final class RewardGameTest {
                     "A conflicting player receipt must freeze the operation rather than reissue rewards");
             helper.assertTrue(tokens(player) == conflictTokens && xp(player) == conflictXp, "Receipt conflict must not change assets");
         } finally { server.getPlayerList().remove(player); channel.finishAndReleaseAll(); }
-        helper.succeed();
     }
 }

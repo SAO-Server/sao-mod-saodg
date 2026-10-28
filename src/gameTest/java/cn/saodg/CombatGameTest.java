@@ -245,7 +245,14 @@ public final class CombatGameTest {
             if (entity instanceof LivingEntity living && living.isAlive()) {
                 living.invulnerableTime = 0;
                 var arrow = new net.minecraft.world.entity.projectile.Arrow(level, player);
+                arrow.pickup = net.minecraft.world.entity.projectile.AbstractArrow.Pickup.DISALLOWED;
+                arrow.setNoGravity(true);
+                if (!level.addFreshEntity(arrow) || !runtime.projectiles().canHit(arrow, living)) {
+                    throw new IllegalStateException("Fixture arrow must have a real observed birth and authoritative projectile lease");
+                }
+                // This fixture injects impact, not flight physics. Retain real provenance and the normal damage/death event chain.
                 living.hurt(level.damageSources().arrow(arrow, player), 100000);
+                arrow.discard();
             }
         }
     }

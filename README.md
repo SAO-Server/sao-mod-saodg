@@ -2,7 +2,7 @@
 
 面向 Minecraft 1.20.1 / Forge / Java 17 的独立多人地牢模组，参考 Hypixel SkyBlock 地牢的探索、清房、秘密、Boss 和评分领奖循环，接入现有 SAO 核心与服务器 KubeJS。
 
-当前阶段：内容优先开发，源码版本 `0.33.0-dev`。已加入地标秘密/协作铭文、守门者逐步冲锋/连招与定点冲击、绑定材料与独立实验奖池、普通商店/玩家交易/AH/BZ 材料限制及市场资产互斥的待安装补丁、原生击杀经验确认日志、奖励事务、地牢成长与难度解锁、六页玩家面板与房内谜题交互、三类预警敌人与自制模型、数据驱动内容、SAO 查询、宠物/灵宠与职业/呼吸法效果过滤、投射物隔离、原物品托管归还及发射扣除凭证、KubeJS/钱包/FTB 桥接、房间预览和首领石像表现；新增部分按要求暂不构建验收。正式开本默认关闭。详见[实现状态](docs/IMPLEMENTATION_STATUS.md)。
+当前源码版本 `0.33.0-dev`，已恢复构建和测试。完整构建、78 项 JUnit 和隔离世界的 34 项 Forge GameTest 通过；包含地标秘密、守门者组合动作、成长/奖励、六页界面及可选集成源码。正式开本默认关闭，整合包、实战多人和客户端视觉仍待验收。详见[实现状态](docs/IMPLEMENTATION_STATUS.md)和[本轮验证范围](docs/validation/BUILD_RESUMED_2026-10-28.md)。
 
 ## 开发
 
@@ -15,8 +15,8 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 .\gradlew.bat runServer
 ```
 
-Minecraft 1.20.1 / Forge 47.4.10 / Java 17。以上任务名与部分构建/GameTest 结果来自历史版本，目前暂停运行；客户端及普通专服尚未执行。
-尚无与 `0.33.0-dev` 当前源码对应的构建产物；已有开发 JAR 不包含本轮新增内容。详见[开发说明](docs/DEVELOPMENT.md)、[内容清单](docs/CONTENT_CATALOG.md)、[集成实现说明](docs/INTEGRATION_IMPLEMENTATION.md)与[待安装兼容材料](compat/README.md)。
+Minecraft 1.20.1 / Forge 47.4.10 / Java 17。当前 build 与 runGameTestServer 已实际执行通过，普通客户端和目标整合包仍待验收。
+当前开发产物为 `build/libs/saodg-0.33.0-dev.jar`，尚未部署。详见[开发说明](docs/DEVELOPMENT.md)、[内容清单](docs/CONTENT_CATALOG.md)、[集成实现说明](docs/INTEGRATION_IMPLEMENTATION.md)与[待安装兼容材料](compat/README.md)。
 
 ## 开发文档
 

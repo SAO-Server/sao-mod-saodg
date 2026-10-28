@@ -44,7 +44,8 @@ public final class InstanceGameTest {
         var profiler = net.minecraft.util.profiling.InactiveProfiler.INSTANCE;
         candidate.reload(barrier, helper.getLevel().getServer().getResourceManager(), profiler, profiler, Runnable::run, Runnable::run).join();
         var valid = candidate.snapshot();
-        helper.assertTrue(valid.rooms().size() == 23, "Valid catalog must load before fault injection");
+        helper.assertTrue(valid.rooms().size() == 28 && valid.rooms().values().stream().mapToInt(room -> room.parts().size()).sum() == 41,
+                "The full 28-room/41-part catalog must load before fault injection");
         candidate.reload(barrier, net.minecraft.server.packs.resources.ResourceManager.Empty.INSTANCE,
                 profiler, profiler, Runnable::run, Runnable::run).join();
         helper.assertTrue(valid == candidate.snapshot(), "Rejected reload must retain the entire prior snapshot");
@@ -136,7 +137,9 @@ public final class InstanceGameTest {
     public static void contentAndFixedDimensionLoad(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         helper.assertTrue(server.getLevel(InstanceServiceDimension.KEY) != null, "Fixed dungeon dimension must be registered");
-        helper.assertTrue(Saodg.CONTENT.snapshot().rooms().size() == 23, "All original development rooms must load");
+        helper.assertTrue(Saodg.CONTENT.snapshot().rooms().size() == 28, "All original development rooms must load");
+        helper.assertTrue(Saodg.CONTENT.snapshot().rooms().values().stream().mapToInt(room -> room.parts().size()).sum() == 41,
+                "All sparse-room structure parts must load");
         helper.assertTrue(Saodg.CONTENT.lastError().isEmpty(), "Initial content must pass candidate validation");
         var runtime = InstanceService.find(server);
         helper.assertTrue(runtime != null && runtime.healthy(), "Verified journal must be available");
@@ -169,7 +172,10 @@ public final class InstanceGameTest {
         run.discovered.add(0); run.eliminated.add(player); run.present.put(player, 456L); run.actions.put(player, 2);
         CompoundTag saved = run.save(); RunRecord restored = RunRecord.load(saved);
         helper.assertTrue(saved.equals(restored.save()), "Run snapshot and cleanup manifest must round-trip exactly");
-        helper.assertTrue(restored.regions.size() == layout.rooms().size(), "Every occupied single cell must have a cleanup region");
+        var occupied = layout.rooms().stream().flatMap(room -> room.occupied().stream()).collect(java.util.stream.Collectors.toSet());
+        helper.assertTrue(restored.regions.size() == occupied.size()
+                        && restored.regions.stream().map(RunRecord.Region::cell).collect(java.util.stream.Collectors.toSet()).equals(occupied),
+                "Cleanup must cover every occupied cell, including sparse-room arms, without writing into holes");
         helper.assertTrue(restored.eliminated.contains(player), "Eliminated players must not regain survival membership");
         helper.succeed();
     }
@@ -198,13 +204,15 @@ public final class InstanceGameTest {
         });
     }
 
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", timeoutTicks = 600)
     public static void placementPreflightPreservesForeignAssets(GameTestHelper helper) {
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
         BlockPos pos = new BlockPos(12048, 70, 0); level.setBlock(pos, Blocks.CHEST.defaultBlockState(), 2 | 16);
         var job = new StructurePlacer(level, UUID.randomUUID(), List.of(new StructurePlacer.Write(pos, Blocks.AIR.defaultBlockState())));
         helper.onEachTick(() -> {
-            try { job.tick(1); }
+            try {
+                if (job.tick(1)) { job.close(); helper.fail("Placement must reject the foreign chest before any write"); }
+            }
             catch (StructurePlacer.ForeignContentException expected) {
                 job.close();
                 helper.assertTrue(level.getBlockState(pos).is(Blocks.CHEST), "Foreign container must survive a failed preflight");

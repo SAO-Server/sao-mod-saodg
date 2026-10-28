@@ -1,9 +1,10 @@
 # 开发与构建
 
-当前源码：`0.33.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
-新增界面、协议与多格房间尚未构建，已有 JAR 不代表当前源码。
+当前源码：`0.33.0-dev`。2026-10-28 已按用户要求恢复构建和测试。
+当前完整构建、78 项 JUnit 和干净隔离世界的 34 项 Forge GameTest 已通过；兼容整合包与客户端视觉/联机验收仍待完成。
 范围见[实现状态](IMPLEMENTATION_STATUS.md)与[内容清单](CONTENT_CATALOG.md)。
 [战斗记录](validation/M2_COMBAT_2026-10-27.md)只证明对应历史版本，不覆盖本轮新增部分。
+本轮实测范围及失败修正见[恢复验证记录](validation/BUILD_RESUMED_2026-10-28.md)；下文分批开发时写下的“暂停/未运行”保留为历史背景，不能覆盖新记录，也不能把局部通过外推到完整发布。
 正式副本仍未开放。
 
 ## 环境
@@ -25,16 +26,17 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 .\gradlew.bat runServer         # 启动普通开发专服，无图形管理界面。
 ```
 
-以上任务名已在历史版本核实；当前先做内容，暂停执行这些任务。
+以上任务中 build 和 runGameTestServer 已在当前源码实际执行通过。
 历史构建通过不等于本轮源码已通过，普通客户端与目标整合包也仍待统一验收。
 普通专服首次启动会要求开服者自行阅读并接受 Minecraft EULA 后再启动。
 
-本轮没有生成 `0.33.0-dev` 产物。开发运行目录按配置隔离：
+本轮已生成 `build/libs/saodg-0.33.0-dev.jar`。开发运行目录按配置隔离：
 `run/client`、`run/server`、`run/gameTestServer`，均不应纳入版本控制。
 测试使用独立生成的世界，不指向现有客户端存档或实际服务器目录。
 
 JUnit 报告位于 `build/reports/tests/test/index.html`。
 GameTest 结果位于 `run/gameTestServer/logs/latest.log`；可保存 Gradle 标准输出到 `logs/`。
+可用 `-PgameTestRunDirectory=run/新的测试目录` 隔离新世界；本次实际使用 `run/gameTestServer-validation-2026-10-28`，对应日志在该目录。
 `build` 只编译 GameTest，执行运行时测试需要另跑 `runGameTestServer`。
 
 ## 当前入口与配置
