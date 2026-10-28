@@ -30,7 +30,7 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import java.util.*;
 
-@GameTestHolder(Saodg.MOD_ID)
+@GameTestHolder("saodg_combat")
 @PrefixGameTestTemplate(false)
 public final class CombatGameTest {
     public static final class CancelOneDeath {
@@ -431,13 +431,16 @@ public final class CombatGameTest {
                     var bossLink = run.layout.links().stream().filter(Layout.Link::bossLock).findFirst().orElseThrow();
                     var port = Layout.port(blood, bossLink.a() == blood.index() ? bossLink.portA() : bossLink.portB());
                     runtime.teleportToRoom(run, player, blood.index());
+                    runtime.encounters().authorizedSkillLocation(run, player);
+                    helper.assertTrue(runtime.encounters().legalPosition(run, player), "Trusted fixture teleport must establish the blood-room checkpoint before testing readiness");
                     long portalRevision = run.record.revision;
                     boolean legacyReadyRejected = false;
+                    String legacyReadyReason = "no rejection";
                     try { runtime.encounters().readyBoss(player, portalRevision); }
-                    catch (IllegalStateException expected) { legacyReadyRejected = "saodg.boss.portal_only".equals(expected.getMessage()); }
+                    catch (IllegalStateException expected) { legacyReadyReason = expected.getMessage(); legacyReadyRejected = "saodg.boss.portal_only".equals(legacyReadyReason); }
                     helper.assertTrue(legacyReadyRejected && run.record.phase == RunPhase.BOSS_READY && run.record.keys == 1
                                     && !run.record.bossGateOpened && run.record.revision == portalRevision,
-                            "Legacy command/packet readiness cannot consume the blood key or start a remote party transfer");
+                            "Legacy command/packet readiness cannot consume the blood key or start a remote party transfer: " + legacyReadyReason);
                     var base = StructurePlacer.origin(run.record.slot, blood);
                     if (bossLink.portal()) { base = base.offset(-port.facing().dx, 0, -port.facing().dz); }
                     var portal = base.offset((port.min().x() + port.max().x()) / 2, port.min().y(), (port.min().z() + port.max().z()) / 2);

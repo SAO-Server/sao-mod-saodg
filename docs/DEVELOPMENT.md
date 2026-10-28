@@ -4,7 +4,7 @@
 
 需要汇总已提交修复供人工测试、且本轮不重复单测时，可用 `python tools/build_verified_release.py --java-home D:/Java/jdk-17 --package-only`。仍从干净 Git 导出编译/reobf 并核对结构、语言、版本、Mixin/refmap 和测试夹具排除；报告明确写 validation_scope=packaging_only、junit_passed=null、JUnit/运行时测试未执行。默认不加此参数仍执行原完整 build/JUnit，不得把仅打包报告当发布验收。
 
-领奖执行边界可单独运行 `runGameTestServer -PgameTestNamespaces=saodg_reward_boundary -PgameTestRunDirectory=run/自定新目录`，本轮实际 1 项通过；未指定命名空间的默认套件同时包含 saodg 和 saodg_reward_boundary。[修复及定向结果](validation/REWARD_BOUNDARY_2026-10-28.md)。
+领奖执行边界可单独运行 `runGameTestServer -PgameTestNamespaces=saodg_reward_boundary -PgameTestRunDirectory=run/自定新目录`；该命名空间最近一次 4 项通过，[范围](validation/VANILLA_NATIVE_XP_2026-10-29.md)。战斗集成夹具独立为 saodg_combat，使用相同命令将命名空间替换为 saodg_combat 即可单独验证。未指定命名空间时默认包含 saodg、saodg_reward_boundary 和 saodg_combat，不因分组漏掉原战斗夹具。
 
 0.41.8 新增 OP 2 级只读命令 `/saodg admin member <在线玩家>`，控制台也可指定玩家：显示 SAO 资料查询值/失败状态、社交队伍在线及未解析人数、当前实例阶段/淘汰状态/冻结名单人数。它不替目标办理入场或改动成员身份。`admin status` 中的固定阻断项现在明确标为“待完成正式验收”，避免与已绑定接口的健康诊断混淆。仅 `compileJava processResources` 验证通过（`logs/member-diagnostic-compile-20261028.log`），未做客户端或运行时命令复测、未部署。
 
@@ -35,7 +35,7 @@
 0.37.1 最新主路规划、原版敌人、石砖封墙/煤炭门与实际试玩结果见[本轮记录](validation/SPINE_VANILLA_2026-10-28.md)。
 
 此前源码：`0.41.7-dev`。2026-10-28 最新变更见[原钱包事务验证](validation/LEGACY_WALLET_2026-10-28.md)，此前界面和主路记录保留。
-当前完整构建、100 项 JUnit 和干净隔离世界的 43 项 Forge GameTest 已通过；兼容整合包与客户端视觉/联机验收仍待完成。
+0.41.7 的历史完整构建、100 项 JUnit 和干净隔离世界的 43 项 Forge GameTest 通过；后续改动的实际验证范围见各定向记录，不能将此历史全量结果外推到当前源码。兼容整合包与客户端视觉/联机验收仍待完成。
 新增复盘的保存格式与验证范围见[复盘记录](validation/RUN_REVIEWS_2026-10-28.md)。
 范围见[实现状态](IMPLEMENTATION_STATUS.md)与[内容清单](CONTENT_CATALOG.md)。
 [战斗记录](validation/M2_COMBAT_2026-10-27.md)只证明对应历史版本，不覆盖本轮新增部分。
@@ -78,7 +78,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 .\gradlew.bat runServer         # 启动普通开发专服，无图形管理界面。
 ```
 
-以上任务中 build 和 runGameTestServer 已在当前源码实际执行通过。
+以上任务名已实际验证存在，build 和 runGameTestServer 有历史执行证据；当前改动是否通过应以相应版本验证记录为准。
 历史构建通过不等于本轮源码已通过，普通客户端与目标整合包也仍待统一验收。
 普通专服首次启动会要求开服者自行阅读并接受 Minecraft EULA 后再启动。
 
