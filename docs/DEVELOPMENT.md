@@ -26,6 +26,8 @@
 
 ## 环境
 
+可用 `python tools/prepare_pack_validation.py --server-source <本机发行目录> --mod-jar <已验证开发JAR>` 准备完整整合包的独立验收副本；该工具只复制并校验，不启动服务、不接受 EULA、不复制玩家世界，入场和奖励保持关闭。[已准备的具体副本与基线](validation/PACK_PREPARATION_2026-10-28.md)供后续逐项验收使用。
+
 需要不夹带工作区临时素材的开发测试包时，先提交已跟踪改动，再运行 `python tools/build_verified_release.py --java-home D:/Java/jdk-17`。
 工具把当前 Git 提交导出到全新私有目录并执行完整离线 build，保留源码 ZIP、日志、JUnit 结果和原输出；复制通过检查的重混淆 JAR 到 `build/verified/<版本-提交-时间>/`，同时生成 `verification.json` 与 `SHA256SUMS.txt`。
 未跟踪的 beta 素材不会进入导出；工具不删除世界/缓存，不部署其他整合包，不上传或推送，失败也保留证据。它会确认结构文件集合、Mixin 配置/refmap、版本与中文默认语言回退，明确标记产物仅为 development_only。
