@@ -1,0 +1,27 @@
+// priority: 998
+(function () {
+  var facade=saodg,done=false,ticks=0;
+  function isolated(config,request) {
+    var saodg=facade,global={saodg:facade};
+    var JsonIO={readString:function(){return JSON.stringify(config);}};
+    /* SAODG_ADMISSION_SOURCE */
+    return String(global.saoDungeonAdmissionRegistration.check(request));
+  }
+  ServerEvents.tick(function(){
+    if(done||ticks++<5)return;done=true;
+    var UUID=Java.loadClass('java.util.UUID'),List=Java.loadClass('java.util.ArrayList');
+    var Request=Java.loadClass('cn.saodg.api.AdmissionPolicy$Request');
+    var members=new List();members.add(UUID.randomUUID());
+    var request=new Request(UUID.randomUUID(),0,'saodg:ruins_01','trial',members);
+    var cfg={schema_version:1,enabled:true,require_sao_profile:true,minimum_sao_level:1,allowed_dungeons:['saodg:ruins_01'],allowed_difficulties:['trial','standard'],require_quest_admission:false};
+    var results={},passed=true;
+    function check(name,expected){try{results[name]=isolated(cfg,request);passed=passed&&results[name]===expected;}catch(error){results[name]=String(error);passed=false;}}
+    check('offline_member','saodg.integration.member_unavailable');
+    cfg.require_sao_profile=false;check('profile_optional','');
+    cfg.enabled=false;check('disabled','saodg.integration.pack_disabled');
+    cfg.enabled=true;cfg.require_sao_profile=true;cfg.minimum_sao_level=null;check('minimum_missing','saodg.integration.unlock_not_configured');
+    cfg.require_sao_profile=false;cfg.require_quest_admission=true;check('quest_missing','saodg.integration.quests_not_ready');
+    cfg.allowed_dungeons=[];check('dungeon_locked','saodg.integration.dungeon_locked');
+    console.info('SAODG_ADMISSION_POLICY_PROBE='+JSON.stringify({passed:passed,results:results,isolated_config:true,real_admission_enabled:false}));
+  });
+})();

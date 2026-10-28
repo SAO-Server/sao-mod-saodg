@@ -16,7 +16,8 @@
       if (config.require_sao_profile === true) {
         var minimum = Number(config.minimum_sao_level);
         if (config.minimum_sao_level === null || !isFinite(minimum) || minimum < 1 || Math.floor(minimum) !== minimum) return 'saodg.integration.unlock_not_configured';
-        var members = request.members();
+        // Request retains its immutable snapshot; Rhino needs a public collection implementation.
+        var members = new (Java.loadClass('java.util.ArrayList'))(request.members());
         for (var i = 0; i < members.size(); i++) {
           var profile = global.saodg.profile(String(members.get(i)));
           if (String(profile.getString('level_status')) !== 'KNOWN' || String(profile.getString('downed_status')) !== 'KNOWN') return 'saodg.integration.member_unavailable';

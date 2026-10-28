@@ -38,6 +38,7 @@ public final class NativeOwnerProbe {
     public NativeOwnerProbe() {
         MinecraftForge.EVENT_BUS.addListener(this::started);
         new WalletOwnerProbe();
+        new FtbBridgeProbe();
     }
     private void started(ServerStartedEvent event) {
         if (!Boolean.getBoolean("saodg.packAcceptance")) { return; }
@@ -119,10 +120,13 @@ public final class NativeOwnerProbe {
         var method = values.get(0); method.setAccessible(true); return method;
     }
     static Actor prepareActor(MinecraftServer server) throws Exception {
+        return prepareActor(server, "dg_native_probe");
+    }
+    static Actor prepareActor(MinecraftServer server, String name) throws Exception {
         var connection = new Connection(PacketFlow.SERVERBOUND); var channel = new EmbeddedChannel(); channel.pipeline().addLast("packet_handler", connection);
         connection.channelActive(channel.pipeline().context(connection)); connection.setProtocol(ConnectionProtocol.PLAY);
         NetworkHooks.registerServerLoginChannel(connection, new net.minecraft.network.protocol.handshake.ClientIntentionPacket("private-pack-probe", 0, ConnectionProtocol.LOGIN));
-        var player = new ServerPlayer(server, server.overworld(), new GameProfile(UUID.randomUUID(), "dg_native_probe"));
+        var player = new ServerPlayer(server, server.overworld(), new GameProfile(UUID.randomUUID(), name));
         return new Actor(player, channel, connection);
     }
     private static void require(boolean condition, String message) { if (!condition) { throw new IllegalStateException(message); } }
