@@ -1,0 +1,51 @@
+--- a/kubejs/server_scripts/sao_ui_data.js
++++ b/kubejs/server_scripts/sao_ui_data.js
+@@ -64,6 +64,15 @@
+     if (!root.contains('PlayerPersisted')) root.put('PlayerPersisted', new Tag());
+     return root.getCompound('PlayerPersisted');
+   }
++  function dungeonMaterials() {
++    var policy = global.saoDungeonMaterials;
++    if (!policy || policy.schema !== 1) throw Error('saodg.material.policy_missing');
++    return policy;
++  }
++  function dungeonAssetReady(player) {
++    if (typeof global.saoDungeonAssetFrozen !== 'function') dungeonMaterials().fail('saodg.material.bridge_missing');
++    if (global.saoDungeonAssetFrozen(player)) dungeonMaterials().fail('saodg.material.assets_frozen');
++  }
+   function validate(a) {
+     if (!isFinite(a.balance) || a.balance < 0 || a.balance > 2000000000 || Math.floor(a.balance) !== a.balance) throw Error('珂尔不足或余额超过上限');
+     if (a.slots.length !== 36) throw Error('背包快照无效');
+@@ -71,10 +80,12 @@
+   function recover(p) {
+     if (busy) return;
+     var s = load(), tx = s.transaction; if (!tx) return;
++    dungeonMaterials().assertMarketPreserved(s, tx.next);
+     busy = true;
+     try {
+       for (var i = 0; i < tx.accounts.length; i++) {
+         var a = tx.accounts[i]; if (!p || a.owner !== String(p.uuid) || a.saved) continue;
++        dungeonAssetReady(p);
+         var pd = data(p);
+         if (pd.getString(RECEIPT) !== tx.id) {
+           var decoded = a.slots.map(global.saoAssets.unpack);
+@@ -102,6 +113,7 @@
+     } finally { busy = false; }
+   }
+   function transact(players, mutate) {
++    players.forEach(dungeonAssetReady);
+     recover(null); // Metadata-only expiry intents can recover with nobody online.
+     players.forEach(recover);
+     if (busy) throw Error('市场正在结算，请稍后重试');
+@@ -113,6 +125,11 @@
+     });
+     var next = { orders: clone(s.orders), pending: clone(s.pending) };
+     mutate(next, accounts); accounts.forEach(validate);
++    dungeonMaterials().assertMarketPreserved(s, next);
++    accounts.forEach(function (a, i) {
++      dungeonAssetReady(players[i]);
++      dungeonMaterials().assertPreserved(global.saoAssets.snapshot(players[i]), a.slots);
++    });
+     s.transaction = { id: String(UUID.randomUUID()), accounts: accounts.map(function (a) {
+       return { owner: a.owner, balance: a.balance, slots: a.slots.map(global.saoAssets.pack), saved: false };
+     }), next: next };

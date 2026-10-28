@@ -1,6 +1,6 @@
 # 待安装兼容材料
 
-源码版本 `0.12.0-dev`，2026-10-28。此目录没有部署到既有整合包，也未进行构建或运行验收。
+源码版本 `0.30.0-dev`，2026-10-28。此目录没有部署到既有整合包，也未进行构建或运行验收。
 正式 `SAO_SERVER` 开本仍阻断，所有新增配置默认关闭。不要把这些文件的存在当作能力认证。
 
 ## 文件与目标
@@ -8,6 +8,8 @@
 | 本工程材料 | 测试服接入目标与职责 |
 | --- | --- |
 | `kubejs/server_scripts/sao_dungeon_bridge.js` | 同名服务端脚本；受管实体、资产锁与当前注册代际装配 |
+| `kubejs/server_scripts/sao_dungeon_materials.js` | 同名服务端脚本，priority 97；材料普通流通限制与完整 NBT 保全检查 |
+| `kubejs/config/sao_dungeon_materials_zh_cn.json` | 同路径；材料交易拒绝提示的简体中文文本 |
 | `kubejs/server_scripts/sao_dungeon_admission.js` | 同名服务端脚本；实际等级/地牢/难度和可选任务条件 |
 | `kubejs/server_scripts/sao_dungeon_wallet.js` | 同名服务端脚本；钱包所有者回调与事务端口装配 |
 | `kubejs/server_scripts/sao_dungeon_quests.js` | 同名服务端脚本；FTB 事实接收器与前置条件装配 |
@@ -19,12 +21,19 @@
 | `patches/saodg-wallet-freeze.patch` | 合并到钱包所有者脚本；保存待确认时阻止其他钱包写入 |
 | `patches/saodg-wallet-transaction.patch` | 合并到同一钱包脚本；新增由钱包所有者负责的事务参与者 |
 | `patches/sao_wallet_dungeon_extension.js.inc` | 上一补丁的源码；须处于钱包模块作用域内，不能另存独立脚本 |
+| `patches/saodg-wallet-integrated.patch` | 原始钱包上的完整合并补丁，包含资产锁、材料限制和事务扩展；替代上述两个旧钱包补丁 |
+| `patches/saodg-assets-materials.patch` | 共享资产模块：禁止材料 take/add/交易选择，普通库存写入保留材料完整 NBT 与总量 |
+| `patches/saodg-ui-data-materials.patch` | 市场持久意图前检查及恢复边界；资产锁待确认时暂停该人物的市场写入 |
+| `patches/saodg-commerce-materials.patch` | AH/BZ 入口限制；异常材料订单不自动到期结算，保留原记录 |
 | `patches/SOURCE_MANIFEST.json` | 补丁所针对的源文件散列与 `applied=false` 状态 |
 
-两个钱包补丁基于同一原始文件，接入时合并两组修改并保留既有商城、主线奖励和钱包字段。
+新增接入使用 `saodg-wallet-integrated.patch`，不要再叠加 `saodg-wallet-freeze.patch`、`saodg-wallet-transaction.patch` 或重复追加 `.inc`。
+已接入旧钱包补丁时，只人工合并新增差异；保留既有商城、主线奖励、钱包字段和事务扩展的唯一注册。
 不要用本工程片段覆盖整份钱包模块。旧文件已经变化时先人工对照差异，不能忽略源版本硬套补丁。
-`python tools/generate_compat_patches.py <源整合包目录>` 只在本工程重新生成两份钱包补丁与来源信息，
-不会修改传入的源目录，也不启动游戏或执行验证。
+`python tools/generate_compat_patches.py <源整合包目录>` 只在本工程生成钱包/材料市场/历史击杀补丁和来源信息，
+全部源定位通过后才开始写生成物；不会修改传入的源目录，也不启动游戏或执行验证。
+当前材料补丁来源为本机 `Saomodpackdevidkwhy` 的脚本，源散列见 `material_trade_patches`；
+`SAO-server-0.7` 的旧钱包没有同一套回购/市场入口，不能直接套用此补丁。
 
 ## 注册与保存
 
@@ -77,5 +86,25 @@ Java 端预检完整物品/成长/余额方案，世界意图落盘后再调用�
 原生继承奖励端口保留完整物品 NBT；自定义 RewardTransactionPort 需明确支持 supportsBoundMaterials，否则含绑定的记录等待，不改发无绑定物品。
 KubeJS 服务端绑定新增 isBoundMaterial(item)、mayUseBoundMaterial(player,item)，只作原模块权限/事务之外的额外约束；未知包装的 mayUse 不返回允许，实际包装仍待运行确认。
 普通商店/回购不得以材料变现，不能把“归属者可使用”理解成允许任何交易；后续批准的专用兑换才可在原保存事务中校验 owner 并消费完整栈。
-核心配方/村民/菜单钩子没有覆盖所有脚本、机器、ItemHandler 或直接 Recipe.matches；本轮未修改或部署现有整合包商店。正式预设继续关闭。
+核心配方/村民/菜单钩子没有覆盖所有脚本、机器、ItemHandler 或直接 Recipe.matches；0.30 新增下述待安装脚本补丁，本轮未修改或部署现有整合包商店。正式预设继续关闭。
 新绑定物品/预览要求协议 5，两端需更新；旧无绑定载荷保持散列兼容，含绑定载荷不可由旧代码直接读取/回退。
+
+## 0.30 材料普通流通限制（仅待安装源码）
+
+完整接入集合是材料脚本、简体中文文本、资产桥、合并钱包补丁，以及 assets/ui-data/commerce 三份补丁。
+材料策略不提供关闭开关，不发奖、不认领、不删除，也不以归属者检查代替交易用途授权；只限制两个自有材料 ID。
+新脚本不依赖 SAODG 类链接，完整原始 SNBT 的 id 检查早于 ItemStack 解码，避免缺模组把旧托管材料先解为空气。
+
+钱包在自动存币、扣款、强化或记录每日额度/主线领取之前拒绝材料商品/输入；回购读取后、扣钱和修改原回购 NBT 之前拒绝材料记录。
+共享 take/add 约束覆盖当前源码中玩家直交易与旧 AH 入口；交易选择不再展示材料，但真实提交仍独立检查。
+普通库存提交按单位完整 SNBT（含 owner、标签、ForgeCaps）比较总量，允许材料原样重排/拆分，不允许新增、减少、换归属或改标签。
+未知归属/旧无绑定材料只原样保留，不因此获得流通或自动认领资格。该检查只针对既有主背包 36 槽事务边界。
+
+市场在写新 transaction 意图前检查实际人物资产锁、材料库存与受保护订单/托管；恢复前也检查材料托管变更，实际写槽前再次检查材料库存。
+已有异常材料订单不能成交、出价、撤销或改成托管/货币；自动到期跳过这些订单，其他正常订单可继续处理。
+领取遇到受限栈保留待领，未把材料记录标成已领取。异常历史必须另做可审计的原归属恢复，当前没有自动修复命令。
+安装前已确认转移、已经应用/带人物回执的旧市场意图不能由这些补丁追溯证明安全；需要一致备份与人工核对，不能删回执/重置旧意图试发。
+
+这些补丁没有建立市场对地牢资产事务的反向持久互斥，也没有修复原市场的所有存盘故障模型；原市场恢复期与新地牢事务竞争仍属联合验收项。
+材料之外的其他直接库存写入、机器/ItemHandler、原生菜单仍需审计，不能据此宣称整合包经济隔离完成。
+`compat/tests/material_policy_test.cjs` 只写入未执行；它使用假的 Tag/Stack 检查策略逻辑，不证明真实 SNBT、Rhino 重映射、回购、市场保存或联机行为。

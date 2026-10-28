@@ -1,6 +1,6 @@
 # 开发与构建
 
-当前源码：`0.29.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
+当前源码：`0.30.0-dev`。按当前要求，先补内容和功能，暂停 Gradle/测试。
 新增界面、协议与多格房间尚未构建，已有 JAR 不代表当前源码。
 范围见[实现状态](IMPLEMENTATION_STATUS.md)与[内容清单](CONTENT_CATALOG.md)。
 [战斗记录](validation/M2_COMBAT_2026-10-27.md)只证明对应历史版本，不覆盖本轮新增部分。
@@ -29,7 +29,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 历史构建通过不等于本轮源码已通过，普通客户端与目标整合包也仍待统一验收。
 普通专服首次启动会要求开服者自行阅读并接受 Minecraft EULA 后再启动。
 
-本轮没有生成 `0.29.0-dev` 产物。开发运行目录按配置隔离：
+本轮没有生成 `0.30.0-dev` 产物。开发运行目录按配置隔离：
 `run/client`、`run/server`、`run/gameTestServer`，均不应纳入版本控制。
 测试使用独立生成的世界，不指向现有客户端存档或实际服务器目录。
 
@@ -375,3 +375,19 @@ RecipeManager 的普通/缓存/列表入口禁止材料进入标准加工，Merc
 
 新增纯规则与 BoundMaterialGameTest 只是待执行夹具，包含散列兼容、绑定篡改、合成/缓存选择、村民扣料和普通物品回归。
 未构建、未运行、未部署；未审计的其他资产路径、经济采样、实际钱包/机器与多人转移均仍阻止正式发布。
+
+## 普通商店与市场材料限制（0.30 待安装补丁，未运行）
+
+本轮只运行 `tools/generate_compat_patches.py` 生成本工程内的文本补丁，没有构建、启动游戏、检查语法或执行测试。
+源目录为只读的本机整合包，所有适配来源散列位于 `compat/patches/SOURCE_MANIFEST.json` 的 material_trade_patches。
+新增材料策略脚本 priority 97，先于 assets priority 96 公开约束；桥按原生命周期装配，未加载的必需约束不允许市场新意图。
+中文提示集中于 `compat/kubejs/config/sao_dungeon_materials_zh_cn.json`。
+
+钱包合并补丁在原 source 上一次性包含旧 freeze/transaction 与新增材料约束；不能再叠加两个旧补丁或重复注册参与者。
+assets 补丁覆盖当前直交易/旧 AH 共享 take/add 与 writeInventory；commerce 补丁限制新 AH/BZ，异常材料订单自动到期时原样保留。
+ui-data 补丁在持久意图前按每名实际玩家主背包比较材料单位完整 SNBT 的总量，并比较受保护订单/待领数据；不允许货币化或跨收件人迁移。
+合法地牢发放仍使用独立保存屏障/钱包所有者参与者，不调用普通 saoWalletCommit 或共享 add 来绕过保护。
+
+现有异常订单和待领保留；当前未提供自动归还/删除命令。已应用旧市场意图、旧回执、市场反向持久互斥以及原市场本身的保存故障仍需独立审计。
+`compat/tests/material_policy_test.cjs` 是未执行的策略夹具，假的 Tag/Stack 不覆盖真实 SNBT、Rhino、脚本优先级、源补丁应用、存盘、升级和多人行为。
+协议仍为 5，世界主日志 schema 2、地牢内容 ruins-dev-7 不变；这些脚本没有提供正式开本许可。

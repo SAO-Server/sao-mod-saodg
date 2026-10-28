@@ -1,0 +1,47 @@
+--- a/kubejs/server_scripts/sao_assets.js
++++ b/kubejs/server_scripts/sao_assets.js
+@@ -4,6 +4,11 @@
+   var Tag = Java.loadClass('net.minecraft.nbt.CompoundTag');
+   var Parser = Java.loadClass('net.minecraft.nbt.TagParser');
+   var Stack = Java.loadClass('net.minecraft.world.item.ItemStack');
++  function dungeonMaterials() {
++    var policy = global.saoDungeonMaterials;
++    if (!policy || policy.schema !== 1) throw Error('saodg.material.policy_missing');
++    return policy;
++  }
+   function pack(stack) { return String(stack.save(new Tag())); }
+   function unpack(value) { return Stack.of(Parser.parseTag(String(value))); }
+   function identity(stack) { var copy = stack.copy(); copy.setCount(1); return pack(copy); }
+@@ -20,6 +25,7 @@
+   }
+   function writeInventory(player, slots) {
+     if (slots.length !== 36) throw Error('背包快照无效');
++    dungeonMaterials().assertPreserved(snapshot(player), slots);
+     var inventory = player.getInventory();
+     for (var i = 0; i < 36; i++) {
+       if (typeof inventory.setItem === 'function') inventory.setItem(i, slots[i].copy());
+@@ -41,6 +47,7 @@
+     if (menu && typeof menu.broadcastFullState === 'function') menu.broadcastFullState();
+   }
+   function take(slots, template, amount) {
++    dungeonMaterials().assertOrdinary(template);
+     var left = count(amount), removed = [];
+     for (var i = 0; i < slots.length && left; i++) {
+       if (slots[i].isEmpty() || !same(slots[i], template)) continue;
+@@ -51,6 +58,7 @@
+     return removed;
+   }
+   function add(slots, serialized) {
++    dungeonMaterials().assertOrdinarySerialized(serialized);
+     var item = unpack(serialized), left = Number(item.getCount());
+     if (!left || item.isEmpty()) throw Error('托管物品无效');
+     for (var i = 0; i < slots.length && left; i++) {
+@@ -67,7 +75,7 @@
+   function distinct(player) {
+     var out = [], byKey = {};
+     snapshot(player).forEach(function (stack) {
+-      if (stack.isEmpty()) return;
++      if (stack.isEmpty() || dungeonMaterials().restricted(stack)) return;
+       var id = identity(stack);
+       if (!byKey[id]) { byKey[id] = { id: id, itemId: String(stack.id), name: String(stack.getHoverName().getString()), available: 0 }; out.push(byKey[id]); }
+       byKey[id].available += Number(stack.getCount());

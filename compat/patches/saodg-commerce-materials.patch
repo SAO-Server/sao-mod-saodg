@@ -1,0 +1,29 @@
+--- a/kubejs/server_scripts/sao_commerce.js
++++ b/kubejs/server_scripts/sao_commerce.js
+@@ -34,8 +34,8 @@
+   function amount(n) { return integer(n, 1, 2000000000); }
+   function total(n, price) { return amount(amount(n) * amount(price)); }
+   function fee(value, bps) { return Math.floor(value * bps / 10000); }
+-  function ordinary(stack) { return assets().same(stack, Item.of(String(stack.id))); }
+-  function product(id) { if (!products[id]) throw Error('该物品不属于集市白名单'); return id; }
++  function ordinary(stack) { return !global.saoDungeonMaterials.restricted(stack) && assets().same(stack, Item.of(String(stack.id))); }
++  function product(id) { global.saoDungeonMaterials.assertTradeId(id); if (!products[id]) throw Error('该物品不属于集市白名单'); return id; }
+   function stacks(order) {
+     if (order.stacks) return order.stacks;
+     return packAmount(order.itemId, order.count);
+@@ -64,6 +64,7 @@
+   function expireIn(store, now) {
+     store.orders.slice().forEach(function (o) {
+       if (!o.channel || !o.expires || o.expires > now) return;
++      if (global.saoDungeonMaterials.restrictedOrder(o)) return; // Preserve anomalous escrow; settle other orders normally.
+       if (o.channel === 'ah') {
+         if (o.bidder) { give(store, o.bidder, 0, stacks(o)); give(store, o.owner, o.bid - fee(o.bid, o.feeBps)); }
+         else give(store, o.owner, 0, stacks(o));
+@@ -161,6 +162,7 @@
+     if (cfg.ah.durationsHours.indexOf(hours) < 0) throw Error('拍卖时长无效');
+     var item = assets().unpack(template);
+     if (item.isEmpty()) throw Error('不能拍卖空物品');
++    global.saoDungeonMaterials.assertOrdinary(item);
+     if (products[String(item.id)] && ordinary(item)) throw Error('普通材料请使用 BZ 集市；特殊数据物品可使用 AH');
+     market().transact([p], function (s, a) {
+       expireIn(s, Date.now()); limit(s, key(p), 'ah', cfg.ah.maxOrders);

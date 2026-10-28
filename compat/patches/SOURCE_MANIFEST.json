@@ -167,5 +167,34 @@
         "patch": "saodg-quest-kill-history.patch",
         "applied": false,
         "purpose": "No writes to the source pack. Pair with the core statistics and optional FTB KillTask guards."
+    },
+    "material_trade_patches": {
+        "applied": false,
+        "runtime_verified": false,
+        "policy": "kubejs/server_scripts/sao_dungeon_materials.js",
+        "wallet_patch": "saodg-wallet-integrated.patch",
+        "wallet_source_sha256": "55d8e8742efe141561ba6f66543e941fe02dca74d2bbaf3d8589513dfe404443",
+        "replaces_wallet_patches": [
+            "saodg-wallet-freeze.patch",
+            "saodg-wallet-transaction.patch"
+        ],
+        "sources": [
+            {
+                "file": "kubejs/server_scripts/sao_assets.js",
+                "sha256": "49ba1b874d884c4f0fef23ef6228ce2eb639ade9144588325a9e4d5fd76534b1",
+                "patch": "saodg-assets-materials.patch"
+            },
+            {
+                "file": "kubejs/server_scripts/sao_ui_data.js",
+                "sha256": "b8cf63d1dcb328f1912f6ae9cbea28a9e489ac1ef94d8923ef92ad749a2a74ea",
+                "patch": "saodg-ui-data-materials.patch"
+            },
+            {
+                "file": "kubejs/server_scripts/sao_commerce.js",
+                "sha256": "14bdb11723a1e1d93b68289dff9d0e7e51d833795594a64951c54bfa934037d5",
+                "patch": "saodg-commerce-materials.patch"
+            }
+        ],
+        "purpose": "Keep bound materials unchanged in ordinary wallet/market inventories; reject sale, trade, buyback, AH/BZ and protected escrow mutations before intent. Preserve anomalous records; no deployment or runtime certification."
     }
 }

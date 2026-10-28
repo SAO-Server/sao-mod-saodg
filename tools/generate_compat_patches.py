@@ -16,10 +16,17 @@ def patch(path: str, before: str, after: str) -> str:
                                         fromfile=f"a/{path}", tofile=f"b/{path}"))
 
 
+def replace_once(source: str, anchor: str, replacement: str) -> str:
+    if source.count(anchor) != 1:
+        raise ValueError(f"unsupported source; inspect changed anchor: {anchor!r}")
+    return source.replace(anchor, replacement, 1)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pack", type=Path, help="read-only source pack directory")
     args = parser.parse_args()
+    outputs = {}
     relative = "kubejs/server_scripts/sao_wallet.js"
     source = args.pack.resolve() / relative
     original_bytes = source.read_bytes()
@@ -42,9 +49,34 @@ def main() -> None:
         if original.count(signature) != 1:
             raise ValueError(f"unsupported source wallet; inspect changed signature: {signature}")
         after = after.replace(signature + "\n", signature + "\n" + reject, 1)
-    (PATCHES / "saodg-wallet-freeze.patch").write_text(patch(relative, original, after), encoding="utf-8", newline="\n")
+    outputs["saodg-wallet-freeze.patch"] = patch(relative, original, after)
     extension = (PATCHES / "sao_wallet_dungeon_extension.js.inc").read_text(encoding="utf-8")
-    (PATCHES / "saodg-wallet-transaction.patch").write_text(patch(relative, original, original + "\n" + extension), encoding="utf-8", newline="\n")
+    outputs["saodg-wallet-transaction.patch"] = patch(relative, original, original + "\n" + extension)
+    material_helper = """function saoWalletDungeonMaterials() {
+  var policy=global.saoDungeonMaterials;
+  if(!policy||policy.schema!==1)throw Error('saodg.material.policy_missing');
+  return policy;
+}
+function saoWalletDungeonRule(rule) {
+  var policy=saoWalletDungeonMaterials();
+  (rule.inputs||[]).concat(rule.outputs||[]).forEach(function(item){
+    policy.assertTradeId(item.id);
+  });
+  policy.assertTradeId(rule.armor);
+}
+"""
+    integrated_wallet = replace_once(after, "function saoWalletMatches(stack, input) {\n",
+        material_helper + "function saoWalletMatches(stack, input) {\n  if(saoWalletDungeonMaterials().restricted(stack))return false;\n")
+    for signature in ("function saoWalletArmorTransact(player,rule) {", "function saoWalletTransact(player, rule) {"):
+        integrated_wallet = replace_once(integrated_wallet, signature + "\n" + reject,
+            signature + "\n" + reject + "  saoWalletDungeonRule(rule);\n")
+    integrated_wallet = replace_once(integrated_wallet, "function saoWalletCommit(player, slots, balance) {\n" + reject,
+        "function saoWalletCommit(player, slots, balance) {\n" + reject +
+        "  if(slots)saoWalletDungeonMaterials().assertPreserved(global.saoAssets.snapshot(player),slots);\n")
+    integrated_wallet = replace_once(integrated_wallet, "    if(!entry)throw Error('回购记录已失效');\n",
+        "    if(!entry)throw Error('回购记录已失效');\n    entry.stacks.forEach(saoWalletDungeonMaterials().assertOrdinarySerialized);\n")
+    # One patch from the original replaces both older wallet patches. Never apply all three.
+    outputs["saodg-wallet-integrated.patch"] = patch(relative, original, integrated_wallet + "\n" + extension)
     manifest_path = PATCHES / "SOURCE_MANIFEST.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     source_hash = hashlib.sha256(original_bytes).hexdigest()
@@ -79,12 +111,79 @@ function saoHistoryLegacyKillAllowed(victim) {
     patched_history = history.replace(helper_anchor, helper + helper_anchor, 1)
     patched_history = patched_history.replace(signature, signature + "  if (!saoHistoryLegacyKillAllowed(victim)) return\n", 1)
     patched_history = patched_history.replace(event_line, event_line + "    if (!saoHistoryLegacyKillAllowed(victim)) return\n", 1)
-    (PATCHES / "saodg-quest-kill-history.patch").write_text(patch(history_path, history, patched_history), encoding="utf-8", newline="\n")
+    outputs["saodg-quest-kill-history.patch"] = patch(history_path, history, patched_history)
     manifest["files"] = [entry for entry in manifest["files"] if entry["file"] != history_path]
     manifest["files"].append({"file": history_path, "sha256": hashlib.sha256(history_bytes).hexdigest(),
                               "purpose": "Apply the run-frozen legacy kill policy before scheduling/history credit; retain original stats migration and reward claims."})
     manifest["legacy_kill_history_patch"] = {"patch": "saodg-quest-kill-history.patch", "applied": False,
                                            "purpose": "No writes to the source pack. Pair with the core statistics and optional FTB KillTask guards."}
+    material_sources = []
+    for filename in ("sao_assets.js", "sao_ui_data.js", "sao_commerce.js"):
+        source_relative = "kubejs/server_scripts/" + filename
+        raw = (args.pack.resolve() / source_relative).read_bytes()
+        before = raw.decode("utf-8").replace("\r\n", "\n")
+        changed = before
+        if filename == "sao_assets.js":
+            helper = """  function dungeonMaterials() {
+    var policy = global.saoDungeonMaterials;
+    if (!policy || policy.schema !== 1) throw Error('saodg.material.policy_missing');
+    return policy;
+  }
+"""
+            changed = replace_once(changed, "  function pack(stack)", helper + "  function pack(stack)")
+            changed = replace_once(changed, "  function take(slots, template, amount) {\n",
+                "  function take(slots, template, amount) {\n    dungeonMaterials().assertOrdinary(template);\n")
+            changed = replace_once(changed, "  function add(slots, serialized) {\n",
+                "  function add(slots, serialized) {\n    dungeonMaterials().assertOrdinarySerialized(serialized);\n")
+            changed = replace_once(changed, "    if (slots.length !== 36) throw Error('背包快照无效');\n",
+                "    if (slots.length !== 36) throw Error('背包快照无效');\n    dungeonMaterials().assertPreserved(snapshot(player), slots);\n")
+            changed = replace_once(changed, "      if (stack.isEmpty()) return;\n",
+                "      if (stack.isEmpty() || dungeonMaterials().restricted(stack)) return;\n")
+        elif filename == "sao_ui_data.js":
+            helper = """  function dungeonMaterials() {
+    var policy = global.saoDungeonMaterials;
+    if (!policy || policy.schema !== 1) throw Error('saodg.material.policy_missing');
+    return policy;
+  }
+  function dungeonAssetReady(player) {
+    if (typeof global.saoDungeonAssetFrozen !== 'function') dungeonMaterials().fail('saodg.material.bridge_missing');
+    if (global.saoDungeonAssetFrozen(player)) dungeonMaterials().fail('saodg.material.assets_frozen');
+  }
+"""
+            changed = replace_once(changed, "  function validate(a)", helper + "  function validate(a)")
+            changed = replace_once(changed, "    var s = load(), tx = s.transaction; if (!tx) return;\n",
+                "    var s = load(), tx = s.transaction; if (!tx) return;\n    dungeonMaterials().assertMarketPreserved(s, tx.next);\n")
+            changed = replace_once(changed, "        var pd = data(p);\n", "        dungeonAssetReady(p);\n        var pd = data(p);\n")
+            changed = replace_once(changed, "  function transact(players, mutate) {\n",
+                "  function transact(players, mutate) {\n    players.forEach(dungeonAssetReady);\n")
+            changed = replace_once(changed, "    mutate(next, accounts); accounts.forEach(validate);\n",
+                "    mutate(next, accounts); accounts.forEach(validate);\n" +
+                "    dungeonMaterials().assertMarketPreserved(s, next);\n" +
+                "    accounts.forEach(function (a, i) {\n      dungeonAssetReady(players[i]);\n" +
+                "      dungeonMaterials().assertPreserved(global.saoAssets.snapshot(players[i]), a.slots);\n    });\n")
+        else:
+            changed = replace_once(changed, "  function ordinary(stack) { return assets().same(stack, Item.of(String(stack.id))); }\n",
+                "  function ordinary(stack) { return !global.saoDungeonMaterials.restricted(stack) && assets().same(stack, Item.of(String(stack.id))); }\n")
+            changed = replace_once(changed, "  function product(id) { if (!products[id])",
+                "  function product(id) { global.saoDungeonMaterials.assertTradeId(id); if (!products[id])")
+            changed = replace_once(changed, "    if (item.isEmpty()) throw Error('不能拍卖空物品');\n",
+                "    if (item.isEmpty()) throw Error('不能拍卖空物品');\n    global.saoDungeonMaterials.assertOrdinary(item);\n")
+            changed = replace_once(changed, "      if (!o.channel || !o.expires || o.expires > now) return;\n",
+                "      if (!o.channel || !o.expires || o.expires > now) return;\n" +
+                "      if (global.saoDungeonMaterials.restrictedOrder(o)) return; // Preserve anomalous escrow; settle other orders normally.\n")
+        patch_name = "saodg-" + filename.removeprefix("sao_").removesuffix(".js").replace("_", "-") + "-materials.patch"
+        outputs[patch_name] = patch(source_relative, before, changed)
+        material_sources.append({"file": source_relative, "sha256": hashlib.sha256(raw).hexdigest(), "patch": patch_name})
+    manifest["material_trade_patches"] = {
+        "applied": False, "runtime_verified": False, "policy": "kubejs/server_scripts/sao_dungeon_materials.js",
+        "wallet_patch": "saodg-wallet-integrated.patch", "wallet_source_sha256": source_hash,
+        "replaces_wallet_patches": ["saodg-wallet-freeze.patch", "saodg-wallet-transaction.patch"],
+        "sources": material_sources,
+        "purpose": "Keep bound materials unchanged in ordinary wallet/market inventories; reject sale, trade, buyback, AH/BZ and protected escrow mutations before intent. Preserve anomalous records; no deployment or runtime certification."
+    }
+    # Finish all source matching before writing any generated files. The supplied pack remains read-only.
+    for name, content in outputs.items():
+        (PATCHES / name).write_text(content, encoding="utf-8", newline="\n")
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=4) + "\n", encoding="utf-8", newline="\n")
 
 
