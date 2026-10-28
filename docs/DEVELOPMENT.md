@@ -1,5 +1,7 @@
 # 开发与构建
 
+0.41.6 修复 KubeJS 冷启动漏绑和重载撤销新接口的问题，已在授权整合包副本中验证旧接口失效、新接口有效且入场仍关闭；100 项 JUnit / 43 项 GameTest 通过。[证据与剩余限制](validation/KUBE_BINDING_2026-10-28.md)。
+
 0.41.1 修复个人奖励页返回/翻页按钮重叠，详情支持裁剪和滚动；见[本轮记录](validation/REWARD_UI_2026-10-28.md)。
 
 0.41 首领房奖励箱与两分钟结算停留，未领奖励可在外界通过 `/saodg rewards` 打开个人奖励页；见[本轮记录](validation/SETTLEMENT_2026-10-28.md)。
@@ -16,8 +18,8 @@
 
 0.37.1 最新主路规划、原版敌人、石砖封墙/煤炭门与实际试玩结果见[本轮记录](validation/SPINE_VANILLA_2026-10-28.md)。
 
-当前源码：`0.41.5-dev`。2026-10-28 最新变更见[主路钥匙与实体门](validation/BLOOD_ROUTE_2026-10-28.md)，0.35 界面问题记录保留。
-当前完整构建、100 项 JUnit 和干净隔离世界的 42 项 Forge GameTest 已通过；兼容整合包与客户端视觉/联机验收仍待完成。
+当前源码：`0.41.6-dev`。2026-10-28 最新变更见[KubeJS 绑定生命周期](validation/KUBE_BINDING_2026-10-28.md)，此前界面和主路记录保留。
+当前完整构建、100 项 JUnit 和干净隔离世界的 43 项 Forge GameTest 已通过；兼容整合包与客户端视觉/联机验收仍待完成。
 新增复盘的保存格式与验证范围见[复盘记录](validation/RUN_REVIEWS_2026-10-28.md)。
 范围见[实现状态](IMPLEMENTATION_STATUS.md)与[内容清单](CONTENT_CATALOG.md)。
 [战斗记录](validation/M2_COMBAT_2026-10-27.md)只证明对应历史版本，不覆盖本轮新增部分。
