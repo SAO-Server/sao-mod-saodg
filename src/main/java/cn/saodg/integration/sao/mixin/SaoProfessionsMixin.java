@@ -50,8 +50,6 @@ public abstract class SaoProfessionsMixin {
     private static long saodg$freezeRead(CompoundTag data, String key, LivingEntity target) { return key.equals("SaoFrozenUntil") && !SaoSkillHooks.boundEffect(target, "profession_freeze") ? Long.MIN_VALUE : data.getLong(key); }
     @Redirect(method = "frozenTick", at = @At(value = "INVOKE", target = "Lcn/blockforge/generated/mod1cab0b39/Professions;hit(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/entity/LivingEntity;FII)V", remap = false), remap = false, require = 0)
     private static void saodg$frozenBurst(ServerPlayer source, LivingEntity target, float damage, int fire, int freeze) { SaoStatusHooks.frozenBurst(source, target, damage, fire, freeze); }
-    @Redirect(method = "hit", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;m_6469_(Lnet/minecraft/world/damagesource/DamageSource;F)Z", remap = false), remap = false, require = 0)
-    private static boolean saodg$hurt(LivingEntity target, DamageSource damage, float amount, ServerPlayer source) { return SaodgApi.canHarm(source, target) && target.hurt(damage, amount); }
     @Redirect(method = "hit", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;m_7292_(Lnet/minecraft/world/effect/MobEffectInstance;)Z", remap = false), remap = false, require = 0)
     private static boolean saodg$effect(LivingEntity target, MobEffectInstance effect, ServerPlayer source) { return SaoSkillHooks.effect(source, target, effect) && target.addEffect(effect); }
     @Redirect(method = "hit", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;m_20254_(I)V", remap = false), remap = false, require = 0)

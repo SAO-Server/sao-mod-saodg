@@ -38,8 +38,6 @@ public abstract class SaoCombatMixin {
     }
     @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;m_20256_(Lnet/minecraft/world/phys/Vec3;)V", remap = false), remap = false, require = 0)
     private static void saodg$castMovement(ServerPlayer target, Vec3 velocity, ServerPlayer source) { if (SaoSkillHooks.active(source, "combat") && SaoSkillHooks.movement(source, target, velocity)) { target.setDeltaMovement(velocity); } }
-    @Redirect(method = "strike", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;m_6469_(Lnet/minecraft/world/damagesource/DamageSource;F)Z", remap = false), remap = false, require = 0)
-    private static boolean saodg$hurt(LivingEntity target, DamageSource damage, float amount, ServerPlayer source) { return SaodgApi.canHarm(source, target) && target.hurt(damage, amount); }
     @Redirect(method = "strike", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;m_20256_(Lnet/minecraft/world/phys/Vec3;)V", remap = false), remap = false, require = 0)
     private static void saodg$movement(LivingEntity target, Vec3 velocity, ServerPlayer source) { if (SaoSkillHooks.movement(source, target, velocity)) { target.setDeltaMovement(velocity); } }
     @Redirect(method = "strike", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;m_147240_(DDD)V", remap = false), remap = false, require = 0)

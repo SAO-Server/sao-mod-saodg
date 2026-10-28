@@ -54,6 +54,8 @@ public final class SaoProviders implements PlayerProfileProvider, PartyProvider 
         result.put("profession-effects", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.Professions"));
         result.put("profession-support", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.ProfessionExpansion"));
         result.put("profession-balanced-healing", SaoHookStatus.binary("sao_gameplay_fixes:ProfessionExpansionHealing"));
+        result.put("combat-balanced-damage", SaoHookStatus.binary("sao_gameplay_fixes:CombatDamage"));
+        result.put("profession-balanced-damage", SaoHookStatus.binary("sao_gameplay_fixes:ProfessionDamage"));
         result.put("profession-totem-record", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.ProfessionExpansion$Totem"));
         result.put("breath-effects", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.BreathArts"));
         result.put("breath-movement", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.BreathMoves"));

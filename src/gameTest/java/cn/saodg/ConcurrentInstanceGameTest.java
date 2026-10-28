@@ -200,12 +200,15 @@ public final class ConcurrentInstanceGameTest {
             var other = actors.get(targetIndex).player(); var ownEnemy = required(from).get(0); var foreignEnemy = required(to).get(0);
             Vec3 home = player.position(); Vec3 monsterHome = ownEnemy.position();
             check(SaodgApi.canSupport(player, ally) && SaodgApi.canHarm(player, ownEnemy), "Legal same-instance support and combat must remain permitted");
+            check(cn.saodg.integration.sao.SaoBalancedDamageHooks.allowed(ownEnemy, level.damageSources().playerAttack(player)), "The owner guard must retain legal source-attributed same-instance damage");
+            check(!cn.saodg.integration.sao.SaoBalancedDamageHooks.allowed(ownEnemy, level.damageSources().generic()), "Unattributed damage cannot borrow a nearby caster for a managed target");
             unchanged(ally, () -> ally.hurt(level.damageSources().playerAttack(player), 3), "Friendly fire remains disabled within each party");
             var shot = arrow(player);
             check(from.record.id.equals(SaodgApi.runId(shot)) && runtime.projectiles().canHit(shot, ownEnemy), "The control projectile must have a real observed birth and valid own target");
             player.setPos(foreignEnemy.position());
             check(player.distanceToSqr(foreignEnemy) < .001 && from.record.id.equals(SaodgApi.runId(player)), "The foreign attacker is physically colocated but must retain original ownership");
             unchanged(foreignEnemy, () -> foreignEnemy.hurt(level.damageSources().playerAttack(player), 3), "Cross-instance melee must fail even when physically colocated");
+            check(!cn.saodg.integration.sao.SaoBalancedDamageHooks.allowed(foreignEnemy, level.damageSources().playerAttack(player)), "The balance-owner guard must reject the physically colocated other-party source");
             check(!SaodgApi.canSupport(player, other) && !SaodgApi.canHarm(player, foreignEnemy), "Cross-instance support and skill filters must reject the colocated actor");
             var placed = to.layout.rooms().get(to.bloodRoute.rooms().get(1)); var definition = to.snapshot.rooms().get(placed.definitionId());
             BlockPos secret = StructurePlacer.world(to.record.slot, placed, definition, definition.secrets().get(0));

@@ -2,6 +2,7 @@ package cn.saodg.integration.sao.mixin;
 
 import cn.saodg.integration.sao.SaoHookStatus;
 import cn.saodg.integration.sao.PatchedHealingGuard;
+import cn.saodg.integration.sao.PatchedDamageGuard;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -44,6 +45,8 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (mixinClassName.endsWith(".SaoProfessionHealingMixin") && patchedHealingOwner()) { return false; }
+        if (mixinClassName.endsWith(".SaoCombatDamageMixin") && matchesOwner(PatchedDamageGuard.SWORD_PATCH, PatchedDamageGuard.SWORD_HASH)) { return false; }
+        if (mixinClassName.endsWith(".SaoProfessionDamageMixin") && matchesOwner(PatchedDamageGuard.PROFESSION_PATCH, PatchedDamageGuard.PROFESSION_HASH)) { return false; }
         String hash = HASHES.get(targetClassName); if (hash == null) { return false; }
         try (var input = getClass().getClassLoader().getResourceAsStream(targetClassName.replace('.', '/') + ".class")) {
             if (input == null) { SaoHookStatus.binary(targetClassName, "TARGET_UNAVAILABLE"); return false; }
@@ -58,6 +61,8 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
     @Override public List<String> getMixins() { return null; }
     @Override public void preApply(String name, ClassNode target, String mixin, IMixinInfo info) {}
     @Override public void postApply(String name, ClassNode target, String mixin, IMixinInfo info) {
+        if (mixin.endsWith(".SaoCombatMixin") && matchesOwner(PatchedDamageGuard.SWORD_PATCH, PatchedDamageGuard.SWORD_HASH)) { applyDamage(target, true); }
+        if (mixin.endsWith(".SaoProfessionsMixin") && matchesOwner(PatchedDamageGuard.PROFESSION_PATCH, PatchedDamageGuard.PROFESSION_HASH)) { applyDamage(target, false); }
         if (mixin.endsWith(".SaoProfessionExpansionMixin") && patchedHealingOwner()) {
             boolean applied = PatchedHealingGuard.apply(target);
             SaoHookStatus.binary(PatchedHealingGuard.STATUS, applied ? "GUARDS_APPLIED_UNVERIFIED" : "GUARD_TARGETS_MISSING");
@@ -65,10 +70,18 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
         }
     }
     private boolean patchedHealingOwner() {
-        try (var input = getClass().getClassLoader().getResourceAsStream(PatchedHealingGuard.PATCH.replace('.', '/') + ".class")) {
+        return matchesOwner(PatchedHealingGuard.PATCH, PatchedHealingGuard.HASH);
+    }
+    private void applyDamage(ClassNode target, boolean sword) {
+        boolean applied = PatchedDamageGuard.apply(target, sword);
+        SaoHookStatus.binary(sword ? "sao_gameplay_fixes:CombatDamage" : "sao_gameplay_fixes:ProfessionDamage", applied ? "GUARDS_APPLIED_UNVERIFIED" : "GUARD_TARGETS_MISSING");
+        if (!applied) { throw new IllegalStateException("Pinned balance owner damage targets changed; guards cannot be installed"); }
+    }
+    private boolean matchesOwner(String owner, String hash) {
+        try (var input = getClass().getClassLoader().getResourceAsStream(owner.replace('.', '/') + ".class")) {
             if (input == null) { return false; }
             byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
-            return bytes.length <= 2 * 1024 * 1024 && PatchedHealingGuard.HASH.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
+            return bytes.length <= 2 * 1024 * 1024 && hash.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
         } catch (Exception error) { return false; }
     }
 }
