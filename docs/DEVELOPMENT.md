@@ -16,8 +16,8 @@
 
 0.37.1 最新主路规划、原版敌人、石砖封墙/煤炭门与实际试玩结果见[本轮记录](validation/SPINE_VANILLA_2026-10-28.md)。
 
-当前源码：`0.41.4-dev`。2026-10-28 最新变更见[主路钥匙与实体门](validation/BLOOD_ROUTE_2026-10-28.md)，0.35 界面问题记录保留。
-当前完整构建、97 项 JUnit 和干净隔离世界的 42 项 Forge GameTest 已通过；兼容整合包与客户端视觉/联机验收仍待完成。
+当前源码：`0.41.5-dev`。2026-10-28 最新变更见[主路钥匙与实体门](validation/BLOOD_ROUTE_2026-10-28.md)，0.35 界面问题记录保留。
+当前完整构建、100 项 JUnit 和干净隔离世界的 42 项 Forge GameTest 已通过；兼容整合包与客户端视觉/联机验收仍待完成。
 新增复盘的保存格式与验证范围见[复盘记录](validation/RUN_REVIEWS_2026-10-28.md)。
 范围见[实现状态](IMPLEMENTATION_STATUS.md)与[内容清单](CONTENT_CATALOG.md)。
 [战斗记录](validation/M2_COMBAT_2026-10-27.md)只证明对应历史版本，不覆盖本轮新增部分。
@@ -34,6 +34,7 @@
 该工具执行 JUnit 并编译 GameTest，不执行运行时或真实客户端/整合包验收；不能用包装检查宣称正式开本或全部经济故障已通过。
 
 独立的两进程中断/重启验收可执行 `python tools/verify_process_recovery.py --java-home D:/Java/jdk-17`。
+目标整合包中的原生映射行为夹具使用单独 packTest 源集；已实际验证 `gradlew.bat packTestJar` 会生成并执行 `reobfPackTestJar`。附加 JAR 仅供已授权的私有环境，必须显式 `-Dsaodg.packAcceptance=true` 且目录匹配才创建临时角色；不要装到玩家服务器或客户端。默认 build 只编译它，不把测试模组打入主 JAR。[实际范围](validation/NATIVE_OWNER_BEHAVIOR_2026-10-28.md)。
 加 `--checkpoint settlement` 可走完实际挑战，在首领房奖励箱出现且方案保存后硬退出再恢复；实际证据与限制见[结算恢复记录](validation/SETTLEMENT_RECOVERY_2026-10-28.md)。不加参数仍验证入口中断。
 该工具新建 `run/gameTestServer-recovery-*`，故意让第一个专用测试 JVM 以 73 退出，再启动同目录恢复验证；不会对运行中的客户端执行此动作。
 默认 GameTest 不包含该故障夹具，范围与实际结果见[进程恢复记录](validation/PROCESS_RECOVERY_2026-10-28.md)。
