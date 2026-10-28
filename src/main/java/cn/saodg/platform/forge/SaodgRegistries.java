@@ -12,6 +12,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 public final class SaodgRegistries {
+    public static final DeferredRegister<net.minecraft.world.level.block.Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, Saodg.MOD_ID);
+    public static final RegistryObject<net.minecraft.world.level.block.Block> BLOOD_PORTAL = BLOCKS.register("blood_portal", cn.saodg.platform.forge.block.BloodPortalBlock::new);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, Saodg.MOD_ID);
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, Saodg.MOD_ID);
     public static final RegistryObject<Item> RUINS_FRAGMENT = ITEMS.register("ruins_fragment", () -> new BoundMaterialItem(new Item.Properties()));
@@ -25,7 +27,7 @@ public final class SaodgRegistries {
                     .clientTrackingRange(10).build("saodg:ruin_sentinel"));
 
     public static void register(IEventBus bus) {
-        ITEMS.register(bus); ENTITIES.register(bus);
+        BLOCKS.register(bus); ITEMS.register(bus); ENTITIES.register(bus);
         bus.addListener(SaodgRegistries::attributes);
     }
     private static void attributes(EntityAttributeCreationEvent event) {

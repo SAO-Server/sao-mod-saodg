@@ -65,6 +65,7 @@ class LayoutTest {
             assertEquals(1, layout.links().stream().filter(link -> link.a() == 0 || link.b() == 0).count());
             assertTrue(layout.rooms().get(route.rooms().get(route.rooms().size() - 1)).origin().z() <= 1);
             assertEquals(1, route.rooms().stream().filter(index -> layout.rooms().get(index).kind() == Layout.Kind.SAFE).count());
+            assertTrue(route.rooms().stream().anyMatch(index -> layout.rooms().get(index).shape().cells().size() > 1), "Merged rooms must participate in the actual main route");
             int blood = route.rooms().get(route.rooms().size() - 1);
             assertEquals(2, layout.links().stream().filter(link -> link.a() == blood || link.b() == blood).count());
             int firstBranch = route.rooms().size();
@@ -72,8 +73,10 @@ class LayoutTest {
                     "The first two combat rooms must expose an early side branch");
             Cell previousStep = null; int straight = 0;
             for (int i = 1; i < route.rooms().size(); i++) {
-                var a = layout.rooms().get(route.rooms().get(i - 1)).origin(); var b = layout.rooms().get(route.rooms().get(i)).origin();
-                var step = new Cell(b.x() - a.x(), b.z() - a.z()); straight = step.equals(previousStep) ? straight + 1 : 1; previousStep = step;
+                int from = route.rooms().get(i - 1), to = route.rooms().get(i);
+                var connection = layout.links().stream().filter(link -> link.a() == from && link.b() == to || link.b() == from && link.a() == to).findFirst().orElseThrow();
+                var facing = Layout.port(layout.rooms().get(from), connection.a() == from ? connection.portA() : connection.portB()).facing();
+                var step = new Cell(facing.dx, facing.dz); straight = step.equals(previousStep) ? straight + 1 : 1; previousStep = step;
                 assertTrue(straight <= 2, "Main route cannot be a long straight strip");
             }
             for (int gate : route.keySources().keySet()) {

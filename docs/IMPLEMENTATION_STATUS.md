@@ -1,8 +1,10 @@
 # 实现状态与后续开发
 
+0.38 多格房间地图和血房全队传送门的实际验证见[本轮记录](validation/MAP_PORTAL_2026-10-28.md)。
+
 0.37.1 最新主路规划、原版敌人、石砖封墙/煤炭门与实际试玩结果见[本轮记录](validation/SPINE_VANILLA_2026-10-28.md)。
 
-2026-10-28，源码版本 `0.37.1-dev`。完整构建、83 项 JUnit、隔离世界 38 项 Forge GameTest 通过；固定起点、主路钥匙实体门和自由支路的[实现与测试](validation/BLOOD_ROUTE_2026-10-28.md)已重启交由用户人工复测，0.35 界面修复见[原反馈记录](validation/CLIENT_FEEDBACK_2026-10-28.md)。
+2026-10-28，源码版本 `0.38.0-dev`。完整构建、89 项 JUnit、隔离世界 38 项 Forge GameTest 通过；固定起点、主路钥匙实体门和自由支路的[实现与测试](validation/BLOOD_ROUTE_2026-10-28.md)已重启交由用户人工复测，0.35 界面修复见[原反馈记录](validation/CLIENT_FEEDBACK_2026-10-28.md)。
 新增非成功复盘的实际覆盖见[复盘验证记录](validation/RUN_REVIEWS_2026-10-28.md)，0.33 夹具修正见[恢复构建记录](validation/BUILD_RESUMED_2026-10-28.md)。后文分批开发的“未构建/未运行”是当时状态；整合包/客户端/多人/经济与故障矩阵仍待验收。
 另已在生产调度的真实单人首领战中验证 12 步冲锋、实际一次命中和移动后动态墙体中止，37 项 GameTest 通过；具体设置与有限覆盖见[冲锋实体验证](validation/SENTINEL_RUNTIME_2026-10-28.md)。
 默认语言回退已随 0.35 构建，当前 399 个键的生成/一致性通过；新客户端聊天已实际显示中文大厅消息，指南布局仍由用户重测。原 396 键资源任务记录见[回退验证](validation/LOCALIZATION_FALLBACK_2026-10-28.md)。

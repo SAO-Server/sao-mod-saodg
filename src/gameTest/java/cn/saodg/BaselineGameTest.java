@@ -47,8 +47,8 @@ public final class BaselineGameTest {
 
     @GameTest(template = "empty")
     public static void protocolRejectsMissingOrIncompatiblePeers(GameTestHelper helper) {
-        helper.assertTrue(SaodgNetwork.accepts("11"), "Protocol 11 must be accepted");
-        for (int old = 1; old < 11; old++) { helper.assertTrue(!SaodgNetwork.accepts(Integer.toString(old)), "Old entry clients must be rejected"); }
+        helper.assertTrue(SaodgNetwork.accepts("12"), "Protocol 12 must be accepted");
+        for (int old = 1; old < 12; old++) { helper.assertTrue(!SaodgNetwork.accepts(Integer.toString(old)), "Old portal clients must be rejected"); }
         helper.assertTrue(!SaodgNetwork.accepts(NetworkRegistry.ABSENT.version()), "Missing mod must be rejected");
         helper.assertTrue(!SaodgNetwork.accepts(NetworkRegistry.ACCEPTVANILLA), "Vanilla must be rejected");
         helper.succeed();

@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "axis=x": { "model": "saodg:block/blood_portal" },
+    "axis=z": { "model": "saodg:block/blood_portal", "y": 90 }
+  }
+}

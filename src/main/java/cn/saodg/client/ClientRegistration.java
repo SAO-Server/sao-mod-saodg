@@ -22,7 +22,10 @@ public final class ClientRegistration {
     public static void registerConfiguration() {
         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.CLIENT, ClientOptions.SPEC);
     }
-    @SubscribeEvent public static void setup(FMLClientSetupEvent event) { event.enqueueWork(() -> SaodgNetwork.clientReceiver(ClientState::accept)); }
+    @SubscribeEvent public static void setup(FMLClientSetupEvent event) { event.enqueueWork(() -> {
+        SaodgNetwork.clientReceiver(ClientState::accept);
+        net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.BLOOD_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
+    }); }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.register(MENU); }
     @SubscribeEvent public static void overlays(RegisterGuiOverlaysEvent event) { event.registerAboveAll("dungeon", DungeonOverlay::render); }
     @SubscribeEvent

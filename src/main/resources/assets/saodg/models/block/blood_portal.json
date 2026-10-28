@@ -1,0 +1,12 @@
+{
+  "ambientocclusion": false,
+  "textures": { "portal": "minecraft:block/nether_portal", "particle": "minecraft:block/nether_portal" },
+  "elements": [{
+    "from": [0, 0, 7], "to": [16, 16, 9],
+    "faces": {
+      "north": { "texture": "#portal" }, "south": { "texture": "#portal" },
+      "east": { "texture": "#portal" }, "west": { "texture": "#portal" },
+      "up": { "texture": "#portal" }, "down": { "texture": "#portal" }
+    }
+  }]
+}

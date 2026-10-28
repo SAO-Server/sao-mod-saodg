@@ -36,9 +36,14 @@ for sample in samples:
                 oy + (room["origin"]["z"] + sum(c["z"] + .5 for c in cells) / len(cells)) * size)
     for room in rooms.values():
         color = colors.get(room["kind"], "#806c37" if room["index"] in route["rooms"] else "#42536c")
-        for cell in room["shape"]["cells"]:
-            x, z = room["origin"]["x"] + cell["x"], room["origin"]["z"] + cell["z"]
-            draw.rectangle((ox + x * size + 2, oy + z * size + 2, ox + (x + 1) * size - 3, oy + (z + 1) * size - 3), fill=color)
+        geometry = sample.get("map", {}).get(str(room["index"]))
+        if geometry:
+            for rect in geometry["fills"]:
+                draw.rectangle((ox + rect["x0"], oy + rect["y0"], ox + rect["x1"] - 1, oy + rect["y1"] - 1), fill=color)
+        else:
+            for cell in room["shape"]["cells"]:
+                x, z = room["origin"]["x"] + cell["x"], room["origin"]["z"] + cell["z"]
+                draw.rectangle((ox + x * size + 2, oy + z * size + 2, ox + (x + 1) * size - 3, oy + (z + 1) * size - 3), fill=color)
     for index, link in enumerate(layout["links"]):
         a, b = rooms[link["a"]], rooms[link["b"]]
         pa, pb = center(a), center(b)

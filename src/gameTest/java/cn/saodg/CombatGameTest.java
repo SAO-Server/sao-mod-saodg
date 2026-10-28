@@ -8,6 +8,7 @@ import cn.saodg.domain.layout.Layout;
 import cn.saodg.domain.layout.LayoutGenerator;
 import cn.saodg.domain.layout.Point;
 import cn.saodg.domain.run.RunPhase;
+import cn.saodg.infrastructure.persistence.RunRecord;
 import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.SaodgConfig;
 import cn.saodg.platform.forge.StructurePlacer;
@@ -91,6 +92,7 @@ public final class CombatGameTest {
         CancelOneDeath canceler = new CancelOneDeath(); MinecraftForge.EVENT_BUS.register(canceler);
         SentinelRuntimeProbe[] chargeProbe = {null};
         boolean[] routeChecked = {false}, bloodEarlyChecked = {false};
+        PortalPeer[] portalPeer = {null}; boolean[] portalGroupChecked = {false}, portalPending = {false}; long[] portalSince = {0}; BlockPos[] activatedPortal = {null};
         int initialResults = runtime.prototypeResults().size();
         int originalPendingReturns = runtime.pendingReturns();
         helper.onEachTick(() -> {
@@ -98,7 +100,12 @@ public final class CombatGameTest {
             try {
                 if (active[0] == null) {
                     SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(iteration[0] == 2);
-                    var lobby = runtime.createLobby(player, "trial"); runtime.confirm(player, lobby.revision());
+                    var lobby = runtime.createLobby(player, "trial");
+                    if (iteration[0] == 0) {
+                        portalPeer[0] = portalPeer(helper, origin.south()); runtime.invite(player, portalPeer[0].player());
+                        lobby = runtime.lobbyFor(player.getUUID()); runtime.confirm(portalPeer[0].player(), lobby.revision());
+                    }
+                    runtime.confirm(player, lobby.revision()); portalPending[0] = false;
                     active[0] = runtime.startLobby(player, lobby.revision(), seeds.get(iteration[0])); return;
                 }
                 var run = runtime.run(active[0]);
@@ -115,6 +122,7 @@ public final class CombatGameTest {
                         helper.assertTrue(runtime.prototypeResults().size() == initialResults + 3, "Three successes and two non-success runs must produce exactly three prototype results");
                         helper.assertTrue(chargeProbe[0] != null && chargeProbe[0].done(), "The real sentinel charge probe must execute before success");
                         helper.assertTrue(routeChecked[0] && bloodEarlyChecked[0], "Blocked main gates, open side branches and early blood completion must execute");
+                        helper.assertTrue(portalGroupChecked[0], "One portal contact must actually warp both online members");
                         MinecraftForge.EVENT_BUS.unregister(canceler); server.getPlayerList().remove(returned); channel.finishAndReleaseAll();
                         keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled);
                         mobLoot.set(previousLoot, server);
@@ -159,6 +167,18 @@ public final class CombatGameTest {
                     var bossEntry = runtime.encounters().rooms(run.record.id).entrySet().stream().filter(e -> e.getValue().boss != null).findFirst().orElseThrow();
                     var bossState = bossEntry.getValue().boss;
                     var boss = (LivingEntity) level.getEntity(bossState.entity);
+                    if (iteration[0] == 0 && !portalGroupChecked[0]) {
+                        var peer = portalPeer[0].player(); var peerRoom = runtime.encounters().roomAt(run, peer.blockPosition());
+                        helper.assertTrue(peer.level() == level && peerRoom != null && peerRoom.index() == bossEntry.getKey()
+                                        && runtime.encounters().roomAt(run, player.blockPosition()).index() == bossEntry.getKey()
+                                        && run.record.keys == 0 && run.record.bossGateOpened,
+                                "A single portal contact must warp the other member and consume only one team key");
+                        helper.assertTrue(!runtime.encounters().enterBossPortal(player, activatedPortal[0]) && run.record.keys == 0
+                                        && run.record.managed.values().stream().filter(RunRecord.ManagedEntity::boss).count() == 1,
+                                "Duplicate portal contacts cannot consume another key, start another encounter or duplicate the boss");
+                        runtime.leave(peer); server.getPlayerList().remove(peer); portalPeer[0].channel().finishAndReleaseAll();
+                        portalPeer[0] = null; portalGroupChecked[0] = true;
+                    }
                     if (bossState.stages.phase() == SentinelStages.Phase.SEALS) {
                         killRegistered(runtime, run, player, true);
                         for (int seal = 0; seal < 2; seal++) {
@@ -265,7 +285,22 @@ public final class CombatGameTest {
                 if (target.isEmpty()) { target = run.layout.rooms().stream().filter(r -> r.kind() != Layout.Kind.BOSS && !run.record.completed.contains(r.index())).findFirst(); }
                 if (target.isEmpty()) {
                     helper.assertTrue(run.record.phase == RunPhase.BOSS_READY && run.record.keys == 1, "Completed outpost must award one shared key");
-                    runtime.encounters().readyBoss(player, run.record.revision); helper.assertTrue(run.record.keys == 0 && run.record.bossGateOpened, "Boss start must consume its key once");
+                    if (portalPending[0]) { helper.assertTrue(server.getTickCount() - portalSince[0] < 60, "Entering the real portal must start the boss promptly"); return; }
+                    var blood = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
+                    var bossLink = run.layout.links().stream().filter(Layout.Link::bossLock).findFirst().orElseThrow();
+                    var port = Layout.port(blood, bossLink.a() == blood.index() ? bossLink.portA() : bossLink.portB());
+                    runtime.teleportToRoom(run, player, blood.index());
+                    var base = StructurePlacer.origin(run.record.slot, blood);
+                    var portal = base.offset((port.min().x() + port.max().x()) / 2, port.min().y(), (port.min().z() + port.max().z()) / 2);
+                    helper.assertTrue(level.getBlockState(portal).is(cn.saodg.platform.forge.SaodgRegistries.BLOOD_PORTAL.get()), "Blood completion must place a real portal in its declared exit");
+                    var forgedMember = new ServerPlayer(server, level, new com.mojang.authlib.GameProfile(player.getUUID(), "portal_copy"));
+                    forgedMember.setPos(portal.getX() + .5, portal.getY(), portal.getZ() + .5);
+                    helper.assertTrue(!runtime.encounters().enterBossPortal(forgedMember, portal) && run.record.keys == 1 && run.record.phase == RunPhase.BOSS_READY,
+                            "A copied member UUID without the actual online player object cannot trigger the party portal");
+                    activatedPortal[0] = portal;
+                    player.teleportTo(level, portal.getX() + .5 - port.facing().dx * 2, portal.getY(), portal.getZ() + .5 - port.facing().dz * 2, 0, 0);
+                    player.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(port.facing().dx * 2, 0, port.facing().dz * 2));
+                    portalPending[0] = true; portalSince[0] = server.getTickCount();
                 } else if (target.get().index() != current.index()) {
                     int step = nextStep(run.layout, current.index(), target.get().index());
                     int fromRoom = current.index();
@@ -288,6 +323,21 @@ public final class CombatGameTest {
         });
     }
 
+    private record PortalPeer(ServerPlayer player, io.netty.channel.embedded.EmbeddedChannel channel) {}
+    private static PortalPeer portalPeer(GameTestHelper helper, BlockPos home) throws Exception {
+        var server = helper.getLevel().getServer();
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        var channel = new io.netty.channel.embedded.EmbeddedChannel(); channel.pipeline().addLast("packet_handler", connection);
+        connection.channelActive(channel.pipeline().context(connection)); connection.setProtocol(net.minecraft.network.ConnectionProtocol.PLAY);
+        net.minecraftforge.network.NetworkHooks.registerServerLoginChannel(connection,
+                new net.minecraft.network.protocol.handshake.ClientIntentionPacket("portal-peer", 0, net.minecraft.network.ConnectionProtocol.LOGIN));
+        var player = new ServerPlayer(server, helper.getLevel(), new com.mojang.authlib.GameProfile(UUID.randomUUID(), "saodg_portal"));
+        server.getPlayerList().placeNewPlayer(connection, player);
+        helper.getLevel().setBlock(home.below(), Blocks.STONE.defaultBlockState(), 2);
+        helper.getLevel().setBlock(home, Blocks.AIR.defaultBlockState(), 2); helper.getLevel().setBlock(home.above(), Blocks.AIR.defaultBlockState(), 2);
+        player.teleportTo(helper.getLevel(), home.getX() + .5, home.getY(), home.getZ() + .5, 0, 0); player.setGameMode(GameType.CREATIVE);
+        return new PortalPeer(player, channel);
+    }
     private static void useRouteDoor(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, int index, int from) throws Exception {
         var link = run.layout.links().get(index); var room = run.layout.rooms().get(from);
         var port = Layout.port(room, link.a() == from ? link.portA() : link.portB());

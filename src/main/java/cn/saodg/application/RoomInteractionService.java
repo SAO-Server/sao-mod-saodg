@@ -1,6 +1,7 @@
 package cn.saodg.application;
 
 import cn.saodg.domain.layout.Layout;
+import cn.saodg.domain.run.RunPhase;
 import cn.saodg.domain.layout.Point;
 import cn.saodg.domain.puzzle.PuzzleProgress;
 import cn.saodg.infrastructure.content.DungeonContent;
@@ -91,6 +92,7 @@ public final class RoomInteractionService {
             tag.putInt("guards", room.boss.adds == null ? 0 : Math.max(0, room.boss.adds.required().size() - room.boss.adds.confirmed().size()));
         }
         var path = exitPath(scope); tag.putBoolean("exit_available", tag.getBoolean("can_act") && !path.isEmpty());
+        if (placed.kind() == Layout.Kind.OUTPOST && run.record.phase == RunPhase.BOSS_READY && run.record.completed.contains(placed.index())) { objective = "saodg.objective.boss_portal"; }
         tag.putString("objective", objective); tag.put("focus", focus(player, scope)); return tag;
     }
     private CompoundTag focus(ServerPlayer player, Scope scope) {

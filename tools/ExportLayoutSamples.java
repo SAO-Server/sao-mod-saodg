@@ -34,7 +34,9 @@ public final class ExportLayoutSamples {
             for (long seed : seeds) {
                 var layout = new LayoutGenerator().generate(seed, definition.get("content_version").getAsString(), sequence, pool); layout.validate(6);
                 var sample = new JsonObject(); sample.addProperty("version", properties.getProperty("mod_version")); sample.addProperty("difficulty", difficulty);
-                sample.add("layout", gson.toJsonTree(layout)); sample.add("route", gson.toJsonTree(BloodRoute.of(layout))); samples.add(sample);
+                sample.add("layout", gson.toJsonTree(layout)); sample.add("route", gson.toJsonTree(BloodRoute.of(layout)));
+                var map = new JsonObject(); layout.rooms().forEach(room -> map.add(Integer.toString(room.index()), gson.toJsonTree(cn.saodg.client.map.RoomMapGeometry.of(room.occupied(), 46))));
+                sample.add("map", map); samples.add(sample);
             }
         }
         Path output = root.resolve("build/layout-samples"); Files.createDirectories(output);

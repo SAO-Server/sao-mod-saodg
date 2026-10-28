@@ -218,7 +218,6 @@ public final class DungeonScreen extends Screen {
                 }
             }
         }
-        if (run().getString("phase").equals("BOSS_READY")) { button("saodg.ui.boss_ready", x + 12, bottom, 158, () -> request(ClientAction.Kind.BOSS_READY)); }
         button(confirmLeave ? "saodg.ui.confirm_leave" : "saodg.ui.leave", x + panelWidth - 170, bottom, 158, () -> {
             if (confirmLeave) { request(ClientAction.Kind.LEAVE); confirmLeave = false; } else { confirmLeave = true; } rebuild();
         });
@@ -406,25 +405,34 @@ public final class DungeonScreen extends Screen {
     }
     public static void drawMap(GuiGraphics graphics, CompoundTag run, int x, int y, int size) {
         graphics.fill(x - 2, y - 2, x + size * 6 + 2, y + size * 6 + 2, 0xAA050A10);
+        var roomShapes = new java.util.HashMap<Integer, cn.saodg.client.map.RoomMapGeometry>();
         for (Tag value : run.getList("rooms", Tag.TAG_COMPOUND)) {
             CompoundTag room = (CompoundTag) value;
             int color = room.getBoolean("completed") ? 0xFF4C9C72 : switch (room.getString("kind")) {
                 case "BOSS" -> 0xFFC14C55; case "PUZZLE" -> 0xFF8865B4; case "SAFE", "ENTRANCE" -> 0xFF508EAE;
                 case "OUTPOST", "ELITE" -> 0xFFB48D48; default -> 0xFF63727D;
             };
+            var cells = new java.util.HashSet<cn.saodg.domain.layout.Cell>();
             for (Tag c : room.getList("cells", Tag.TAG_COMPOUND)) {
                 CompoundTag cell = (CompoundTag) c; int cx = cell.getInt("x"), cz = cell.getInt("z");
                 if (cx < 0 || cz < 0 || cx >= 6 || cz >= 6) { continue; }
-                graphics.fill(x + cx * size + 1, y + cz * size + 1, x + (cx + 1) * size - 1, y + (cz + 1) * size - 1, color);
-                if (room.getInt("id") == run.getInt("current_room")) { graphics.renderOutline(x + cx * size + 1, y + cz * size + 1, size - 2, size - 2, 0xFFF2E6AF); }
+                cells.add(new cn.saodg.domain.layout.Cell(cx, cz));
+            }
+            if (!cells.isEmpty()) {
+                var shape = cn.saodg.client.map.RoomMapGeometry.of(cells, size);
+                roomShapes.put(room.getInt("id"), shape);
+                for (var rect : shape.fills()) { graphics.fill(x + rect.x0(), y + rect.y0(), x + rect.x1(), y + rect.y1(), color); }
+                if (room.getInt("id") == run.getInt("current_room")) {
+                    for (var rect : shape.borders()) { graphics.fill(x + rect.x0(), y + rect.y0(), x + rect.x1(), y + rect.y1(), 0xFFF2E6AF); }
+                }
             }
         }
         if (size >= 18) {
             var mapFont = net.minecraft.client.Minecraft.getInstance().font;
             for (Tag value : run.getList("rooms", Tag.TAG_COMPOUND)) {
-                var room = (CompoundTag) value; var cells = room.getList("cells", Tag.TAG_COMPOUND); if (cells.isEmpty()) { continue; }
-                var cell = cells.getCompound(0); String label = Integer.toString(room.getInt("id") + 1);
-                graphics.drawString(mapFont, label, x + cell.getInt("x") * size + (size - mapFont.width(label)) / 2, y + cell.getInt("z") * size + (size - 8) / 2, 0xFFFFFF);
+                var room = (CompoundTag) value; var shape = roomShapes.get(room.getInt("id")); if (shape == null) { continue; }
+                var cell = shape.label(); String label = Integer.toString(room.getInt("id") + 1);
+                graphics.drawString(mapFont, label, x + cell.x() * size + (size - mapFont.width(label)) / 2, y + cell.z() * size + (size - 8) / 2, 0xFFFFFF);
             }
         }
         for (Tag value : run.getList("links", Tag.TAG_COMPOUND)) {

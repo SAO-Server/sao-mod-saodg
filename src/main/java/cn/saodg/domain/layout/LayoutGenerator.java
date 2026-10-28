@@ -36,13 +36,15 @@ public final class LayoutGenerator {
             boolean failed = false;
             for (Layout.Kind kind : plan.order()) {
                 boolean mainRoom = rooms.size() < plan.cells().size();
+                boolean mainLargeUsed = rooms.stream().limit(plan.cells().size()).anyMatch(room -> room.shape().cells().size() > 1);
                 if (kind == Layout.Kind.BOSS) { occupied.remove(plan.bossCell()); }
                 List<Candidate> candidates = new ArrayList<>();
                 List<Template> available = new ArrayList<>(canonical.stream().filter(t -> t.kind() == kind).toList());
                 if (rooms.isEmpty() && !available.isEmpty()) { available = new ArrayList<>(List.of(available.get(0))); }
                 else { Collections.shuffle(available, random); }
                 for (Template template : available) {
-                    if ((mainRoom || kind == Layout.Kind.BOSS) && template.shape().cells().size() != 1) { continue; }
+                    if ((kind == Layout.Kind.BOSS || mainRoom && (rooms.isEmpty() || mainLargeUsed)) && template.shape().cells().size() != 1) { continue; }
+                    if (mainRoom && template.shape().cells().size() > 4) { continue; }
                     for (int rotation : template.rotations()) {
                         if (rooms.isEmpty() && rotation != template.rotations().stream().min(Integer::compare).orElseThrow()) { continue; }
                         RoomShape shape = template.shape().rotate(rotation);
@@ -60,6 +62,10 @@ public final class LayoutGenerator {
                                 if (kind == Layout.Kind.OUTPOST && existing.kind() != Layout.Kind.COMBAT && existing.kind() != Layout.Kind.ELITE) { continue; }
                                 if (kind == Layout.Kind.BOSS && existing.kind() != Layout.Kind.OUTPOST) { continue; }
                                 for (Port existingPort : existing.ports()) {
+                                    if (mainRoom) {
+                                        var previousAnchor = plan.cells().get(rooms.size() - 1); var nextAnchor = plan.cells().get(rooms.size());
+                                        if (existingPort.facing().dx != nextAnchor.x() - previousAnchor.x() || existingPort.facing().dz != nextAnchor.z() - previousAnchor.z()) { continue; }
+                                    }
                                     if (usedPorts.contains(existing.index() + ":" + existingPort.id())) { continue; }
                                     for (Port port : ports) {
                                         if (existingPort.facing().opposite() != port.facing()) { continue; }
@@ -84,7 +90,13 @@ public final class LayoutGenerator {
                 Set<String> selected = new HashSet<>();
                 rooms.forEach(r -> selected.add(r.definitionId()));
                 candidates.removeIf(c -> !fits(c, occupied));
-                if (mainRoom) { candidates.removeIf(c -> !c.origin.equals(plan.cells().get(rooms.size()))); }
+                if (mainRoom) {
+                    candidates.removeIf(c -> !c.shape.cells().stream().anyMatch(cell -> cell.add(c.origin).equals(plan.cells().get(rooms.size()))));
+                    candidates.removeIf(c -> plan.cells().stream().skip(rooms.size() + 1).anyMatch(anchor -> c.shape.cells().stream().anyMatch(cell -> cell.add(c.origin).equals(anchor))));
+                    if (!mainLargeUsed && !rooms.isEmpty() && candidates.stream().anyMatch(c -> c.shape.cells().size() > 1)) {
+                        candidates.removeIf(c -> c.shape.cells().size() == 1);
+                    }
+                }
                 else if (kind == Layout.Kind.BOSS) { candidates.removeIf(c -> !c.origin.equals(plan.bossCell())); }
                 else if (!candidates.isEmpty()) {
                     if (rooms.size() == plan.cells().size()) { candidates.removeIf(c -> c.link.a() != 1 && c.link.a() != 2); }
@@ -97,6 +109,8 @@ public final class LayoutGenerator {
                 boolean hasUnused = candidates.stream().anyMatch(c -> !selected.contains(c.template.id()));
                 if (hasUnused) { candidates.removeIf(c -> selected.contains(c.template.id())); }
                 if (candidates.isEmpty()) { failed = true; break; }
+                if (kind == Layout.Kind.OUTPOST && !mainLargeUsed && canonical.stream().anyMatch(template -> Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.SAFE).contains(template.kind())
+                        && template.shape().cells().size() > 1 && template.shape().cells().size() <= 4)) { failed = true; break; }
                 Candidate c = candidates.get(random.nextInt(candidates.size()));
                 var room = new Layout.PlacedRoom(rooms.size(), c.template.id(), kind, c.origin,
                         c.rotation, c.shape, c.ports);
