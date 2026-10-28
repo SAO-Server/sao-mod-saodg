@@ -386,7 +386,7 @@ public final class DungeonScreen extends Screen {
         int cell = Math.max(10, Math.min(32, (panelWidth - 160) / 6)); drawMap(graphics, run(), x + 16, y + 65, cell);
         int tx = x + cell * 6 + 30, ty = y + 65;
         graphics.drawString(font, ClientState.time(run().getLong("elapsed")) + " / " + ClientState.time(run().getLong("limit")), tx, ty, 0xDCEAF0);
-        graphics.drawString(font, Component.translatable("saodg.ui.keys_secrets", run().getInt("keys"), run().getInt("secrets")), tx, ty + 18, 0xF4D483);
+        graphics.drawString(font, Component.translatable("saodg.ui.route_keys_secrets", run().getInt("route_keys"), run().getInt("keys"), run().getInt("secrets")), tx, ty + 18, 0xF4D483);
         ListTag team = run().getList("team", Tag.TAG_COMPOUND);
         for (int i = 0; i < team.size(); i++) {
             CompoundTag member = team.getCompound(i);

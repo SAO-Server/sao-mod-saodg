@@ -127,6 +127,7 @@ public final class UiSyncService {
         if (run != null && run.layout != null) {
             CompoundTag view = new CompoundTag(); view.putUUID("id", run.record.id); view.putString("phase", run.record.phase.name()); view.putLong("revision", run.record.revision);
             view.putLong("elapsed", run.record.elapsed); view.putLong("limit", run.record.limitTicks); view.putInt("keys", run.record.keys);
+            view.putInt("route_keys", run.record.routePolicy == 1 ? run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors) : 0);
             view.putInt("completed", run.record.completed.size()); view.putInt("total", run.layout.rooms().size());
             view.putInt("secrets", run.record.secrets.size()); view.putInt("deaths", run.record.deaths);
             view.put("participation", instances.participation(player.getUUID()));

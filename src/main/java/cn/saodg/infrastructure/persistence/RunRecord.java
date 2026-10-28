@@ -40,6 +40,8 @@ public final class RunRecord {
     public final Map<UUID, String> displayNames = new HashMap<>();
     public int deaths;
     public int keys;
+    public int routePolicy;
+    public final Set<Integer> openedRouteDoors = new HashSet<>();
     public boolean bossGateOpened;
     public boolean rewardsEnabled;
     public boolean legacyKillObjectives = true;
@@ -76,6 +78,7 @@ public final class RunRecord {
                         .map(cell -> new Region(room.index(), cell, snapshot.rooms().get(room.definitionId()).height()))).toList(),
                 definition.id(), difficulty, snapshot.hash(), definition.json(), layout.seed(),
                 definition.targets().get(difficulty), definition.limits().get(difficulty));
+        routePolicy = 1;
     }
 
     private RunRecord(UUID id, int slot, List<UUID> members, List<Region> regions, String dungeonId,
@@ -96,6 +99,8 @@ public final class RunRecord {
         tag.putLong("target_ticks", targetTicks); tag.putLong("limit_ticks", limitTicks);
         tag.putString("phase", phase.name()); tag.putLong("revision", revision); tag.putLong("elapsed", elapsed);
         tag.putString("reason", reason); tag.putInt("deaths", deaths); tag.putInt("keys", keys);
+        tag.putInt("route_policy", routePolicy);
+        tag.putIntArray("opened_route_doors", openedRouteDoors.stream().mapToInt(Integer::intValue).sorted().toArray());
         tag.putBoolean("boss_gate_opened", bossGateOpened);
         tag.putBoolean("rewards_enabled", rewardsEnabled);
         tag.putBoolean("legacy_kill_objectives", legacyKillObjectives);
@@ -165,6 +170,15 @@ public final class RunRecord {
             run.phase = RunPhase.valueOf(tag.getString("phase")); run.revision = tag.getLong("revision");
             run.elapsed = tag.getLong("elapsed"); run.reason = tag.getString("reason");
             run.deaths = tag.getInt("deaths"); run.keys = tag.getInt("keys");
+            if (tag.contains("route_policy")) {
+                if (!tag.contains("route_policy", Tag.TAG_INT) || tag.getInt("route_policy") < 0 || tag.getInt("route_policy") > 1
+                        || !tag.contains("opened_route_doors", Tag.TAG_INT_ARRAY)) { throw new IllegalArgumentException("unknown/corrupt route policy"); }
+                run.routePolicy = tag.getInt("route_policy");
+                for (int door : tag.getIntArray("opened_route_doors")) {
+                    if (door < 0 || door >= 35 || !run.openedRouteDoors.add(door)) { throw new IllegalArgumentException("invalid/duplicate route door"); }
+                }
+                if (run.routePolicy == 0 && !run.openedRouteDoors.isEmpty()) { throw new IllegalArgumentException("legacy route cannot contain new doors"); }
+            } else if (tag.contains("opened_route_doors")) { throw new IllegalArgumentException("route doors require an explicit policy"); }
             run.bossGateOpened = tag.getBoolean("boss_gate_opened"); run.encounterDiagnostics = tag.getCompound("encounters").copy();
             run.rewardsEnabled = tag.getBoolean("rewards_enabled");
             if (tag.contains("legacy_kill_objectives") && (!tag.contains("legacy_kill_objectives", Tag.TAG_BYTE)

@@ -56,6 +56,12 @@ class LayoutTest {
             Layout layout = generator.generate(seed, "actual-dev-rooms", sequence, pool);
             layout.validate(6);
             assertEquals(sequence.size(), layout.rooms().size());
+            assertEquals(LayoutGenerator.ENTRANCE_ORIGIN, layout.rooms().get(0).origin());
+            assertEquals(0, layout.rooms().get(0).rotation());
+            assertEquals("saodg:ruins/entrance_01", layout.rooms().get(0).definitionId());
+            var route = BloodRoute.of(layout);
+            assertTrue(route.rooms().stream().skip(1).limit(route.rooms().size() - 2)
+                    .allMatch(index -> Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE).contains(layout.rooms().get(index).kind())));
             int boss = layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.BOSS).findFirst().orElseThrow().index();
             assertFalse(layout.reachable(false).contains(boss));
             assertEquals(sequence.size(), layout.reachable(true).size());

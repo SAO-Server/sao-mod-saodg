@@ -89,6 +89,7 @@ public final class CombatGameTest {
         boolean[] deathInjected = {false}; ServerPlayer[] respawned = {null}; boolean[] provenanceChecked = {false};
         CancelOneDeath canceler = new CancelOneDeath(); MinecraftForge.EVENT_BUS.register(canceler);
         SentinelRuntimeProbe[] chargeProbe = {null};
+        boolean[] routeChecked = {false}, bloodEarlyChecked = {false};
         int initialResults = runtime.prototypeResults().size();
         int originalPendingReturns = runtime.pendingReturns();
         helper.onEachTick(() -> {
@@ -112,6 +113,7 @@ public final class CombatGameTest {
                         helper.assertTrue(canceledChecked[0] && disappearance[0] && deathInjected[0] && respawned[0] != null && provenanceChecked[0], "All death/provenance fault paths must execute");
                         helper.assertTrue(runtime.prototypeResults().size() == initialResults + 3, "Three successes and two non-success runs must produce exactly three prototype results");
                         helper.assertTrue(chargeProbe[0] != null && chargeProbe[0].done(), "The real sentinel charge probe must execute before success");
+                        helper.assertTrue(routeChecked[0] && bloodEarlyChecked[0], "Blocked main gates, open side branches and early blood completion must execute");
                         MinecraftForge.EVENT_BUS.unregister(canceler); server.getPlayerList().remove(returned); channel.finishAndReleaseAll();
                         keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled);
                         SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards); helper.succeed();
@@ -182,6 +184,21 @@ public final class CombatGameTest {
                 if (current == null) { return; }
                 var roomState = runtime.encounters().rooms(run.record.id).get(current.index());
                 if (roomState != null && roomState.encounter != null && roomState.encounter.state() != EncounterProgress.State.COMPLETED) {
+                    if (iteration[0] == 0 && !routeChecked[0]) {
+                        var mainDoor = run.bloodRoute.keySources().entrySet().stream().filter(entry -> entry.getValue() == current.index()).findFirst();
+                        if (mainDoor.isPresent()) {
+                            int door = mainDoor.get().getKey(); int before = run.record.openedRouteDoors.size();
+                            useRouteDoor(helper, runtime, run, player, door, current.index());
+                            helper.assertTrue(runtime.encounters().isLinkLocked(run, run.layout.links().get(door)) && run.record.openedRouteDoors.size() == before,
+                                    "A door cannot open or spend a key before the current main room clears");
+                            for (int link = 0; link < run.layout.links().size(); link++) {
+                                if (!run.layout.links().get(link).bossLock() && !run.bloodRoute.keySources().containsKey(link)) {
+                                    helper.assertTrue(!runtime.encounters().isLinkLocked(run, run.layout.links().get(link)), "Side branches stay open during active combat");
+                                }
+                            }
+                            routeChecked[0] = true;
+                        }
+                    }
                     var required = roomState.encounter.required().stream().filter(id -> !run.record.confirmedEnemyDeaths.contains(id)).findFirst();
                     if (iteration[0] == 3 && !disappearance[0] && required.isPresent()) {
                         level.getEntity(required.get()).discard(); disappearance[0] = true; return;
@@ -231,12 +248,29 @@ public final class CombatGameTest {
                     Point point = roomDefinition.controls().get(control);
                     click(runtime, run, player, StructurePlacer.world(run.record.slot, current, roomDefinition, point)); return;
                 }
-                var target = run.layout.rooms().stream().filter(r -> r.kind() != Layout.Kind.BOSS && !run.record.completed.contains(r.index())).findFirst();
+                if (iteration[0] == 0 && !bloodEarlyChecked[0] && run.record.phase == RunPhase.BOSS_READY) {
+                    helper.assertTrue(run.layout.rooms().stream().anyMatch(room -> room.kind() != Layout.Kind.BOSS
+                                    && !run.bloodRoute.rooms().contains(room.index()) && !run.record.completed.contains(room.index())),
+                            "Blood completion must not require clearing optional side rooms"); bloodEarlyChecked[0] = true;
+                }
+                var target = iteration[0] == 0 ? run.bloodRoute.rooms().stream().map(index -> run.layout.rooms().get(index))
+                        .filter(room -> !run.record.completed.contains(room.index())).findFirst() : java.util.Optional.<Layout.PlacedRoom>empty();
+                if (target.isEmpty()) { target = run.layout.rooms().stream().filter(r -> r.kind() != Layout.Kind.BOSS && !run.record.completed.contains(r.index())).findFirst(); }
                 if (target.isEmpty()) {
                     helper.assertTrue(run.record.phase == RunPhase.BOSS_READY && run.record.keys == 1, "Completed outpost must award one shared key");
                     runtime.encounters().readyBoss(player, run.record.revision); helper.assertTrue(run.record.keys == 0 && run.record.bossGateOpened, "Boss start must consume its key once");
                 } else if (target.get().index() != current.index()) {
-                    int step = nextStep(run.layout, current.index(), target.get().index()); runtime.teleportToRoom(run, player, step);
+                    int step = nextStep(run.layout, current.index(), target.get().index());
+                    int fromRoom = current.index();
+                    int door = java.util.stream.IntStream.range(0, run.layout.links().size()).filter(index -> {
+                        var link = run.layout.links().get(index); return link.a() == fromRoom && link.b() == step || link.b() == fromRoom && link.a() == step;
+                    }).findFirst().orElseThrow();
+                    if (runtime.encounters().isLinkLocked(run, run.layout.links().get(door))) {
+                        int before = run.record.openedRouteDoors.size(); useRouteDoor(helper, runtime, run, player, door, fromRoom);
+                        helper.assertTrue(!runtime.encounters().isLinkLocked(run, run.layout.links().get(door)) && run.record.openedRouteDoors.size() == before + 1,
+                                "Cleared main room grants one key; actual door interaction consumes it once");
+                    }
+                    runtime.teleportToRoom(run, player, step);
                 }
             } catch (Exception error) {
                 keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled); MinecraftForge.EVENT_BUS.unregister(canceler);
@@ -246,6 +280,18 @@ public final class CombatGameTest {
         });
     }
 
+    private static void useRouteDoor(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, int index, int from) throws Exception {
+        var link = run.layout.links().get(index); var room = run.layout.rooms().get(from);
+        var port = Layout.port(room, link.a() == from ? link.portA() : link.portB());
+        var origin = StructurePlacer.origin(run.record.slot, room);
+        var target = origin.offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
+        var level = player.server.getLevel(InstanceServiceDimension.KEY);
+        helper.assertTrue(level.getBlockState(target).is(Blocks.POLISHED_BLACKSTONE_BRICKS), "A closed gate must be visible solid masonry, never an invisible barrier");
+        player.teleportTo(level, target.getX() + .5 - port.facing().dx * 2, origin.getY() + port.min().y(), target.getZ() + .5 - port.facing().dz * 2, 0, 0);
+        helper.assertTrue(runtime.encounters().interact(player, target), "The actual reachable gate must handle right-click");
+        int after = run.record.openedRouteDoors.size(); runtime.encounters().interact(player, target);
+        helper.assertTrue(run.record.openedRouteDoors.size() == after, "Duplicate or offhand door use cannot spend another key");
+    }
     private static void killRegistered(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, boolean onlyAdds) {
         var level = player.server.getLevel(InstanceServiceDimension.KEY);
         var current = runtime.encounters().roomAt(run, player.blockPosition());

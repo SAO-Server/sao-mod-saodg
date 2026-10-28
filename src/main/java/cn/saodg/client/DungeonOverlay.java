@@ -20,7 +20,7 @@ public final class DungeonOverlay {
         var font = minecraft.font;
         graphics.drawString(font, Component.translatable("saodg.ui.phase." + run.getString("phase").toLowerCase(java.util.Locale.ROOT)), x + 7, y + 7, 0x8DD9F2);
         graphics.drawString(font, Component.translatable("saodg.ui.progress", run.getInt("completed"), run.getInt("total"), ClientState.time(run.getLong("elapsed"))), x + 7, y + 23, 0xE6F1F6);
-        graphics.drawString(font, Component.translatable("saodg.ui.keys_secrets", run.getInt("keys"), run.getInt("secrets")), x + 7, y + 39, 0xEED490);
+        graphics.drawString(font, Component.translatable("saodg.ui.route_keys_secrets", run.getInt("route_keys"), run.getInt("keys"), run.getInt("secrets")), x + 7, y + 39, 0xEED490);
         graphics.drawString(font, Component.translatable("saodg.ui.hud_deaths", run.getInt("deaths")), x + 7, y + 55, 0xC8D6DE);
         var room = run.getCompound("room_objective");
         if (!room.isEmpty()) {

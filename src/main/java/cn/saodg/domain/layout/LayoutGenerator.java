@@ -8,6 +8,7 @@ import java.util.Random;
 import java.util.Set;
 
 public final class LayoutGenerator {
+    public static final Cell ENTRANCE_ORIGIN = new Cell(2, 5);
     public record Template(String id, Layout.Kind kind, RoomShape shape, List<Port> ports, List<Integer> rotations) {
         public Template {
             ports = List.copyOf(ports);
@@ -33,21 +34,21 @@ public final class LayoutGenerator {
             for (Layout.Kind kind : sequence) {
                 List<Candidate> candidates = new ArrayList<>();
                 List<Template> available = new ArrayList<>(canonical.stream().filter(t -> t.kind() == kind).toList());
-                Collections.shuffle(available, random);
+                if (rooms.isEmpty() && !available.isEmpty()) { available = new ArrayList<>(List.of(available.get(0))); }
+                else { Collections.shuffle(available, random); }
                 for (Template template : available) {
                     for (int rotation : template.rotations()) {
+                        if (rooms.isEmpty() && rotation != template.rotations().stream().min(Integer::compare).orElseThrow()) { continue; }
                         RoomShape shape = template.shape().rotate(rotation);
                         List<Port> ports = template.ports().stream()
                                 .map(p -> p.rotate(template.shape(), rotation, 48)).toList();
                         if (rooms.isEmpty()) {
-                            for (int x = 0; x < 6; x++) {
-                                for (int z = 0; z < 6; z++) {
-                                    candidates.add(new Candidate(template, shape, ports, rotation, new Cell(x, z), null));
-                                }
-                            }
+                            candidates.add(new Candidate(template, shape, ports, rotation, ENTRANCE_ORIGIN, null));
                         } else {
                             for (Layout.PlacedRoom existing : rooms) {
                                 if (existing.kind() == Layout.Kind.BOSS) { continue; }
+                                if (kind == Layout.Kind.OUTPOST && existing.kind() != Layout.Kind.COMBAT && existing.kind() != Layout.Kind.ELITE) { continue; }
+                                if (kind == Layout.Kind.BOSS && existing.kind() != Layout.Kind.OUTPOST) { continue; }
                                 for (Port existingPort : existing.ports()) {
                                     if (usedPorts.contains(existing.index() + ":" + existingPort.id())) { continue; }
                                     for (Port port : ports) {

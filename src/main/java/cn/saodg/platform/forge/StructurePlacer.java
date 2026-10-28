@@ -141,17 +141,23 @@ public final class StructurePlacer implements AutoCloseable {
                 }
             }
         }
-        // Every unused port is sealed. Connections are opened, then boss lock is applied.
+        // Visible masonry seals unused ports and the main route's unopened gates.
+        var bloodRoute = layout.rooms().stream().anyMatch(room -> room.kind() == Layout.Kind.OUTPOST)
+                ? cn.saodg.domain.layout.BloodRoute.of(layout) : null;
         Set<String> connected = new HashSet<>();
         for (var link : layout.links()) {
             connected.add(link.a() + ":" + link.portA()); connected.add(link.b() + ":" + link.portB());
         }
         for (var room : layout.rooms()) {
             for (var port : room.ports()) {
-                boolean locked = layout.links().stream().anyMatch(l -> l.bossLock()
-                        && ((l.a() == room.index() && l.portA().equals(port.id())) || (l.b() == room.index() && l.portB().equals(port.id()))));
+                boolean locked = false;
+                for (int i = 0; i < layout.links().size(); i++) {
+                    var link = layout.links().get(i);
+                    if (((link.a() == room.index() && link.portA().equals(port.id())) || (link.b() == room.index() && link.portB().equals(port.id())))
+                            && (link.bossLock() || bloodRoute != null && bloodRoute.keySources().containsKey(i))) { locked = true; }
+                }
                 BlockState state = !connected.contains(room.index() + ":" + port.id()) || locked
-                        ? Blocks.BARRIER.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                        ? Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState();
                 BlockPos offset = origin(slot, room);
                 for (BlockPos pos : BlockPos.betweenClosed(offset.offset(port.min().x(), port.min().y(), port.min().z()),
                         offset.offset(port.max().x(), port.max().y(), port.max().z()))) {

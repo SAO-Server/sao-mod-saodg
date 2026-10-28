@@ -70,6 +70,7 @@ public final class InstanceService {
         public final RunRecord record;
         public final Layout layout;
         public final DungeonContent.Snapshot snapshot;
+        public final cn.saodg.domain.layout.BloodRoute bloodRoute;
         public StructurePlacer placer;
         public long generationStart;
         public CleanupJob cleanup;
@@ -79,6 +80,11 @@ public final class InstanceService {
         public final Map<UUID, String> socialTeams = new HashMap<>();
         public RuntimeRun(RunRecord record, Layout layout, DungeonContent.Snapshot snapshot) {
             this.record = record; this.layout = layout; this.snapshot = snapshot;
+            bloodRoute = layout == null ? null : cn.saodg.domain.layout.BloodRoute.of(layout);
+            if (record.routePolicy == 1 && bloodRoute != null && record.openedRouteDoors.stream()
+                    .anyMatch(door -> !bloodRoute.keySources().containsKey(door) || !record.completed.contains(bloodRoute.keySources().get(door)))) {
+                throw new IllegalArgumentException("opened route door has no completed source room");
+            }
         }
     }
 

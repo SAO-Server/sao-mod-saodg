@@ -96,6 +96,11 @@ public final class RoomInteractionService {
     private CompoundTag focus(ServerPlayer player, Scope scope) {
         CompoundTag tag = new CompoundTag(); var hit = player.level().clip(new ClipContext(player.getEyePosition(), player.getEyePosition().add(player.getViewVector(1).scale(6)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         if (hit.getType() != HitResult.Type.BLOCK) { return tag; } BlockPos target = hit.getBlockPos();
+        int door = encounters.routeDoor(scope.run(), scope.placed().index(), target);
+        if (door >= 0) {
+            tag.putString("label", scope.run().bloodRoute.canOpen(door, scope.run().record.completed, scope.run().record.openedRouteDoors)
+                    ? "saodg.route.can_open" : "saodg.route.need_key"); return tag;
+        }
         var secret = encounters.secrets().focus(scope.run(), scope.placed(), scope.definition(), player, target);
         if (!secret.isEmpty()) { return secret; }
         var scene = scope.definition().puzzleScene();

@@ -438,6 +438,9 @@ public final class EncounterService {
             run.record.keys++; run.record.phase = RunPhase.BOSS_READY; run.record.revision++; run.bossReady.clear();
         }
         instances.checkpoint(); updateDoors(run); broadcast(run, "saodg.room.completed", index);
+        if (run.record.routePolicy == 1 && run.bloodRoute.keySources().containsValue(index)) {
+            broadcast(run, "saodg.route.key_earned", run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors));
+        }
         if (placed.kind() == Layout.Kind.OUTPOST) { broadcast(run, "saodg.boss.ready", run.record.revision); }
         if (placed.kind() == Layout.Kind.BOSS) { instances.completePrototype(run, score(run)); }
     }
@@ -454,6 +457,7 @@ public final class EncounterService {
     }
 
     private boolean ordinaryCombatCleared(InstanceService.RuntimeRun run) {
+        if (run.record.routePolicy == 1) { return run.bloodRoute.ready(run.record.completed); }
         return run.layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.COMBAT || r.kind() == Layout.Kind.ELITE).allMatch(r -> run.record.completed.contains(r.index()));
     }
     private int aliveRegistered(InstanceService.RuntimeRun run) { return (int) run.record.managed.keySet().stream().filter(id -> !run.record.confirmedEnemyDeaths.contains(id)).count(); }
@@ -469,6 +473,7 @@ public final class EncounterService {
     }
     private boolean locked(InstanceService.RuntimeRun run, Layout.Link link) {
         if (link.bossLock() && !run.record.bossGateOpened) { return true; }
+        if (run.record.routePolicy == 1) { return run.bloodRoute.locked(run.layout.links().indexOf(link), run.record.openedRouteDoors); }
         for (int endpoint : new int[] {link.a(), link.b()}) {
             RoomRuntime room = mutableRooms(run).get(endpoint);
             if (room != null && room.encounter != null && !run.record.completed.contains(endpoint)) { return true; }
@@ -513,14 +518,39 @@ public final class EncounterService {
         Layout.PlacedRoom from = roomAt(run, source.blockPosition()), to = roomAt(run, target.blockPosition());
         return from != null && to != null && (from.index() == to.index() || canCross(run, from.index(), to.index()));
     }
-    private void updateDoors(InstanceService.RuntimeRun run) {
+    private void verifyDoorBlocks(InstanceService.RuntimeRun run) throws IOException {
+        for (var link : run.layout.links()) { for (int endpoint : new int[] {link.a(), link.b()}) {
+            var placed = run.layout.rooms().get(endpoint); var port = Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB());
+            BlockPos base = StructurePlacer.origin(run.record.slot, placed);
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
+                var actual = level().getBlockState(pos);
+                if (level().getBlockEntity(pos) != null || !(actual.isAir() || actual.is(Blocks.BARRIER) || actual.is(Blocks.POLISHED_BLACKSTONE_BRICKS))) {
+                    throw new IOException("saodg.route.foreign_door");
+                }
+            }
+        } }
+    }
+    public int routeDoor(InstanceService.RuntimeRun run, int room, BlockPos position) {
+        if (run.record.routePolicy != 1 || run.bloodRoute == null) { return -1; }
+        for (int index : run.bloodRoute.keySources().keySet()) {
+            var link = run.layout.links().get(index); if (link.a() != room && link.b() != room) { continue; }
+            var placed = run.layout.rooms().get(room); var port = Layout.port(placed, link.a() == room ? link.portA() : link.portB());
+            var origin = StructurePlacer.origin(run.record.slot, placed);
+            if (position.getX() >= origin.getX() + port.min().x() && position.getX() <= origin.getX() + port.max().x()
+                    && position.getY() >= origin.getY() + port.min().y() && position.getY() <= origin.getY() + port.max().y()
+                    && position.getZ() >= origin.getZ() + port.min().z() && position.getZ() <= origin.getZ() + port.max().z()) { return index; }
+        }
+        return -1;
+    }
+    private void updateDoors(InstanceService.RuntimeRun run) throws IOException {
+        verifyDoorBlocks(run);
         for (Layout.Link link : run.layout.links()) {
             boolean closed = locked(run, link);
             for (int endpoint : new int[] {link.a(), link.b()}) {
                 var placed = run.layout.rooms().get(endpoint); var port = Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB());
                 BlockPos base = StructurePlacer.origin(run.record.slot, placed);
                 for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
-                    level().setBlock(pos, (closed ? Blocks.BARRIER : Blocks.AIR).defaultBlockState(), 2 | 16);
+                    level().setBlock(pos, (closed ? Blocks.POLISHED_BLACKSTONE_BRICKS : Blocks.AIR).defaultBlockState(), 2 | 16);
                 }
             }
         }
@@ -537,6 +567,19 @@ public final class EncounterService {
         Layout.PlacedRoom placed = roomAt(run, player.blockPosition());
         if (placed == null || !run.record.discovered.contains(placed.index()) || !run.record.members.contains(player.getUUID()) || run.record.eliminated.contains(player.getUUID())
                 || roomAt(run, position) == null || roomAt(run, position).index() != placed.index()) { return false; }
+        if (routeDoor(run, placed.index(), position) >= 0) {
+            int door = routeDoor(run, placed.index(), position);
+            MemberKey doorMember = new MemberKey(run.record.id, player.getUUID());
+            if (server.getTickCount() - requestTicks.getOrDefault(doorMember, Integer.MIN_VALUE / 2) < 4) { return true; }
+            requestTicks.put(doorMember, server.getTickCount());
+            if (run.record.openedRouteDoors.contains(door)) { return true; }
+            if (!run.bloodRoute.canOpen(door, run.record.completed, run.record.openedRouteDoors)) {
+                player.displayClientMessage(Component.translatable("saodg.route.need_key"), true); return true;
+            }
+            verifyDoorBlocks(run);
+            run.record.openedRouteDoors.add(door); run.record.revision++; instances.checkpoint(); updateDoors(run);
+            broadcast(run, "saodg.route.opened", run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors)); return true;
+        }
         var definition = run.snapshot.rooms().get(placed.definitionId());
         if (tick - requestTicks.getOrDefault(key, Integer.MIN_VALUE / 2) < 4) {
             // Consume duplicate/offhand uses of owned controls, without advancing them or falling through to compass/item use.

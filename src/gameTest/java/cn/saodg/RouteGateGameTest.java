@@ -1,0 +1,48 @@
+package cn.saodg;
+
+import cn.saodg.application.InstanceService;
+import cn.saodg.bootstrap.Saodg;
+import cn.saodg.domain.layout.LayoutGenerator;
+import cn.saodg.infrastructure.persistence.RunRecord;
+import cn.saodg.platform.forge.StructurePlacer;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import java.io.IOException;
+import java.util.UUID;
+
+@GameTestHolder(Saodg.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class RouteGateGameTest {
+    @GameTest(template = "empty")
+    public static void routePolicyAndDoorUseSurviveReadbackAndPortsUseVisibleMasonry(GameTestHelper helper) throws Exception {
+        var snapshot = InstanceService.require(helper.getLevel().getServer()).content(); var definition = snapshot.dungeons().get("saodg:ruins_01");
+        var layout = new LayoutGenerator().generate(88413, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
+        var run = new RunRecord(UUID.randomUUID(), 0, java.util.List.of(UUID.randomUUID()), layout, snapshot, definition, "trial");
+        var route = cn.saodg.domain.layout.BloodRoute.of(layout); int door = route.keySources().keySet().iterator().next();
+        run.completed.add(route.keySources().get(door)); run.openedRouteDoors.add(door);
+        var encoded = run.save(); var restored = RunRecord.load(encoded);
+        helper.assertTrue(restored.routePolicy == 1 && restored.openedRouteDoors.equals(run.openedRouteDoors)
+                        && route.keys(restored.completed, restored.openedRouteDoors) == 0, "A checkpoint readback cannot restore a spent route key");
+        var legacy = encoded.copy(); legacy.remove("route_policy"); legacy.remove("opened_route_doors");
+        helper.assertTrue(RunRecord.load(legacy).routePolicy == 0, "Old records retain their explicit legacy policy on recovery");
+        var future = encoded.copy(); future.putInt("route_policy", 999); rejected(helper, future);
+        var duplicate = encoded.copy(); duplicate.putIntArray("opened_route_doors", new int[] {door, door}); rejected(helper, duplicate);
+        var writes = StructurePlacer.prepare(helper.getLevel().getServer().getLevel(cn.saodg.platform.forge.InstanceServiceDimension.KEY), 0, layout, snapshot);
+        var finalStates = new java.util.HashMap<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState>();
+        writes.forEach(write -> finalStates.put(write.position(), write.state()));
+        for (var room : layout.rooms()) { for (var port : room.ports()) {
+            var origin = StructurePlacer.origin(0, room); var at = origin.offset(port.min().x(), port.min().y(), port.min().z());
+            var state = finalStates.get(at);
+            helper.assertTrue(state != null && !state.is(Blocks.BARRIER) && (state.isAir() || state.is(Blocks.POLISHED_BLACKSTONE_BRICKS)),
+                    "Every port cap/gate must resolve to visible masonry or open air, never a barrier");
+        } }
+        helper.succeed();
+    }
+    private static void rejected(GameTestHelper helper, net.minecraft.nbt.CompoundTag value) {
+        boolean rejected = false; try { RunRecord.load(value); } catch (IOException expected) { rejected = true; }
+        helper.assertTrue(rejected, "Unknown or duplicate route state must be rejected without rewriting source data");
+    }
+}
