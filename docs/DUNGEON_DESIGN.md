@@ -324,7 +324,7 @@ stateDiagram-v2
     GENERATING --> READY: 放置与落点检查完成
     READY --> EXPLORING: 成员进入成功
     EXPLORING --> BOSS_READY: 前哨完成
-    BOSS_READY --> BOSS_ACTIVE: 存活成员确认
+    BOSS_READY --> BOSS_ACTIVE: 合格成员进入血房传送门
     BOSS_ACTIVE --> SETTLING: 首领最终死亡确认
     SETTLING --> RETURNING: 结果及奖励方案持久化
     EXPLORING --> FAILED: 超时或团灭

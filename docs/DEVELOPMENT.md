@@ -104,7 +104,7 @@ GameTest 结果位于 `run/gameTestServer/logs/latest.log`；可保存 Gradle �
 
 - `/saodg` 的客户端入口已接大厅、地图、奖励和战绩页面；面板不暂停服务器。
 - `/saodg history`：显示自己最近 10 条成功战绩或非成功复盘，不接受指定其他玩家的参数。
-- `/saodg ready`、`/saodg start`、`/saodg bossready`：0.35 起可省略内部版本号，服务器读取当前上下文；开始仍要求 OP 2。原显式版本/种子形式继续支持。
+- `/saodg ready`、`/saodg start`：可省略内部版本号，服务器读取当前上下文；开始仍要求 OP 2。原显式版本/种子形式继续支持。0.41.10 起旧 `/saodg bossready [修订号]` 仅提示前往血房传送门，不积累准备状态、不消耗钥匙、不启动转场；旧网络请求同样处理。
 - HUD 与小地图可通过客户端配置调整，快捷键默认不绑定；所有客户端渲染/缓存类隔离于 client 包。
 - 服务端每 10 tick 发送玩家自己的投影变更，带 streamId 与修订基线；客户端不能提交分数、价格或掉落。
 - 活动目录新增波次/Boss 配置，普通战斗准备/波次/超时与首领预警/范围/间隔从快照读取。
@@ -147,7 +147,6 @@ SAO 适配使用隔离包内的反射，只调用本地 r234 已读取到的公�
 /saodg start 修订号
 /saodg leave
 /saodg puzzlereset
-/saodg bossready 修订号
 /saodg admin validate
 /saodg admin inspect 实例UUID
 /saodg admin abort 实例UUID 原因

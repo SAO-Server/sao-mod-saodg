@@ -176,7 +176,6 @@ public final class UiSyncService {
                 entry.putString("name", run.record.displayNames.getOrDefault(id, entry.getString("name")));
                 if (run.record.memberProfiles.containsKey(id)) { entry.putString("entry_role", run.record.memberProfiles.get(id).getString("role_name")); }
                 entry.putBoolean("eliminated", run.record.eliminated.contains(id));
-                entry.putBoolean("boss_ready", run.bossReady.contains(id));
                 if (online != null && online.level() == player.level()) {
                     var room = instances.encounters().roomAt(run, online.blockPosition()); entry.putInt("room", room == null ? -1 : room.index());
                     if (room != null && run.record.discovered.contains(room.index()) && bossArena == (room.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && room.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN))) {

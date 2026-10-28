@@ -89,7 +89,6 @@ public final class InstanceService {
         public StructurePlacer placer;
         public long generationStart;
         public CleanupJob cleanup;
-        public final Set<UUID> bossReady = new HashSet<>();
         public final Map<UUID, Long> downedSince = new HashMap<>();
         public final Map<UUID, Long> uncertainSince = new HashMap<>();
         public final Map<UUID, String> socialTeams = new HashMap<>();

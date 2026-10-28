@@ -457,7 +457,7 @@ public final class EncounterService {
         if (!run.record.completed.add(index)) { return; }
         Layout.PlacedRoom placed = run.layout.rooms().get(index);
         if (placed.kind() == Layout.Kind.OUTPOST) {
-            run.record.keys++; run.record.phase = RunPhase.BOSS_READY; run.record.revision++; run.bossReady.clear();
+            run.record.keys++; run.record.phase = RunPhase.BOSS_READY; run.record.revision++;
         }
         instances.checkpoint(); updateDoors(run); broadcast(run, "saodg.room.completed", index);
         if (run.record.routePolicy == 1 && run.bloodRoute.keySources().containsValue(index)) {
@@ -711,14 +711,13 @@ public final class EncounterService {
         }
     }
 
+    /** Retain the old command/packet intent for compatibility, but only the physical blood portal starts combat. */
     public void readyBoss(ServerPlayer player, long expectedRevision) throws IOException {
         var run = instances.run(instances.ownerOf(player));
         if (run == null || run.record.phase != RunPhase.BOSS_READY || run.record.revision != expectedRevision
                 || !instances.canAct(player.getUUID()) || !legalPosition(run, player)
                 || run.record.eliminated.contains(player.getUUID())) { throw new IllegalStateException("saodg.error.boss_state"); }
-        run.bossReady.add(player.getUUID());
-        if (!onlineAlive(run).stream().allMatch(p -> run.bossReady.contains(p.getUUID()))) { return; }
-        startBoss(run);
+        throw new IllegalStateException("saodg.boss.portal_only");
     }
 
     public boolean enterBossPortal(ServerPlayer player, BlockPos position) throws IOException {
