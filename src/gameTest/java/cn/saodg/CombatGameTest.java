@@ -94,6 +94,7 @@ public final class CombatGameTest {
         CancelOneDeath canceler = new CancelOneDeath(); MinecraftForge.EVENT_BUS.register(canceler);
         SentinelRuntimeProbe[] chargeProbe = {null};
         boolean[] routeChecked = {false}, bloodEarlyChecked = {false};
+        boolean[] safeExitChecked = {false};
         boolean[] bloodBetweenChecked = {false}, bloodSecondChecked = {false};
         PortalPeer[] portalPeer = {null}; boolean[] portalGroupChecked = {false}, portalPending = {false}; long[] portalSince = {0}; BlockPos[] activatedPortal = {null};
         UUID[] optionalKilled = {null}; int[] priorStarDeaths = {0}; boolean[] optionalDeathChecked = {false}, optionalClearChecked = {false};
@@ -142,6 +143,7 @@ public final class CombatGameTest {
                         helper.assertTrue(runtime.prototypeResults().size() == initialResults + 3, "Three successes and two non-success runs must produce exactly three prototype results");
                         helper.assertTrue(chargeProbe[0] != null && chargeProbe[0].done(), "The real sentinel charge probe must execute before success");
                         helper.assertTrue(routeChecked[0] && bloodEarlyChecked[0], "Blocked main gates, open side branches and early blood completion must execute");
+                        helper.assertTrue(safeExitChecked[0], "The real safe-room entrance must be free while its forward exit owns the key gate");
                         helper.assertTrue(bloodBetweenChecked[0] && bloodSecondChecked[0], "Blood must retain its round wait and actually spawn the second fixed roster before opening the portal");
                         helper.assertTrue(portalGroupChecked[0], "One portal contact must actually warp both online members");
                         helper.assertTrue(optionalDeathChecked[0] && optionalClearChecked[0], "Ordinary enemy death and star-only completion must both execute");
@@ -273,7 +275,8 @@ public final class CombatGameTest {
                         optionalDeathChecked[0] = true;
                     }
                     if (iteration[0] == 0 && !routeChecked[0]) {
-                        var mainDoor = run.bloodRoute.keySources().entrySet().stream().filter(entry -> entry.getValue() == current.index()).findFirst();
+                        var mainDoor = run.bloodRoute.keySources().entrySet().stream().filter(entry -> entry.getValue() == current.index()
+                                && (run.layout.links().get(entry.getKey()).a() == current.index() || run.layout.links().get(entry.getKey()).b() == current.index())).findFirst();
                         if (mainDoor.isPresent()) {
                             int door = mainDoor.get().getKey(); int before = run.record.openedRouteDoors.size();
                             useRouteDoor(helper, runtime, run, player, door, current.index());
@@ -321,6 +324,16 @@ public final class CombatGameTest {
                     killRegistered(runtime, run, player, false); return;
                 }
                 var roomDefinition = run.snapshot.rooms().get(current.definitionId());
+                if (iteration[0] == 0 && current.kind() == Layout.Kind.SAFE && !safeExitChecked[0]) {
+                    int position = run.bloodRoute.rooms().indexOf(current.index()); int previousRoom = run.bloodRoute.rooms().get(position - 1);
+                    var entranceLink = run.layout.links().stream().filter(link -> link.a() == previousRoom && link.b() == current.index() || link.b() == previousRoom && link.a() == current.index()).findFirst().orElseThrow();
+                    var exitGate = run.bloodRoute.keySources().entrySet().stream().filter(entry -> entry.getValue() == previousRoom).findFirst().orElseThrow();
+                    var exitLink = run.layout.links().get(exitGate.getKey());
+                    helper.assertTrue(!runtime.encounters().isLinkLocked(run, entranceLink) && !run.bloodRoute.keySources().containsKey(run.layout.links().indexOf(entranceLink))
+                                    && (exitLink.a() == current.index() || exitLink.b() == current.index()) && runtime.encounters().isLinkLocked(run, exitLink),
+                            "The previous combat key must lock only the safe-room forward exit, never its entrance");
+                    safeExitChecked[0] = true;
+                }
                 if (iteration[0] == 0 && !optionalClearChecked[0] && roomState != null && roomState.encounter != null && roomState.encounter.state() == EncounterProgress.State.COMPLETED) {
                     helper.assertTrue(run.record.managed.values().stream().filter(value -> value.room() == current.index() && !value.required())
                                     .anyMatch(value -> level.getEntity(value.id()) instanceof LivingEntity normal && normal.isAlive()),

@@ -28,7 +28,10 @@ public record BloodRoute(List<Integer> rooms, Map<Integer, Integer> keySources) 
         for (int room = target; room >= 0; room = parent.get(room)) { path.add(room); }
         Collections.reverse(path); Map<Integer, Integer> gates = new HashMap<>();
         for (int i = 1; i < path.size() - 1; i++) {
-            if (layout.rooms().get(path.get(i)).kind() != Layout.Kind.SAFE) { gates.put(parentLink.get(path.get(i + 1)), path.get(i)); }
+            if (layout.rooms().get(path.get(i)).kind() == Layout.Kind.SAFE) { continue; }
+            int exit = i + 1;
+            while (exit < path.size() - 1 && layout.rooms().get(path.get(exit)).kind() == Layout.Kind.SAFE) { exit++; }
+            gates.put(parentLink.get(path.get(exit)), path.get(i));
         }
         return new BloodRoute(path, gates);
     }

@@ -329,7 +329,7 @@ public final class InstanceService {
         boolean supported = entity instanceof cn.saodg.platform.forge.entity.DungeonEnemy
                 || run.record.vanillaEnemies && entity.getClass() == net.minecraft.world.entity.monster.Zombie.class
                 && entity.getType() == net.minecraft.world.entity.EntityType.ZOMBIE && entity.level() instanceof ServerLevel world && world.getEntity(entity.getUUID()) == entity;
-        return supported && registration != null
+        return supported && registration != null && entity.level() instanceof ServerLevel actualWorld && actualWorld.getEntity(entity.getUUID()) == entity
                 && registration.entityType().equals(Objects.requireNonNull(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())).toString());
     }
     public void registerEnemy(RuntimeRun run, RunRecord.ManagedEntity registration) {

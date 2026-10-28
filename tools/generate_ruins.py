@@ -247,7 +247,7 @@ for difficulty, combats, elites, puzzles, target, limit in [("trial", 4, 1, 1, 1
     admission = dict(minimum_dungeon_level=1, requires_clears=[] if prerequisite is None else [dict(dungeon="saodg:ruins_01", difficulty=prerequisite, count=1)])
     guide = dict(overview="saodg.guide.ruins." + difficulty, preparation="saodg.guide.ruins.preparation", rewards="saodg.guide.rewards_default")
     difficulties[difficulty] = dict(sequence=sequence, target_ticks=target * 1200, limit_ticks=limit * 1200, admission=admission, guide=guide)
-write_json(ROOT / "dungeons/ruins_01.json", dict(schema_version=2, content_version="ruins-dev-16", display_name="dungeon.saodg.ruins_01",
+write_json(ROOT / "dungeons/ruins_01.json", dict(schema_version=2, content_version="ruins-dev-17", display_name="dungeon.saodg.ruins_01",
            party=dict(min=1, max=4), layout=dict(grid=[6, 6], cell_size=48, attempt_limit=32, room_pool=pool),
            reward_profile="saodg:ruins_01", development_material_reward_profile="saodg:ruins_materials_dev", difficulties=difficulties))
 print(f"Generated {len(pool)} original development rooms")

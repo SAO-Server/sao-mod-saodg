@@ -5,6 +5,21 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BloodRouteTest {
+    @Test void safeRoomGateIsAfterRestAreaAndUsesPreviousCombatClearKey() {
+        var kinds = List.of(Layout.Kind.ENTRANCE, Layout.Kind.COMBAT, Layout.Kind.SAFE, Layout.Kind.COMBAT, Layout.Kind.OUTPOST, Layout.Kind.BOSS);
+        var rooms = new ArrayList<Layout.PlacedRoom>(); var links = new ArrayList<Layout.Link>();
+        for (int i = 0; i < kinds.size(); i++) {
+            rooms.add(new Layout.PlacedRoom(i, "test:" + i, kinds.get(i), new Cell(i, 0), 0, new RoomShape(1, 1, Set.of(new Cell(0, 0))), List.of()));
+            if (i > 0) { links.add(new Layout.Link(i - 1, "a", i, "b", kinds.get(i) == Layout.Kind.BOSS)); }
+        }
+        var route = BloodRoute.of(new Layout(1, "safe-exit", rooms, links));
+        assertFalse(route.locked(1, Set.of()), "Combat-to-safe entrance must be free");
+        assertTrue(route.locked(2, Set.of()), "Safe-to-next-room exit retains the gate");
+        assertEquals(1, route.keySources().get(2));
+        assertFalse(route.canOpen(2, Set.of(2), Set.of()), "Resting in a safe room cannot create a key");
+        assertTrue(route.canOpen(2, Set.of(1), Set.of()), "The preceding combat clear pays for the safe exit");
+        assertFalse(route.canOpen(2, Set.of(1), Set.of(2)), "The shifted door must still consume its key once");
+    }
     private static Layout graph() {
         var kinds = List.of(Layout.Kind.ENTRANCE, Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.COMBAT, Layout.Kind.PUZZLE, Layout.Kind.OUTPOST, Layout.Kind.BOSS);
         var rooms = new ArrayList<Layout.PlacedRoom>();

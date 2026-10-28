@@ -60,6 +60,18 @@ class LayoutTest {
             assertEquals(0, layout.rooms().get(0).rotation());
             assertEquals("saodg:ruins/entrance_01", layout.rooms().get(0).definitionId());
             var route = BloodRoute.of(layout);
+            for (int i = 1; i < route.rooms().size() - 1; i++) {
+                int safe = route.rooms().get(i); if (layout.rooms().get(safe).kind() != Layout.Kind.SAFE) { continue; }
+                int previousRoom = route.rooms().get(i - 1), nextRoom = route.rooms().get(i + 1);
+                int entranceDoor = java.util.stream.IntStream.range(0, layout.links().size()).filter(index -> {
+                    var link = layout.links().get(index); return link.a() == previousRoom && link.b() == safe || link.b() == previousRoom && link.a() == safe;
+                }).findFirst().orElseThrow();
+                int exitDoor = java.util.stream.IntStream.range(0, layout.links().size()).filter(index -> {
+                    var link = layout.links().get(index); return link.a() == safe && link.b() == nextRoom || link.b() == safe && link.a() == nextRoom;
+                }).findFirst().orElseThrow();
+                assertFalse(route.locked(entranceDoor, Set.of())); assertTrue(route.locked(exitDoor, Set.of()));
+                assertEquals(previousRoom, route.keySources().get(exitDoor));
+            }
             assertTrue(route.rooms().stream().skip(1).limit(route.rooms().size() - 2)
                     .allMatch(index -> Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.SAFE).contains(layout.rooms().get(index).kind())));
             assertEquals(1, layout.links().stream().filter(link -> link.a() == 0 || link.b() == 0).count());
