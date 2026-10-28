@@ -37,14 +37,20 @@ public final class SaodgCommands {
                         .executes(c -> execute(c, ctx -> runtime(ctx).invite(ctx.getSource().getPlayerOrException(), EntityArgument.getPlayer(ctx, "player"))))))
                 .then(Commands.literal("difficulty").then(Commands.argument("difficulty", StringArgumentType.word())
                         .executes(c -> execute(c, ctx -> runtime(ctx).configure(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "difficulty"))))))
-                .then(Commands.literal("ready").then(Commands.argument("revision", LongArgumentType.longArg(0))
+                .then(Commands.literal("ready").executes(c -> execute(c, ctx -> runtime(ctx).confirm(ctx.getSource().getPlayerOrException(), currentLobbyRevision(ctx))))
+                        .then(Commands.argument("revision", LongArgumentType.longArg(0))
                         .executes(c -> execute(c, ctx -> runtime(ctx).confirm(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
                 .then(Commands.literal("start").requires(s -> s.hasPermission(2))
+                        .executes(c -> execute(c, ctx -> runtime(ctx).startLobby(ctx.getSource().getPlayerOrException(), currentLobbyRevision(ctx), new java.security.SecureRandom().nextLong())))
                         .then(Commands.argument("revision", LongArgumentType.longArg(0))
                                 .executes(c -> start(c, new java.security.SecureRandom().nextLong()))
                                 .then(Commands.argument("seed", LongArgumentType.longArg()).executes(c -> start(c, LongArgumentType.getLong(c, "seed"))))))
                 .then(Commands.literal("leave").executes(c -> execute(c, ctx -> runtime(ctx).leave(ctx.getSource().getPlayerOrException()))))
-                .then(Commands.literal("bossready").then(Commands.argument("revision", LongArgumentType.longArg(0))
+                .then(Commands.literal("bossready").executes(c -> execute(c, ctx -> {
+                    var player = ctx.getSource().getPlayerOrException(); var run = runtime(ctx).runForPlayer(player.getUUID());
+                    if (run == null) { throw new IllegalStateException("saodg.error.no_run"); }
+                    runtime(ctx).encounters().readyBoss(player, run.record.revision);
+                })).then(Commands.argument("revision", LongArgumentType.longArg(0))
                         .executes(c -> execute(c, ctx -> runtime(ctx).encounters().readyBoss(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
                 .then(Commands.literal("puzzlereset").executes(c -> execute(c, ctx -> runtime(ctx).encounters().resetPuzzle(ctx.getSource().getPlayerOrException()))))
                 .then(Commands.literal("puzzlehint").executes(c -> execute(c, ctx -> runtime(ctx).encounters().hintPuzzle(ctx.getSource().getPlayerOrException()))))
@@ -166,6 +172,11 @@ public final class SaodgCommands {
 
     private static int start(CommandContext<CommandSourceStack> context, long seed) {
         return execute(context, ctx -> runtime(ctx).startLobby(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"), seed));
+    }
+    private static long currentLobbyRevision(CommandContext<CommandSourceStack> context) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var lobby = runtime(context).lobbyFor(context.getSource().getPlayerOrException().getUUID());
+        if (lobby == null) { throw new IllegalStateException("saodg.error.no_lobby"); }
+        return lobby.revision();
     }
     private static UUID actor(CommandSourceStack source) { var player = source.getPlayer(); return player == null ? new UUID(0, 0) : player.getUUID(); }
     private static void showProgression(CommandSourceStack source) throws Exception {

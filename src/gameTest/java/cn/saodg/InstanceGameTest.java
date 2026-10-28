@@ -104,8 +104,14 @@ public final class InstanceGameTest {
         helper.getLevel().setBlock(origin.above(), Blocks.AIR.defaultBlockState(), 2);
         player.teleportTo(helper.getLevel(), origin.getX() + .5, origin.getY(), origin.getZ() + .5, 27, 13);
         player.setGameMode(GameType.CREATIVE);
-        var lobby = runtime.createLobby(player, "trial"); runtime.confirm(player, lobby.revision());
-        UUID id = runtime.startLobby(player, lobby.revision(), 88413);
+        var lobby = runtime.createLobby(player, "trial");
+        helper.assertTrue(server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(0), "saodg ready") == 1,
+                "A member can ready the current lobby without copying an internal revision");
+        helper.assertTrue(server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(0), "saodg start") == 0
+                        && runtime.runForPlayer(player.getUUID()) == null, "The shorthand start retains operator authorization");
+        helper.assertTrue(server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(2), "saodg start") == 1,
+                "An operator can start the ready lobby without an explicit revision");
+        UUID id = runtime.runForPlayer(player.getUUID()).record.id;
         int ownSlot = runtime.run(id).record.slot;
         var dungeon = server.getLevel(InstanceServiceDimension.KEY);
         var firstRoom = runtime.run(id).layout.rooms().get(0);

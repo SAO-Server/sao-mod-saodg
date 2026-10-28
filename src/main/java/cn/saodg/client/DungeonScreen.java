@@ -100,19 +100,31 @@ public final class DungeonScreen extends Screen {
             else { ClientState.action(ClientAction.Kind.CREATE, ClientState.EMPTY, 0, id); }
             tab = Tab.LOBBY; rebuild();
         });
-        select.active = !guideDifficulty().isEmpty() && !root().contains("run")
-                && (root().contains("lobby") ? lobby().getBoolean("owner")
-                : root().getBoolean("operator") && root().getBoolean("development_enabled") && guideDifficulty().getBoolean("unlocked"));
+        String blocker = guideBlocker();
+        select.active = blocker.isEmpty();
+        if (!blocker.isEmpty()) { select.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(blocker))); }
+    }
+    private String guideBlocker() {
+        if (guideDifficulty().isEmpty()) { return "saodg.ui.waiting_sync"; }
+        if (root().contains("run")) { return "saodg.error.busy"; }
+        if (root().contains("lobby")) { return lobby().getBoolean("owner") ? "" : "saodg.ui.owner_only"; }
+        if (!root().getBoolean("operator")) { return "saodg.ui.operator_only"; }
+        if (!root().getBoolean("development_enabled")) { return "saodg.ui.development_disabled"; }
+        return guideDifficulty().getBoolean("unlocked") ? "" : guideDifficulty().getString("reason").isEmpty() ? "saodg.error.content" : guideDifficulty().getString("reason");
     }
     private int guideTop() {
         int count = Math.min(8, root().getCompound("guide").getList("difficulties", Tag.TAG_COMPOUND).size());
         return y + 99 + (count > 4 ? 2 : 1) * 23;
     }
+    private int guideBottom() { return Math.max(guideTop() + 11, y + panelHeight - 70); }
     private java.util.List<net.minecraft.util.FormattedCharSequence> guideLines() {
         java.util.List<Component> paragraphs = new java.util.ArrayList<>();
         var guide = root().getCompound("guide"); var difficulty = guideDifficulty();
-        if (difficulty.isEmpty()) { paragraphs.add(Component.translatable("saodg.error.content")); }
-        else {
+        String notice = root().getString("notice");
+        if (!notice.isEmpty()) { paragraphs.add(Component.translatable(notice)); }
+        String blocker = guideBlocker();
+        if (!blocker.isEmpty()) { paragraphs.add(Component.translatable(blocker)); }
+        if (!difficulty.isEmpty()) {
             paragraphs.add(Component.translatable("saodg.guide.heading", Component.translatable(guide.getString("name")), Component.translatable("saodg.difficulty." + difficulty.getString("id"))));
             paragraphs.add(Component.translatable(difficulty.getString("overview")));
             paragraphs.add(Component.translatable("saodg.guide.times", ClientState.time(difficulty.getLong("target")), ClientState.time(difficulty.getLong("limit")), guide.getInt("minimum_players"), guide.getInt("maximum_players")));
@@ -146,18 +158,18 @@ public final class DungeonScreen extends Screen {
             graphics.drawString(font, profile.getBoolean("capped") ? Component.translatable("saodg.progression.capped")
                     : Component.translatable("saodg.progression.next", profile.getLong("remaining")), x + 12, y + 84, 0x93ACBD);
         } else { wrapped(graphics, Component.translatable(profile.getString("reason").isEmpty() ? "saodg.progression.unavailable" : profile.getString("reason")), x + 12, y + 62, panelWidth - 24, 2, 0xEFB978); }
-        var lines = guideLines(); int top = guideTop(), visible = Math.max(1, (y + panelHeight - 100 - top) / 11);
+        var lines = guideLines(); int top = guideTop(), visible = Math.max(1, (guideBottom() - top) / 11);
         guideScroll = Math.max(0, Math.min(guideScroll, Math.max(0, lines.size() - visible)));
-        graphics.enableScissor(x + 10, top, x + panelWidth - 10, Math.max(top + 1, y + panelHeight - 100));
+        graphics.enableScissor(x + 10, top, x + panelWidth - 10, guideBottom());
         for (int i = 0; i < visible && guideScroll + i < lines.size(); i++) { graphics.drawString(font, lines.get(guideScroll + i), x + 12, top + i * 11, 0xDCEAF0); }
         graphics.disableScissor();
-        if (lines.size() > visible) { graphics.drawString(font, Component.translatable("saodg.guide.scroll", guideScroll + 1, lines.size()), x + 12, y + panelHeight - 95, 0x93ACBD); }
+        if (lines.size() > visible) { graphics.drawString(font, Component.translatable("saodg.guide.scroll", guideScroll + 1, lines.size()), x + 12, y + panelHeight - 65, 0x93ACBD); }
     }
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
         if (tab == Tab.ROOM && mouseX >= x && mouseX <= x + panelWidth && mouseY >= y + 58 && mouseY <= y + panelHeight - 90) {
             roomScroll = Math.max(0, Math.min(Math.max(0, 340 - panelHeight), roomScroll + (amount > 0 ? -18 : amount < 0 ? 18 : 0))); return true;
         }
-        if (tab == Tab.GUIDE && mouseX >= x && mouseX <= x + panelWidth && mouseY >= guideTop() && mouseY <= y + panelHeight - 90) {
+        if (tab == Tab.GUIDE && mouseX >= x && mouseX <= x + panelWidth && mouseY >= guideTop() && mouseY <= guideBottom()) {
             guideScroll = Math.max(0, guideScroll + (amount > 0 ? -3 : amount < 0 ? 3 : 0)); return true;
         }
         return super.mouseScrolled(mouseX, mouseY, amount);
@@ -347,7 +359,7 @@ public final class DungeonScreen extends Screen {
             case RESULTS -> renderResults(graphics);
         }
         String notice = root().getString("notice");
-        if (!notice.isEmpty()) { wrapped(graphics, Component.translatable(notice), x + 10, y + panelHeight - 78, panelWidth - 20, 2, 0xFFD18A); }
+        if (!notice.isEmpty() && tab != Tab.GUIDE) { wrapped(graphics, Component.translatable(notice), x + 10, y + panelHeight - 78, panelWidth - 20, 2, 0xFFD18A); }
         super.render(graphics, mouseX, mouseY, partialTick);
     }
     private void renderLobby(GuiGraphics graphics) {
