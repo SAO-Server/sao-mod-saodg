@@ -1,5 +1,7 @@
 # SAODG
 
+当前仅已提交源码的 0.41.1 开发测试包及校验和见[产物验证](docs/validation/VERIFIED_ARTIFACT_2026-10-28.md)，不包含工作区未注册 beta 素材；这不是正式服务器发布。
+
 0.41.1 修复个人奖励页返回/翻页按钮重叠，详情支持裁剪和滚动；见[本轮记录](docs/validation/REWARD_UI_2026-10-28.md)。
 
 0.41 首领房奖励箱与两分钟结算停留，未领奖励可在外界通过 `/saodg rewards` 打开个人奖励页；见[本轮记录](docs/validation/SETTLEMENT_2026-10-28.md)。
