@@ -1,6 +1,6 @@
 # SAODG
 
-当前仅已提交源码的 0.41.1 开发测试包及校验和见[产物验证](docs/validation/VERIFIED_ARTIFACT_2026-10-28.md)，不包含工作区未注册 beta 素材；这不是正式服务器发布。
+当前 0.41.4 的干净源码构建与实际整合包加载证据见[伤害兼容记录](docs/validation/PATCHED_DAMAGE_2026-10-28.md)。此前仅已提交源码的 0.41.1 开发测试包及校验和见[产物验证](docs/validation/VERIFIED_ARTIFACT_2026-10-28.md)，不包含工作区未注册 beta 素材；这不是正式服务器发布。
 
 0.41.1 修复个人奖励页返回/翻页按钮重叠，详情支持裁剪和滚动；见[本轮记录](docs/validation/REWARD_UI_2026-10-28.md)。
 
