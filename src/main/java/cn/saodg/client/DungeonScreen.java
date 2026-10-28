@@ -25,6 +25,7 @@ public final class DungeonScreen extends Screen {
     private boolean confirmLeave;
     private String previewDifficulty = "";
     private int guideScroll;
+    private int rewardScroll;
     private UUID resetRun = ClientState.EMPTY;
     private int resetRoom = -1;
     private long resetRevision = -1;
@@ -171,6 +172,9 @@ public final class DungeonScreen extends Screen {
         if (lines.size() > visible) { graphics.drawString(font, Component.translatable("saodg.guide.scroll", guideScroll + 1, lines.size()), x + 12, y + panelHeight - 65, 0x93ACBD); }
     }
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+        if (tab == Tab.REWARDS && mouseX >= x + rewardLayout().detailX() && mouseX < x + panelWidth - 12 && mouseY >= y + rewardLayout().detailTop() && mouseY < y + rewardLayout().detailBottom()) {
+            rewardScroll = Math.max(0, rewardScroll + (amount > 0 ? -20 : amount < 0 ? 20 : 0)); return true;
+        }
         if (tab == Tab.ROOM && mouseX >= x && mouseX <= x + panelWidth && mouseY >= y + 58 && mouseY <= y + panelHeight - 90) {
             roomScroll = Math.max(0, Math.min(Math.max(0, 340 - panelHeight), roomScroll + (amount > 0 ? -18 : amount < 0 ? 18 : 0))); return true;
         }
@@ -310,46 +314,52 @@ public final class DungeonScreen extends Screen {
         int dx = Integer.signum(x1 - x0), dy = Integer.signum(y1 - y0), steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
         for (int i = 0; i <= Math.min(512, steps); i++) { graphics.fill(x0 + dx * i, y0 + dy * i, x0 + dx * i + 2, y0 + dy * i + 2, color); }
     }
+    private RewardPanelLayout rewardLayout() { return new RewardPanelLayout(panelWidth, panelHeight); }
+    private void changeRewardChoice(int direction) {
+        var values = selectedOffer().getList("choices", Tag.TAG_COMPOUND);
+        if (values.isEmpty() || !selectedOffer().getString("selected").isEmpty()) { return; }
+        int current = 0;
+        for (int i = 0; i < values.size(); i++) { if (values.getCompound(i).getString("id").equals(choice)) { current = i; break; } }
+        choice = values.getCompound(Math.floorMod(current + direction, values.size())).getString("id"); rewardScroll = 0; rebuild();
+    }
     private void rewardButtons() {
+        var layout = rewardLayout(); int left = x + 10, right = x + layout.detailX(), listWidth = layout.listWidth();
+        ListTag offers = offers(); int size = layout.pageSize(); page = Math.max(0, Math.min(page, Math.max(0, (offers.size() - 1) / size)));
+        int start = page * size;
+        if (selectedOffer().isEmpty() && !offers.isEmpty()) { offer = ClientState.uuid(offers.getCompound(start), "id"); choice = ""; rewardScroll = 0; }
+        for (int i = start; i < Math.min(start + size, offers.size()); i++) {
+            CompoundTag item = offers.getCompound(i); UUID id = ClientState.uuid(item, "id");
+            var select = addRenderableWidget(Button.builder(Component.translatable("saodg.reward.kind." + item.getString("kind").toLowerCase(Locale.ROOT)), ignored -> {
+                offer = id; choice = item.getString("selected"); rewardScroll = 0; rebuild();
+            }).bounds(left, y + 68 + (i - start) * 25, listWidth, 21).build());
+            select.active = !id.equals(offer);
+        }
+        var previous = button("saodg.ui.previous", left, y + layout.pagingY(), (listWidth - 4) / 2, () -> { page--; rebuild(); }); previous.active = page > 0;
+        var next = button("saodg.ui.next", left + (listWidth + 4) / 2, y + layout.pagingY(), (listWidth - 4) / 2, () -> { page++; rebuild(); }); next.active = start + size < offers.size();
+        var returns = button("saodg.ui.return_items", left, y + layout.utilityY(), listWidth, () -> {
+            if (minecraft != null && minecraft.player != null) { minecraft.player.connection.sendCommand("saodg itemreturns retry"); }
+        }); returns.active = root().getInt("pending_item_returns") > 0 && root().getBoolean("item_returns_available");
+        if (root().getInt("pending_native_xp") > 0) {
+            var retry = button("saodg.ui.native_xp_retry", right, y + layout.utilityY(), layout.detailWidth(), () -> {
+                if (minecraft != null && minecraft.player != null) { minecraft.player.connection.sendCommand("saodg experience retry"); }
+            }); retry.active = root().getBoolean("native_xp_available");
+        }
         if (run().getString("phase").equals("SETTLING")) {
-            button(confirmLeave ? "saodg.ui.confirm_leave" : "saodg.ui.leave", x + 10, y + panelHeight - 50, 112, () -> {
+            button(confirmLeave ? "saodg.ui.confirm_leave" : "saodg.ui.leave", left, y + layout.actionY(), listWidth, () -> {
                 if (confirmLeave) { request(ClientAction.Kind.LEAVE); confirmLeave = false; } else { confirmLeave = true; } rebuild();
             });
         }
-        if (root().getInt("pending_native_xp") > 0) {
-            var experience = button("saodg.ui.native_xp_retry", x + 10, y + panelHeight - 101, 112, () -> {
-                if (minecraft != null && minecraft.player != null) { minecraft.player.connection.sendCommand("saodg experience retry"); }
-            });
-            experience.active = root().getBoolean("native_xp_available");
-        }
-        var returns = button("saodg.ui.return_items", x + 10, y + panelHeight - 78, 112, () -> {
-            if (minecraft != null && minecraft.player != null) { minecraft.player.connection.sendCommand("saodg itemreturns retry"); }
-        });
-        returns.active = root().getInt("pending_item_returns") > 0 && root().getBoolean("item_returns_available");
-        int start = Math.max(0, page * 4); ListTag offers = offers();
-        if (selectedOffer().isEmpty() && !offers.isEmpty()) { offer = ClientState.uuid(offers.getCompound(Math.min(start, offers.size() - 1)), "id"); choice = ""; }
-        for (int i = start; i < Math.min(start + 4, offers.size()); i++) {
-            CompoundTag item = offers.getCompound(i); UUID id = ClientState.uuid(item, "id");
-            addRenderableWidget(Button.builder(Component.translatable("saodg.reward.kind." + item.getString("kind").toLowerCase(Locale.ROOT)), ignored -> {
-                offer = id; choice = item.getString("selected"); rebuild();
-            }).bounds(x + 10, y + 68 + (i - start) * 25, 112, 21).build());
-        }
-        button("saodg.ui.previous", x + 10, y + panelHeight - 50, 52, () -> { page = Math.max(0, page - 1); rebuild(); });
-        button("saodg.ui.next", x + 66, y + panelHeight - 50, 52, () -> { if ((page + 1) * 4 < offers.size()) { page++; } rebuild(); });
         CompoundTag selected = selectedOffer(); ListTag choices = selected.getList("choices", Tag.TAG_COMPOUND);
-        if (choice.isEmpty()) { choice = selected.getString("selected"); }
-        int count = Math.min(choices.size(), 8), buttonWidth = Math.max(52, (panelWidth - 150) / 4);
-        for (int i = 0; i < count; i++) {
-            String id = choices.getCompound(i).getString("id");
-            var option = button("saodg.reward.choice." + id, x + 134 + i % 4 * buttonWidth, y + 95 + i / 4 * 23, buttonWidth - 3, () -> { choice = id; rebuild(); });
-            option.active = selected.getString("selected").isEmpty() || selected.getString("selected").equals(id);
+        if (chosenPayload().isEmpty()) { choice = selected.getString("selected"); if (choice.isEmpty() && !choices.isEmpty()) { choice = choices.getCompound(0).getString("id"); } }
+        if (!choices.isEmpty()) {
+            var back = button("saodg.ui.previous", right, y + 95, 40, () -> changeRewardChoice(-1));
+            var forward = button("saodg.ui.next", right + layout.detailWidth() - 40, y + 95, 40, () -> changeRewardChoice(1));
+            back.active = forward.active = choices.size() > 1 && selected.getString("selected").isEmpty();
         }
-        var claim = button("saodg.ui.confirm_claim", x + 134, y + panelHeight - 50, Math.max(80, panelWidth - 224), () -> {
+        var claim = button("saodg.ui.confirm_claim", right, y + layout.actionY(), layout.detailWidth(), () -> {
             CompoundTag current = selectedOffer(); ClientState.action(ClientAction.Kind.CLAIM, ClientState.uuid(current, "id"), current.getLong("revision"), choice);
         });
-        CompoundTag selectedChoice = chosenPayload();
-        claim.active = !selected.isEmpty() && !choice.isEmpty() && !selectedChoice.getBoolean("requires_command_preview")
-                && !selected.getString("state").equals("QUARANTINED");
+        claim.active = !selected.isEmpty() && !chosenPayload().isEmpty() && !chosenPayload().getBoolean("requires_command_preview") && !selected.getString("state").equals("QUARANTINED");
     }
     private CompoundTag chosenPayload() {
         for (Tag value : selectedOffer().getList("choices", Tag.TAG_COMPOUND)) {
@@ -460,24 +470,30 @@ public final class DungeonScreen extends Screen {
         }
     }
     private void renderRewards(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, Component.translatable("saodg.item_return.pending_count", root().getInt("pending_item_returns")), x + 10, y + panelHeight - 96, 0xB9CDD9);
+        var layout = rewardLayout(); int right = x + layout.detailX();
         CompoundTag selected = selectedOffer();
-        if (selected.isEmpty()) { graphics.drawString(font, Component.translatable("saodg.reward.none"), x + 12, y + 64, 0xDCEAF0); return; }
-        graphics.drawString(font, Component.translatable("saodg.reward.state." + selected.getString("state").toLowerCase(Locale.ROOT)), x + 134, y + 64, 0xA6D6E7);
-        graphics.drawString(font, offer.toString().substring(0, 8), x + 134, y + 79, 0x93ACBD);
-        CompoundTag payload = chosenPayload();
-        if (!payload.isEmpty()) {
-            int iy = y + 148; ListTag items = payload.getList("items", Tag.TAG_COMPOUND);
-            for (int i = 0; i < Math.min(4, items.size()); i++) {
-                CompoundTag item = items.getCompound(i); graphics.drawString(font, item.getString("item") + " ×" + item.getInt("count")
-                        + (item.getBoolean("bound") ? " · " + Component.translatable("saodg.ui.bound_reward").getString() : ""), x + 134, iy + i * 16, 0xDCEAF0);
-                if (mouseX >= x + 134 && mouseX < x + panelWidth - 12 && mouseY >= iy + i * 16 && mouseY < iy + i * 16 + 14 && !item.getString("tag").isEmpty()) {
-                    graphics.renderComponentTooltip(font, java.util.List.of(Component.literal(item.getString("item")),
-                            item.getBoolean("bound") ? Component.translatable("saodg.ui.bound_reward") : Component.literal(item.getString("tag"))), mouseX, mouseY);
-                }
+        if (selected.isEmpty()) { wrapped(graphics, Component.translatable("saodg.reward.none"), x + 12, y + 62, panelWidth - 24, 3, 0xDCEAF0); return; }
+        graphics.drawString(font, Component.translatable("saodg.reward.state." + selected.getString("state").toLowerCase(Locale.ROOT)), right, y + 64, 0xA6D6E7);
+        graphics.drawString(font, font.plainSubstrByWidth(Component.translatable("saodg.reward.choice." + choice).getString(), layout.detailWidth()), right, y + 79, 0xF4D483);
+        CompoundTag payload = chosenPayload(); if (payload.isEmpty()) { return; }
+        ListTag items = payload.getList("items", Tag.TAG_COMPOUND);
+        int totalHeight = 24 + items.size() * 20 + (payload.getBoolean("requires_command_preview") ? 36 : 0);
+        rewardScroll = Math.max(0, Math.min(rewardScroll, Math.max(0, totalHeight - (layout.detailBottom() - layout.detailTop()))));
+        graphics.enableScissor(right, y + layout.detailTop(), right + layout.detailWidth(), y + layout.detailBottom());
+        int iy = y + layout.detailTop() - rewardScroll;
+        graphics.drawString(font, font.plainSubstrByWidth(Component.translatable("saodg.ui.reward_cost", payload.getLong("xp"), payload.getLong("kol")).getString(), layout.detailWidth()), right, iy, 0xF4D483);
+        for (int i = 0; i < items.size(); i++) {
+            CompoundTag item = items.getCompound(i); int rowY = iy + 24 + i * 20;
+            var label = Component.literal(item.getString("item") + " ×" + item.getInt("count") + (item.getBoolean("bound") ? " · " + Component.translatable("saodg.ui.bound_reward").getString() : ""));
+            graphics.drawString(font, font.plainSubstrByWidth(label.getString(), layout.detailWidth()), right, rowY, 0xDCEAF0);
+        }
+        if (payload.getBoolean("requires_command_preview")) { wrapped(graphics, Component.translatable("saodg.ui.use_command_preview"), right, iy + 24 + items.size() * 20, layout.detailWidth(), 3, 0xEFB978); }
+        graphics.disableScissor();
+        for (int i = 0; i < items.size(); i++) {
+            int rowY = iy + 24 + i * 20;
+            if (mouseX >= right && mouseX < right + layout.detailWidth() && mouseY >= Math.max(y + layout.detailTop(), rowY) && mouseY < Math.min(y + layout.detailBottom(), rowY + 16)) {
+                var item = items.getCompound(i); graphics.renderComponentTooltip(font, java.util.List.of(Component.literal(item.getString("item") + " ×" + item.getInt("count")), Component.literal(item.getString("tag"))), mouseX, mouseY);
             }
-            graphics.drawString(font, Component.translatable("saodg.ui.reward_cost", payload.getLong("xp"), payload.getLong("kol")), x + 134, iy + 70, 0xF4D483);
-            if (payload.getBoolean("requires_command_preview")) { wrapped(graphics, Component.translatable("saodg.ui.use_command_preview"), x + 134, iy + 88, panelWidth - 148, 2, 0xEFB978); }
         }
     }
     private void renderResults(GuiGraphics graphics) {
