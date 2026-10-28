@@ -26,6 +26,11 @@
 
 ## 环境
 
+需要不夹带工作区临时素材的开发测试包时，先提交已跟踪改动，再运行 `python tools/build_verified_release.py --java-home D:/Java/jdk-17`。
+工具把当前 Git 提交导出到全新私有目录并执行完整离线 build，保留源码 ZIP、日志、JUnit 结果和原输出；复制通过检查的重混淆 JAR 到 `build/verified/<版本-提交-时间>/`，同时生成 `verification.json` 与 `SHA256SUMS.txt`。
+未跟踪的 beta 素材不会进入导出；工具不删除世界/缓存，不部署其他整合包，不上传或推送，失败也保留证据。它会确认结构文件集合、Mixin 配置/refmap、版本与中文默认语言回退，明确标记产物仅为 development_only。
+该工具执行 JUnit 并编译 GameTest，不执行运行时或真实客户端/整合包验收；不能用包装检查宣称正式开本或全部经济故障已通过。
+
 独立的两进程中断/重启验收可执行 `python tools/verify_process_recovery.py --java-home D:/Java/jdk-17`。
 加 `--checkpoint settlement` 可走完实际挑战，在首领房奖励箱出现且方案保存后硬退出再恢复；实际证据与限制见[结算恢复记录](validation/SETTLEMENT_RECOVERY_2026-10-28.md)。不加参数仍验证入口中断。
 该工具新建 `run/gameTestServer-recovery-*`，故意让第一个专用测试 JVM 以 73 退出，再启动同目录恢复验证；不会对运行中的客户端执行此动作。
