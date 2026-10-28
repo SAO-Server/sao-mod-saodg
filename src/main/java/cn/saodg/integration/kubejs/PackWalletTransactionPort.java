@@ -36,5 +36,8 @@ public final class PackWalletTransactionPort extends NativeRewardTransactionPort
     @Override protected CompoundTag extraDisk(CompoundTag file) { return state(wallet.diskBalance(file)); }
     @Override protected void commitAssets(ServerPlayer player, List<ItemStack> main, CompoundTag dungeon, CompoundTag before, CompoundTag after) throws Exception {
         wallet.apply(player, main, dungeon, before.getLong("balance"), after.getLong("balance"));
+        // Rhino's player.getPersistentData() resolves to KubeJSPersistentData, not ForgeData.
+        // The wallet retains its own balance location; native dungeon receipts must use Forge's namespace.
+        putDungeonData(player, dungeon.copy());
     }
 }

@@ -14,16 +14,16 @@
   }
   global.saoWalletDungeonAccessRegistration = {
     generation: epoch,
-    busy: function (player) { return Boolean(SAOWalletLocks[String(player.getUUID())]); },
+    busy: function (player) { return Boolean(SAOWalletLocks[String(player.uuid)]); },
     access: {
       id: 'sao:pack_wallet_v1',
       maximum: function () { return SAOWalletLimit; },
       balance: function (player) {
-        if (SAOWalletLocks[String(player.getUUID())]) throw Error('saodg.reward.busy');
+        if (SAOWalletLocks[String(player.uuid)]) throw Error('saodg.reward.busy');
         return readBalance(player.getPersistentData());
       },
       apply: function (player, slots, dungeon, before, after) {
-        var key = String(player.getUUID());
+        var key = String(player.uuid);
         if (SAOWalletLocks[key]) throw Error('saodg.reward.busy');
         if (slots.size() !== 36 || !dungeon || !isFinite(before) || !isFinite(after) || Math.floor(after) !== after || after < 0 || after > SAOWalletLimit ||
             readBalance(player.getPersistentData()) !== before) throw Error('saodg.reward.conflict');
@@ -31,10 +31,10 @@
         try {
           // All preflight and durable world intent are complete before this callback.
           // No save or external event is called between these memory writes.
-          for (var i = 0; i < 36; i++) player.getInventory().setItem(i, slots.get(i).copy());
+          for (var i = 0; i < 36; i++) player.inventory.setStackInSlot(i, slots.get(i).copy());
           var data = saoWalletData(player);
           data.putInt('sao_kol_balance', after);
-          data.put('saodg', dungeon.copy());
+          // Java coordinator writes the dungeon receipt to ForgeData, separately from this wallet.
           player.getInventory().setChanged();
           SAOWalletStats.transactions++;
         } finally { delete SAOWalletLocks[key]; }
@@ -42,8 +42,8 @@
       },
       save: function (player) { saoWalletSave(player); },
       diskBalance: function (file) {
-        if (file.contains('ForgeData') && !file.contains('ForgeData', 10)) throw Error('saodg.reward.conflict');
-        return readBalance(file.getCompound('ForgeData'));
+        if (file.contains('KubeJSPersistentData') && !file.contains('KubeJSPersistentData', 10)) throw Error('saodg.reward.conflict');
+        return readBalance(file.getCompound('KubeJSPersistentData'));
       }
     }
   };

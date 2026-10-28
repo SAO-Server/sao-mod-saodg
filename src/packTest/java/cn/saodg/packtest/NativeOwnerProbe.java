@@ -32,11 +32,12 @@ import java.util.*;
 @Mod("saodg_pack_acceptance")
 public final class NativeOwnerProbe {
     private static final Logger LOG = LoggerFactory.getLogger("SAODG-Pack-Acceptance");
-    private record Actor(ServerPlayer player, EmbeddedChannel channel, Connection connection) {}
+    record Actor(ServerPlayer player, EmbeddedChannel channel, Connection connection) {}
     private Zombie observedTarget;
     private float observedAmount;
     public NativeOwnerProbe() {
         MinecraftForge.EVENT_BUS.addListener(this::started);
+        new WalletOwnerProbe();
     }
     private void started(ServerStartedEvent event) {
         if (!Boolean.getBoolean("saodg.packAcceptance")) { return; }
@@ -117,7 +118,7 @@ public final class NativeOwnerProbe {
         require(values.size() == 1, "Expected exactly one actual merged owner method: " + suffix);
         var method = values.get(0); method.setAccessible(true); return method;
     }
-    private static Actor prepareActor(MinecraftServer server) throws Exception {
+    static Actor prepareActor(MinecraftServer server) throws Exception {
         var connection = new Connection(PacketFlow.SERVERBOUND); var channel = new EmbeddedChannel(); channel.pipeline().addLast("packet_handler", connection);
         connection.channelActive(channel.pipeline().context(connection)); connection.setProtocol(ConnectionProtocol.PLAY);
         NetworkHooks.registerServerLoginChannel(connection, new net.minecraft.network.protocol.handshake.ClientIntentionPacket("private-pack-probe", 0, ConnectionProtocol.LOGIN));

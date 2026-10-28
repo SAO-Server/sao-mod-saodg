@@ -206,5 +206,19 @@
         "market_patch": "saodg-ui-data-materials.patch",
         "wallet_patch": "saodg-wallet-integrated.patch",
         "purpose": "Read-only same-epoch fence for dungeon rewards, item returns and native XP. Require matching readable market replicas and no participant intent; block transient market/wallet writers. No repair, acknowledgement, fallback to older data or deployment."
+    },
+    "legacy_server_profiles": {
+        "sao-server-0.7": {
+            "sources": [
+                {
+                    "file": "kubejs/server_scripts/sao_wallet.js",
+                    "sha256": "56aa8354328d6a87a008b7dcc1f037a7944b826b140f52b0661bcb91c8a3f04a",
+                    "patch": "saodg-wallet-sao-server-0.7.patch"
+                }
+            ],
+            "purpose": "Exact legacy wallet owner transaction registration, frozen asset rejection and bound-material preservation; no market-owner exemption.",
+            "installed_original": false,
+            "runtime_verified": false
+        }
     }
 }

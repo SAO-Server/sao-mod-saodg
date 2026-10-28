@@ -49,19 +49,25 @@ def merge(relative: str, source: str, patch: str) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pack", type=Path, help="read-only pack with the SOURCE_MANIFEST hashes")
+    parser.add_argument("--profile", default="current", choices=["current", "sao-server-0.7"], help="Select the exact source baseline; never fuzz a patch across versions")
     args = parser.parse_args()
     node = shutil.which("node")
     if not node:
         raise RuntimeError("Node.js is required for syntax checks")
     manifest = json.loads((PATCHES / "SOURCE_MANIFEST.json").read_text(encoding="utf-8"))
-    material = manifest["material_trade_patches"]
-    jobs = list(material["sources"])
-    jobs.append({"file": "kubejs/server_scripts/sao_wallet.js", "sha256": material["wallet_source_sha256"], "patch": material["wallet_patch"]})
-    history = next(entry for entry in manifest["files"] if entry["file"] == "kubejs/server_scripts/sao_quest_kill_history.js")
-    jobs.append({**history, "patch": manifest["legacy_kill_history_patch"]["patch"]})
+    if args.profile == "current":
+        material = manifest["material_trade_patches"]
+        jobs = list(material["sources"])
+        jobs.append({"file": "kubejs/server_scripts/sao_wallet.js", "sha256": material["wallet_source_sha256"], "patch": material["wallet_patch"]})
+        history = next(entry for entry in manifest["files"] if entry["file"] == "kubejs/server_scripts/sao_quest_kill_history.js")
+        jobs.append({**history, "patch": manifest["legacy_kill_history_patch"]["patch"]})
+    else:
+        jobs = list(manifest["legacy_server_profiles"][args.profile]["sources"])
     prepared = []
     source_root = args.pack.resolve()
     output = (ROOT / "build" / "compat-validation").resolve()
+    if args.profile != "current":
+        output /= args.profile
     for job in jobs:
         relative = Path(job["file"])
         if relative.is_absolute() or ".." in relative.parts:
