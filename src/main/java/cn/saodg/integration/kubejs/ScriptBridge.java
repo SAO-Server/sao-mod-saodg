@@ -11,12 +11,20 @@ import java.util.UUID;
 /** Rhino-visible facade; query results are copies and never expose runtime maps or inventories. */
 public final class ScriptBridge {
     public static final int API_VERSION = 1;
-    private final MinecraftServer server;
+    private MinecraftServer server;
+    private final java.util.function.Supplier<MinecraftServer> deferredServer;
     private final BridgeRegistry.State state;
     private final long generation;
     private final java.util.Set<String> warned = new java.util.HashSet<>();
-    ScriptBridge(MinecraftServer server, BridgeRegistry.State state, long generation) { this.server = server; this.state = state; this.generation = generation; }
+    ScriptBridge(MinecraftServer server, BridgeRegistry.State state, long generation) { this(server, state, generation, null); }
+    ScriptBridge(MinecraftServer server, BridgeRegistry.State state, long generation, java.util.function.Supplier<MinecraftServer> deferredServer) { this.server = server; this.state = state; this.generation = generation; this.deferredServer = deferredServer; }
+    void invalidateBinding() { synchronized (state) { state.beginReload(); } }
     private void current() {
+        if (server == null) {
+            var available = deferredServer == null ? null : deferredServer.get();
+            if (available == null || !available.isSameThread() || state.generation != generation) { throw new IllegalStateException("saodg.integration.stale_binding"); }
+            BridgeRegistry.attachDeferred(available, state); server = available;
+        }
         if (!server.isSameThread() || state.generation != generation) { throw new IllegalStateException("saodg.integration.stale_binding"); }
     }
     public int apiVersion() { return API_VERSION; }

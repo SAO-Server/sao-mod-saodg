@@ -32,7 +32,19 @@ public final class BridgeRegistry {
         synchronized (state) { state.beginReload(); }
     }
     public static ScriptBridge bind(MinecraftServer server) { State state = state(server); return new ScriptBridge(server, state, state.generation); }
-    public static synchronized void remove(MinecraftServer server) { STATES.remove(server); }
+    public static ScriptBridge bindDeferred(java.util.function.Supplier<MinecraftServer> server) { State pending = new State(); return new ScriptBridge(null, pending, pending.generation, server); }
+    static synchronized void attachDeferred(MinecraftServer server, State pending) {
+        State existing = STATES.get(server);
+        if (existing == pending) { return; }
+        if (existing != null) {
+            synchronized (existing) {
+                if (!existing.reloading || existing.checkingAssets || existing.admission != null || existing.wallet != null || existing.facts != null || existing.externalAssets != null || existing.audience != null) { throw new IllegalStateException("saodg.integration.stale_binding"); }
+                pending.externalAssetsExpected |= existing.externalAssetsExpected; existing.beginReload();
+            }
+        }
+        STATES.put(server, pending);
+    }
+    public static synchronized void remove(MinecraftServer server) { var old = STATES.remove(server); if (old != null) { synchronized (old) { old.beginReload(); } } }
     public static Map<String, String> health(MinecraftServer server) {
         State state = state(server);
         return Map.of("generation", Long.toString(state.generation), "scripts", state.reloading ? "RELOADING_OR_NOT_BOUND" : "BOUND_UNVERIFIED",
