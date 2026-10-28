@@ -66,7 +66,8 @@ public final class CombatGameTest {
         var player = new ServerPlayer(server, helper.getLevel(), new com.mojang.authlib.GameProfile(UUID.randomUUID(), "saodg_combat"));
         server.getPlayerList().placeNewPlayer(connection, player);
         player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(2000); player.setHealth(2000);
-        BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
+        boolean settlementRecovery = ProcessRecoveryGameTest.preparingSettlement();
+        BlockPos origin = settlementRecovery ? new BlockPos(1000, 70, 1000) : helper.absolutePos(new BlockPos(1, 1, 1));
         helper.getLevel().setBlock(origin.below(), Blocks.STONE.defaultBlockState(), 2);
         helper.getLevel().setBlock(origin, Blocks.AIR.defaultBlockState(), 2); helper.getLevel().setBlock(origin.above(), Blocks.AIR.defaultBlockState(), 2);
         player.teleportTo(helper.getLevel(), origin.getX() + .5, origin.getY(), origin.getZ() + .5, 0, 0); player.setGameMode(GameType.CREATIVE);
@@ -76,7 +77,8 @@ public final class CombatGameTest {
         var mobLoot = helper.getLevel().getGameRules().getRule(GameRules.RULE_DOMOBLOOT); boolean previousLoot = mobLoot.get(); mobLoot.set(true, server);
         keep.set(true, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(true);
         var persisted = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
-        persisted.putLong("sao_kol_balance", 123456L); player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, persisted);
+        persisted.putLong("sao_kol_balance", settlementRecovery ? 456789L : 123456L); player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, persisted);
+        if (settlementRecovery) { player.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 3)); }
         Map<String, Long> puzzleSeeds = new TreeMap<>();
         var snapshot = Saodg.CONTENT.snapshot(); var definition = snapshot.dungeons().get("saodg:ruins_01");
         for (long seed = 0; puzzleSeeds.size() < 3 && seed < 1000; seed++) {
@@ -107,7 +109,7 @@ public final class CombatGameTest {
             if (server.getTickCount() % 5 != 0 && (chargeProbe[0] == null || chargeProbe[0].done())) { return; }
             try {
                 if (active[0] == null) {
-                    SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(iteration[0] == 2);
+                    SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(iteration[0] == 2 || settlementRecovery);
                     var lobby = runtime.createLobby(player, "trial");
                     if (iteration[0] == 0) {
                         portalPeer[0] = portalPeer(helper, origin.south()); runtime.invite(player, portalPeer[0].player());
@@ -172,6 +174,7 @@ public final class CombatGameTest {
                     return;
                 }
                 if (run.record.phase == RunPhase.SETTLING) {
+                    if (settlementRecovery) { ProcessRecoveryGameTest.haltSettlement(helper, run, player); return; }
                     helper.assertTrue(run.rewardChest != null && level.getBlockState(run.rewardChest).is(cn.saodg.platform.forge.SaodgRegistries.REWARD_CHEST.get())
                                     && level.getBlockEntity(run.rewardChest) == null && player.level() == level,
                             "A completed run must retain the party and generate a reward chest with no shared inventory");

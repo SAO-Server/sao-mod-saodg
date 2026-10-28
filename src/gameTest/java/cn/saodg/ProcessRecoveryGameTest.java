@@ -42,9 +42,38 @@ public final class ProcessRecoveryGameTest {
         }
         var marker = new AtomicNbtStore(directory.resolve("recovery-fixture.nbt"));
         String stage = System.getProperty("saodg.recoveryStage", "");
-        if (stage.equals("crash")) { prepareAndHalt(helper, marker, directory); }
+        if (preparingSettlement()) {
+            if (marker.load() != null || Files.exists(directory.resolve("recovery-passed.json"))) { throw new IllegalStateException("Never overwrite an existing recovery experiment"); }
+            CombatGameTest.threePuzzleRunsAndBossThresholdsThroughActualService(helper);
+        }
+        else if (stage.equals("crash")) { prepareAndHalt(helper, marker, directory); }
         else if (stage.equals("recover")) { verifyRecovery(helper, marker, directory); }
         else { throw new IllegalStateException("Explicit crash/recover stage required"); }
+    }
+
+    public static boolean preparingSettlement() {
+        return "crash".equals(System.getProperty("saodg.recoveryStage")) && "settlement".equals(System.getProperty("saodg.recoveryCheckpoint"));
+    }
+    public static void haltSettlement(GameTestHelper helper, InstanceService.RuntimeRun run, ServerPlayer player) throws Exception {
+        var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
+        var directory = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getParent();
+        if (!preparingSettlement() || !directory.getFileName().toString().startsWith("gameTestServer-recovery-")) { throw new IllegalStateException("Settlement halt requires its explicit isolated experiment"); }
+        helper.assertTrue(run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING && run.rewardChest != null
+                        && server.getLevel(InstanceServiceDimension.KEY).getBlockState(run.rewardChest).is(cn.saodg.platform.forge.SaodgRegistries.REWARD_CHEST.get()),
+                "The crash must follow actual boss completion and reward chest placement");
+        var fixture = new CompoundTag(); fixture.putBoolean("settlement", true); fixture.putUUID("player", player.getUUID()); fixture.putUUID("run", run.record.id); fixture.putInt("slot", run.record.slot);
+        fixture.put("home", new ReturnLocation(helper.getLevel().dimension(), 1000.5, 70, 1000.5, 0, 0, GameType.CREATIVE).save());
+        var offers = new net.minecraft.nbt.ListTag();
+        runtime.rewards().offers(player.getUUID()).stream().filter(value -> value.runId().equals(run.record.id)).sorted(java.util.Comparator.comparing(value -> value.id().toString()))
+                .forEach(value -> offers.add(cn.saodg.infrastructure.persistence.RewardCodec.operation(value)));
+        helper.assertTrue(offers.size() == 2, "The actual successful run must freeze both personal offers before interruption"); fixture.put("offers", offers);
+        var arena = run.layout.rooms().stream().filter(room -> room.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS).findFirst().orElseThrow();
+        var origin = cn.saodg.platform.forge.StructurePlacer.origin(run.record.slot, arena);
+        fixture.putInt("arena_x", origin.getX()); fixture.putInt("arena_y", origin.getY()); fixture.putInt("arena_z", origin.getZ()); fixture.putInt("arena_height", run.snapshot.rooms().get(arena.definitionId()).height());
+        runtime.checkpoint(); server.saveEverything(false, true, true);
+        new AtomicNbtStore(directory.resolve("recovery-fixture.nbt")).save(fixture);
+        Files.writeString(directory.resolve("recovery-prepared.json"), "{\"run\":\"" + run.record.id + "\",\"player\":\"" + player.getUUID() + "\"}");
+        System.out.println("SAODG_RECOVERY_CRASH_READY " + run.record.id); System.out.flush(); Runtime.getRuntime().halt(73);
     }
 
     private static Actor login(MinecraftServer server, UUID id) throws Exception {
@@ -107,11 +136,20 @@ public final class ProcessRecoveryGameTest {
         UUID playerId = fixture.getUUID("player"), runId = fixture.getUUID("run"); int slot = fixture.getInt("slot");
         ReturnLocation home = ReturnLocation.load(fixture.getCompound("home"));
         var initial = review(runtime, playerId, runId);
+        boolean settlement = fixture.getBoolean("settlement");
+        if (settlement) {
+            helper.assertTrue(initial.getString("outcome").equals("COMPLETED") && initial.contains("score"), "Restart during settlement must retain success instead of inventing a failure");
+            for (Tag value : fixture.getList("offers", Tag.TAG_COMPOUND)) {
+                var saved = (CompoundTag) value; var current = runtime.rewards().operation(saved.getUUID("id"));
+                helper.assertTrue(current != null && cn.saodg.infrastructure.persistence.RewardCodec.operation(current).equals(saved), "Offer UUID, choices, payload and revision must survive process restart exactly");
+            }
+        } else {
         helper.assertTrue(initial.getString("outcome").equals("ABORTED") && initial.getString("reason_key").equals("saodg.review.reason.restart")
                         && !initial.getCompound("progress").getBoolean("known") && !initial.contains("score") && !initial.getBoolean("clear_certified"),
                 "Startup must persist one restart abort with unknown room statistics, no score or clear certificate");
         helper.assertTrue(runtime.rewards().offers(playerId).isEmpty()
                         && runtime.rewards().facts().stream().noneMatch(value -> value.runId().equals(runId)), "Interrupted encounters cannot create success assets/facts");
+        }
         var actor = login(server, playerId); var player = actor.player();
         helper.onEachTick(() -> {
             try {
@@ -144,6 +182,18 @@ public final class ProcessRecoveryGameTest {
                 helper.assertTrue(inventory.size() == 1 && inventory.getCompound(0).getByte("Slot") == 0
                                 && ItemStack.of(inventory.getCompound(0)).is(Items.DIAMOND) && ItemStack.of(inventory.getCompound(0)).getCount() == 3,
                         "The read-back player file must preserve exactly the original inventory too");
+                if (settlement) {
+                    helper.assertTrue(runtime.rewards().offers(playerId).stream().filter(value -> value.runId().equals(runId)).count() == 2, "Cleanup cannot create or remove personal reward plans");
+                    for (Tag value : fixture.getList("offers", Tag.TAG_COMPOUND)) {
+                        var original = (CompoundTag) value; var operation = runtime.rewards().operation(original.getUUID("id")); var choice = operation.choices().keySet().stream().sorted().findFirst().orElseThrow();
+                        var result = runtime.rewards().claim(player, operation.id(), choice, operation.revision());
+                        helper.assertTrue(result.status() == cn.saodg.application.RewardService.Status.APPLIED, "Both restored personal offers must actually be claimable outside after restart");
+                        var inventoryAfter = player.getInventory().save(new net.minecraft.nbt.ListTag()).copy(); var after = runtime.rewards().operation(operation.id());
+                        var repeated = runtime.rewards().claim(player, after.id(), choice, after.revision());
+                        helper.assertTrue(repeated.status() == cn.saodg.application.RewardService.Status.ALREADY_APPLIED && inventoryAfter.equals(player.getInventory().save(new net.minecraft.nbt.ListTag())), "Repeated restored claim must not grant more items");
+                    }
+                    helper.assertTrue(player.getInventory().getItem(0).is(Items.DIAMOND) && player.getInventory().getItem(0).getCount() == 3, "Explicit reward claims cannot consume the original diamonds");
+                }
                 server.getPlayerList().remove(player); actor.channel().finishAndReleaseAll();
                 Files.writeString(directory.resolve("recovery-passed.json"), "{\"passed\":true,\"run\":\"" + runId + "\",\"player\":\"" + playerId + "\"}"); helper.succeed();
             } catch (Exception error) { throw new GameTestAssertException("Process recovery verification failed: " + error); }

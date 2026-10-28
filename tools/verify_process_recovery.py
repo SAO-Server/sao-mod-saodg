@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--java-home", type=Path, required=True)
+    parser.add_argument("--checkpoint", choices=("entrance", "settlement"), default="entrance")
     args = parser.parse_args()
     java_home = args.java_home.resolve(strict=True)
     if not (java_home / "bin/java.exe").is_file():
@@ -36,6 +37,7 @@ def main() -> None:
         log = logs / f"process-recovery-{identity}-{stage}.log"
         command = ["cmd.exe", "/d", "/c", str(ROOT / "gradlew.bat"), "runGameTestServer", "--offline", "--console=plain",
                    "-PgameTestNamespaces=saodg_recovery", f"-PgameTestRunDirectory={relative.as_posix()}", f"-PrecoveryStage={stage}"]
+        command.append(f"-PrecoveryCheckpoint={args.checkpoint}")
         print(f"Starting {stage}; log: {log}", flush=True)
         with log.open("w", encoding="utf-8") as output:
             result = subprocess.run(command, cwd=ROOT, env=environment, stdout=output, stderr=subprocess.STDOUT, check=False)
@@ -53,7 +55,7 @@ def main() -> None:
             verified = json.loads((directory / "recovery-passed.json").read_text())
             if verified.get("passed") is not True or any(verified.get(key) != prepared.get(key) for key in ("run", "player")):
                 raise SystemExit("Recovery result does not refer to the original interrupted run/player")
-            report = {"directory": str(directory), "prepared": prepared, "recovered": verified, "log": str(log)}
+            report = {"checkpoint": args.checkpoint, "directory": str(directory), "prepared": prepared, "recovered": verified, "log": str(log)}
             report_path = logs / f"process-recovery-{identity}-result.json"
             report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
             print(f"PASS: same run/member recovered and cleaned; report: {report_path}", flush=True)
