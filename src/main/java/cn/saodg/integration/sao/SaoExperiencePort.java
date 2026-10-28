@@ -142,6 +142,7 @@ public final class SaoExperiencePort implements NativeExperiencePort {
         requireOwner(entry);
         if (!active(player)) { throw new IllegalStateException("saodg.native_xp.conflict"); }
         if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
+        if (player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()) { throw new IllegalStateException("saodg.reward.close_container"); }
         if (receipt(player, entry) != Receipt.NONE || !projection(player.getPersistentData()).equals(entry.before)
                 || !entry.inventoryBefore.equals(NativeItemReturnPort.inventoryHash(player))) { throw new IllegalStateException("saodg.native_xp.conflict"); }
         SaoAreaHooks.invokeNative(PLAYER_DATA, "xp", new Class<?>[] {ServerPlayer.class, int.class}, player, entry.amount);

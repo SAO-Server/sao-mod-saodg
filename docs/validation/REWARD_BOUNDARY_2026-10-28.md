@@ -16,3 +16,11 @@
 日志 `logs/reward-boundary-targeted-20261028.log`：实际只注册并运行 1 项必需测试，全部通过，正常退出 0，53 秒。没有重跑其余 43 项，也没有运行整合包或重新部署产物。默认未传 namespace 时会同时包含原 saodg 和新奖励边界命名空间，保证后续全量回归不会漏掉它；本轮不声称默认完整套件已重新通过。
 
 未改变回执/存档格式或内容版本。实际网络并发、跨模组钱包保存失败与完整崩溃矩阵仍需相应验收；正式入场和奖励继续关闭。
+
+## 同类物品归还与经验边界
+
+随后检查 NativeItemReturnPort，确认同样在 prepare 捕获整棵地牢状态，但 apply 只比较库存和本次回执。修复为提交前复查库存菜单/光标，并要求当前整棵地牢状态仍与 prepare 快照一致。SaoExperiencePort 在原生经验应用前也新增菜单/光标检查；它原本在调用原生经验所有者之后读取当前地牢状态再合并回执，没有同样的旧子树覆盖行为，故未改其合并方式。
+
+同一独立命名空间新增第二项真实 ServerPlayer/菜单/库存测试：归还计划建立后打开容器或持有光标物品均拒绝；其间完成一笔零物品奖励后，旧归还计划返回 conflict，不发箭且不擦除奖励回执；重新预检后恰好归还一支箭、保留两个回执，重复提交不再发物品。没有访问人物文件或世界账本，不能外推完整归还保存故障通过。
+
+实际运行 `runGameTestServer -PgameTestNamespaces=saodg_reward_boundary -PgameTestRunDirectory=run/gameTestServer-return-boundary-20261028 --offline --console=plain`，日志 `logs/return-boundary-targeted-20261028.log`：只运行上述两项，全部通过，正常退出 0，54 秒。原生经验改动编译通过，但未在带 SAO 的原生环境复测；其事务保存/调用钩子仍待联合验收。未跑其余默认套件，未部署。

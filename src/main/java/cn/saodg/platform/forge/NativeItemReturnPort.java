@@ -70,7 +70,8 @@ public final class NativeItemReturnPort {
         var nextReceipts = receipts.copy(); nextReceipts.put(entry.id.toString(), receipt); var next = old.copy(); next.put("item_return_receipts", nextReceipts);
         return new Plan(before, after, () -> {
             if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
-            if (!before.equals(inventoryHash(player)) || receipt(player, entry) != Receipt.NONE) { throw new IllegalStateException("saodg.item_return.conflict"); }
+            if (player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()) { throw new IllegalStateException("saodg.reward.close_container"); }
+            if (!before.equals(inventoryHash(player)) || !old.equals(data(player)) || receipt(player, entry) != Receipt.NONE) { throw new IllegalStateException("saodg.item_return.conflict"); }
             for (int slot = 0; slot < 36; slot++) { player.getInventory().items.set(slot, staged.items.get(slot).copy()); }
             put(player, next.copy()); player.getInventory().setChanged();
             if (receipt(player, entry) != Receipt.MATCH || !after.equals(inventoryHash(player))) { throw new IllegalStateException("saodg.item_return.conflict"); }
