@@ -123,7 +123,32 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
 
     private DungeonContent.Room parseRoom(String id, JsonObject json, ResourceManager resources, MessageDigest digest) throws Exception {
         int roomSchema = integer(json, "schema_version", -1);
-        if (roomSchema != 1 && roomSchema != 2 || roomSchema == 1 && json.has("puzzle_scene")) { throw new IllegalArgumentException(id + ": puzzle scene requires room schema 2"); }
+        if (roomSchema < 1 || roomSchema > 3 || roomSchema == 1 && json.has("puzzle_scene") || roomSchema < 3 && json.has("secret_scenes")) { throw new IllegalArgumentException(id + ": unsupported room scene schema"); }
+        List<Point> secrets = points(json.getAsJsonArray("secrets"));
+        if (secrets.size() > 32 || new HashSet<>(secrets).size() != secrets.size()) { throw new IllegalArgumentException(id + ": invalid/duplicate secret markers"); }
+        List<DungeonContent.SecretScene> secretScenes = new ArrayList<>();
+        if (roomSchema == 3) {
+            var configured = json.getAsJsonArray("secret_scenes");
+            if (configured == null || configured.size() != secrets.size()) { throw new IllegalArgumentException(id + ": every secret requires its own scene"); }
+            Set<Integer> indexes = new HashSet<>();
+            for (var element : configured) {
+                var settings = element.getAsJsonObject(); requireKeys(settings, Set.of("index", "kind", "clue", "text"));
+                int index = integer(settings, "index", -1);
+                if (index < 0 || index >= secrets.size() || !indexes.add(index)) { throw new IllegalArgumentException(id + ": duplicate/outside secret scene index"); }
+                var coordinates = settings.getAsJsonArray("clue");
+                if (coordinates == null || coordinates.size() != 3) { throw new IllegalArgumentException(id + ": secret clue requires three integers"); }
+                int[] xyz = new int[3];
+                for (int coordinate = 0; coordinate < 3; coordinate++) {
+                    var value = coordinates.get(coordinate);
+                    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) { throw new IllegalArgumentException(id + ": secret clue requires integers"); }
+                    xyz[coordinate] = value.getAsBigDecimal().intValueExact();
+                }
+                var kind = settings.get("kind");
+                if (kind == null || !kind.isJsonPrimitive() || !kind.getAsJsonPrimitive().isString()) { throw new IllegalArgumentException(id + ": secret kind required"); }
+                secretScenes.add(new DungeonContent.SecretScene(index, cn.saodg.domain.exploration.SecretProgress.Kind.valueOf(kind.getAsString().toUpperCase(Locale.ROOT)),
+                        new Point(xyz[0], xyz[1], xyz[2]), translation(settings, "text", "")));
+            }
+        }
         DungeonContent.PuzzleScene scene = null;
         if (json.has("puzzle_scene")) {
             var settings = json.getAsJsonObject("puzzle_scene"); requireKeys(settings, Set.of("clue", "reset", "emitter", "receiver"));
@@ -150,6 +175,20 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                 for (int z = b.z() - (int) dz; z <= b.z() + 2 * dz; z++) {
                     Point point = new Point(x, b.y() + 1, z);
                     if (sceneExpected.put(point, "minecraft:air") != null) { throw new IllegalArgumentException(id + ": light path overlaps scene marker"); }
+                }
+            }
+        }
+        Set<Point> secretMarkers = new HashSet<>();
+        for (var secret : secretScenes) {
+            for (var marker : List.of(secrets.get(secret.index()), secret.clue())) {
+                if (sceneMarkers.containsKey(marker) || !secretMarkers.add(marker)) { throw new IllegalArgumentException(id + ": overlapping secret/puzzle markers"); }
+                String block = marker.equals(secret.clue()) ? "minecraft:gilded_blackstone" : "minecraft:lodestone";
+                String previous = sceneExpected.putIfAbsent(marker, block);
+                if (previous != null && !previous.equals(block)) { throw new IllegalArgumentException(id + ": secret overlaps fixed beam corridor"); }
+                for (int above = 1; above <= 2; above++) {
+                    Point air = marker.add(new Point(0, above, 0));
+                    previous = sceneExpected.putIfAbsent(air, "minecraft:air");
+                    if (previous != null && !previous.equals("minecraft:air")) { throw new IllegalArgumentException(id + ": secret headspace overlaps a marker"); }
                 }
             }
         }
@@ -261,7 +300,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         if (occupiedBlocks.size() != cells.size() * 48 * 48 * height) {
             throw new IllegalArgumentException(id + ": parts must exactly cover the occupied cells");
         }
-        List<Point> spawns = points(json.getAsJsonArray("spawns")), secrets = points(json.getAsJsonArray("secrets"));
+        List<Point> spawns = points(json.getAsJsonArray("spawns"));
         Point arrival = point(json.getAsJsonArray("arrival"));
         for (Point p : java.util.stream.Stream.concat(java.util.stream.Stream.concat(spawns.stream(), secrets.stream()), java.util.stream.Stream.of(arrival)).toList()) {
             if (!shape.contains(p, 48, height)) { throw new IllegalArgumentException(id + ": marker outside footprint"); }
@@ -273,6 +312,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             throw new IllegalArgumentException(id + ": invalid encounter stats");
         }
         Layout.Kind kind = Layout.Kind.valueOf(json.get("type").getAsString().toUpperCase(Locale.ROOT));
+        if (kind == Layout.Kind.BOSS && !secrets.isEmpty()) { throw new IllegalArgumentException(id + ": exploration secrets cannot be placed in a locked boss room"); }
         String puzzle = json.has("puzzle") ? json.get("puzzle").getAsString() : "none";
         if (kind == Layout.Kind.PUZZLE && !Set.of("runes", "light", "seals").contains(puzzle)) {
             throw new IllegalArgumentException(id + ": unknown puzzle type");
@@ -288,7 +328,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             if (!shape.contains(p, 48, height)) { throw new IllegalArgumentException(id + ": control outside occupied cells"); }
         }
         if (scene != null) {
-            if (kind != Layout.Kind.PUZZLE || !sceneExpected.equals(actualSceneBlocks)) { throw new IllegalArgumentException(id + ": puzzle scene block/beam corridor mismatch"); }
+            if (kind != Layout.Kind.PUZZLE) { throw new IllegalArgumentException(id + ": puzzle scene on non-puzzle room"); }
             for (Point marker : sceneMarkers.keySet()) {
                 if (!shape.contains(marker, 48, height) || controls.contains(marker) || secrets.contains(marker) || spawns.contains(marker) || arrival.equals(marker)) {
                     throw new IllegalArgumentException(id + ": unsafe/overlapping puzzle scene marker");
@@ -303,13 +343,20 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                 }
             } else if (scene.emitter() != null) { throw new IllegalArgumentException(id + ": light endpoints on non-light puzzle"); }
         }
+        if (!sceneExpected.equals(actualSceneBlocks)) { throw new IllegalArgumentException(id + ": scene marker/headspace/beam block mismatch"); }
+        for (Point marker : secretMarkers) {
+            if (!shape.contains(marker, 48, height) || !shape.contains(marker.add(new Point(0, 2, 0)), 48, height)
+                    || controls.contains(marker) || seals.contains(marker) || spawns.contains(marker) || arrival.equals(marker)) {
+                throw new IllegalArgumentException(id + ": unsafe/overlapping secret marker");
+            }
+        }
         String encounter = json.has("encounter") ? json.get("encounter").getAsString() : "";
         String boss = json.has("boss") ? json.get("boss").getAsString() : "";
         if ((Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.OUTPOST).contains(kind) && encounter.isEmpty()) || (kind == Layout.Kind.BOSS && boss.isEmpty())) {
             throw new IllegalArgumentException(id + ": missing encounter/boss definition");
         }
         return new DungeonContent.Room(id, kind, shape, height, ports, rotations, parts, spawns, arrival, secrets, controls, seals, puzzle, encounter, boss,
-                canonical(json), enemies, health, attack, scene);
+                canonical(json), enemies, health, attack, scene, secretScenes);
     }
 
     private static JsonObject readJson(ResourceManager resources, ResourceLocation file) throws Exception {

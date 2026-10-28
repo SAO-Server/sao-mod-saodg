@@ -242,6 +242,7 @@ public final class DungeonScreen extends Screen {
         if (room.isEmpty()) { wrapped(graphics, Component.translatable("saodg.ui.room_unavailable"), x + 12, y + 65, panelWidth - 24, 3, 0xDCEAF0); return; }
         graphics.drawString(font, Component.translatable("saodg.ui.room_heading", room.getInt("id") + 1, Component.translatable("saodg.room.kind." + room.getString("kind").toLowerCase(Locale.ROOT))), x + 12, y + 60, 0x8DD9F2);
         wrapped(graphics, objective(room), x + 12, y + 80, panelWidth - 24, 2, 0xDCEAF0);
+        graphics.drawString(font, Component.translatable("saodg.ui.room_secrets", room.getInt("secrets_found"), room.getInt("secrets_total")), x + 12, y + 102, 0xEED490);
         if (room.contains("puzzle")) {
             int width = Math.max(80, panelWidth / 2 - 24);
             graphics.drawString(font, room.getString("puzzle").equals("light") ? Component.translatable(room.getBoolean("puzzle_completed") ? "saodg.ui.light_connected" : "saodg.ui.light_adjust")

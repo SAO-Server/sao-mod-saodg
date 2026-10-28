@@ -1,5 +1,5 @@
 {
-    "schema_version": 2,
+    "schema_version": 3,
     "type": "puzzle",
     "template": "saodg:ruins/puzzle_02",
     "footprint": [
@@ -106,7 +106,7 @@
         [
             10,
             2,
-            10
+            37
         ]
     ],
     "enemies": 0,
@@ -151,5 +151,17 @@
             2,
             24
         ]
-    }
+    },
+    "secret_scenes": [
+        {
+            "index": 0,
+            "kind": "inscription",
+            "clue": [
+                24,
+                2,
+                36
+            ],
+            "text": "saodg.secret.clue.moss"
+        }
+    ]
 }

@@ -1,5 +1,5 @@
 {
-    "schema_version": 1,
+    "schema_version": 3,
     "type": "combat",
     "template": "saodg:ruins/combat_10",
     "footprint": [
@@ -104,7 +104,7 @@
     ],
     "secrets": [
         [
-            10,
+            37,
             2,
             10
         ]
@@ -112,5 +112,17 @@
     "enemies": 3,
     "health": 30,
     "attack": 3,
-    "encounter": "saodg:ruins/combat_skirmish"
+    "encounter": "saodg:ruins/combat_skirmish",
+    "secret_scenes": [
+        {
+            "index": 0,
+            "kind": "cache",
+            "clue": [
+                24,
+                2,
+                10
+            ],
+            "text": "saodg.secret.clue.moss"
+        }
+    ]
 }

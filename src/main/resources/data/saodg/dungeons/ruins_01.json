@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "content_version": "ruins-dev-8",
+    "content_version": "ruins-dev-9",
     "display_name": "dungeon.saodg.ruins_01",
     "party": {
         "min": 1,
@@ -45,6 +45,7 @@
         ]
     },
     "reward_profile": "saodg:ruins_01",
+    "development_material_reward_profile": "saodg:ruins_materials_dev",
     "difficulties": {
         "trial": {
             "sequence": [
@@ -145,6 +146,5 @@
                 "rewards": "saodg.guide.rewards_default"
             }
         }
-    },
-    "development_material_reward_profile": "saodg:ruins_materials_dev"
+    }
 }

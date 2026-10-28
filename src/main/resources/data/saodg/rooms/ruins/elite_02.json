@@ -1,5 +1,5 @@
 {
-    "schema_version": 1,
+    "schema_version": 3,
     "type": "elite",
     "template": "saodg:ruins/elite_02",
     "footprint": [
@@ -104,7 +104,7 @@
     ],
     "secrets": [
         [
-            10,
+            37,
             2,
             10
         ]
@@ -112,5 +112,17 @@
     "enemies": 2,
     "health": 65,
     "attack": 5,
-    "encounter": "saodg:ruins/elite"
+    "encounter": "saodg:ruins/elite",
+    "secret_scenes": [
+        {
+            "index": 0,
+            "kind": "inscription",
+            "clue": [
+                24,
+                2,
+                10
+            ],
+            "text": "saodg.secret.clue.moss"
+        }
+    ]
 }

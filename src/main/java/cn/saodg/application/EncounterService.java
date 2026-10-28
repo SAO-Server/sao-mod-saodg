@@ -42,6 +42,7 @@ public final class EncounterService {
     private final EnemyCombatService enemyCombat;
     private final SentinelCombatService sentinelCombat;
     private final RoomInteractionService roomInteraction;
+    private final SecretService secrets;
     private final Map<UUID, Map<Integer, RoomRuntime>> rooms = new HashMap<>();
     private record MemberKey(UUID run, UUID player) {}
     private final Map<MemberKey, Integer> lastRoom = new HashMap<>();
@@ -81,13 +82,15 @@ public final class EncounterService {
     private record DamageCandidate(UUID run, UUID actor, String proof, LivingDamageEvent event, float before, long due) {}
     private record RescueCandidate(UUID run, UUID actor, ServerPlayer rescued, long due) {}
 
-    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); sentinelCombat = new SentinelCombatService(server, instances, this); roomInteraction = new RoomInteractionService(server, instances, this); }
+    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); sentinelCombat = new SentinelCombatService(server, instances, this); roomInteraction = new RoomInteractionService(server, instances, this); secrets = new SecretService(server, instances, this); }
     public RoomInteractionService roomInteraction() { return roomInteraction; }
+    public SecretService secrets() { return secrets; }
     public Map<Integer, RoomRuntime> rooms(UUID runId) { return Map.copyOf(rooms.getOrDefault(runId, Map.of())); }
     public void entered(InstanceService.RuntimeRun run) { run.record.members.forEach(id -> lastRoom.put(new MemberKey(run.record.id, id), 0)); }
     public void closed(UUID runId, List<UUID> members) {
         enemyCombat.close(runId);
         roomInteraction.closed(runId);
+        secrets.closed(runId);
         rooms.getOrDefault(runId, Map.of()).values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } });
         rooms.remove(runId); lastRoom.keySet().removeIf(key -> key.run().equals(runId)); requestTicks.keySet().removeIf(key -> key.run().equals(runId));
         deaths.values().removeIf(candidate -> candidate.runId().equals(runId));
@@ -524,28 +527,26 @@ public final class EncounterService {
     }
 
     public boolean interact(ServerPlayer player, BlockPos position) throws IOException {
+        if (!server.isSameThread() || player.server != server || server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive() || player.isSpectator() || player.hasDisconnected()) { return false; }
         var run = instances.run(instances.ownerOf(player));
         if (run == null || !instances.healthy() || !run.record.phase.isCombatTimed() || player.level() != level()
                 || !instances.canAct(player.getUUID()) || !legalPosition(run, player)
                 || !roomInteraction.reachable(player, position)) { return false; }
         int tick = server.getTickCount();
         MemberKey key = new MemberKey(run.record.id, player.getUUID());
-        if (tick - requestTicks.getOrDefault(key, Integer.MIN_VALUE / 2) < 4) { return false; }
-        requestTicks.put(key, tick);
         Layout.PlacedRoom placed = roomAt(run, player.blockPosition());
-        if (placed == null || roomAt(run, position) == null || roomAt(run, position).index() != placed.index()) { return false; }
+        if (placed == null || !run.record.discovered.contains(placed.index()) || !run.record.members.contains(player.getUUID()) || run.record.eliminated.contains(player.getUUID())
+                || roomAt(run, position) == null || roomAt(run, position).index() != placed.index()) { return false; }
         var definition = run.snapshot.rooms().get(placed.definitionId());
-        if (run.record.phase != RunPhase.BOSS_ACTIVE) {
-            for (int i = 0; i < definition.secrets().size(); i++) {
-                if (position.equals(StructurePlacer.world(run.record.slot, placed, definition, definition.secrets().get(i)))) {
-                    if (run.record.secrets.add(placed.index() + ":" + i)) {
-                        run.record.recordAction(player.getUUID(), "secret:" + placed.index() + ":" + i); instances.checkpoint();
-                        broadcast(run, "saodg.secret.found", player.getDisplayName(), run.record.secrets.size());
-                    }
-                    return true;
-                }
-            }
+        if (tick - requestTicks.getOrDefault(key, Integer.MIN_VALUE / 2) < 4) {
+            // Consume duplicate/offhand uses of owned controls, without advancing them or falling through to compass/item use.
+            var markers = new ArrayList<Point>(definition.secrets()); markers.addAll(definition.controls()); markers.addAll(definition.bossSeals());
+            definition.secretScenes().forEach(scene -> markers.add(scene.clue()));
+            if (definition.puzzleScene() != null) { markers.add(definition.puzzleScene().clue()); markers.add(definition.puzzleScene().reset()); }
+            return markers.stream().anyMatch(marker -> position.equals(StructurePlacer.world(run.record.slot, placed, definition, marker)));
         }
+        requestTicks.put(key, tick);
+        if (secrets.interact(run, placed, definition, player, position)) { return true; }
         RoomRuntime room = mutableRooms(run).get(placed.index());
         if (room != null && room.puzzle != null && run.record.phase != RunPhase.BOSS_ACTIVE && definition.puzzleScene() != null) {
             var scene = definition.puzzleScene();

@@ -1,5 +1,5 @@
 {
-    "schema_version": 1,
+    "schema_version": 3,
     "type": "combat",
     "template": "saodg:ruins/combat_11",
     "footprint": [
@@ -106,11 +106,23 @@
         [
             10,
             2,
-            10
+            37
         ]
     ],
     "enemies": 3,
     "health": 30,
     "attack": 3,
-    "encounter": "saodg:ruins/combat_wave"
+    "encounter": "saodg:ruins/combat_wave",
+    "secret_scenes": [
+        {
+            "index": 0,
+            "kind": "cache",
+            "clue": [
+                24,
+                2,
+                10
+            ],
+            "text": "saodg.secret.clue.copper"
+        }
+    ]
 }

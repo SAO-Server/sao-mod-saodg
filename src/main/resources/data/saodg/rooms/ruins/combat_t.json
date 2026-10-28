@@ -1,5 +1,5 @@
 {
-    "schema_version": 1,
+    "schema_version": 3,
     "type": "combat",
     "parts": [
         {
@@ -239,7 +239,7 @@
     ],
     "secrets": [
         [
-            10,
+            37,
             2,
             10
         ]
@@ -247,5 +247,17 @@
     "enemies": 4,
     "health": 45,
     "attack": 4,
-    "encounter": "saodg:ruins/combat_wave"
+    "encounter": "saodg:ruins/combat_wave",
+    "secret_scenes": [
+        {
+            "index": 0,
+            "kind": "cache",
+            "clue": [
+                24,
+                2,
+                10
+            ],
+            "text": "saodg.secret.clue.moss"
+        }
+    ]
 }

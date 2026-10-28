@@ -1,5 +1,5 @@
 {
-    "schema_version": 1,
+    "schema_version": 3,
     "type": "elite",
     "parts": [
         {
@@ -211,13 +211,25 @@
     ],
     "secrets": [
         [
-            10,
+            37,
             2,
-            10
+            37
         ]
     ],
     "enemies": 4,
     "health": 75,
     "attack": 4,
-    "encounter": "saodg:ruins/elite"
+    "encounter": "saodg:ruins/elite",
+    "secret_scenes": [
+        {
+            "index": 0,
+            "kind": "inscription",
+            "clue": [
+                24,
+                2,
+                10
+            ],
+            "text": "saodg.secret.clue.pillar"
+        }
+    ]
 }

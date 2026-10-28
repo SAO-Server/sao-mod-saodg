@@ -1,5 +1,5 @@
 {
-    "schema_version": 1,
+    "schema_version": 3,
     "type": "combat",
     "parts": [
         {
@@ -207,5 +207,17 @@
     "enemies": 4,
     "health": 45,
     "attack": 4,
-    "encounter": "saodg:ruins/combat_skirmish"
+    "encounter": "saodg:ruins/combat_skirmish",
+    "secret_scenes": [
+        {
+            "index": 0,
+            "kind": "cache",
+            "clue": [
+                24,
+                2,
+                10
+            ],
+            "text": "saodg.secret.clue.lanterns"
+        }
+    ]
 }

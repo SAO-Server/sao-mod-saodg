@@ -34,14 +34,25 @@ public final class DungeonContent {
         }
     }
     public record PuzzleScene(Point clue, Point reset, Point emitter, Point receiver) {}
+    public record SecretScene(int index, cn.saodg.domain.exploration.SecretProgress.Kind kind, Point clue, String text) {
+        public SecretScene {
+            if (index < 0 || index >= 32 || kind == null || clue == null || text == null || !text.matches("[a-z0-9_.-]{1,128}")) { throw new IllegalArgumentException("invalid secret scene"); }
+        }
+    }
     public record Room(String id, Layout.Kind kind, RoomShape shape, int height, List<Port> ports,
                        List<Integer> rotations, List<Part> parts, List<Point> spawns, Point arrival,
                        List<Point> secrets, List<Point> controls, List<Point> bossSeals, String puzzle, String encounter, String boss,
-                       String json, int enemies, double health, double attack, PuzzleScene puzzleScene) {
+                       String json, int enemies, double health, double attack, PuzzleScene puzzleScene, List<SecretScene> secretScenes) {
+        public Room(String id, Layout.Kind kind, RoomShape shape, int height, List<Port> ports, List<Integer> rotations,
+                    List<Part> parts, List<Point> spawns, Point arrival, List<Point> secrets, List<Point> controls, List<Point> bossSeals,
+                    String puzzle, String encounter, String boss, String json, int enemies, double health, double attack, PuzzleScene puzzleScene) {
+            this(id, kind, shape, height, ports, rotations, parts, spawns, arrival, secrets, controls, bossSeals, puzzle, encounter, boss, json, enemies, health, attack, puzzleScene, List.of());
+        }
         public Room {
             ports = List.copyOf(ports); rotations = List.copyOf(rotations); parts = List.copyOf(parts);
             spawns = List.copyOf(spawns); secrets = List.copyOf(secrets);
             controls = List.copyOf(controls); bossSeals = List.copyOf(bossSeals);
+            secretScenes = List.copyOf(secretScenes);
         }
         public LayoutGenerator.Template template() { return new LayoutGenerator.Template(id, kind, shape, ports, rotations); }
     }

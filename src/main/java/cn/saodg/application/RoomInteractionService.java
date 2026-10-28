@@ -62,6 +62,8 @@ public final class RoomInteractionService {
         var run = scope.run(); var placed = scope.placed(); var room = scope.room();
         tag.putInt("id", placed.index()); tag.putString("kind", placed.kind().name()); tag.putBoolean("can_act", instances.canAct(player.getUUID()));
         tag.putBoolean("completed", run.record.completed.contains(placed.index()));
+        tag.putInt("secrets_total", scope.definition().secrets().size());
+        tag.putInt("secrets_found", encounters.secrets().found(run, placed.index(), scope.definition().secrets().size()));
         String objective = "saodg.objective.explore";
         if (tag.getBoolean("completed")) { objective = "saodg.objective.completed"; }
         else if (placed.kind() == Layout.Kind.OUTPOST && room == null) { objective = "saodg.objective.outpost_locked"; }
@@ -94,6 +96,8 @@ public final class RoomInteractionService {
     private CompoundTag focus(ServerPlayer player, Scope scope) {
         CompoundTag tag = new CompoundTag(); var hit = player.level().clip(new ClipContext(player.getEyePosition(), player.getEyePosition().add(player.getViewVector(1).scale(6)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         if (hit.getType() != HitResult.Type.BLOCK) { return tag; } BlockPos target = hit.getBlockPos();
+        var secret = encounters.secrets().focus(scope.run(), scope.placed(), scope.definition(), player, target);
+        if (!secret.isEmpty()) { return secret; }
         var scene = scope.definition().puzzleScene();
         if (scene != null && target.equals(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), scene.clue()))) { tag.putString("label", "saodg.focus.clue"); return tag; }
         if (scene != null && target.equals(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), scene.reset()))) { tag.putString("label", "saodg.focus.reset"); return tag; }

@@ -85,6 +85,7 @@ public final class CombatGameTest {
         var seeds = new ArrayList<>(puzzleSeeds.values()); seeds.add(seeds.get(0)); seeds.add(seeds.get(0));
         int[] iteration = {0}; UUID[] active = {null}; boolean[] canceledChecked = {false}; boolean[] disappearance = {false};
         long[] cancelTick = {-1}; UUID[] canceledEntity = {null};
+        Set<String> readSecretClues = new HashSet<>();
         boolean[] deathInjected = {false}; ServerPlayer[] respawned = {null}; boolean[] provenanceChecked = {false};
         CancelOneDeath canceler = new CancelOneDeath(); MinecraftForge.EVENT_BUS.register(canceler);
         int initialResults = runtime.prototypeResults().size();
@@ -201,6 +202,12 @@ public final class CombatGameTest {
                 var roomDefinition = run.snapshot.rooms().get(current.definitionId());
                 for (int i = 0; i < roomDefinition.secrets().size(); i++) {
                     if (!run.record.secrets.contains(current.index() + ":" + i)) {
+                        int selected = i; var scene = roomDefinition.secretScenes().stream().filter(value -> value.index() == selected).findFirst().orElse(null);
+                        String clueId = run.record.id + ":" + current.index() + ":" + i;
+                        if (scene != null && !readSecretClues.contains(clueId)) {
+                            click(runtime, run, player, StructurePlacer.world(run.record.slot, current, roomDefinition, scene.clue()));
+                            readSecretClues.add(clueId); return;
+                        }
                         BlockPos marker = StructurePlacer.world(run.record.slot, current, roomDefinition, roomDefinition.secrets().get(i));
                         click(runtime, run, player, marker); return;
                     }

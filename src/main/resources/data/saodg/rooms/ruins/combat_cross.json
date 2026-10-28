@@ -1,5 +1,5 @@
 {
-    "schema_version": 1,
+    "schema_version": 3,
     "type": "combat",
     "parts": [
         {
@@ -286,11 +286,23 @@
         [
             58,
             2,
-            10
+            37
         ]
     ],
     "enemies": 4,
     "health": 45,
     "attack": 4,
-    "encounter": "saodg:ruins/combat_guarded"
+    "encounter": "saodg:ruins/combat_guarded",
+    "secret_scenes": [
+        {
+            "index": 0,
+            "kind": "inscription",
+            "clue": [
+                72,
+                2,
+                10
+            ],
+            "text": "saodg.secret.clue.copper"
+        }
+    ]
 }
