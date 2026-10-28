@@ -13,6 +13,8 @@ import java.util.Locale;
 import java.util.UUID;
 
 public final class DungeonScreen extends Screen {
+    private final String clientVersion = net.minecraftforge.fml.ModList.get().getModContainerById("saodg")
+            .map(container -> container.getModInfo().getVersion().toString()).orElse("dev");
     private enum Tab { GUIDE, LOBBY, MAP, ROOM, REWARDS, RESULTS }
     private Tab tab = Tab.GUIDE;
     private UUID offer = ClientState.EMPTY;
@@ -72,7 +74,8 @@ public final class DungeonScreen extends Screen {
         widgetSignature = signature();
     }
     private String signature() {
-        return tab + ":" + root().getCompound("lobby") + ":" + root().getList("nearby", Tag.TAG_COMPOUND)
+        return tab + ":" + root().getString("entry_blocker") + ":" + root().getBoolean("development_enabled") + ":" + root().getBoolean("operator")
+                + ":" + root().getCompound("lobby") + ":" + root().getList("nearby", Tag.TAG_COMPOUND)
                 + ":" + root().getList("rewards", Tag.TAG_COMPOUND) + ":" + root().getCompound("run").getString("phase")
                 + ":" + root().getInt("pending_item_returns") + ":" + root().getBoolean("item_returns_available")
                 + ":" + root().getCompound("profile") + ":" + root().getCompound("guide")
@@ -110,6 +113,7 @@ public final class DungeonScreen extends Screen {
         if (root().contains("lobby")) { return lobby().getBoolean("owner") ? "" : "saodg.ui.owner_only"; }
         if (!root().getBoolean("operator")) { return "saodg.ui.operator_only"; }
         if (!root().getBoolean("development_enabled")) { return "saodg.ui.development_disabled"; }
+        if (!root().getString("entry_blocker").isEmpty()) { return root().getString("entry_blocker"); }
         return guideDifficulty().getBoolean("unlocked") ? "" : guideDifficulty().getString("reason").isEmpty() ? "saodg.error.content" : guideDifficulty().getString("reason");
     }
     private int guideTop() {
@@ -138,6 +142,7 @@ public final class DungeonScreen extends Screen {
             }
             paragraphs.add(Component.translatable("saodg.guide.clear_count", difficulty.getInt("clear_count")));
             paragraphs.add(Component.translatable(difficulty.getString("preparation")));
+            if (guide.getBoolean("vanilla_enemies")) { paragraphs.add(Component.translatable("saodg.guide.vanilla_testing")); }
             paragraphs.add(Component.translatable("saodg.guide.death_inherit"));
             paragraphs.add(Component.translatable(!guide.getBoolean("rewards_enabled") ? "saodg.guide.rewards_disabled"
                     : !guide.getBoolean("reward_profile_available") ? "saodg.reward.material_profile_missing" : guide.getBoolean("material_rewards") ? "saodg.guide.rewards_material" : difficulty.getString("rewards")));
@@ -195,7 +200,8 @@ public final class DungeonScreen extends Screen {
                     .anyMatch(value -> value.getString("admission").isEmpty());
             var start = button("saodg.ui.start", x + 94, bottom, 76, () -> request(ClientAction.Kind.START));
             start.active = lobby().getBoolean("owner") && root().getBoolean("operator") && root().getBoolean("development_enabled")
-                    && lobby().getBoolean("content_current") && lobby().getBoolean("progression_ready") && lobby().getBoolean("all_ready");
+                    && root().getString("entry_blocker").isEmpty() && lobby().getBoolean("content_current") && lobby().getBoolean("progression_ready") && lobby().getBoolean("all_ready");
+            if (!root().getString("entry_blocker").isEmpty()) { start.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(root().getString("entry_blocker")))); }
             if (lobby().getBoolean("owner")) {
                 for (int i = 0; i < 3; i++) {
                     String difficulty = new String[] {"trial", "standard", "elite"}[i];
@@ -350,6 +356,7 @@ public final class DungeonScreen extends Screen {
         renderBackground(graphics); graphics.fill(x, y, x + panelWidth, y + panelHeight, 0xEE111B29);
         graphics.renderOutline(x, y, panelWidth, panelHeight, 0xFF4D8CAB);
         graphics.drawCenteredString(font, title, x + panelWidth / 2, y + 9, 0xEAF8FF);
+        graphics.drawString(font, clientVersion, x + 10, y + 9, 0x93ACBD);
         switch (tab) {
             case GUIDE -> renderGuide(graphics);
             case LOBBY -> renderLobby(graphics);

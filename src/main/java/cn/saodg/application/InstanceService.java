@@ -326,12 +326,16 @@ public final class InstanceService {
 
     public boolean isRegisteredEnemy(RuntimeRun run, Entity entity) {
         var registration = run.record.managed.get(entity.getUUID());
-        return entity instanceof cn.saodg.platform.forge.entity.DungeonEnemy && registration != null
+        boolean supported = entity instanceof cn.saodg.platform.forge.entity.DungeonEnemy
+                || run.record.vanillaEnemies && entity.getClass() == net.minecraft.world.entity.monster.Zombie.class
+                && entity.getType() == net.minecraft.world.entity.EntityType.ZOMBIE && entity.level() instanceof ServerLevel world && world.getEntity(entity.getUUID()) == entity;
+        return supported && registration != null
                 && registration.entityType().equals(Objects.requireNonNull(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())).toString());
     }
     public void registerEnemy(RuntimeRun run, RunRecord.ManagedEntity registration) {
         assertThread();
         if (runs.get(run.record.id) != run || !run.record.phase.isCombatTimed() || run.record.managed.size() >= 512
+                || registration.entityType().equals("minecraft:zombie") && !run.record.vanillaEnemies
                 || entityRuns.containsKey(registration.id()) || run.record.members.contains(registration.id())) {
             throw new IllegalStateException("invalid managed entity registration");
         }
@@ -488,6 +492,7 @@ public final class InstanceService {
 
     public UUID startLobby(ServerPlayer actor, long revision, long seed) throws IOException {
         assertThread();
+        if (server.getWorldData().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) { throw new IllegalStateException("saodg.error.peaceful"); }
         if (!SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get() || SaodgConfig.PRESET.get() != SaodgConfig.Preset.STANDALONE
                 || !data.healthy()) { throw new IllegalStateException("saodg.error.disabled"); }
         Lobby lobby = requireLobby(actor.getUUID());
@@ -542,6 +547,7 @@ public final class InstanceService {
         var lease = allocator.reserve(runId, SaodgConfig.MAX_CONCURRENT_RUNS.get());
         RunRecord record = new RunRecord(runId, lease.slot(), roster.members(), layout, snapshot, definition, roster.selection().difficulty());
         record.rewardsEnabled = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
+        record.vanillaEnemies = SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get();
         record.legacyKillObjectives = SaodgConfig.ALLOW_LEGACY_KILL_OBJECTIVES.get();
         record.nativeExperienceReserved = nativeXpReserve;
         record.rewardPort = rewardPort;
@@ -613,6 +619,9 @@ public final class InstanceService {
         boolean worldJobUsed = false;
         for (RuntimeRun run : new ArrayList<>(runs.values())) {
             try {
+                if (data.healthy() && (run.record.phase == RunPhase.GENERATING || run.record.phase.isCombatTimed()) && server.getWorldData().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) {
+                    abort(run.record.id, "peaceful_difficulty"); continue;
+                }
                 if (run.record.nativeExperienceReserved > 0 && run.record.phase.isCombatTimed() && !nativeExperienceAvailable()) { abort(run.record.id, "native_xp_unavailable"); }
                 companions.tick(run);
                 projectiles.tick(run);
@@ -686,6 +695,9 @@ public final class InstanceService {
         BlockPos pos = StructurePlacer.world(record.slot, entrance, run.snapshot.rooms().get(entrance.definitionId()),
                 run.snapshot.rooms().get(entrance.definitionId()).arrival());
         if (!ReturnLocation.safe(dimension(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5)) { throw new IOException("unsafe dungeon entrance"); }
+        var firstLink = run.layout.links().stream().filter(link -> link.a() == 0 || link.b() == 0).findFirst().orElseThrow();
+        var facing = Layout.port(entrance, firstLink.a() == 0 ? firstLink.portA() : firstLink.portB()).facing();
+        float arrivalYaw = (float) (Math.toDegrees(Math.atan2(facing.dz, facing.dx)) - 90);
         for (ServerPlayer player : players) {
             // Native companion storage is an integration callback; recheck before changing the player's world/mode.
             requireArrivalMember(run, player);
@@ -694,7 +706,7 @@ public final class InstanceService {
             dungeon.put("return_location", returns.get(player.getUUID()).getCompound("location").copy());
             persisted.put("saodg", dungeon); player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
             player.setGameMode(GameType.ADVENTURE);
-            controlledTeleport(player, dimension(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+            controlledTeleport(player, dimension(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, arrivalYaw, 0);
             if (player.level() != dimension()) { throw new IOException("entry teleport rejected"); }
         }
         record.phase = RunPhase.EXPLORING; record.revision++; record.discovered.add(0); record.completed.add(0);

@@ -99,6 +99,20 @@ public final class InstanceEvents {
         if (source == null || !source.equals(target) || service == null || !service.encounters().canDamage(event.getEntity(), event.getNewTarget())
                 || service.contributingPlayer(event.getEntity()) != null && service.contributingPlayer(event.getNewTarget()) != null) { event.setCanceled(true); }
     }
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void managedDrops(net.minecraftforge.event.entity.living.LivingDropsEvent event) {
+        if (!(event.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level)) { return; }
+        var runtime = InstanceService.find(level.getServer()); if (runtime == null) { return; }
+        var run = runtime.run(runtime.ownerOf(event.getEntity()));
+        if (run != null && runtime.isRegisteredEnemy(run, event.getEntity())) { event.getDrops().clear(); event.setCanceled(true); }
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void managedExperience(net.minecraftforge.event.entity.living.LivingExperienceDropEvent event) {
+        if (!(event.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level)) { return; }
+        var runtime = InstanceService.find(level.getServer()); if (runtime == null) { return; }
+        var run = runtime.run(runtime.ownerOf(event.getEntity()));
+        if (run != null && runtime.isRegisteredEnemy(run, event.getEntity())) { event.setDroppedExperience(0); event.setCanceled(true); }
+    }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void companionJoin(EntityJoinLevelEvent event) {
         if (!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level) || !dungeon(level)) { return; }

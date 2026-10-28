@@ -71,6 +71,7 @@ public final class CombatGameTest {
         boolean previousEnabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get();
         boolean previousRewards = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
         var keep = helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY); boolean previousKeep = keep.get();
+        var mobLoot = helper.getLevel().getGameRules().getRule(GameRules.RULE_DOMOBLOOT); boolean previousLoot = mobLoot.get(); mobLoot.set(true, server);
         keep.set(true, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(true);
         var persisted = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
         persisted.putLong("sao_kol_balance", 123456L); player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, persisted);
@@ -116,6 +117,7 @@ public final class CombatGameTest {
                         helper.assertTrue(routeChecked[0] && bloodEarlyChecked[0], "Blocked main gates, open side branches and early blood completion must execute");
                         MinecraftForge.EVENT_BUS.unregister(canceler); server.getPlayerList().remove(returned); channel.finishAndReleaseAll();
                         keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled);
+                        mobLoot.set(previousLoot, server);
                         SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards); helper.succeed();
                     } else { active[0] = null; }
                     return;
@@ -200,6 +202,11 @@ public final class CombatGameTest {
                         }
                     }
                     var required = roomState.encounter.required().stream().filter(id -> !run.record.confirmedEnemyDeaths.contains(id)).findFirst();
+                    if (required.isPresent() && !(iteration[0] == 3 && disappearance[0])) {
+                        var actualEnemy = level.getEntity(required.get());
+                        helper.assertTrue(run.record.vanillaEnemies && actualEnemy != null && actualEnemy.getType() == net.minecraft.world.entity.EntityType.ZOMBIE,
+                                "Ordinary/elite/blood waves must use actual vanilla zombie entities in temporary testing mode");
+                    }
                     if (iteration[0] == 3 && !disappearance[0] && required.isPresent()) {
                         level.getEntity(required.get()).discard(); disappearance[0] = true; return;
                     }
@@ -274,6 +281,7 @@ public final class CombatGameTest {
                 }
             } catch (Exception error) {
                 keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled); MinecraftForge.EVENT_BUS.unregister(canceler);
+                mobLoot.set(previousLoot, server);
                 SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards);
                 throw new GameTestAssertException("Combat integration iteration " + iteration[0] + " failed: " + error);
             }
@@ -286,11 +294,18 @@ public final class CombatGameTest {
         var origin = StructurePlacer.origin(run.record.slot, room);
         var target = origin.offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
         var level = player.server.getLevel(InstanceServiceDimension.KEY);
-        helper.assertTrue(level.getBlockState(target).is(Blocks.POLISHED_BLACKSTONE_BRICKS), "A closed gate must be visible solid masonry, never an invisible barrier");
+        helper.assertTrue(level.getBlockState(target).is(Blocks.COAL_BLOCK), "A main gate must use coal blocks, distinct from stone-brick sealed walls");
         player.teleportTo(level, target.getX() + .5 - port.facing().dx * 2, origin.getY() + port.min().y(), target.getZ() + .5 - port.facing().dz * 2, 0, 0);
         helper.assertTrue(runtime.encounters().interact(player, target), "The actual reachable gate must handle right-click");
         int after = run.record.openedRouteDoors.size(); runtime.encounters().interact(player, target);
         helper.assertTrue(run.record.openedRouteDoors.size() == after, "Duplicate or offhand door use cannot spend another key");
+        var beforeMove = player.position(); boolean closed = runtime.encounters().isLinkLocked(run, link);
+        player.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(port.facing().dx * 4, 0, port.facing().dz * 4));
+        var actualRoom = runtime.encounters().roomAt(run, player.blockPosition());
+        helper.assertTrue(actualRoom != null && (closed ? actualRoom.index() == from && player.position().distanceTo(beforeMove) < 2
+                        : actualRoom.index() != from && player.position().distanceTo(beforeMove) > 3.9),
+                "Native entity collision must block a closed gate and permit passage through both opened structure planes");
+        player.teleportTo(level, beforeMove.x, beforeMove.y, beforeMove.z, 0, 0); player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
     }
     private static void killRegistered(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, boolean onlyAdds) {
         var level = player.server.getLevel(InstanceServiceDimension.KEY);
@@ -328,8 +343,21 @@ public final class CombatGameTest {
     }
     private static void click(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, BlockPos marker) throws Exception {
         var level = player.server.getLevel(InstanceServiceDimension.KEY);
-        player.teleportTo(level, marker.getX() + .5, marker.getY(), marker.getZ() + 1.5, 0, 0);
-        if (!runtime.encounters().interact(player, marker)) { throw new IllegalStateException("expected controlled interaction at " + marker); }
+        boolean reachable = false;
+        double[][] approaches = {{0, 0, 1.75}, {1.75, 0, 0}, {0, 0, -1.75}, {-1.75, 0, 0}, {0, 1, 0}};
+        for (var approach : approaches) {
+            double x = marker.getX() + .5 + approach[0], y = marker.getY() + approach[1], z = marker.getZ() + .5 + approach[2];
+            if (!cn.saodg.platform.forge.ReturnLocation.safe(level, x, y, z)) { continue; }
+            player.teleportTo(level, x, y, z, 0, 0);
+            if (runtime.encounters().roomInteraction().reachable(player, marker)) { reachable = true; break; }
+        }
+        if (!reachable) { throw new IllegalStateException("No safe visible approach to the actual control at " + marker); }
+        if (!runtime.encounters().interact(player, marker)) {
+            var actual = runtime.encounters().roomAt(run, player.blockPosition());
+            throw new IllegalStateException("expected controlled interaction at " + marker + "; room=" + (actual == null ? -1 : actual.index())
+                    + "; hp=" + player.getHealth() + "; canAct=" + runtime.canAct(player.getUUID()) + "; legal=" + runtime.encounters().legalPosition(run, player)
+                    + "; reachable=" + runtime.encounters().roomInteraction().reachable(player, marker) + "; target=" + level.getBlockState(marker) + "; phase=" + run.record.phase);
+        }
     }
     private static int nextStep(Layout layout, int from, int goal) {
         Map<Integer, Integer> parent = new HashMap<>(); ArrayDeque<Integer> queue = new ArrayDeque<>(); parent.put(from, -1); queue.add(from);

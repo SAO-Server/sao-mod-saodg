@@ -6,7 +6,7 @@ license="All Rights Reserved"
 modId="saodg"
 version="${mod_version}"
 displayName="SAODG"
-description='''独立多人地牢引擎。当前为工程基线，尚未开放副本与奖励。'''
+description='''独立多人地牢开发测试版：固定起点、唯一血房主路、煤炭钥匙门和自由支路；普通敌人暂用原版僵尸。正式 SAO 预设保持关闭。'''
 
 [[dependencies.saodg]]
 modId="forge"

@@ -93,6 +93,7 @@ public final class UiSyncService {
     private CompoundTag snapshot(ServerPlayer player, String notice) {
         CompoundTag root = new CompoundTag(); root.putString("notice", notice); root.putBoolean("operator", player.hasPermissions(2));
         root.putBoolean("development_enabled", SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get());
+        root.putString("entry_blocker", server.getWorldData().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL ? "saodg.error.peaceful" : "");
         var lobby = instances.lobbyFor(player.getUUID());
         if (lobby != null) {
             CompoundTag view = new CompoundTag(); view.putUUID("id", lobby.id()); view.putLong("revision", lobby.revision());
@@ -229,6 +230,7 @@ public final class UiSyncService {
         guide.putInt("server_maximum_players", SaodgConfig.MAX_PLAYERS.get());
         guide.putString("selected", run != null ? run.record.difficulty : lobby != null ? lobby.selection().difficulty() : "trial");
         guide.putBoolean("rewards_enabled", run != null ? run.record.rewardsEnabled : SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get());
+        guide.putBoolean("vanilla_enemies", run != null ? run.record.vanillaEnemies : SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get());
         String selectedReward = run != null ? run.record.rewardProfile.isEmpty() ? definition.rewardProfile() : run.record.rewardProfile
                 : SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get() ? definition.developmentMaterialRewardProfile() : definition.rewardProfile();
         guide.putBoolean("reward_profile_available", !selectedReward.isEmpty() && snapshot.rewards().containsKey(selectedReward));

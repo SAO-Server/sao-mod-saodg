@@ -105,6 +105,15 @@ public final class InstanceGameTest {
         player.teleportTo(helper.getLevel(), origin.getX() + .5, origin.getY(), origin.getZ() + .5, 27, 13);
         player.setGameMode(GameType.CREATIVE);
         var lobby = runtime.createLobby(player, "trial");
+        var previousDifficulty = server.getWorldData().getDifficulty();
+        try {
+            server.setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true);
+            boolean rejected = false;
+            try { runtime.startLobby(player, lobby.revision(), 88413); }
+            catch (IllegalStateException expected) { rejected = expected.getMessage().equals("saodg.error.peaceful"); }
+            helper.assertTrue(rejected && runtime.runForPlayer(player.getUUID()) == null && runtime.pendingReturns() == originalPendingReturns,
+                    "Peaceful must be rejected before reserving a slot or changing player state");
+        } finally { server.setDifficulty(previousDifficulty, true); }
         helper.assertTrue(server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(0), "saodg ready") == 1,
                 "A member can ready the current lobby without copying an internal revision");
         helper.assertTrue(server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(0), "saodg start") == 0
@@ -156,6 +165,8 @@ public final class InstanceGameTest {
                     if (run.record.phase == cn.saodg.domain.run.RunPhase.EXPLORING) {
                         helper.assertTrue(player.level().dimension().equals(InstanceServiceDimension.KEY), "Entry must change dimension");
                         helper.assertTrue(player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE, "Temporary game mode must be adventure");
+                        helper.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(player.getYRot() - 180)) < .01,
+                                "Entry must face the actual north main door, rather than the sealed south wall");
                         int selected = player.getInventory().selected;
                         player.getInventory().items.set(selected, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.PAPER));
                         helper.assertTrue(!player.drop(false) && player.getInventory().items.get(selected).getCount() == 1,

@@ -21,7 +21,7 @@ public record Layout(long seed, String contentHash, List<PlacedRoom> rooms, List
     public Layout { rooms = List.copyOf(rooms); links = List.copyOf(links); }
 
     public void validate(int gridSize) {
-        if (rooms.isEmpty() || rooms.get(0).kind() != Kind.ENTRANCE) {
+        if (rooms.isEmpty() || rooms.get(0).kind() != Kind.ENTRANCE || links.size() != rooms.size() - 1) {
             throw new IllegalArgumentException("layout needs an entrance");
         }
         Set<Cell> occupied = new HashSet<>();

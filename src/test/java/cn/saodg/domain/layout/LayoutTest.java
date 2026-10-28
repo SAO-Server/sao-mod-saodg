@@ -61,7 +61,26 @@ class LayoutTest {
             assertEquals("saodg:ruins/entrance_01", layout.rooms().get(0).definitionId());
             var route = BloodRoute.of(layout);
             assertTrue(route.rooms().stream().skip(1).limit(route.rooms().size() - 2)
-                    .allMatch(index -> Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE).contains(layout.rooms().get(index).kind())));
+                    .allMatch(index -> Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.SAFE).contains(layout.rooms().get(index).kind())));
+            assertEquals(1, layout.links().stream().filter(link -> link.a() == 0 || link.b() == 0).count());
+            assertTrue(layout.rooms().get(route.rooms().get(route.rooms().size() - 1)).origin().z() <= 1);
+            assertEquals(1, route.rooms().stream().filter(index -> layout.rooms().get(index).kind() == Layout.Kind.SAFE).count());
+            int blood = route.rooms().get(route.rooms().size() - 1);
+            assertEquals(2, layout.links().stream().filter(link -> link.a() == blood || link.b() == blood).count());
+            int firstBranch = route.rooms().size();
+            assertTrue(layout.links().stream().anyMatch(link -> link.b() == firstBranch && (link.a() == 1 || link.a() == 2)),
+                    "The first two combat rooms must expose an early side branch");
+            Cell previousStep = null; int straight = 0;
+            for (int i = 1; i < route.rooms().size(); i++) {
+                var a = layout.rooms().get(route.rooms().get(i - 1)).origin(); var b = layout.rooms().get(route.rooms().get(i)).origin();
+                var step = new Cell(b.x() - a.x(), b.z() - a.z()); straight = step.equals(previousStep) ? straight + 1 : 1; previousStep = step;
+                assertTrue(straight <= 2, "Main route cannot be a long straight strip");
+            }
+            for (int gate : route.keySources().keySet()) {
+                var linksWithoutGate = new ArrayList<>(layout.links()); linksWithoutGate.remove(gate);
+                assertFalse(new Layout(seed, layout.contentHash(), layout.rooms(), linksWithoutGate).reachable(true).contains(blood),
+                        "Every wither door must be a bridge; no branch may provide an alternate path to blood");
+            }
             int boss = layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.BOSS).findFirst().orElseThrow().index();
             assertFalse(layout.reachable(false).contains(boss));
             assertEquals(sequence.size(), layout.reachable(true).size());

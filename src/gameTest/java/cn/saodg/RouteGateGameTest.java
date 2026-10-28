@@ -30,13 +30,18 @@ public final class RouteGateGameTest {
         helper.assertTrue(RunRecord.load(legacy).routePolicy == 0, "Old records retain their explicit legacy policy on recovery");
         var future = encoded.copy(); future.putInt("route_policy", 999); rejected(helper, future);
         var duplicate = encoded.copy(); duplicate.putIntArray("opened_route_doors", new int[] {door, door}); rejected(helper, duplicate);
+        run.vanillaEnemies = true;
+        var zombie = new RunRecord.ManagedEntity(UUID.randomUUID(), UUID.randomUUID(), 1, "minecraft:zombie", false);
+        run.managed.put(zombie.id(), zombie); var vanilla = run.save();
+        helper.assertTrue(RunRecord.load(vanilla).vanillaEnemies, "Vanilla replacement is frozen in the actual run record");
+        vanilla.remove("vanilla_enemies"); rejected(helper, vanilla);
         var writes = StructurePlacer.prepare(helper.getLevel().getServer().getLevel(cn.saodg.platform.forge.InstanceServiceDimension.KEY), 0, layout, snapshot);
         var finalStates = new java.util.HashMap<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState>();
         writes.forEach(write -> finalStates.put(write.position(), write.state()));
         for (var room : layout.rooms()) { for (var port : room.ports()) {
             var origin = StructurePlacer.origin(0, room); var at = origin.offset(port.min().x(), port.min().y(), port.min().z());
             var state = finalStates.get(at);
-            helper.assertTrue(state != null && !state.is(Blocks.BARRIER) && (state.isAir() || state.is(Blocks.POLISHED_BLACKSTONE_BRICKS)),
+            helper.assertTrue(state != null && !state.is(Blocks.BARRIER) && (state.isAir() || state.is(Blocks.POLISHED_BLACKSTONE_BRICKS) || state.is(Blocks.STONE_BRICKS) || state.is(Blocks.COAL_BLOCK)),
                     "Every port cap/gate must resolve to visible masonry or open air, never a barrier");
         } }
         helper.succeed();

@@ -151,17 +151,18 @@ public final class StructurePlacer implements AutoCloseable {
         for (var room : layout.rooms()) {
             for (var port : room.ports()) {
                 boolean locked = false;
+                boolean bossDoor = false, witherDoor = false;
                 for (int i = 0; i < layout.links().size(); i++) {
                     var link = layout.links().get(i);
                     if (((link.a() == room.index() && link.portA().equals(port.id())) || (link.b() == room.index() && link.portB().equals(port.id())))
-                            && (link.bossLock() || bloodRoute != null && bloodRoute.keySources().containsKey(i))) { locked = true; }
+                            && (link.bossLock() || bloodRoute != null && bloodRoute.keySources().containsKey(i))) {
+                        locked = true; bossDoor = link.bossLock(); witherDoor = !bossDoor;
+                    }
                 }
-                BlockState state = !connected.contains(room.index() + ":" + port.id()) || locked
-                        ? Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState();
                 BlockPos offset = origin(slot, room);
                 for (BlockPos pos : BlockPos.betweenClosed(offset.offset(port.min().x(), port.min().y(), port.min().z()),
                         offset.offset(port.max().x(), port.max().y(), port.max().z()))) {
-                    result.add(new Write(pos.immutable(), state));
+                    result.add(new Write(pos.immutable(), DoorwayBlocks.state(port, offset, pos, connected.contains(room.index() + ":" + port.id()), locked, bossDoor, witherDoor)));
                 }
             }
         }

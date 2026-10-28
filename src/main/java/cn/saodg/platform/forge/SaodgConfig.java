@@ -16,6 +16,7 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.IntValue BLOCK_BUDGET;
     public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_REWARDS;
     public static final ForgeConfigSpec.BooleanValue DEVELOPMENT_MATERIAL_REWARDS;
+    public static final ForgeConfigSpec.BooleanValue DEVELOPMENT_VANILLA_ENEMIES;
     public static final ForgeConfigSpec.BooleanValue ALLOW_LEGACY_KILL_OBJECTIVES;
     public static final ForgeConfigSpec.BooleanValue REQUIRE_EXTERNAL_ASSET_FENCE_WITH_KUBEJS;
 
@@ -28,6 +29,8 @@ public final class SaodgConfig {
                 .define("enableDevelopmentRewards", false);
         DEVELOPMENT_MATERIAL_REWARDS = builder.comment("Explicit isolated-world experiment. Only new reward-enabled runs use their declared material profile; quantities/chances are not an economy release.")
                 .define("developmentMaterialRewards", false);
+        DEVELOPMENT_VANILLA_ENEMIES = builder.comment("Temporary route testing: new development runs use registered vanilla zombies for ordinary waves and guards. Boss mechanics remain independent; frozen per run.")
+                .define("developmentVanillaEnemies", true);
         ALLOW_LEGACY_KILL_OBJECTIVES = builder.comment("Snapshot for new runs: count managed dungeon enemies in vanilla kill score/statistics, legacy FTB KillTask and pack kill history. Does not disable native SAO kill XP.")
                 .define("allowLegacyKillObjectives", false);
         BLOCK_BUDGET = builder.defineInRange("blockChangesPerTick", 2048, 128, 8192);

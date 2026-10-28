@@ -44,6 +44,7 @@ public final class RunRecord {
     public final Set<Integer> openedRouteDoors = new HashSet<>();
     public boolean bossGateOpened;
     public boolean rewardsEnabled;
+    public boolean vanillaEnemies;
     public boolean legacyKillObjectives = true;
     public int nativeExperienceReserved;
     public final Map<UUID, UUID> nativeExperienceLinks = new HashMap<>();
@@ -59,7 +60,7 @@ public final class RunRecord {
     public record ManagedEntity(UUID id, UUID encounterId, int room, String entityType, boolean boss) {
         public ManagedEntity {
             Objects.requireNonNull(id); Objects.requireNonNull(encounterId);
-            if (room < 0 || room >= 36 || entityType == null || !entityType.startsWith("saodg:")) {
+            if (room < 0 || room >= 36 || entityType == null || !(entityType.startsWith("saodg:") || !boss && entityType.equals("minecraft:zombie"))) {
                 throw new IllegalArgumentException("invalid managed entity registration");
             }
         }
@@ -103,6 +104,7 @@ public final class RunRecord {
         tag.putIntArray("opened_route_doors", openedRouteDoors.stream().mapToInt(Integer::intValue).sorted().toArray());
         tag.putBoolean("boss_gate_opened", bossGateOpened);
         tag.putBoolean("rewards_enabled", rewardsEnabled);
+        tag.putBoolean("vanilla_enemies", vanillaEnemies);
         tag.putBoolean("legacy_kill_objectives", legacyKillObjectives);
         tag.putInt("native_xp_reserved", nativeExperienceReserved);
         tag.putString("reward_port", rewardPort);
@@ -181,6 +183,9 @@ public final class RunRecord {
             } else if (tag.contains("opened_route_doors")) { throw new IllegalArgumentException("route doors require an explicit policy"); }
             run.bossGateOpened = tag.getBoolean("boss_gate_opened"); run.encounterDiagnostics = tag.getCompound("encounters").copy();
             run.rewardsEnabled = tag.getBoolean("rewards_enabled");
+            if (tag.contains("vanilla_enemies") && (!tag.contains("vanilla_enemies", Tag.TAG_BYTE)
+                    || tag.getByte("vanilla_enemies") < 0 || tag.getByte("vanilla_enemies") > 1)) { throw new IllegalArgumentException("invalid frozen vanilla enemy policy"); }
+            run.vanillaEnemies = tag.getBoolean("vanilla_enemies");
             if (tag.contains("legacy_kill_objectives") && (!tag.contains("legacy_kill_objectives", Tag.TAG_BYTE)
                     || tag.getByte("legacy_kill_objectives") < 0 || tag.getByte("legacy_kill_objectives") > 1)) { throw new IllegalArgumentException("invalid legacy kill policy"); }
             run.legacyKillObjectives = !tag.contains("legacy_kill_objectives") || tag.getBoolean("legacy_kill_objectives");
@@ -208,6 +213,7 @@ public final class RunRecord {
             for (Tag value : tag.getList("managed_entities", Tag.TAG_COMPOUND)) {
                 CompoundTag entry = (CompoundTag) value;
                 ManagedEntity entity = new ManagedEntity(entry.getUUID("id"), entry.getUUID("encounter"), entry.getInt("room"), entry.getString("type"), entry.getBoolean("boss"));
+                if (entity.entityType().equals("minecraft:zombie") && !run.vanillaEnemies) { throw new IllegalArgumentException("vanilla enemy requires its frozen policy"); }
                 if (members.contains(entity.id()) || run.managed.size() >= 512 || run.managed.put(entity.id(), entity) != null) { throw new IllegalArgumentException("duplicate/excess managed entities"); }
                 if (entry.getBoolean("confirmed_dead")) { run.confirmedEnemyDeaths.add(entity.id()); }
                 if (entry.contains("native_xp")) {

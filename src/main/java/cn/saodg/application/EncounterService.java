@@ -214,9 +214,10 @@ public final class EncounterService {
         if (count < 1 || count > 16 || aliveRegistered(run) + count > 64 || globalAlive() + count > 160) {
             throw new IOException("managed enemy budget or encounter definition invalid");
         }
-        List<DungeonEnemy> prepared = new ArrayList<>();
+        List<net.minecraft.world.entity.monster.Zombie> prepared = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            DungeonEnemy enemy = (boss ? SaodgRegistries.SENTINEL : SaodgRegistries.ENEMY).get().create(level());
+            net.minecraft.world.entity.monster.Zombie enemy = boss ? SaodgRegistries.SENTINEL.get().create(level())
+                    : run.record.vanillaEnemies ? net.minecraft.world.entity.EntityType.ZOMBIE.create(level()) : SaodgRegistries.ENEMY.get().create(level());
             if (enemy == null) { throw new IOException("enemy factory failed"); }
             Point marker = boss ? definition.spawns().get(0) : definition.spawns().get(i % definition.spawns().size());
             BlockPos spawn = StructurePlacer.world(run.record.slot, placed, definition, marker);
@@ -224,16 +225,17 @@ public final class EncounterService {
             if (!ReturnLocation.safe(level(), enemy.getX(), enemy.getY(), enemy.getZ()) || !level().noCollision(enemy)) {
                 throw new IOException("unsafe enemy spawn: " + spawn);
             }
-            double scaled = (boss ? bossDefinition.health() : waveDefinition.health()) * (1 + .55 * (run.record.members.size() - 1));
+            double scaled = (boss ? bossDefinition.health() : run.record.vanillaEnemies ? 20 : waveDefinition.health()) * (1 + .55 * (run.record.members.size() - 1));
             Objects.requireNonNull(enemy.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(scaled);
-            Objects.requireNonNull(enemy.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(boss ? bossDefinition.attack() : waveDefinition.attack());
+            Objects.requireNonNull(enemy.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(boss ? bossDefinition.attack() : run.record.vanillaEnemies ? 3 : waveDefinition.attack());
             enemy.setHealth((float) scaled); enemy.setBaby(false); enemy.setNoAi(boss);
+            enemy.setPersistenceRequired(); enemy.setCanPickUpLoot(false); enemy.setCanBreakDoors(false);
             var reinforcement = enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SPAWN_REINFORCEMENTS_CHANCE);
             if (reinforcement != null) { reinforcement.setBaseValue(0); }
             String type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(enemy.getType()).toString();
             RunRecord.ManagedEntity registration = new RunRecord.ManagedEntity(enemy.getUUID(), progress.id(), roomId, type, boss);
             instances.registerEnemy(run, registration);
-            if (!boss && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, enemy, waveDefinition.behaviors().get(i % waveDefinition.behaviors().size())); }
+            if (!boss && enemy instanceof DungeonEnemy tactical && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, tactical, waveDefinition.behaviors().get(i % waveDefinition.behaviors().size())); }
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
             tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : "required_enemy");
             tag.putString("reward_policy", "managed_completion"); enemy.getPersistentData().put("saodg", tag);
@@ -241,7 +243,7 @@ public final class EncounterService {
         }
         progress.beginWave(prepared.stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet()));
         diagnose(run, roomId); instances.checkpoint(); // Persist planned UUIDs before entity joins/world callbacks.
-        for (DungeonEnemy enemy : prepared) {
+        for (var enemy : prepared) {
             if (!level().addFreshEntity(enemy)) { throw new IOException("managed entity insertion failed"); }
         }
         broadcast(run, "saodg.encounter.wave", roomId, progress.wave(), count);
@@ -524,7 +526,7 @@ public final class EncounterService {
             BlockPos base = StructurePlacer.origin(run.record.slot, placed);
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
                 var actual = level().getBlockState(pos);
-                if (level().getBlockEntity(pos) != null || !(actual.isAir() || actual.is(Blocks.BARRIER) || actual.is(Blocks.POLISHED_BLACKSTONE_BRICKS))) {
+                if (level().getBlockEntity(pos) != null || !cn.saodg.platform.forge.DoorwayBlocks.ownedDoorState(actual)) {
                     throw new IOException("saodg.route.foreign_door");
                 }
             }
@@ -550,7 +552,8 @@ public final class EncounterService {
                 var placed = run.layout.rooms().get(endpoint); var port = Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB());
                 BlockPos base = StructurePlacer.origin(run.record.slot, placed);
                 for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
-                    level().setBlock(pos, (closed ? Blocks.POLISHED_BLACKSTONE_BRICKS : Blocks.AIR).defaultBlockState(), 2 | 16);
+                    level().setBlock(pos, cn.saodg.platform.forge.DoorwayBlocks.state(port, base, pos, true, closed, link.bossLock(),
+                            run.record.routePolicy == 1 && run.bloodRoute.keySources().containsKey(run.layout.links().indexOf(link))), 2 | 16);
                 }
             }
         }
@@ -733,27 +736,29 @@ public final class EncounterService {
 
     private void spawnAdds(InstanceService.RuntimeRun run, int roomId, EncounterProgress adds) throws IOException {
         var placed = run.layout.rooms().get(roomId); var definition = run.snapshot.rooms().get(placed.definitionId());
-        List<DungeonEnemy> prepared = new ArrayList<>();
+        List<net.minecraft.world.entity.monster.Zombie> prepared = new ArrayList<>();
         var boss = run.snapshot.bosses().get(definition.boss());
         if (aliveRegistered(run) + boss.guardCount() > 64 || globalAlive() + boss.guardCount() > 160) { throw new IOException("guard budget exceeded"); }
         for (int i = 1; i <= boss.guardCount(); i++) {
-            DungeonEnemy enemy = SaodgRegistries.ENEMY.get().create(level());
+            var enemy = run.record.vanillaEnemies ? net.minecraft.world.entity.EntityType.ZOMBIE.create(level()) : SaodgRegistries.ENEMY.get().create(level());
             if (enemy == null) { throw new IOException("guard factory failed"); }
             BlockPos p = StructurePlacer.world(run.record.slot, placed, definition, definition.spawns().get(i % definition.spawns().size()));
             enemy.moveTo(p.getX() + .5, p.getY(), p.getZ() + .5, 0, 0);
             if (!ReturnLocation.safe(level(), enemy.getX(), enemy.getY(), enemy.getZ()) || !level().noCollision(enemy)) { throw new IOException("unsafe intermission guard spawn"); }
-            Objects.requireNonNull(enemy.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(boss.guardHealth() * (1 + .55 * (run.record.members.size() - 1)));
+            Objects.requireNonNull(enemy.getAttribute(Attributes.MAX_HEALTH)).setBaseValue((run.record.vanillaEnemies ? 20 : boss.guardHealth()) * (1 + .55 * (run.record.members.size() - 1)));
             Objects.requireNonNull(enemy.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(boss.guardAttack());
             enemy.setHealth(enemy.getMaxHealth());
+            enemy.setBaby(false); enemy.setPersistenceRequired(); enemy.setCanPickUpLoot(false); enemy.setCanBreakDoors(false);
             var reinforcement = enemy.getAttribute(Attributes.SPAWN_REINFORCEMENTS_CHANCE);
             if (reinforcement != null) { reinforcement.setBaseValue(0); }
-            instances.registerEnemy(run, new RunRecord.ManagedEntity(enemy.getUUID(), adds.id(), roomId, "saodg:ruins_enemy", false)); prepared.add(enemy);
+            String type = Objects.requireNonNull(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(enemy.getType())).toString();
+            instances.registerEnemy(run, new RunRecord.ManagedEntity(enemy.getUUID(), adds.id(), roomId, type, false)); prepared.add(enemy);
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
             tag.putUUID("encounter_id", adds.id()); tag.putInt("room_id", roomId); tag.putString("role", "required_enemy");
             tag.putString("reward_policy", "managed_completion"); enemy.getPersistentData().put("saodg", tag);
         }
         adds.beginWave(prepared.stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet())); instances.checkpoint();
-        for (DungeonEnemy enemy : prepared) { if (!level().addFreshEntity(enemy)) { throw new IOException("guard insertion rejected"); } }
+        for (var enemy : prepared) { if (!level().addFreshEntity(enemy)) { throw new IOException("guard insertion rejected"); } }
     }
 
     private void diagnose(InstanceService.RuntimeRun run, int roomId) {
