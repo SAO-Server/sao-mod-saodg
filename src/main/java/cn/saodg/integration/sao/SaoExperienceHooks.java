@@ -9,7 +9,10 @@ import net.minecraftforge.event.entity.living.LivingDeathEvent;
 /** Only the exact native XP call is deferred. Its original eligibility and amount calculation already ran. */
 public final class SaoExperienceHooks {
     public static boolean scoped(LivingDeathEvent event) {
-        if (!(event.getEntity() instanceof DungeonEnemy enemy) || !(enemy.level() instanceof net.minecraft.server.level.ServerLevel world)) { return false; }
+        var enemy = event.getEntity();
+        boolean supported = enemy instanceof DungeonEnemy || enemy.getClass() == net.minecraft.world.entity.monster.Zombie.class
+                && enemy.getType() == net.minecraft.world.entity.EntityType.ZOMBIE;
+        if (!supported || !(enemy.level() instanceof net.minecraft.server.level.ServerLevel world)) { return false; }
         var service = InstanceService.find(world.getServer());
         return enemy.level().dimension().equals(InstanceServiceDimension.KEY) || service != null && service.runs().stream().anyMatch(run -> service.isRegisteredEnemy(run, enemy));
     }

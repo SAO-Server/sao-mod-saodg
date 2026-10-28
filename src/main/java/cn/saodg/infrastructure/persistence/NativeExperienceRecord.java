@@ -21,7 +21,7 @@ public final class NativeExperienceRecord {
 
     public NativeExperienceRecord(UUID id, UUID commit, UUID run, UUID enemy, UUID encounter, UUID player, int amount, String type, String owner, String name) {
         if (id == null || commit == null || run == null || enemy == null || encounter == null || player == null || amount < 1 || amount > 120
-                || type == null || !type.matches("saodg:[a-z0-9_/.-]{1,128}") || owner == null || !owner.matches("saodg:[a-z0-9_]{1,100}")
+                || type == null || !(type.matches("saodg:[a-z0-9_/.-]{1,128}") || type.equals("minecraft:zombie")) || owner == null || !owner.matches("saodg:[a-z0-9_]{1,100}")
                 || name == null || name.length() > 128) { throw new IllegalArgumentException("invalid native experience request"); }
         this.id = id; this.commit = commit; this.run = run; this.enemy = enemy; this.encounter = encounter; this.player = player;
         this.amount = amount; this.type = type; this.owner = owner; this.name = name;

@@ -22,6 +22,30 @@ import java.util.*;
 @PrefixGameTestTemplate(false)
 public final class RewardBoundaryGameTest {
     @GameTest(template = "empty")
+    public static void nativeExperienceScopesTemporaryVanillaEnemiesWithoutTrustingForgedMarkers(GameTestHelper helper) throws Exception {
+        var server = helper.getLevel().getServer();
+        var dungeon = Objects.requireNonNull(server.getLevel(cn.saodg.platform.forge.InstanceServiceDimension.KEY));
+        var vanilla = Objects.requireNonNull(net.minecraft.world.entity.EntityType.ZOMBIE.create(dungeon));
+        var wild = Objects.requireNonNull(net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel()));
+        var forged = new CompoundTag(); forged.putUUID("run_id", UUID.randomUUID()); forged.putInt("schema", 1); wild.getPersistentData().put("saodg", forged);
+        var inDungeon = new net.minecraftforge.event.entity.living.LivingDeathEvent(vanilla, dungeon.damageSources().generic());
+        var outside = new net.minecraftforge.event.entity.living.LivingDeathEvent(wild, helper.getLevel().damageSources().generic());
+        helper.assertTrue(cn.saodg.integration.sao.SaoExperienceHooks.scoped(inDungeon), "Temporary vanilla enemies in the dungeon cannot bypass deferred native XP");
+        helper.assertTrue(!cn.saodg.integration.sao.SaoExperienceHooks.scoped(outside), "Forged NBT cannot suppress ordinary-world native XP");
+        var player = new ServerPlayer(server, dungeon, new GameProfile(UUID.randomUUID(), "xp_scope_boundary"));
+        // There is deliberately no SAO owner in this isolated suite. Incorrect fallthrough would try to load it.
+        cn.saodg.integration.sao.SaoExperienceHooks.nativeAward(player, 1, inDungeon);
+        var record = new cn.saodg.infrastructure.persistence.NativeExperienceRecord(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                vanilla.getUUID(), UUID.randomUUID(), player.getUUID(), 1, "minecraft:zombie", "saodg:fixture_owner", "temporary zombie");
+        var decoded = cn.saodg.infrastructure.persistence.NativeExperienceRecord.load(record.save());
+        helper.assertTrue(decoded.type.equals("minecraft:zombie") && decoded.fingerprint.equals(record.fingerprint), "Sealed vanilla kill type and identity must survive journal roundtrip");
+        boolean rejected = false;
+        try { new cn.saodg.infrastructure.persistence.NativeExperienceRecord(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), player.getUUID(), 1, "minecraft:cow", "saodg:fixture_owner", "unregistered type"); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        helper.assertTrue(rejected, "The temporary type allowance must not admit arbitrary vanilla mobs"); helper.succeed();
+    }
+    @GameTest(template = "empty")
     public static void wrongRecipientsCannotReadSavePruneOrApplyReturnAndNativeExperience(GameTestHelper helper) throws Exception {
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), new GameProfile(UUID.randomUUID(), "wrong_recipient"));
         var barrier = new PlayerSaveBarrier() {
