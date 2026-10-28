@@ -24,3 +24,11 @@
 同一独立命名空间新增第二项真实 ServerPlayer/菜单/库存测试：归还计划建立后打开容器或持有光标物品均拒绝；其间完成一笔零物品奖励后，旧归还计划返回 conflict，不发箭且不擦除奖励回执；重新预检后恰好归还一支箭、保留两个回执，重复提交不再发物品。没有访问人物文件或世界账本，不能外推完整归还保存故障通过。
 
 实际运行 `runGameTestServer -PgameTestNamespaces=saodg_reward_boundary -PgameTestRunDirectory=run/gameTestServer-return-boundary-20261028 --offline --console=plain`，日志 `logs/return-boundary-targeted-20261028.log`：只运行上述两项，全部通过，正常退出 0，54 秒。原生经验改动编译通过，但未在带 SAO 的原生环境复测；其事务保存/调用钩子仍待联合验收。未跑其余默认套件，未部署。
+
+## 收件人约束补充（0.41.9 源码）
+
+服务层已有原收件人校验。本轮在 NativeItemReturnPort 和 SaoExperiencePort 自身也约束 entry.recipient/entry.player 必须与当前人物 UUID 一致，防止内部调用遗漏时把同一记录作用于另一人物。检查位于预检、回执访问、重放基线读取、确认和回执清理前；经验保存基线和应用前同时校验正确的原生所有者。已有服务授权规则不变，没有宣称之前存在玩家可直接利用的网络入口。
+
+新增第三项定向 GameTest，使用另一收件人的真实记录调用六个物品归还入口、八个经验入口，均返回精确 reward.not_owner；注入屏障若被读取/保存会立即失败，最终库存/地牢子树仍为空。原两个有效收件人用例也通过。此测试在无 SAO 环境检验经验端口在可选所有者调用之前拒绝错收件人，不证明正确收件人的原生 XP 实际发放。
+
+命令 `runGameTestServer -PgameTestNamespaces=saodg_reward_boundary -PgameTestRunDirectory=run/gameTestServer-recipient-boundary-20261028 --offline --console=plain`，日志 `logs/recipient-boundary-targeted-20261028.log`：3 项 required 全部通过，54 秒，退出 0。测试时版本元数据仍为 0.41.8，随后仅升源码版本为 0.41.9-dev 区分运行中的旧客户端，未重复构建/测试。新修改未打包或部署；用户客户端与私有已安装包保持 0.41.8。

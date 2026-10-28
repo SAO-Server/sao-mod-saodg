@@ -100,9 +100,15 @@ public final class SaoExperiencePort implements NativeExperiencePort {
     }
     private static String hash(CompoundTag tag) { return RewardPayload.sha256(RewardCodec.canonical(tag)); }
     private static String curve(CompoundTag projection) { var copy = projection.copy(); copy.remove("xp"); return hash(copy); }
-    private void requireOwner(NativeExperienceRecord entry) { if (!available() || !owner.equals(entry.owner)) { throw new IllegalStateException("saodg.native_xp.owner_unavailable"); } }
+    private static void requireRecipient(ServerPlayer player, NativeExperienceRecord entry) {
+        if (!player.getUUID().equals(entry.player)) { throw new IllegalStateException("saodg.reward.not_owner"); }
+    }
+    private void requireOwner(ServerPlayer player, NativeExperienceRecord entry) {
+        requireRecipient(player, entry);
+        if (!available() || !owner.equals(entry.owner)) { throw new IllegalStateException("saodg.native_xp.owner_unavailable"); }
+    }
     private CompoundTag receipts(ServerPlayer player) { return compound(own(player), "native_xp_receipts"); }
-    public CompoundTag receiptTag(ServerPlayer player, NativeExperienceRecord entry) { return receipts(player).getCompound(entry.id.toString()).copy(); }
+    public CompoundTag receiptTag(ServerPlayer player, NativeExperienceRecord entry) { requireRecipient(player, entry); return receipts(player).getCompound(entry.id.toString()).copy(); }
     private boolean matches(CompoundTag receipt, NativeExperienceRecord entry) {
         return receipt.contains("schema", Tag.TAG_INT) && receipt.getInt("schema") == 1 && receipt.hasUUID("id") && receipt.getUUID("id").equals(entry.id)
                 && receipt.hasUUID("commit") && receipt.getUUID("commit").equals(entry.commit) && receipt.getString("fingerprint").equals(entry.fingerprint)
@@ -112,11 +118,12 @@ public final class SaoExperiencePort implements NativeExperiencePort {
                 && receipt.getString("curve").equals(curve(entry.before)) && NativeExperienceRecord.hash(receipt.getString("inventory"));
     }
     public Receipt receipt(ServerPlayer player, NativeExperienceRecord entry) {
+        requireRecipient(player, entry);
         var receipts = receipts(player); if (!receipts.contains(entry.id.toString())) { return Receipt.NONE; }
         return receipts.contains(entry.id.toString(), Tag.TAG_COMPOUND) && matches(receipts.getCompound(entry.id.toString()), entry) ? Receipt.MATCH : Receipt.CONFLICT;
     }
     public Plan prepare(ServerPlayer player, NativeExperienceRecord entry) throws Exception {
-        requireOwner(entry);
+        requireOwner(player, entry);
         if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
         if (player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()) { throw new IllegalStateException("saodg.reward.close_container"); }
         if (receipts(player).getAllKeys().size() >= 4096) { throw new IllegalStateException("saodg.reward.receipt_capacity"); }
@@ -126,6 +133,7 @@ public final class SaoExperiencePort implements NativeExperiencePort {
         return new Plan(before, NativeItemReturnPort.inventoryHash(player), (int) Math.min(cap, (long) before.getInt("xp") + entry.amount));
     }
     public boolean saveBaseline(ServerPlayer player, NativeExperienceRecord entry, Plan plan) throws Exception {
+        requireOwner(player, entry);
         if (!active(player)) { return false; }
         var previous = saves.read(player.getUUID());
         if (previous != null && (!previous.hasUUID("UUID") || !previous.getUUID("UUID").equals(player.getUUID()))) { throw new IllegalStateException("saodg.native_xp.conflict"); }
@@ -139,7 +147,7 @@ public final class SaoExperiencePort implements NativeExperiencePort {
                 && plan.inventory().equals(NativeItemReturnPort.inventoryHash(player));
     }
     public void apply(ServerPlayer player, NativeExperienceRecord entry) {
-        requireOwner(entry);
+        requireOwner(player, entry);
         if (!active(player)) { throw new IllegalStateException("saodg.native_xp.conflict"); }
         if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
         if (player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()) { throw new IllegalStateException("saodg.reward.close_container"); }
@@ -159,7 +167,7 @@ public final class SaoExperiencePort implements NativeExperiencePort {
         var current = projection(forgeData); return curve(current).equals(receipt.getString("curve")) && current.getInt("xp") >= receipt.getInt("actual_xp");
     }
     public Confirmation saveAndConfirm(ServerPlayer player, NativeExperienceRecord entry) throws Exception {
-        requireOwner(entry); var memory = receiptTag(player, entry);
+        requireOwner(player, entry); var memory = receiptTag(player, entry);
         if (!active(player)) { return Confirmation.UNCONFIRMED; }
         if (!matches(memory, entry) || !containsApplied(player.getPersistentData(), memory)
                 || !memory.getString("inventory").equals(NativeItemReturnPort.inventoryHash(player))) { return Confirmation.CONFLICT; }
@@ -173,7 +181,7 @@ public final class SaoExperiencePort implements NativeExperiencePort {
                 && memory.getString("inventory").equals(NativeItemReturnPort.inventoryHash(player)) ? Confirmation.CONFIRMED : Confirmation.CONFLICT;
     }
     public boolean freshBefore(ServerPlayer player, NativeExperienceRecord entry) throws Exception {
-        requireOwner(entry); var disk = saves.read(player.getUUID());
+        requireOwner(player, entry); var disk = saves.read(player.getUUID());
         if (!active(player)) { return false; }
         if (disk == null || !disk.hasUUID("UUID") || !disk.getUUID("UUID").equals(player.getUUID())) { return false; }
         var forge = disk.getCompound("ForgeData"); var saved = compound(compound(compound(forge, Player.PERSISTED_NBT_TAG), "saodg"), "native_xp_receipts");

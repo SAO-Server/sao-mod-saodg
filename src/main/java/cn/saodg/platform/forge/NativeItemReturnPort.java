@@ -19,6 +19,9 @@ public final class NativeItemReturnPort {
     public record Plan(String before, String after, Runnable apply) {}
     private final PlayerSaveBarrier saves;
     public NativeItemReturnPort(PlayerSaveBarrier saves) { this.saves = saves; }
+    private static void requireRecipient(ServerPlayer player, ItemReturnRecord entry) {
+        if (!player.getUUID().equals(entry.recipient)) { throw new IllegalStateException("saodg.reward.not_owner"); }
+    }
     public static String inventoryHash(ListTag inventory) { return RewardPayload.sha256(RewardCodec.canonical(inventory)); }
     public static String inventoryHash(ServerPlayer player) { return inventoryHash(player.getInventory().save(new ListTag())); }
     private static CompoundTag data(ServerPlayer player) {
@@ -37,14 +40,16 @@ public final class NativeItemReturnPort {
         return receipt.getInt("schema") == 1 && receipt.hasUUID("id") && receipt.getUUID("id").equals(entry.id) && receipt.hasUUID("commit") && receipt.getUUID("commit").equals(entry.commit)
                 && receipt.getString("fingerprint").equals(entry.fingerprint) && ItemReturnRecord.hash(receipt.getString("before")) && ItemReturnRecord.hash(receipt.getString("after"));
     }
-    public CompoundTag receiptTag(ServerPlayer player, ItemReturnRecord entry) { return data(player).getCompound("item_return_receipts").getCompound(entry.id.toString()).copy(); }
+    public CompoundTag receiptTag(ServerPlayer player, ItemReturnRecord entry) { requireRecipient(player, entry); return data(player).getCompound("item_return_receipts").getCompound(entry.id.toString()).copy(); }
     public Receipt receipt(ServerPlayer player, ItemReturnRecord entry) {
+        requireRecipient(player, entry);
         var receipts = data(player).getCompound("item_return_receipts");
         if (!receipts.contains(entry.id.toString())) { return Receipt.NONE; }
         return receipts.contains(entry.id.toString(), Tag.TAG_COMPOUND) && matches(receipts.getCompound(entry.id.toString()), entry) ? Receipt.MATCH : Receipt.CONFLICT;
     }
     private static String unit(ItemStack item) { var copy = item.copy(); copy.setCount(1); return RewardPayload.sha256(RewardCodec.canonical(copy.save(new CompoundTag()))); }
     public Plan prepare(ServerPlayer player, ItemReturnRecord entry) {
+        requireRecipient(player, entry);
         if (player.isUsingItem()) { throw new IllegalStateException("saodg.reward.finish_item_use"); }
         if (player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()) { throw new IllegalStateException("saodg.reward.close_container"); }
         CompoundTag payload = entry.item(); ItemReturnRecord.validatePayload(payload, entry.itemHash);
@@ -78,6 +83,7 @@ public final class NativeItemReturnPort {
         });
     }
     public boolean freshBefore(ServerPlayer player, ItemReturnRecord entry) throws Exception {
+        requireRecipient(player, entry);
         var disk = saves.read(player.getUUID());
         if (disk == null || !disk.hasUUID("UUID") || !disk.getUUID("UUID").equals(player.getUUID())) { return false; }
         var receipts = disk.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG).getCompound("saodg").getCompound("item_return_receipts");

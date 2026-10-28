@@ -22,6 +22,34 @@ import java.util.*;
 @PrefixGameTestTemplate(false)
 public final class RewardBoundaryGameTest {
     @GameTest(template = "empty")
+    public static void wrongRecipientsCannotReadSavePruneOrApplyReturnAndNativeExperience(GameTestHelper helper) throws Exception {
+        var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), new GameProfile(UUID.randomUUID(), "wrong_recipient"));
+        var barrier = new PlayerSaveBarrier() {
+            @Override public void save(ServerPlayer ignored) { throw new AssertionError("Wrong recipient must never save"); }
+            @Override public CompoundTag read(UUID ignored) { throw new AssertionError("Wrong recipient must never read disk"); }
+        };
+        var returns = new cn.saodg.platform.forge.NativeItemReturnPort(barrier);
+        var recipient = UUID.randomUUID(); var item = new ItemStack(Items.ARROW).save(new CompoundTag());
+        var returned = new cn.saodg.infrastructure.persistence.ItemReturnRecord(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), recipient, recipient, "minecraft:arrow", "0".repeat(64), item, "");
+        for (RewardTransactionPort.Plan action : List.<RewardTransactionPort.Plan>of(() -> returns.prepare(player, returned),
+                () -> returns.receipt(player, returned), () -> returns.receiptTag(player, returned), () -> returns.freshBefore(player, returned),
+                () -> returns.saveAndConfirm(player, returned), () -> returns.pruneConfirmedReceipt(player, returned))) {
+            rejects(helper, action, "saodg.reward.not_owner");
+        }
+        var xp = new cn.saodg.integration.sao.SaoExperiencePort(barrier);
+        var entry = new cn.saodg.infrastructure.persistence.NativeExperienceRecord(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), UUID.randomUUID(), recipient, 1, "saodg:ruins_enemy", "saodg:fixture_owner", "fixture");
+        var plan = new cn.saodg.api.NativeExperiencePort.Plan(new CompoundTag(), "0".repeat(64), 1);
+        for (RewardTransactionPort.Plan action : List.<RewardTransactionPort.Plan>of(() -> xp.prepare(player, entry), () -> xp.apply(player, entry),
+                () -> xp.receipt(player, entry), () -> xp.receiptTag(player, entry), () -> xp.saveBaseline(player, entry, plan),
+                () -> xp.saveAndConfirm(player, entry), () -> xp.freshBefore(player, entry), () -> xp.prune(player, entry))) {
+            rejects(helper, action, "saodg.reward.not_owner");
+        }
+        helper.assertTrue(player.getInventory().isEmpty() && NativeRewardTransactionPort.dungeonData(player).isEmpty(), "Rejected calls cannot create assets or receipts");
+        helper.succeed();
+    }
+    @GameTest(template = "empty")
     public static void itemReturnCannotOverwriteNewRewardReceiptOrCommitThroughMenus(GameTestHelper helper) throws Exception {
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), new GameProfile(UUID.randomUUID(), "return_boundary"));
         var barrier = new PlayerSaveBarrier() {
