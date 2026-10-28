@@ -48,7 +48,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 ```
 
 Minecraft 1.20.1 / Forge 47.4.10 / Java 17。当前 build 与 runGameTestServer 已实际执行通过，普通客户端和目标整合包仍待验收。
-最近的 0.41.1 个人奖励页修复仍待用户人工确认；独立整合包专服测试使用 0.41.7，不能代替客户端视觉检查。上一轮仅源码快照的 0.34 开发产物路径和散列保留在[复盘验证记录](docs/validation/RUN_REVIEWS_2026-10-28.md)，不包含本轮修复。详见[开发说明](docs/DEVELOPMENT.md)、[内容清单](docs/CONTENT_CATALOG.md)、[集成实现说明](docs/INTEGRATION_IMPLEMENTATION.md)与[待安装兼容材料](compat/README.md)。
+个人奖励页按钮重叠已由用户在 0.41.8 人工复测确认未再发现；独立整合包专服已有限验证 0.41.8，其余客户端与多人范围仍待验收。上一轮仅源码快照的 0.34 开发产物路径和散列保留在[复盘验证记录](docs/validation/RUN_REVIEWS_2026-10-28.md)，不包含本轮修复。详见[开发说明](docs/DEVELOPMENT.md)、[内容清单](docs/CONTENT_CATALOG.md)、[集成实现说明](docs/INTEGRATION_IMPLEMENTATION.md)与[待安装兼容材料](compat/README.md)。
 
 ## 开发文档
 
