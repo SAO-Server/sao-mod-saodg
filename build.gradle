@@ -24,6 +24,10 @@ base.archivesName = mod_id
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 sourceSets {
+    packTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
     gameTest {
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
@@ -31,6 +35,7 @@ sourceSets {
 }
 
 configurations {
+    packTestImplementation.extendsFrom implementation
     gameTestImplementation.extendsFrom implementation
     gameTestRuntimeOnly.extendsFrom runtimeOnly
 }
@@ -96,7 +101,15 @@ tasks.named('test', Test) {
 }
 
 // Compile runtime fixtures on every build; executing them remains an explicit server task.
-tasks.named('check') { dependsOn 'gameTestClasses' }
+tasks.named('check') { dependsOn 'gameTestClasses', 'packTestClasses' }
+
+// Test-only addon for the explicitly authorized private production-mapped pack.
+tasks.register('packTestJar', Jar) {
+    archiveClassifier = 'pack-acceptance'
+    from sourceSets.packTest.output
+}
+reobf { packTestJar {} }
+tasks.named('packTestJar') { finalizedBy 'reobfPackTestJar' }
 
 tasks.named('processResources', ProcessResources) {
     inputs.property 'mod_version', mod_version

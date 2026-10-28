@@ -162,6 +162,7 @@ public final class SaodgCommands {
             source.sendSuccess(() -> Component.literal("SAO: " + service.profiles().health()), false);
             source.sendSuccess(() -> Component.literal("TACZ: " + cn.saodg.integration.tacz.TaczMixinPlugin.health()), false);
             source.sendSuccess(() -> Component.translatable("saodg.integration.ftb_legacy_status", cn.saodg.integration.ftb.FtbMixinPlugin.health()), false);
+            source.sendSuccess(() -> Component.literal("FTB server sync DTO: " + cn.saodg.integration.ftb.FtbMixinPlugin.serverDtoHealth()), false);
             source.sendSuccess(() -> Component.literal("KubeJS: " + cn.saodg.integration.kubejs.BridgeRegistry.health(source.getServer())), false);
         }
         for (String blocker : CompatibilityService.admissionBlockers()) {

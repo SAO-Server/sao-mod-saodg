@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+[[mods]]
+modId="saodg_pack_acceptance"
+version="1.0.0"
+displayName="SAODG Private Pack Acceptance Fixture"
+description="Test-only fixture. Requires explicit JVM opt-in and the private acceptance directory."
+[[dependencies.saodg_pack_acceptance]]
+modId="saodg"
+mandatory=true
+versionRange="[0.41.4,)"
+ordering="AFTER"
+side="SERVER"
