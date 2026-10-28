@@ -41,6 +41,7 @@ public final class NativeOwnerProbe {
         new FtbBridgeProbe();
         new LegacyKillProbe();
         new SpawnPublicationProbe();
+        new ProfilePartyProbe();
     }
     private void started(ServerStartedEvent event) {
         if (!Boolean.getBoolean("saodg.packAcceptance")) { return; }
