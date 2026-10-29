@@ -1,5 +1,7 @@
 # 待安装兼容材料
 
+运行端已在停服状态从审核暂存同步：服务器本体和SAO-0.8客户端均安装0.41.45与各自兼容脚本，客户端0.41.15移出并备份。新增 `tools/install_staged_pack.py` 支持默认计划、精确散列安装和冲突保护回滚，不启动游戏或改世界；正式经济配置仍disabled。独立服已验证重卫实际预警伤害、两队遗迹冠军/最终Boss/回程，新安装运行端的冷启动和客户端画面仍待检查。[实际安装与回执](../docs/validation/NATIVE_TACTICS_AND_INSTALL_0.41.45_2026-10-30.md)。
+
 三端旧收益/钱包补丁已按各自版本准备：`SOURCE_MANIFEST.json.pack_runtime_profiles`含开发9份、旧服6份、客户端6份及前后散列。开发源码已在2081609实际合入，客户端/服务器本体仍未部署；最终暂存为 `build/integration/0.41.45-ready-20261030`。客户端保留竞技场、楼层与双人交易API，并补模块分号/双方资产锁；开发旧币拒绝绑定材料。`prepare_pack_rollout.py`只读核对并暂存，已应用目标按明确散列识别，不覆盖手改版本。[验证与回滚范围](../docs/validation/PACK_RUNTIME_COMPAT_2026-10-30.md)。
 
 2026-10-30开始三端接入：开发源码 `Saomodpackdevidkwhy` 已本地提交optional桥与disabled配置；服务器 `SAO-server-0.7` 和用户确认的客户端 `SAO-0.8` 使用不同精确脚本基线。客户端保留竞技场排除，独立缩放补丁见 `saodg-sao-client-0.8-mob-scaling.patch`。`tools/prepare_pack_rollout.py` 只暂存角色专用文件和清单，不安装/启动；钱包及旧收益保护仍需逐端合并。[证据、路径和部署状态](../docs/validation/VANILLA_TACTICS_AND_PACK_ROLLOUT_0.41.44_2026-10-30.md)。
