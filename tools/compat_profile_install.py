@@ -131,6 +131,7 @@ def main() -> None:
     parser.add_argument("--target", type=Path, required=True)
     parser.add_argument("--mode", choices=["plan", "apply", "rollback"], default="plan")
     parser.add_argument("--receipt", help="Rollback receipt, relative to target validation-history")
+    parser.add_argument("--scope", choices=["baseline", "mob-scaling"], default="baseline", help="Install the ordinary-mob guard independently of previously installed scripts")
     args = parser.parse_args()
     target = private_target(args.target)
     if args.mode != "plan":
@@ -149,7 +150,9 @@ def main() -> None:
         parser.error("--receipt is only used by rollback")
     patches = ROOT / "compat/patches"
     manifest = json.loads((patches / "SOURCE_MANIFEST.json").read_text(encoding="utf-8"))
-    prepared = prepare(target, manifest["legacy_server_profiles"]["sao-server-0.7"]["sources"], patches)
+    jobs = (manifest["managed_mob_scaling"]["sao-server-0.7"]["sources"] if args.scope == "mob-scaling"
+            else manifest["legacy_server_profiles"]["sao-server-0.7"]["sources"])
+    prepared = prepare(target, jobs, patches)
     node = shutil.which("node")
     if not node:
         raise ValueError("Node is required for merged script syntax checks")

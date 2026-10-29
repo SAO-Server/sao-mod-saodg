@@ -1,5 +1,7 @@
 # 待安装兼容材料
 
+普通怪维度缩放另有独立补丁：`sao_souls_difficulty.js` 对受管实体先退出，避免将副本已经应用的人数生命倍率再乘维度倍率；非受管怪、可选桥未安装时保留原逻辑。两份精确源见 `SOURCE_MANIFEST.json` 的 `managed_mob_scaling`，不混入既有六文件安装事务。先执行 `python tools/verify_compat_patches.py <源目录> --profile sao-server-0.7 --mob-scaling-only` 校验；新版源使用默认 `current`。私有验收副本可用 `python tools/compat_profile_install.py --target <私有目录> --scope mob-scaling --mode apply` 单独安装，回滚仍使用该次回执。真实多人运行结果另记验收文档，语法检查不等同运行通过。
+
 旧服 NPC 缺失 UI 基础依赖另有[单文件补入／回滚工具](../docs/LEGACY_UI_DEPENDENCY.md)。它与下面的六文件补丁安装器独立，补入现有项目的真实提供器，不导入新版商城/市场。
 
 旧服六个既有脚本可用[受控安装／回滚工具](../docs/COMPAT_INSTALL_ROLLBACK.md)处理，仅支持项目内已准备的私有验收副本，默认仅计划，不支持原服或强制覆盖已修改基线。

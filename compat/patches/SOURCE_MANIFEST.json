@@ -258,5 +258,29 @@
                 "legacy_kill_evidence": "docs/validation/LEGACY_KILLS_2026-10-28.md"
             }
         }
+    },
+    "managed_mob_scaling": {
+        "current": {
+            "sources": [
+                {
+                    "file": "kubejs/server_scripts/sao_souls_difficulty.js",
+                    "sha256": "ce50bd388c14e469ef941ac3a8da8ffa7ac4496e5fdc2e0287c9cbef5b5e7ff0",
+                    "patch": "saodg-current-mob-scaling.patch"
+                }
+            ],
+            "applied": false,
+            "purpose": "Managed dungeon entities retain the single dungeon party multiplier; ordinary entities keep original dimension and boss rules."
+        },
+        "sao-server-0.7": {
+            "sources": [
+                {
+                    "file": "kubejs/server_scripts/sao_souls_difficulty.js",
+                    "sha256": "89387b85cca0df16caaf9ab7dccf06f56210a4164180b269760550124dc41dad",
+                    "patch": "saodg-sao-server-0.7-mob-scaling.patch"
+                }
+            ],
+            "applied": false,
+            "purpose": "Managed dungeon entities retain the single dungeon party multiplier; ordinary entities keep original dimension and boss rules."
+        }
     }
 }

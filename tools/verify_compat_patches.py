@@ -50,12 +50,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pack", type=Path, help="read-only pack with the SOURCE_MANIFEST hashes")
     parser.add_argument("--profile", default="current", choices=["current", "sao-server-0.7"], help="Select the exact source baseline; never fuzz a patch across versions")
+    parser.add_argument("--mob-scaling-only", action="store_true", help="Verify only the independently pinned ordinary-mob scaling guard")
     args = parser.parse_args()
     node = shutil.which("node")
     if not node:
         raise RuntimeError("Node.js is required for syntax checks")
     manifest = json.loads((PATCHES / "SOURCE_MANIFEST.json").read_text(encoding="utf-8"))
-    if args.profile == "current":
+    if args.mob_scaling_only:
+        jobs = manifest["managed_mob_scaling"][args.profile]["sources"]
+    elif args.profile == "current":
         material = manifest["material_trade_patches"]
         jobs = list(material["sources"])
         jobs.append({"file": "kubejs/server_scripts/sao_wallet.js", "sha256": material["wallet_source_sha256"], "patch": material["wallet_patch"]})
@@ -68,6 +71,8 @@ def main() -> None:
     output = (ROOT / "build" / "compat-validation").resolve()
     if args.profile != "current":
         output /= args.profile
+    if args.mob_scaling_only:
+        output /= "mob-scaling"
     for job in jobs:
         relative = Path(job["file"])
         if relative.is_absolute() or ".." in relative.parts:

@@ -1,0 +1,10 @@
+--- a/kubejs/server_scripts/sao_souls_difficulty.js
++++ b/kubejs/server_scripts/sao_souls_difficulty.js
+@@ -135,6 +135,7 @@
+   return !!entity.getAttribute('minecraft:generic.attack_damage')
+ }
+ function saoApplySoulEntity(entity) {
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(entity)) return;
+   try {
+     if (!entity || entity.level.isClientSide() || !entity.isLiving()) return
+     var id = String(entity.type)
