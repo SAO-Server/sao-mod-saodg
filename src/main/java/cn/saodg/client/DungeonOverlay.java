@@ -32,10 +32,14 @@ public final class DungeonOverlay {
             DungeonScreen.drawMap(graphics, run, x + 8, y + 108, 14);
             var team = run.getList("team", Tag.TAG_COMPOUND);
             for (int i = 0; i < Math.min(4, team.size()); i++) {
-                var member = team.getCompound(i); int color = member.getBoolean("eliminated") ? 0xC28484 : member.getBoolean("downed") ? 0xE5B477
-                        : member.getBoolean("online") && member.getBoolean("downed_known") ? 0x8BE3AF : 0x9AA8B4;
+                var member = team.getCompound(i); var state = PartyMemberView.read(member); int row = y + 109 + i * 23;
                 String name = font.plainSubstrByWidth(member.getString("name"), 81);
-                graphics.drawString(font, name, x + 102, y + 111 + i * 18, color);
+                graphics.drawString(font, name, x + 102, row, state.color());
+                String detail = Component.translatable("saodg.ui.hud_member." + state.status()).getString();
+                if (state.healthKnown()) { detail += " " + state.healthText(); }
+                graphics.drawString(font, font.plainSubstrByWidth(detail, 81), x + 102, row + 10, state.color());
+                graphics.fill(x + 102, row + 20, x + 183, row + 22, 0xFF35414B);
+                if (state.healthKnown()) { graphics.fill(x + 102, row + 20, x + 102 + Math.round(81 * state.fraction()), row + 22, 0xFF000000 | state.color()); }
             }
         }
         graphics.pose().popPose();

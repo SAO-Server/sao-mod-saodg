@@ -210,6 +210,11 @@ public final class UiSyncService {
                 entry.putBoolean("self", id.equals(player.getUUID()));
                 if (online != null && !run.record.eliminated.contains(id) && instances.runForPlayer(id) == run
                         && online.level().dimension().equals(InstanceServiceDimension.KEY)) {
+                    float health = online.getHealth(), maximum = online.getMaxHealth();
+                    if (!online.hasDisconnected() && online.isAlive() && Float.isFinite(health) && Float.isFinite(maximum) && maximum > 0) {
+                        entry.putFloat("health", Math.max(0, Math.min(health, maximum)));
+                        entry.putFloat("max_health", maximum);
+                    }
                     var room = instances.encounters().roomAt(run, online.blockPosition()); entry.putInt("room", room == null ? -1 : room.index());
                     if (room != null && run.record.discovered.contains(room.index()) && bossArena == (room.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && room.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN))) {
                         entry.putInt("cell_x", bossArena ? 2 : Math.floorDiv(online.blockPosition().getX() - run.record.slot * 1024, cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE));

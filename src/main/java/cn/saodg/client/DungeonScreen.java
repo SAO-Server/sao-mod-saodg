@@ -493,10 +493,11 @@ public final class DungeonScreen extends Screen {
         ListTag team = run().getList("team", Tag.TAG_COMPOUND);
         for (int i = 0; i < team.size(); i++) {
             CompoundTag member = team.getCompound(i);
-            String status = member.getBoolean("eliminated") ? "out" : !member.getBoolean("online") ? "offline"
-                    : !member.getBoolean("downed_known") ? "unknown" : member.getBoolean("downed") ? "downed" : "online";
-            wrapped(graphics, Component.translatable("saodg.ui.member", member.getString("name"), Component.translatable("saodg.ui.member." + status)), tx, ty + 45 + i * 25,
-                    panelWidth - (tx - x) - 12, 2, member.getBoolean("eliminated") ? 0xC28D8D : 0xDCEAF0);
+            var state = PartyMemberView.read(member);
+            var status = Component.translatable("saodg.ui.member." + state.status());
+            if (state.healthKnown()) { status.append(" " + state.healthText()); }
+            wrapped(graphics, Component.translatable("saodg.ui.member", member.getString("name"), status), tx, ty + 45 + i * 25,
+                    panelWidth - (tx - x) - 12, 2, state.color());
         }
         wrapped(graphics, Component.translatable(run().getBoolean("read_only") ? "saodg.ui.spectating" : run().getBoolean("boss_arena") ? "saodg.ui.map_boss_arena" : "saodg.ui.map_visibility"), x + 12, y + panelHeight - 72, panelWidth - 24, 2, 0x93ACBD);
     }

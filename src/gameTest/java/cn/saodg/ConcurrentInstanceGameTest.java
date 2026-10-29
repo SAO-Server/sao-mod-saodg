@@ -310,7 +310,14 @@ public final class ConcurrentInstanceGameTest {
             var method = UiSyncService.class.getDeclaredMethod("snapshot", ServerPlayer.class, String.class); method.setAccessible(true);
             for (int i = offset; i < offset + 2; i++) {
                 var payload = (CompoundTag) method.invoke(runtime.ui(), actors.get(i).player(), ""); var view = payload.getCompound("run");
-                var ids = new HashSet<UUID>(); for (Tag value : view.getList("team", Tag.TAG_COMPOUND)) { ids.add(((CompoundTag) value).getUUID("id")); }
+                var ids = new HashSet<UUID>();
+                for (Tag value : view.getList("team", Tag.TAG_COMPOUND)) {
+                    var member = (CompoundTag) value; var actual = helper.getLevel().getServer().getPlayerList().getPlayer(member.getUUID("id"));
+                    ids.add(member.getUUID("id"));
+                    check(actual != null && member.contains("health", Tag.TAG_FLOAT) && member.contains("max_health", Tag.TAG_FLOAT)
+                                    && member.getFloat("health") == actual.getHealth() && member.getFloat("max_health") == actual.getMaxHealth(),
+                            "Same-run roster vitals must come from the actual online bodies, not cached or other-instance health");
+                }
                 check(view.getUUID("id").equals(run.record.id) && ids.equals(Set.copyOf(run.record.members)), "Each actual player's projection must contain only their own run and frozen roster");
             }
         }
