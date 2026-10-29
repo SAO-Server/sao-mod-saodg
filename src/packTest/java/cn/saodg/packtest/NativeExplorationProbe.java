@@ -43,6 +43,7 @@ final class NativeExplorationProbe {
             enter(runtime, team, rooms.get(0)); entered = tick; return false;
         }
         require(tick - since < 2400, "Full native exploration timed out at " + rooms.get(roomIndex).definitionId());
+        if (team.actors.stream().anyMatch(actor -> !runtime.canAct(actor.player().getUUID()))) { return false; }
         require(other.run.record.completed.equals(foreignCompleted) && other.run.record.secrets.equals(foreignSecrets), "Exploration modified foreign progress");
         var placed = rooms.get(roomIndex); var definition = run.snapshot.rooms().get(placed.definitionId());
         if (tick - entered < 10 || !run.record.discovered.contains(placed.index())) { return false; }
