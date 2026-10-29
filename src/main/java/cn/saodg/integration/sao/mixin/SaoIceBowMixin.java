@@ -49,6 +49,10 @@ public abstract class SaoIceBowMixin {
     private static void saodg$cage(ServerPlayer source, @Coerce Object record, boolean strong) { SaoIceBowHooks.effect(source, record, "cage", strong); }
     @Redirect(method = "step", at = @At(value = "INVOKE", target = "Lcn/blockforge/generated/mod1cab0b39/IceBowArts;dragonImpact(Lnet/minecraft/server/level/ServerPlayer;Lcn/blockforge/generated/mod1cab0b39/IceBowArts$Cast;Z)V", remap = false), remap = false, require = 0)
     private static void saodg$dragon(ServerPlayer source, @Coerce Object record, boolean strong) { SaoIceBowHooks.effect(source, record, "dragonImpact", strong); }
+    @Redirect(method = "step", at = @At(value = "INVOKE", target = "Lcn/blockforge/generated/mod1cab0b39/IceBowArts;area(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/phys/Vec3;DFI)V", remap = false), remap = false, require = 0)
+    private static void saodg$burst(ServerPlayer source, Vec3 center, double radius, float damage, int slow, @Coerce Object record, ServerPlayer caster) {
+        if (source == caster) { SaoIceBowHooks.area(source, record, center, radius, damage, slow); }
+    }
     @Redirect(method = "startTrail", at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z", remap = false), remap = false, require = 0)
     private static boolean saodg$trail(List<Object> list, Object record, ServerPlayer source, AbstractArrow arrow) { return SaoIceBowHooks.trailAdded(source, arrow, record) && list.add(record); }
     @Inject(method = "tickTrails", at = @At("HEAD"), remap = false, require = 0)

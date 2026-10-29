@@ -62,6 +62,16 @@ public final class SaoIceBowHooks {
             SaoAreaHooks.invokeNative(ICE, method, types, args);
         });
     }
+    /** The native timeline also calls area directly for its final and sustained bursts. */
+    public static void area(ServerPlayer source, Object record, Vec3 center, double radius, float damage, int slow) {
+        if (!castAllowed(source, record) || !(record instanceof SaoIceCastAccess cast) || !cast.saodg$origin().equals(center)) { return; }
+        var birth = CASTS.getOrDefault(source.server, new IdentityHashMap<>()).get(record);
+        SkillAreaPolicy.nativeCall(source, () -> {
+            SkillAreaPolicy.select(source, birth == null ? null : birth.anchor());
+            SkillAreaPolicy.query(source, center, radius);
+            SaoAreaHooks.invokeNative(ICE, "area", new Class<?>[] {ServerPlayer.class, Vec3.class, double.class, float.class, int.class}, source, center, radius, damage, slow);
+        });
+    }
     public static boolean trailAdded(ServerPlayer source, AbstractArrow arrow, Object record) {
         if (!(record instanceof SaoIceTrailAccess trail)) { return !scoped(source); }
         if (!trail.saodg$owner().equals(source.getUUID()) || !trail.saodg$arrow().equals(arrow.getUUID())
