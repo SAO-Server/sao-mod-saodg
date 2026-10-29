@@ -31,7 +31,7 @@ import java.util.UUID;
 @GameTestHolder("saodg_recovery")
 @PrefixGameTestTemplate(false)
 public final class ProcessRecoveryGameTest {
-    private record Actor(ServerPlayer player, io.netty.channel.embedded.EmbeddedChannel channel) {}
+    record Actor(ServerPlayer player, io.netty.channel.embedded.EmbeddedChannel channel) {}
 
     @GameTest(template = "empty", timeoutTicks = 4000)
     public static void interruptedInstanceReturnsMemberAndReleasesOnlyItsSlot(GameTestHelper helper) throws Exception {
@@ -42,6 +42,12 @@ public final class ProcessRecoveryGameTest {
         }
         var marker = new AtomicNbtStore(directory.resolve("recovery-fixture.nbt"));
         String stage = System.getProperty("saodg.recoveryStage", "");
+        if ("transfer".equals(System.getProperty("saodg.recoveryCheckpoint"))) {
+            if (stage.equals("crash")) { TransferRecoveryFixture.prepare(helper, marker, directory); }
+            else if (stage.equals("recover")) { TransferRecoveryFixture.verify(helper, marker, directory); }
+            else { throw new IllegalStateException("Explicit crash/recover stage required"); }
+            return;
+        }
         if (preparingSettlement()) {
             if (marker.load() != null || Files.exists(directory.resolve("recovery-passed.json"))) { throw new IllegalStateException("Never overwrite an existing recovery experiment"); }
             CombatGameTest.threePuzzleRunsAndBossThresholdsThroughActualService(helper);
@@ -76,13 +82,13 @@ public final class ProcessRecoveryGameTest {
         System.out.println("SAODG_RECOVERY_CRASH_READY " + run.record.id); System.out.flush(); Runtime.getRuntime().halt(73);
     }
 
-    private static Actor login(MinecraftServer server, UUID id) throws Exception {
+    static Actor login(MinecraftServer server, UUID id) throws Exception {
         var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
         var channel = new io.netty.channel.embedded.EmbeddedChannel(); channel.pipeline().addLast("packet_handler", connection);
         connection.channelActive(channel.pipeline().context(connection)); connection.setProtocol(net.minecraft.network.ConnectionProtocol.PLAY);
         net.minecraftforge.network.NetworkHooks.registerServerLoginChannel(connection,
                 new net.minecraft.network.protocol.handshake.ClientIntentionPacket("recovery-test", 0, net.minecraft.network.ConnectionProtocol.LOGIN));
-        var player = new ServerPlayer(server, server.overworld(), new com.mojang.authlib.GameProfile(id, "saodg_recovery"));
+        var player = new ServerPlayer(server, server.overworld(), new com.mojang.authlib.GameProfile(id, "recovery_" + id.toString().substring(0, 7)));
         server.getPlayerList().placeNewPlayer(connection, player); return new Actor(player, channel);
     }
 

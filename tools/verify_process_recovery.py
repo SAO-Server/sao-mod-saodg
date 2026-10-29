@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--java-home", type=Path, required=True)
-    parser.add_argument("--checkpoint", choices=("entrance", "generation", "cleanup", "settlement"), default="entrance")
+    parser.add_argument("--checkpoint", choices=("entrance", "generation", "transfer", "cleanup", "settlement"), default="entrance")
     args = parser.parse_args()
     java_home = args.java_home.resolve(strict=True)
     if not (java_home / "bin/java.exe").is_file():
@@ -53,7 +53,8 @@ def main() -> None:
                 raise SystemExit(f"Recovery did not pass (exit {result.returncode}); retained evidence: {log}")
             prepared = json.loads((directory / "recovery-prepared.json").read_text())
             verified = json.loads((directory / "recovery-passed.json").read_text())
-            if verified.get("passed") is not True or any(verified.get(key) != prepared.get(key) for key in ("run", "player")):
+            identity_keys = ("run", "player", "members") if "members" in prepared else ("run", "player")
+            if verified.get("passed") is not True or any(verified.get(key) != prepared.get(key) for key in identity_keys):
                 raise SystemExit("Recovery result does not refer to the original interrupted run/player")
             report = {"checkpoint": args.checkpoint, "directory": str(directory), "prepared": prepared, "recovered": verified, "log": str(log)}
             report_path = logs / f"process-recovery-{identity}-result.json"
