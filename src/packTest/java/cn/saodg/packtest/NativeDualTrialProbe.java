@@ -43,6 +43,7 @@ final class NativeDualTrialProbe {
     private NativeIceCastProbe iceCastProbe;
     private NativeIceMatrixProbe iceMatrixProbe;
     private NativePetProbe petProbe;
+    private NativeSpiritProbe spiritProbe;
     private boolean damageChecked;
 
     NativeDualTrialProbe() {
@@ -59,6 +60,7 @@ final class NativeDualTrialProbe {
                         && actor.channel().isOpen(), "Native embedded player disconnected during dual trial"); }
                 team.drivePlayers(server); freeze(server, team);
             }
+            if (spiritProbe != null) { spiritProbe.observe(runtime); }
             if (stage == 0) { setup(server, runtime); return; }
             require(server.getTickCount() - since < (stage == 99 ? 3600 : 9000), "Dual trial timed out at stage " + stage);
             if (stage == 99) {
@@ -95,7 +97,11 @@ final class NativeDualTrialProbe {
                     }
                     damageChecked = true;
                 }
-                if (Boolean.getBoolean("saodg.packNativePetAcceptance")) {
+                if (Boolean.getBoolean("saodg.packNativeSpiritAcceptance")) {
+                    if (spiritProbe == null) { spiritProbe = new NativeSpiritProbe(); }
+                    if (!spiritProbe.tick(runtime, first)) { return; }
+                    report.put("native_spirit", spiritProbe.report);
+                } else if (Boolean.getBoolean("saodg.packNativePetAcceptance")) {
                     if (petProbe == null) { petProbe = new NativePetProbe(); }
                     if (!petProbe.tick(runtime, first, second)) { return; }
                     report.put("native_pet", petProbe.report);
@@ -145,6 +151,7 @@ final class NativeDualTrialProbe {
                 for (var actor : second.actors) { require(runtime.runForPlayer(actor.player().getUUID()) == second.run && actor.player().level() == level, "Active second members must not return with the first party"); }
                 if (runtime.run(first.run.record.id) != null) { return; }
                 first.verifyReturned(server, runtime);
+                if (spiritProbe != null) { spiritProbe.returned(runtime); }
                 require(runtime.pendingReturns() == 2, "Only the second party's return markers must remain");
                 for (UUID id : first.run.record.managed.keySet()) { require(level.getEntity(id) == null, "First cleanup left a managed enemy"); }
                 report.put("first_cleanup_preserves_active_second_party", true); stage = 6;
@@ -167,6 +174,7 @@ final class NativeDualTrialProbe {
             if (iceCastProbe != null) { iceCastProbe.close(); report.put("native_ice_cast", iceCastProbe.report); }
             if (iceMatrixProbe != null) { iceMatrixProbe.close(); report.put("native_ice_matrix", iceMatrixProbe.report); }
             if (petProbe != null) { petProbe.close(); report.put("native_pet", petProbe.report); }
+            if (spiritProbe != null) { spiritProbe.restore(runtime); report.put("native_spirit", spiritProbe.report); }
             if (bowProbe != null) { bowProbe.close(); report.put("native_bow_flight", bowProbe.report); }
             if (failure == null) {
                 failure = error; report.put("error", error.toString());
