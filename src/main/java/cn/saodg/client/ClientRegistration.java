@@ -21,6 +21,8 @@ public final class ClientRegistration {
             org.lwjgl.glfw.GLFW.GLFW_KEY_UNKNOWN, "key.categories.saodg");
     public static void registerConfiguration() {
         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.CLIENT, ClientOptions.SPEC);
+        net.minecraftforge.fml.ModLoadingContext.get().registerExtensionPoint(net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory.class,
+                () -> new net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> new HudSettingsScreen(parent)));
     }
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) { event.enqueueWork(() -> {
         SaodgNetwork.clientReceiver(ClientState::accept);

@@ -9,12 +9,11 @@ import net.minecraftforge.client.gui.overlay.ForgeGui;
 public final class DungeonOverlay {
     public static void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int width, int height) {
         var minecraft = Minecraft.getInstance(); var run = ClientState.data().getCompound("run");
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen || run.isEmpty() || run.getBoolean("read_only") || !ClientOptions.HUD.get()) { return; }
-        double scale = ClientOptions.SCALE.get(); int blockWidth = 190;
-        int blockHeight = ClientOptions.MINIMAP.get() ? 208 : 124;
-        int x = (int) ((width / scale - blockWidth - 8) * ClientOptions.X.get()) + 4;
-        int y = (int) ((height / scale - blockHeight - 8) * ClientOptions.Y.get()) + 4;
-        graphics.pose().pushPose(); graphics.pose().scale((float) scale, (float) scale, 1);
+        if (minecraft.player == null || width <= 0 || height <= 0 || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen
+                || minecraft.screen instanceof HudSettingsScreen || run.isEmpty() || run.getBoolean("read_only") || !ClientOptions.HUD.get()) { return; }
+        int blockWidth = 190, blockHeight = 208, x = 0, y = 0;
+        var layout = HudLayout.fit(width, height, blockWidth, blockHeight, ClientOptions.SCALE.get(), ClientOptions.X.get(), ClientOptions.Y.get());
+        graphics.pose().pushPose(); graphics.pose().translate(layout.x(), layout.y(), 0); graphics.pose().scale((float) layout.scale(), (float) layout.scale(), 1);
         graphics.fill(x, y, x + blockWidth, y + blockHeight, 0xB8101A25);
         graphics.renderOutline(x, y, blockWidth, blockHeight, 0xBD508DAB);
         var font = minecraft.font;
@@ -28,19 +27,19 @@ public final class DungeonOverlay {
             var focus = room.getCompound("focus");
             if (!focus.getString("label").isEmpty()) { graphics.drawString(font, font.plainSubstrByWidth(Component.translatable(focus.getString("label"), focus.getInt("number")).getString(), blockWidth - 14), x + 7, y + 87, 0xF0D693); }
         }
-        if (ClientOptions.MINIMAP.get()) {
-            DungeonScreen.drawMap(graphics, run, x + 8, y + 108, 14);
-            var team = run.getList("team", Tag.TAG_COMPOUND);
-            for (int i = 0; i < Math.min(4, team.size()); i++) {
-                var member = team.getCompound(i); var state = PartyMemberView.read(member); int row = y + 109 + i * 23;
-                String name = font.plainSubstrByWidth(member.getString("name"), 81);
-                graphics.drawString(font, name, x + 102, row, state.color());
-                String detail = Component.translatable("saodg.ui.hud_member." + state.status()).getString();
-                if (state.healthKnown()) { detail += " " + state.healthText(); }
-                graphics.drawString(font, font.plainSubstrByWidth(detail, 81), x + 102, row + 10, state.color());
-                graphics.fill(x + 102, row + 20, x + 183, row + 22, 0xFF35414B);
-                if (state.healthKnown()) { graphics.fill(x + 102, row + 20, x + 102 + Math.round(81 * state.fraction()), row + 22, 0xFF000000 | state.color()); }
-            }
+        boolean minimap = ClientOptions.MINIMAP.get();
+        if (minimap) { DungeonScreen.drawMap(graphics, run, x + 8, y + 108, 14); }
+        int teamX = x + (minimap ? 102 : 8), teamWidth = minimap ? 81 : blockWidth - 16;
+        var team = run.getList("team", Tag.TAG_COMPOUND);
+        for (int i = 0; i < Math.min(4, team.size()); i++) {
+            var member = team.getCompound(i); var state = PartyMemberView.read(member); int row = y + 109 + i * 23;
+            String name = font.plainSubstrByWidth(member.getString("name"), teamWidth);
+            graphics.drawString(font, name, teamX, row, state.color());
+            String detail = Component.translatable("saodg.ui.hud_member." + state.status()).getString();
+            if (state.healthKnown()) { detail += " " + state.healthText(); }
+            graphics.drawString(font, font.plainSubstrByWidth(detail, teamWidth), teamX, row + 10, state.color());
+            graphics.fill(teamX, row + 20, teamX + teamWidth, row + 22, 0xFF35414B);
+            if (state.healthKnown()) { graphics.fill(teamX, row + 20, teamX + Math.round(teamWidth * state.fraction()), row + 22, 0xFF000000 | state.color()); }
         }
         graphics.pose().popPose();
     }

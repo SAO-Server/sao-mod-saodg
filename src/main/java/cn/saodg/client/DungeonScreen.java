@@ -64,6 +64,7 @@ public final class DungeonScreen extends Screen {
         if (!roomContext.equals(context)) { roomScroll = 0; roomContext = context; }
         if (!resetRun.equals(ClientState.uuid(run(), "id")) || resetRoom != room().getInt("id") || resetRevision != room().getLong("puzzle_revision") || !room().getBoolean("reset_available")) { resetRevision = -1; }
         clearWidgets(); int tabWidth = (panelWidth - 16) / Tab.values().length;
+        button("saodg.display.open", x + panelWidth - 78, y + 3, 70, () -> minecraft.setScreen(new HudSettingsScreen(this)));
         for (Tab value : Tab.values()) {
             button("saodg.ui.tab." + value.name().toLowerCase(Locale.ROOT), x + 8 + value.ordinal() * tabWidth, y + 26, tabWidth - 3,
                     () -> { tab = value; page = 0; confirmLeave = false; resetRevision = -1; rebuild(); });
@@ -426,8 +427,10 @@ public final class DungeonScreen extends Screen {
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics); graphics.fill(x, y, x + panelWidth, y + panelHeight, 0xEE111B29);
         graphics.renderOutline(x, y, panelWidth, panelHeight, 0xFF4D8CAB);
-        graphics.drawCenteredString(font, title, x + panelWidth / 2, y + 9, 0xEAF8FF);
-        graphics.drawString(font, clientVersion, x + 10, y + 9, 0x93ACBD);
+        if (panelWidth >= 300) {
+            graphics.drawCenteredString(font, title, x + panelWidth / 2, y + 9, 0xEAF8FF);
+            graphics.drawString(font, clientVersion, x + 10, y + 9, 0x93ACBD);
+        } else { graphics.drawString(font, font.plainSubstrByWidth(title.getString(), Math.max(1, panelWidth - 100)), x + 10, y + 9, 0xEAF8FF); }
         switch (tab) {
             case GUIDE -> renderGuide(graphics);
             case LOBBY -> renderLobby(graphics);
