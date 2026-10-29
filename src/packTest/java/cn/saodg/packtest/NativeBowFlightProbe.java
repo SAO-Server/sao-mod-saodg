@@ -12,7 +12,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -54,7 +53,8 @@ final class NativeBowFlightProbe {
             require(!player.isCreative(), "Native bow test requires real ammunition consumption");
             var bow = nativeItem("ElementalBow");
             require(RangedUsePolicy.ranged(new ItemStack(bow))
-                    && !RangedUsePolicy.ranged(new ItemStack(new BowItem(new Item.Properties()))), "Pinned native bows or unknown-bow boundary incorrect");
+                    && RangedUsePolicy.ranged(new ItemStack(Items.BOW))
+                    && !RangedUsePolicy.ranged(new ItemStack(Items.STICK)), "Pinned native bow or ordinary item policy incorrect");
             report.put("native_registered_bow", ForgeRegistries.ITEMS.getKey(bow).toString());
             int slot = -1; for (int index = 0; index < 9; index++) { if (player.getInventory().getItem(index).isEmpty()) { slot = index; break; } }
             require(slot >= 0, "New test actor needs a free hotbar slot; do not overwrite assets");
