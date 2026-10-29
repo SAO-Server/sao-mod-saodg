@@ -22,11 +22,22 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 public final class InstanceEvents {
     private static boolean dungeon(Level level) { return level.dimension().equals(InstanceServiceDimension.KEY); }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void dungeonSpawning(TickEvent.LevelTickEvent event) {
+        if (event.phase == TickEvent.Phase.START && event.level instanceof net.minecraft.server.level.ServerLevel level && dungeon(level)) {
+            // Forced instance chunks still run vanilla spawn searches even with a void biome.
+            // Difficulty updates reset these flags, so enforce them before each dungeon level tick.
+            // Explicit encounter/companion insertion does not use the natural spawning flags.
+            level.getChunkSource().setSpawnSettings(false, false);
+        }
+    }
 
     @SubscribeEvent
     public static void login(PlayerEvent.PlayerLoggedInEvent event) {
