@@ -61,6 +61,7 @@ final class NativeExperiencePipelineProbe {
     private LivingDeathEvent observed;
     private ListTag expectedInventory;
     private CompoundTag initialDungeon;
+    private UUID pendingId;
     private final Map<String, Object> report = new LinkedHashMap<>();
 
     NativeExperiencePipelineProbe() {
@@ -109,7 +110,12 @@ final class NativeExperiencePipelineProbe {
                 require(runtime.run(run.record.id) == run && run.record.phase == RunPhase.EXPLORING, "Fixture run left combat before verification");
                 UUID id = run.record.nativeExperienceLinks.get(enemies.get(0).getUUID());
                 if (id == null) { require(++wait < 20, "Normal next-tick death confirmation did not link XP"); return; }
-                verifyAndClaim(server, runtime, id); beginCleanup(server, runtime); return;
+                var menu = runtime.nativeExperience().claim(actor.player(), id);
+                require(!menu.confirmed() && menu.reason().equals("saodg.reward.close_container") && xp(actor.player()) == before, "Open menu must keep the READY request unpaid");
+                actor.player().containerMenu = actor.player().inventoryMenu; pendingId = id; phase = 5; return;
+            }
+            if (phase == 5) {
+                verifyAndClaim(server, runtime, pendingId); beginCleanup(server, runtime); return;
             }
             if (phase == 4) {
                 if (run != null && runtime.run(run.record.id) != null) { require(++wait < 2400, "Production cleanup did not complete"); return; }
@@ -189,8 +195,7 @@ final class NativeExperiencePipelineProbe {
         var diskRun = RunRecord.load(persisted);
         require(diskRun.confirmedEnemyDeaths.contains(entry.enemy) && id.equals(diskRun.nativeExperienceLinks.get(entry.enemy)), "Real shared checkpoint must contain the exact confirmed death and XP link");
         require(journal(server, id).state == NativeExperienceRecord.State.READY, "Actual native XP outbox must be durably READY");
-        var menu = service.claim(player, id); require(!menu.confirmed() && menu.reason().equals("saodg.reward.close_container") && xp(player) == before, "Open menu must keep the READY request unpaid");
-        player.containerMenu = player.inventoryMenu;
+        require(player.containerMenu == player.inventoryMenu, "Claim waits until the following tick after closing the menu");
         var result = service.claim(player, id); require(result.confirmed() && result.reason().equals("saodg.native_xp.applied_short") && xp(player) == before + amount, "Real production claim must apply exactly the native amount");
         require(service.entry(id).state == NativeExperienceRecord.State.CONFIRMED && journal(server, id).state == NativeExperienceRecord.State.CONFIRMED, "Production CONFIRMED must reach its real journal");
         var disk = PlayerSaveBarrier.nativeFiles(server).read(player.getUUID());
