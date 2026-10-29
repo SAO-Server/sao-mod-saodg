@@ -73,6 +73,7 @@ public final class EncounterService {
         public final SentinelStages stages;
         public final BossDefinition definition;
         public final boolean nativeBoss;
+        private boolean nativePause;
         private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.saodg.ruin_sentinel"),
                 BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.NOTCHED_10);
         public EncounterProgress adds;
@@ -817,7 +818,14 @@ public final class EncounterService {
         BossRuntime state = room.boss;
         Entity found = level().getEntity(state.entity);
         if (state.nativeBoss) {
-            if (found instanceof Mob nativeBoss && nativeBoss.isAlive()) { nativeBoss.setNoAi(onlineAlive(run).isEmpty()); }
+            if (found instanceof Mob nativeBoss && nativeBoss.isAlive()) {
+                if (onlineAlive(run).isEmpty()) {
+                    if (!nativeBoss.isNoAi()) { nativeBoss.setNoAi(true); state.nativePause = true; }
+                    nativeBoss.getNavigation().stop(); nativeBoss.setTarget(null);
+                } else if (state.nativePause && !cn.saodg.integration.sao.SaoStatusHooks.holdsNpcActions(nativeBoss)) {
+                    nativeBoss.setNoAi(false); state.nativePause = false;
+                }
+            }
             return;
         }
         if (!(found instanceof DungeonEnemy boss) || !boss.isAlive()) { return; }
