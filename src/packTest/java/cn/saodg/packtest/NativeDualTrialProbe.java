@@ -44,6 +44,7 @@ final class NativeDualTrialProbe {
     private NativeIceMatrixProbe iceMatrixProbe;
     private NativePetProbe petProbe;
     private NativeSpiritProbe spiritProbe;
+    private NativeExplorationProbe explorationProbe;
     private boolean damageChecked;
 
     NativeDualTrialProbe() {
@@ -123,6 +124,11 @@ final class NativeDualTrialProbe {
             }
             if (server.getTickCount() % 5 != 0) { return; }
             if (stage == 4) {
+                if (Boolean.getBoolean("saodg.packNativeExplorationAcceptance") && first.run.record.phase == RunPhase.BOSS_READY) {
+                    if (explorationProbe == null) { explorationProbe = new NativeExplorationProbe(); }
+                    if (!explorationProbe.tick(runtime, first, second)) { return; }
+                    report.put("native_exploration", explorationProbe.report);
+                }
                 if (second.run.record.completed.contains(firstKeySource(second))) {
                     if (!secondHeld) {
                         secondHeld = true; heldKeys = routeKeys(second); heldOpened = Set.copyOf(second.run.record.openedRouteDoors);
@@ -140,6 +146,7 @@ final class NativeDualTrialProbe {
                     report.put("blood_portal_transfers_own_party_only", true);
                 }
                 if (first.run.record.phase == RunPhase.SETTLING) {
+                    if (explorationProbe != null) { explorationProbe.settled(runtime, first); }
                     require(secondHeld && foreignDoorChecked, "Second party must remain active with its earned unopened key door");
                     settled(runtime, first, second); leave(runtime, first); stage = 5;
                 }
@@ -175,6 +182,7 @@ final class NativeDualTrialProbe {
             if (iceMatrixProbe != null) { iceMatrixProbe.close(); report.put("native_ice_matrix", iceMatrixProbe.report); }
             if (petProbe != null) { petProbe.close(); report.put("native_pet", petProbe.report); }
             if (spiritProbe != null) { spiritProbe.restore(runtime); report.put("native_spirit", spiritProbe.report); }
+            if (explorationProbe != null) { report.put("native_exploration", explorationProbe.report); }
             if (bowProbe != null) { bowProbe.close(); report.put("native_bow_flight", bowProbe.report); }
             if (failure == null) {
                 failure = error; report.put("error", error.toString());

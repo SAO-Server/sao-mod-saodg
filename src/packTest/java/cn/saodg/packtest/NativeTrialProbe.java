@@ -37,7 +37,7 @@ final class NativeTrialProbe {
     InstanceService.RuntimeRun run;
     private Class<?> teams;
     private Boolean oldKeep;
-    private int ticks, phase, phaseSince, attacker, drivenTicks, keepAliveReplies;
+    private int ticks, phase, phaseSince, attacker, drivenTicks, keepAliveReplies, teleportReplies;
     private boolean done, portalObserved;
     private Throwable failure;
 
@@ -136,6 +136,8 @@ final class NativeTrialProbe {
             try {
                 if (packet instanceof ClientboundKeepAlivePacket keepAlive) {
                     actor.player().connection.handleKeepAlive(new ServerboundKeepAlivePacket(keepAlive.getId())); keepAliveReplies++;
+                } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket position) {
+                    actor.player().connection.handleAcceptTeleportPacket(new net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket(position.getId())); teleportReplies++;
                 }
             } finally { io.netty.util.ReferenceCountUtil.release(packet); }
         }
@@ -230,7 +232,7 @@ final class NativeTrialProbe {
         }
     }
 
-    private void hurt(InstanceService runtime, LivingEntity target) {
+    void hurt(InstanceService runtime, LivingEntity target) {
         var player = actors.get(attacker++ % actors.size()).player();
         if (!runtime.canAct(player.getUUID())) { return; }
         target.invulnerableTime = 0; target.hurt(target.damageSources().playerAttack(player), 100000);
@@ -296,6 +298,7 @@ final class NativeTrialProbe {
         if (oldKeep != null) { server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, server); }
         report.put("embedded_connection_ticks", drivenTicks);
         report.put("embedded_keep_alive_replies", keepAliveReplies);
+        report.put("embedded_teleport_acknowledgements", teleportReplies);
     }
     private static int xp(ServerPlayer player) { return player.getPersistentData().getCompound("SaoProgress").getInt("xp"); }
     private static void require(boolean value, String message) { if (!value) { throw new IllegalStateException(message); } }
