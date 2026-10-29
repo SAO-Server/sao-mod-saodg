@@ -82,6 +82,10 @@ final class NativePetProbe {
             require(run.record.id.equals(runtime.ownerOf(pet)) && player.getUUID().equals(runtime.contributingPlayer(pet))
                     && lease.state == CompanionLease.State.ACTIVE, "Actual native pet was not bound to its instance and contributor");
             report.put("native_summon_and_authoritative_lease", true); report.put("type", String.valueOf(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(type)));
+            if (Boolean.getBoolean("saodg.packNativePetRestartPrepare")) {
+                NativePetRestartProbe.checkpoint(runtime, own, other, pet, lease, ledger, row);
+                throw new IllegalStateException("Explicit restart checkpoint unexpectedly returned");
+            }
             var clone = type.create(player.serverLevel()); require(clone != null, "Native clone control unavailable");
             try {
                 clone.load(pet.saveWithoutId(new CompoundTag())); clone.setPos(pet.position());
