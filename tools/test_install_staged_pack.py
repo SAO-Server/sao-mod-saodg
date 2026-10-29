@@ -1,10 +1,35 @@
 from pathlib import Path
 import tempfile
 import unittest
-from install_staged_pack import apply, rollback
+from install_staged_pack import apply, rollback, digest
 
 
 class StagedPackTest(unittest.TestCase):
+    def test_changed_npc_prerequisite_prevents_any_installation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder); scripts = target / "kubejs/server_scripts"; scripts.mkdir(parents=True)
+            npc = scripts / "sao_npc.js"; npc.write_bytes(b"operator edit")
+            jobs = [{"file": "kubejs/server_scripts/sao_ui_core.js", "before": None, "after": b"provider",
+                     "requires": [{"file": "kubejs/server_scripts/sao_npc.js", "sha256": digest(b"reviewed NPC")}]}]
+            receipt = target / "backup/receipt.json"
+            with self.assertRaisesRegex(ValueError, "prerequisite changed"):
+                apply(target, jobs, receipt)
+            self.assertFalse(receipt.parent.exists())
+            self.assertFalse((scripts / "sao_ui_core.js").exists())
+            self.assertEqual(npc.read_bytes(), b"operator edit")
+
+    def test_added_provider_rollback_preserves_its_existing_npc_dependency(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder); scripts = target / "kubejs/server_scripts"; scripts.mkdir(parents=True)
+            npc = scripts / "sao_npc.js"; npc.write_bytes(b"original NPC")
+            jobs = [{"file": "kubejs/server_scripts/sao_ui_core.js", "before": None, "after": b"provider",
+                     "requires": [{"file": "kubejs/server_scripts/sao_npc.js", "sha256": digest(npc.read_bytes())}]}]
+            receipt = target / "backup/receipt.json"; apply(target, jobs, receipt)
+            self.assertEqual((scripts / "sao_ui_core.js").read_bytes(), b"provider")
+            rollback(receipt)
+            self.assertFalse((scripts / "sao_ui_core.js").exists())
+            self.assertEqual(npc.read_bytes(), b"original NPC")
+
     def test_replacement_creation_and_old_jar_removal_restore_exactly(self):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder); (target / "mods").mkdir(); (target / "kubejs/server_scripts").mkdir(parents=True)
