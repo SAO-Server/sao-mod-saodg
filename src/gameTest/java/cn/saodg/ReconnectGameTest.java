@@ -270,6 +270,10 @@ public final class ReconnectGameTest {
                                     && bossState.stages.phase() == cn.saodg.domain.encounter.SentinelStages.Phase.SEALS,
                             "Rejoining the seal stage must not immediately expire its remaining online window");
                     if (now - disconnectedAt < 5) { return; }
+                    check(cn.saodg.platform.forge.ReturnLocation.safe(helper.getLevel(), home.getX() + .5, home.getY(), home.getZ() + .5),
+                            "Fixture home must remain safe before cleanup: " + home + ", blocks="
+                                    + helper.getLevel().getBlockState(home.below()) + "," + helper.getLevel().getBlockState(home)
+                                    + "," + helper.getLevel().getBlockState(home.above()));
                     runtime.abort(run.record.id, "boss_reconnect_fixture_complete"); stage++;
                 }
                 case 6 -> {
