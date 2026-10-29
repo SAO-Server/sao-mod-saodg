@@ -75,6 +75,10 @@ final class NativeExplorationProbe {
             require(puzzle.revision() > revision, "Physical puzzle packet did not advance its authoritative state");
             report.put("puzzle_type", puzzle.type()); return false;
         }
+        if (state != null && state.puzzle != null) {
+            report.put("puzzle_required_actors", state.puzzle.requiredActors()); report.put("puzzle_distinct_actors", state.puzzle.distinctActors());
+            if (state.puzzle.type().equals("seals")) { require(state.puzzle.distinctActors() >= state.puzzle.requiredActors(), "Seal completion did not use the required native members"); }
+        }
         for (int index = 0; index < definition.secrets().size(); index++) {
             String key = placed.index() + ":" + index; if (run.record.secrets.contains(key)) { continue; }
             int selected = index; var scene = definition.secretScenes().stream().filter(value -> value.index() == selected).findFirst().orElse(null);

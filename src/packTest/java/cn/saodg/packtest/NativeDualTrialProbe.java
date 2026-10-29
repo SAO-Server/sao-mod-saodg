@@ -45,6 +45,8 @@ final class NativeDualTrialProbe {
     private NativePetProbe petProbe;
     private NativeSpiritProbe spiritProbe;
     private NativeExplorationProbe explorationProbe;
+    private NativeExplorationProbe secondExplorationProbe;
+    private long firstExplorationSeed, secondExplorationSeed;
     private boolean damageChecked;
 
     NativeDualTrialProbe() {
@@ -76,7 +78,7 @@ final class NativeDualTrialProbe {
                 if (first.run.record.phase == RunPhase.GENERATING || first.run.record.phase == RunPhase.READY) { return; }
                 entered(runtime, first);
                 var second = new NativeTrialProbe(false); teams.add(second);
-                second.prepareTeam(server, runtime, "dg_dual_b", 0);
+                second.prepareTeam(server, runtime, "dg_dual_b", secondExplorationSeed);
                 require(first.run.record.slot != second.run.record.slot && !first.run.record.id.equals(second.run.record.id), "Distinct native parties require distinct instances");
                 stage = 2; return;
             }
@@ -163,8 +165,16 @@ final class NativeDualTrialProbe {
                 for (UUID id : first.run.record.managed.keySet()) { require(level.getEntity(id) == null, "First cleanup left a managed enemy"); }
                 report.put("first_cleanup_preserves_active_second_party", true); stage = 6;
             } else if (stage == 6) {
+                if (Boolean.getBoolean("saodg.packNativeExplorationMatrixAcceptance") && second.run.record.phase == RunPhase.BOSS_READY) {
+                    if (secondExplorationProbe == null) { secondExplorationProbe = new NativeExplorationProbe(); }
+                    if (!secondExplorationProbe.tick(runtime, second, first)) { return; }
+                    report.put("native_exploration_second", secondExplorationProbe.report);
+                }
                 advance(runtime, second);
-                if (second.run.record.phase == RunPhase.SETTLING) { settled(runtime, second, first); leave(runtime, second); stage = 7; }
+                if (second.run.record.phase == RunPhase.SETTLING) {
+                    if (secondExplorationProbe != null) { secondExplorationProbe.settled(runtime, second); }
+                    settled(runtime, second, first); leave(runtime, second); stage = 7;
+                }
             } else if (stage == 7) {
                 if (runtime.run(second.run.record.id) != null) { return; }
                 for (var team : teams) {
@@ -183,6 +193,7 @@ final class NativeDualTrialProbe {
             if (petProbe != null) { petProbe.close(); report.put("native_pet", petProbe.report); }
             if (spiritProbe != null) { spiritProbe.restore(runtime); report.put("native_spirit", spiritProbe.report); }
             if (explorationProbe != null) { report.put("native_exploration", explorationProbe.report); }
+            if (secondExplorationProbe != null) { report.put("native_exploration_second", secondExplorationProbe.report); }
             if (bowProbe != null) { bowProbe.close(); report.put("native_bow_flight", bowProbe.report); }
             if (failure == null) {
                 failure = error; report.put("error", error.toString());
@@ -214,7 +225,12 @@ final class NativeDualTrialProbe {
         report.put("retained_baseline_runs", retainedRuns.keySet());
         oldKeep = server.overworld().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
         server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
-        var first = new NativeTrialProbe(false); teams.add(first); first.prepareTeam(server, runtime, "dg_dual_a", 0);
+        if (Boolean.getBoolean("saodg.packNativeExplorationMatrixAcceptance")) {
+            require(Boolean.getBoolean("saodg.packNativeExplorationAcceptance"), "Exploration matrix requires the full exploration driver");
+            firstExplorationSeed = seedForPuzzle(runtime, "memory"); secondExplorationSeed = seedForPuzzle(runtime, "seals");
+            report.put("exploration_seed_matrix", Map.of("memory", firstExplorationSeed, "seals", secondExplorationSeed));
+        }
+        var first = new NativeTrialProbe(false); teams.add(first); first.prepareTeam(server, runtime, "dg_dual_a", firstExplorationSeed);
         report.put("scope", "four_native_embedded_players_two_generated_main_routes_high_damage_teleport_not_remote_clients_or_balance");
         stage = 1; since = server.getTickCount();
     }
@@ -278,6 +294,18 @@ final class NativeDualTrialProbe {
 
     private static int firstKeySource(NativeTrialProbe team) {
         return team.run.bloodRoute.rooms().stream().filter(team.run.bloodRoute.keySources()::containsValue).findFirst().orElseThrow();
+    }
+    private static long seedForPuzzle(InstanceService runtime, String wanted) {
+        var snapshot = runtime.content(); var definition = snapshot.dungeons().get("saodg:ruins_01");
+        var generator = new cn.saodg.domain.layout.LayoutGenerator();
+        for (long seed = 0; seed < 1000; seed++) {
+            var layout = generator.generate(seed, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
+            boolean puzzle = layout.rooms().stream().anyMatch(room -> wanted.equals(snapshot.rooms().get(room.definitionId()).puzzle()));
+            long inscriptions = layout.rooms().stream().map(room -> snapshot.rooms().get(room.definitionId()))
+                    .flatMap(room -> room.secretScenes().stream()).filter(scene -> scene.kind() == cn.saodg.domain.exploration.SecretProgress.Kind.INSCRIPTION).count();
+            if (puzzle && inscriptions > 0) { return seed; }
+        }
+        throw new IllegalStateException("No bounded generated trial seed for puzzle " + wanted);
     }
 
     private static int routeKeys(NativeTrialProbe team) {
