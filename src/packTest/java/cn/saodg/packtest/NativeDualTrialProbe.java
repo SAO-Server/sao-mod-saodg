@@ -68,7 +68,7 @@ final class NativeDualTrialProbe {
                 entered(runtime, first); entered(runtime, second);
                 require(runtime.runs().size() == 2 && runtime.pendingReturns() == 4, "Both trials and all four return markers must coexist");
                 // Enter the first combat room using the same production helper as the single-team driver.
-                for (var team : teams) { for (var actor : team.actors) { runtime.teleportToRoom(team.run, actor.player(), team.run.bloodRoute.rooms().get(1)); } }
+                for (var team : teams) { for (var actor : team.actors) { runtime.teleportToRoom(team.run, actor.player(), firstKeySource(team)); } }
                 report.put("four_members_two_generated_instances", true); stage = 3; return;
             }
             if (stage == 3) {
@@ -78,11 +78,12 @@ final class NativeDualTrialProbe {
             }
             if (server.getTickCount() % 5 != 0) { return; }
             if (stage == 4) {
-                if (second.run.record.completed.contains(second.run.bloodRoute.rooms().get(1))) {
+                if (second.run.record.completed.contains(firstKeySource(second))) {
                     if (!secondHeld) {
-                        secondHeld = true; heldKeys = second.run.record.keys; heldOpened = Set.copyOf(second.run.record.openedRouteDoors);
+                        secondHeld = true; heldKeys = routeKeys(second); heldOpened = Set.copyOf(second.run.record.openedRouteDoors);
                         require(heldKeys > 0, "Second team must earn a real clear key before the foreign-door probe");
                         heldDoor = probeDoor(runtime, first, second); foreignDoorChecked = true;
+                        report.put("foreign_door_with_earned_main_route_key_rejected", true);
                     }
                 } else { advance(runtime, second); }
                 var positions = second.actors.stream().map(actor -> actor.player().position()).toList();
@@ -99,7 +100,7 @@ final class NativeDualTrialProbe {
                 }
             } else if (stage == 5) {
                 require(runtime.run(second.run.record.id) == second.run && second.run.record.phase == RunPhase.EXPLORING
-                        && second.run.record.keys == heldKeys && second.run.record.openedRouteDoors.equals(heldOpened), "First cleanup must preserve second progress and keys");
+                        && routeKeys(second) == heldKeys && second.run.record.openedRouteDoors.equals(heldOpened), "First cleanup must preserve second progress and keys");
                 var level = server.getLevel(InstanceServiceDimension.KEY);
                 require(level.getBlockState(heldDoor).is(Blocks.COAL_BLOCK) && second.run.placer.ticketCount() > 0, "First cleanup must retain second door and tickets");
                 for (var actor : second.actors) { require(runtime.runForPlayer(actor.player().getUUID()) == second.run && actor.player().level() == level, "Active second members must not return with the first party"); }
@@ -190,21 +191,30 @@ final class NativeDualTrialProbe {
     }
 
     private static BlockPos probeDoor(InstanceService runtime, NativeTrialProbe from, NativeTrialProbe to) throws Exception {
-        var player = from.actors.get(0).player(); var room = to.run.layout.rooms().get(to.run.bloodRoute.rooms().get(1));
-        int next = to.run.bloodRoute.rooms().get(2);
-        var link = to.run.layout.links().stream().filter(edge -> edge.a() == room.index() && edge.b() == next || edge.b() == room.index() && edge.a() == next).findFirst().orElseThrow();
+        var player = from.actors.get(0).player(); var route = to.run.bloodRoute.rooms();
+        int gate = to.run.bloodRoute.keySources().entrySet().stream().filter(entry -> entry.getValue() == firstKeySource(to)).findFirst().orElseThrow().getKey();
+        var link = to.run.layout.links().get(gate);
+        var room = to.run.layout.rooms().get(route.indexOf(link.a()) < route.indexOf(link.b()) ? link.a() : link.b());
         require(runtime.encounters().isLinkLocked(to.run, link), "Second team's next door must still be locked");
         var port = RoomGeometry.doorway(Layout.port(room, link.a() == room.index() ? link.portA() : link.portB()), false);
         var origin = StructurePlacer.origin(to.run.record.slot, room);
         var marker = origin.offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
-        var home = player.position(); long revision = to.run.record.revision; int keys = to.run.record.keys;
+        var home = player.position(); long revision = to.run.record.revision; int keys = routeKeys(to), bossKeys = to.run.record.keys;
         try {
             player.setPos(marker.getX() + .5 - port.facing().dx * 2, origin.getY() + port.min().y(), marker.getZ() + .5 - port.facing().dz * 2);
             require(runtime.encounters().roomInteraction().reachable(player, marker) && !runtime.encounters().interact(player, marker)
-                    && to.run.record.keys == keys && to.run.record.revision == revision && runtime.encounters().isLinkLocked(to.run, link)
+                    && routeKeys(to) == keys && to.run.record.keys == bossKeys && to.run.record.revision == revision && runtime.encounters().isLinkLocked(to.run, link)
                     && player.level().getBlockState(marker).is(Blocks.COAL_BLOCK), "Reachable foreign interaction must not consume the legitimately earned second-party key");
         } finally { player.setPos(home); }
         return marker;
+    }
+
+    private static int firstKeySource(NativeTrialProbe team) {
+        return team.run.bloodRoute.rooms().stream().filter(team.run.bloodRoute.keySources()::containsValue).findFirst().orElseThrow();
+    }
+
+    private static int routeKeys(NativeTrialProbe team) {
+        return team.run.bloodRoute.keys(team.run.record.completed, team.run.record.openedRouteDoors);
     }
 
     private static void settled(InstanceService runtime, NativeTrialProbe team, NativeTrialProbe other) {
