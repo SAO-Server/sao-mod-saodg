@@ -21,7 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 
-@GameTestHolder(Saodg.MOD_ID)
+@GameTestHolder("saodg_boss_arena")
 @PrefixGameTestTemplate(false)
 public final class DetachedBossArenaGameTest {
     @GameTest(template = "empty")
@@ -41,6 +41,21 @@ public final class DetachedBossArenaGameTest {
         int arenaIndex = -1; var manifest = saved.getList("regions", Tag.TAG_COMPOUND);
         for (int i = 0; i < manifest.size(); i++) { if (manifest.getCompound(i).getBoolean("boss_arena")) { arenaIndex = i; } }
         helper.assertTrue(arenaIndex >= 0, "Actual cleanup manifest must contain the separate arena");
+        for (int stride : new int[] {48, 49}) {
+            var legacy = saved.copy(); var legacyManifest = legacy.getList("regions", Tag.TAG_COMPOUND);
+            legacyManifest.forEach(value -> {
+                var region = (CompoundTag) value;
+                if (stride == 48) { region.remove("stride"); } else { region.putInt("stride", stride); }
+                if (region.getBoolean("boss_arena")) { region.putInt("x", 10); }
+            });
+            var restored = RunRecord.load(legacy);
+            var oldArena = restored.regions.stream().filter(RunRecord.Region::bossArena).findFirst().orElseThrow();
+            helper.assertTrue(oldArena.cell().x() == 10 && oldArena.stride() == stride,
+                    "Historical 48/49-block manifests must retain the old arena origin for cleanup instead of moving it");
+            var oldRun = new InstanceService.RuntimeRun(restored, null, null);
+            helper.assertTrue(runtime.inside(oldRun, new BlockPos(record.slot * 1024 + 10 * stride + 24, 66, 2 * stride + 24)),
+                    "Recovery bounds must still recognize the real historical arena position");
+        }
         var absent = saved.copy(); absent.getList("regions", Tag.TAG_COMPOUND).getCompound(arenaIndex).remove("boss_arena"); rejected(helper, absent);
         var outside = saved.copy(); outside.getList("regions", Tag.TAG_COMPOUND).getCompound(arenaIndex).putInt("x", 11); rejected(helper, outside);
         var wrongType = saved.copy(); wrongType.getList("regions", Tag.TAG_COMPOUND).getCompound(arenaIndex).putInt("boss_arena", 1); rejected(helper, wrongType);
@@ -53,6 +68,9 @@ public final class DetachedBossArenaGameTest {
                 helper.assertTrue(writes.get(at).is(Blocks.STONE_BRICKS), "All independent arena exits must be physically sealed with stone bricks");
             }
         }
+        helper.assertTrue(writes.keySet().stream().allMatch(at -> at.getX() - record.slot * 1024 >= 0
+                        && at.getX() - record.slot * 1024 < 512 && at.getZ() >= 0 && at.getZ() < 512),
+                "Every actual room/connector write must fit the documented 512-by-512 slot envelope");
         var middle = origin.offset(24, 2, 24);
         helper.assertTrue(runtime.inside(run, middle) && runtime.encounters().roomAt(run, middle).index() == boss.index()
                         && !runtime.inside(run, origin.offset(-48, 2, 24)), "Membership must use the real detached manifest and reject the empty gap");

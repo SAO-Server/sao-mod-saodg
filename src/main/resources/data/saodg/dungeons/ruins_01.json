@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "content_version": "ruins-dev-20",
+    "content_version": "ruins-dev-21",
     "display_name": "dungeon.saodg.ruins_01",
     "party": {
         "min": 1,

@@ -71,7 +71,7 @@ public final class RunRecord {
         public Region(int room, Cell cell, int height, boolean bossArena) { this(room, cell, height, bossArena, 48); }
         public Region(int room, Cell cell, int height) { this(room, cell, height, false); }
         public Region {
-            if (room < 0 || room > 35 || (bossArena ? !cell.equals(Layout.BOSS_ARENA_ORIGIN) : cell.x() < 0 || cell.z() < 0 || cell.x() >= 6 || cell.z() >= 6)
+            if (room < 0 || room > 35 || (bossArena ? !cell.equals(Layout.BOSS_ARENA_ORIGIN) && !cell.equals(new Cell(10, 2)) : cell.x() < 0 || cell.z() < 0 || cell.x() >= 6 || cell.z() >= 6)
                     || height < 8 || height > 48 || stride != 48 && stride != 49) { throw new IllegalArgumentException("invalid placement region"); }
         }
     }

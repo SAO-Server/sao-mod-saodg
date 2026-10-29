@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 public record Layout(long seed, String contentHash, List<PlacedRoom> rooms, List<Link> links) {
-    public static final Cell BOSS_ARENA_ORIGIN = new Cell(10, 2);
+    public static final Cell BOSS_ARENA_ORIGIN = new Cell(9, 2);
     public enum Kind { ENTRANCE, COMBAT, ELITE, PUZZLE, SAFE, OUTPOST, BOSS }
     public record PlacedRoom(int index, String definitionId, Kind kind, Cell origin, int rotation,
                              RoomShape shape, List<Port> ports) {
