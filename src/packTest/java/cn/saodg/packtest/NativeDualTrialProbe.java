@@ -84,6 +84,9 @@ final class NativeDualTrialProbe {
             if (stage == 3) {
                 if (required(server, first).isEmpty() || required(server, second).isEmpty()) { return; }
                 probeDamage(runtime, first, second); probeDamage(runtime, second, first);
+                if (Boolean.getBoolean("saodg.packNativeIceTargetsAcceptance")) {
+                    report.put("native_ice_targets", NativeIceTargetProbe.verify(runtime, first, second));
+                }
                 report.put("bidirectional_colocated_foreign_damage_rejected", true); stage = 4;
             }
             if (server.getTickCount() % 5 != 0) { return; }
