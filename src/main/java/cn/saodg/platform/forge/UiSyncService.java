@@ -77,7 +77,11 @@ public final class UiSyncService {
                 case READY -> instances.confirm(player, action.revision());
                 case START -> instances.startLobby(player, action.revision(), new java.security.SecureRandom().nextLong());
                 case BOSS_READY -> instances.encounters().readyBoss(player, action.revision());
-                case LEAVE -> instances.leave(player);
+                case LEAVE -> {
+                    long revision = run != null ? run.record.revision : lobby != null ? lobby.revision() : 0;
+                    if (action.revision() != revision) { throw new IllegalStateException("saodg.ui.stale_context"); }
+                    instances.leave(player);
+                }
                 case CLAIM -> session.notice = instances.rewards().claim(player, action.context(), action.choice(), action.revision()).reason();
                 case ROOM_ACTION -> instances.encounters().roomInteraction().action(player, action.context(), action.revision(), action.choice());
             }

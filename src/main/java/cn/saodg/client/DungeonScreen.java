@@ -24,6 +24,7 @@ public final class DungeonScreen extends Screen {
     private int x, y, panelWidth, panelHeight;
     private String widgetSignature = "";
     private boolean confirmLeave;
+    private String leaveContext = "";
     private String previewDifficulty = "";
     private int guideScroll;
     private int rewardScroll;
@@ -50,6 +51,17 @@ public final class DungeonScreen extends Screen {
     private CompoundTag lobby() { return root().getCompound("lobby"); }
     private CompoundTag run() { return root().getCompound("run"); }
     private CompoundTag room() { return run().getCompound("room_objective"); }
+    private String leaveContext() {
+        var leaving = root().contains("run") ? run() : lobby();
+        return ClientState.uuid(leaving, "id") + ":" + leaving.getLong("revision");
+    }
+    private void requestLeave() {
+        String current = leaveContext();
+        boolean confirmed = confirmLeave && leaveContext.equals(current);
+        leaveContext = current; confirmLeave = !confirmed;
+        if (confirmed) { request(ClientAction.Kind.LEAVE); }
+        rebuild();
+    }
     private void request(ClientAction.Kind action) {
         var context = root().contains("run") ? run() : lobby();
         ClientState.action(action, ClientState.uuid(context, "id"), context.getLong("revision"), "");
@@ -60,6 +72,8 @@ public final class DungeonScreen extends Screen {
         return new CompoundTag();
     }
     private void rebuild() {
+        String nextLeaveContext = leaveContext();
+        if (!leaveContext.equals(nextLeaveContext)) { confirmLeave = false; leaveContext = nextLeaveContext; }
         UUID nextLobby = ClientState.uuid(lobby(), "id");
         if (!lobbyContext.equals(nextLobby)) { lobbyContext = nextLobby; invitePage = 0; memberScroll = 0; }
         String context = ClientState.uuid(run(), "id") + ":" + (room().isEmpty() ? -1 : room().getInt("id"));
@@ -84,7 +98,7 @@ public final class DungeonScreen extends Screen {
                 + ":" + root().getCompound("lobby") + ":" + root().getList("nearby", Tag.TAG_COMPOUND)
                 + ":" + root().getCompound("invitation") + ":" + root().getList("results", Tag.TAG_COMPOUND)
                 + ":" + root().getList("rewards", Tag.TAG_COMPOUND) + ":" + root().getCompound("run").getString("phase")
-                + ":" + ClientState.uuid(run(), "id") + ":" + run().getBoolean("read_only")
+                + ":" + ClientState.uuid(run(), "id") + ":" + run().getLong("revision") + ":" + run().getBoolean("read_only")
                 + ":" + root().getInt("pending_item_returns") + ":" + root().getBoolean("item_returns_available")
                 + ":" + root().getCompound("profile") + ":" + root().getCompound("guide")
                 + ":" + root().getInt("pending_native_xp") + ":" + root().getBoolean("native_xp_available") + ":" + room();
@@ -280,9 +294,7 @@ public final class DungeonScreen extends Screen {
             }
         }
         button(confirmLeave ? "saodg.ui.confirm_leave" : "saodg.ui.leave", root().contains("lobby") ? x + 24 + actionWidth * 2 : x + panelWidth - 170,
-                bottom, root().contains("lobby") ? actionWidth : 158, () -> {
-            if (confirmLeave) { request(ClientAction.Kind.LEAVE); confirmLeave = false; } else { confirmLeave = true; } rebuild();
-        });
+                bottom, root().contains("lobby") ? actionWidth : 158, this::requestLeave);
     }
     private void roomAction(String action, long revision) {
         ClientState.action(ClientAction.Kind.ROOM_ACTION, ClientState.uuid(run(), "id"), run().getLong("revision"), action + ":" + room().getInt("id") + ":" + revision);
@@ -403,9 +415,7 @@ public final class DungeonScreen extends Screen {
             }); retry.active = root().getBoolean("native_xp_available");
         }
         if (run().getString("phase").equals("SETTLING")) {
-            button(confirmLeave ? "saodg.ui.confirm_leave" : "saodg.ui.leave", left, y + layout.actionY(), listWidth, () -> {
-                if (confirmLeave) { request(ClientAction.Kind.LEAVE); confirmLeave = false; } else { confirmLeave = true; } rebuild();
-            });
+            button(confirmLeave ? "saodg.ui.confirm_leave" : "saodg.ui.leave", left, y + layout.actionY(), listWidth, this::requestLeave);
         }
         CompoundTag selected = selectedOffer(); ListTag choices = selected.getList("choices", Tag.TAG_COMPOUND);
         if (chosenPayload().isEmpty()) { choice = selected.getString("selected"); if (choice.isEmpty() && !choices.isEmpty()) { choice = choices.getCompound(0).getString("id"); } }

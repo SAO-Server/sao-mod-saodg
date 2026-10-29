@@ -141,6 +141,84 @@ public final class LobbyMembershipGameTest {
         helper.assertTrue(SaodgNetwork.accepts("20") && !SaodgNetwork.accepts("19"), "Both endpoints must use the current party/action protocol 20");
         helper.succeed();
     }
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void staleLeaveIntentsCannotCloseChangedOrReplacementLobbies(GameTestHelper helper) throws Exception {
+        var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
+        var owner = actor(server, "leave_leader"); Actor guest;
+        try { guest = actor(server, "leave_guest"); }
+        catch (Exception error) { close(server, owner); throw error; }
+        var original = runtime.createLobby(owner.player(), "trial");
+        runtime.invite(owner.player(), guest.player()); runtime.joinLobby(guest.player(), owner.player().getUUID());
+        var joined = runtime.lobbyFor(owner.player().getUUID());
+        runtime.configure(owner.player(), "standard"); var changed = runtime.lobbyFor(owner.player().getUUID());
+        runtime.confirm(owner.player(), changed.revision()); runtime.confirm(guest.player(), changed.revision());
+        var ready = runtime.lobbyFor(owner.player().getUUID());
+        var ownerInventory = owner.player().getInventory().save(new net.minecraft.nbt.ListTag());
+        var guestInventory = guest.player().getInventory().save(new net.minecraft.nbt.ListTag());
+        int[] phase = {0}; long[] nextTick = {server.getTickCount()}; boolean[] finished = {false};
+        Runnable cleanup = () -> {
+            try { if (runtime.lobbyFor(owner.player().getUUID()) != null) { runtime.leave(owner.player()); } }
+            catch (Exception error) { throw new IllegalStateException(error); }
+            finally { try { close(server, guest); } finally { close(server, owner); } }
+        };
+        helper.onEachTick(() -> {
+            if (finished[0] || server.getTickCount() < nextTick[0]) { return; }
+            try {
+                switch (phase[0]++) {
+                    case 0 -> {
+                        leaveIntent(runtime, owner.player(), original.id(), original.revision(), 1);
+                        leaveIntent(runtime, guest.player(), joined.id(), joined.revision(), 1);
+                        helper.assertTrue(runtime.lobbyFor(owner.player().getUUID()).equals(ready), "Roster and difficulty changes must invalidate both old leave intents, preserving all readiness");
+                        staleLeaveNotice(helper, runtime, owner.player()); staleLeaveNotice(helper, runtime, guest.player());
+                    }
+                    case 1 -> {
+                        leaveIntent(runtime, guest.player(), ready.id(), ready.revision(), 2);
+                        var remaining = runtime.lobbyFor(owner.player().getUUID());
+                        helper.assertTrue(runtime.lobbyFor(guest.player().getUUID()) == null && remaining.members().equals(List.of(owner.player().getUUID()))
+                                        && remaining.ready().isEmpty() && remaining.revision() > ready.revision(), "A current member leave must still remove only that member and reset readiness");
+                    }
+                    case 2 -> {
+                        var before = runtime.lobbyFor(owner.player().getUUID());
+                        leaveIntent(runtime, owner.player(), ready.id(), ready.revision(), 2);
+                        helper.assertTrue(runtime.lobbyFor(owner.player().getUUID()).equals(before), "A delayed owner confirmation must not dissolve the roster changed by a member leaving");
+                        staleLeaveNotice(helper, runtime, owner.player());
+                    }
+                    case 3 -> {
+                        var current = runtime.lobbyFor(owner.player().getUUID()); leaveIntent(runtime, owner.player(), current.id(), current.revision(), 3);
+                        helper.assertTrue(runtime.lobbyFor(owner.player().getUUID()) == null, "A fresh owner leave must still dissolve the current lobby");
+                        runtime.createLobby(owner.player(), "trial");
+                    }
+                    case 4 -> {
+                        var before = runtime.lobbyFor(owner.player().getUUID());
+                        leaveIntent(runtime, owner.player(), original.id(), before.revision(), 4);
+                        helper.assertTrue(runtime.lobbyFor(owner.player().getUUID()).equals(before), "Matching revision zero cannot authorize leaving a replacement lobby with a different ID");
+                        staleLeaveNotice(helper, runtime, owner.player());
+                    }
+                    case 5 -> {
+                        var current = runtime.lobbyFor(owner.player().getUUID()); leaveIntent(runtime, owner.player(), current.id(), current.revision(), 5);
+                        helper.assertTrue(runtime.lobbyFor(owner.player().getUUID()) == null && ownerInventory.equals(owner.player().getInventory().save(new net.minecraft.nbt.ListTag()))
+                                && guestInventory.equals(guest.player().getInventory().save(new net.minecraft.nbt.ListTag())), "Current confirmation remains usable and all inventory stays unchanged");
+                        finished[0] = true; cleanup.run(); helper.succeed();
+                    }
+                }
+                nextTick[0] = server.getTickCount() + 4;
+            } catch (Throwable error) {
+                finished[0] = true;
+                try { cleanup.run(); } finally { helper.fail("Leave intent probe: " + error); }
+            }
+        });
+    }
+    private static void leaveIntent(InstanceService runtime, ServerPlayer player, UUID context, long revision, long sequence) {
+        var bytes = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try { new ClientAction(ClientAction.Kind.LEAVE, context, revision, sequence, "").encode(bytes); runtime.ui().action(player, ClientAction.decode(bytes)); }
+        finally { bytes.release(); }
+    }
+    private static void staleLeaveNotice(GameTestHelper helper, InstanceService runtime, ServerPlayer player) throws Exception {
+        var field = cn.saodg.platform.forge.UiSyncService.class.getDeclaredField("sessions"); field.setAccessible(true);
+        var session = ((java.util.Map<?, ?>) field.get(runtime.ui())).get(player.getUUID());
+        var notice = session.getClass().getDeclaredField("notice"); notice.setAccessible(true);
+        helper.assertTrue("saodg.ui.stale_context".equals(notice.get(session)), "Stale leave must reach context validation, not silently disappear behind rate limiting");
+    }
     private static Actor actor(MinecraftServer server, String name) throws Exception {
         var connection = new Connection(PacketFlow.SERVERBOUND); var channel = new EmbeddedChannel(); channel.pipeline().addLast("packet_handler", connection);
         connection.channelActive(channel.pipeline().context(connection)); connection.setProtocol(ConnectionProtocol.PLAY);
