@@ -36,7 +36,8 @@ import java.util.*;
 /** Disposable native actors, real player ticks and production rescue proof confirmation; no runtime admission bypass. */
 final class NativeRescueProbe {
     private final Map<String, Object> report = new LinkedHashMap<>();
-    private final boolean edges = Boolean.getBoolean("saodg.packNativeRescueEdgesAcceptance");
+    private final boolean reconnect = Boolean.getBoolean("saodg.packNativeRescueReconnectAcceptance");
+    private final boolean edges = reconnect || Boolean.getBoolean("saodg.packNativeRescueEdgesAcceptance");
     private final List<NativeOwnerProbe.Actor> actors = new ArrayList<>();
     private final List<InstanceService.RuntimeRun> runs = new ArrayList<>();
     private final List<ChunkPos> tickets = new ArrayList<>();
@@ -51,6 +52,8 @@ final class NativeRescueProbe {
     private Throwable failure;
     private int ticks, phase, waited, began, resumed, restored;
     private Boolean oldKeepInventory;
+    private long watchdogBeforeLogout;
+    private int offlineBegan, frozenCountdown, frozenPlayerTicks;
     NativeRescueProbe() { MinecraftForge.EVENT_BUS.addListener(this::tick); MinecraftForge.EVENT_BUS.addListener(this::playerTick); }
 
     private void playerTick(TickEvent.PlayerTickEvent event) {
@@ -65,7 +68,9 @@ final class NativeRescueProbe {
      * handler once per real server tick only when a natural player tick has not already occurred. */
     private void tickEmbeddedPlayers(MinecraftServer server) {
         for (var actor : actors) {
-            var player = actor.player(); int before = playerTicks.getOrDefault(player.getUUID(), 0);
+            var player = actor.player();
+            if (server.getPlayerList().getPlayer(player.getUUID()) != player) { continue; }
+            int before = playerTicks.getOrDefault(player.getUUID(), 0);
             if (lastPlayerTick.getOrDefault(player.getUUID(), -1) != server.getTickCount()) {
                 player.connection.tick(); drivenConnectionTicks++;
                 require(playerTicks.getOrDefault(player.getUUID(), 0) == before + 1, "Normal play handler must emit exactly one native player tick");
@@ -77,12 +82,14 @@ final class NativeRescueProbe {
         if (done || event.phase != TickEvent.Phase.END || !(edges || Boolean.getBoolean("saodg.packNativeRescueAcceptance")) || ++ticks < 40) { return; }
         var server = event.getServer(); var runtime = InstanceService.require(server);
         try {
-            if (phase >= 1 && phase <= 6 || phase >= 10 && phase <= 20) { tickEmbeddedPlayers(server); }
+            if (phase >= 1 && phase <= 6 || phase >= 10 && phase <= 20 || phase >= 30 && phase <= 37) { tickEmbeddedPlayers(server); }
+            if (phase >= 30) { tickReconnect(server, runtime); return; }
             if (phase >= 10) { tickEdges(server, runtime); return; }
             if (phase == 0) { setup(server, runtime); phase = 1; return; }
             if (phase == 1) {
                 if (++waited < (edges ? 65 : 10)) { return; }
-                if (edges) { beginEdges(server, runtime); } else { begin(server, runtime); phase = 2; }
+                if (reconnect) { down(actors.get(0).player(), server); phase = 30; }
+                else if (edges) { beginEdges(server, runtime); } else { begin(server, runtime); phase = 2; }
                 return;
             }
             if (phase >= 2 && phase <= 5) {
@@ -154,7 +161,8 @@ final class NativeRescueProbe {
         teams = Class.forName("com.sao.saomenu.party.SAOTeamManager");
         tickDowned = social.getDeclaredMethod("tickDowned", ServerPlayer.class, CompoundTag.class); tickDowned.setAccessible(true);
         world = Objects.requireNonNull(server.getLevel(InstanceServiceDimension.KEY));
-        report.put("mode", edges ? "edges" : "timing");
+        report.put("mode", reconnect ? "reconnect" : edges ? "edges" : "timing");
+        if (reconnect) { require(SaodgConfig.RECONNECT_WINDOW_TICKS.get() > 500, "Native reconnect case requires the existing long reconnect window"); }
         if (edges) {
             oldKeepInventory = world.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY);
             world.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY).set(true, server);
@@ -187,7 +195,12 @@ final class NativeRescueProbe {
         var run = new InstanceService.RuntimeRun(record, layout, snapshot); runs.add(run); map(runtime, "runs").put(id, run);
         var cell = layout.rooms().get(0).origin();
         var position = new BlockPos(lease.slot() * 1024 + cell.x() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + 24,
-                70, cell.z() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + 24); var chunk = new ChunkPos(position);
+                70, cell.z() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + 24);
+        if (reconnect) {
+            var entry = layout.rooms().get(0); var room = snapshot.rooms().get(entry.definitionId());
+            position = cn.saodg.platform.forge.StructurePlacer.world(lease.slot(), entry, room, room.arrival());
+        }
+        var chunk = new ChunkPos(position);
         if (!world.getForcedChunks().contains(chunk.toLong())) { world.setChunkForced(chunk.x, chunk.z, true); tickets.add(chunk); }
         world.getChunk(chunk.x, chunk.z);
         for (int x = -3; x <= 3; x++) { for (int z = -3; z <= 3; z++) { world.setBlock(position.offset(x, -1, z), Blocks.STONE_BRICKS.defaultBlockState(), 2); } }
@@ -195,7 +208,7 @@ final class NativeRescueProbe {
             var player = players.get(i); map(runtime, "playerRuns").put(player.getUUID(), id); var back = ReturnLocation.capture(player).save();
             var marker = new CompoundTag(); marker.putUUID("id", player.getUUID()); marker.putUUID("run", id); marker.put("location", back.copy()); map(runtime, "returns").put(player.getUUID(), marker);
             var persisted = player.getPersistentData().getCompound("PlayerPersisted"); var own = persisted.getCompound("saodg"); own.putUUID("active_run", id); own.put("return_location", back.copy()); persisted.put("saodg", own); player.getPersistentData().put("PlayerPersisted", persisted);
-            move(runtime, player, position.getX() + .5 + i, 70, position.getZ() + .5);
+            move(runtime, player, position.getX() + .5 + i, position.getY(), position.getZ() + .5);
         }
         allocator.transition(lease.slot(), id, SlotAllocator.State.ACTIVE); runtime.encounters().entered(run);
     }
@@ -221,6 +234,9 @@ final class NativeRescueProbe {
         if (edges) {
             for (int i = 0; i < actors.size(); i++) {
                 var actor = actors.get(i);
+                if (reconnect && actor.player().server.getPlayerList().getPlayer(actor.player().getUUID()) != actor.player()) {
+                    reconnectActor(i, actor.player().server); actor = actors.get(i);
+                }
                 if (!actor.player().isAlive()) {
                     var player = actor.player().server.getPlayerList().respawn(actor.player(), false);
                     player.connection.player = player;
@@ -360,6 +376,101 @@ final class NativeRescueProbe {
                 cleanup(runtime);
             }
             default -> throw new IllegalStateException("Unknown native rescue edge phase " + phase);
+        }
+    }
+    private void disconnectActor(int index, MinecraftServer server) {
+        var actor = actors.get(index);
+        require(server.getPlayerList().getPlayer(actor.player().getUUID()) == actor.player(), "Only the current fixture body may log out");
+        server.getPlayerList().remove(actor.player()); actor.channel().finishAndReleaseAll();
+    }
+    private void reconnectActor(int index, MinecraftServer server) throws Exception {
+        var old = actors.get(index);
+        require(server.getPlayerList().getPlayer(old.player().getUUID()) == null, "A duplicate fixture login is forbidden");
+        var actor = NativeOwnerProbe.prepareActor(server, old.player().getUUID(), old.player().getGameProfile().getName());
+        actors.set(index, actor); server.getPlayerList().placeNewPlayer(actor.connection(), actor.player()); actor.player().setNoGravity(true);
+        require(actor.player() != old.player() && cn.saodg.api.SaodgApi.runId(old.player()) == null,
+                "The disconnected body must never inherit the new body's managed identity");
+    }
+    /** Real native player data, real PlayerList logout/login and production reconnect/confirmation.
+     * Only the initial exploring run and safe entry platform are seeded; admission and map generation are out of scope. */
+    private void tickReconnect(MinecraftServer server, InstanceService runtime) throws Exception {
+        var victim = actors.get(0).player(); var helper = actors.get(1).player(); var run = runs.get(0); var id = victim.getUUID();
+        require(runtime.run(run.record.id) == run && run.record.phase == RunPhase.EXPLORING, "Online helpers must keep the reconnect run active");
+        if (phase <= 33) { require(run.record.deaths == 0 && run.record.eliminated.isEmpty(), "A disconnected downed member or rescued member is not a confirmed death"); }
+        switch (phase) {
+            case 30 -> {
+                if (server.getTickCount() - began < 10) { return; }
+                require(downed(victim) && run.downedSince.containsKey(id), "Production must observe the actual native downed state before logout");
+                watchdogBeforeLogout = run.downedSince.get(id); frozenCountdown = data(victim).getInt("downed");
+                frozenPlayerTicks = playerTicks.get(id); offlineBegan = server.getTickCount(); disconnectActor(0, server);
+                require(run.disconnectedSince.containsKey(id), "Real logout must record the production watchdog pause");
+                report.put("countdown_at_logout", frozenCountdown); phase = 31;
+            }
+            case 31 -> {
+                require(server.getPlayerList().getPlayer(id) == null && playerTicks.get(id) == frozenPlayerTicks
+                        && data(victim).getInt("downed") == frozenCountdown, "An offline body must receive no player ticks or native countdown updates");
+                int offline = server.getTickCount() - offlineBegan;
+                if (offline < 420) { return; }
+                require(offline == 420, "Reconnect must use 420 actual server ticks beyond the old watchdog deadline");
+                reconnectActor(0, server); victim = actors.get(0).player();
+                require(downed(victim) && data(victim).getInt("downed") == frozenCountdown && victim.isAlive(), "Actual login must load the saved native downed countdown without resetting it");
+                long shifted = run.downedSince.get(id) - watchdogBeforeLogout;
+                require(shifted == offline && !run.disconnectedSince.containsKey(id), "Watchdog must preserve prior online age and exclude exactly the offline interval");
+                require(cn.saodg.api.SaodgApi.runId(victim).equals(run.record.id) && !runtime.canAct(id)
+                        && cn.saodg.api.SaodgApi.canSupport(helper, victim), "The new downed body must regain this instance and native rescue permission only");
+                report.put("offline_ticks", offline); report.put("watchdog_shift", shifted);
+                report.put("countdown_after_login", data(victim).getInt("downed"));
+                helper.setShiftKeyDown(true); resumed = server.getTickCount(); phase = 32;
+            }
+            case 32 -> {
+                int held = server.getTickCount() - resumed;
+                require(held <= 60 && victim.isAlive(), "Reconnected downed body must survive the normal native rescue hold");
+                if (downed(victim)) { return; }
+                require(held == 60 && victim.getHealth() >= 6, "Reconnected native rescue must require 60 fresh real ticks");
+                helper.setShiftKeyDown(false); restored = server.getTickCount(); report.put("reconnect_rescue_ticks", held); phase = 33;
+            }
+            case 33 -> {
+                if (server.getTickCount() - restored < 2) { return; }
+                require(run.record.actions.getOrDefault(helper.getUUID(), 0) == 1 && hasProof(run.record, helper.getUUID(), "rescue:" + id),
+                        "Production must confirm the reconnected rescue once");
+                for (int i = 0; i < 10; i++) { runtime.encounters().candidateRescue(helper, victim); }
+                down(victim, server); phase = 34;
+            }
+            case 34 -> {
+                int elapsed = server.getTickCount() - began; require(elapsed <= 200, "Second native down must finish at its real deadline");
+                if (victim.isAlive()) { require(downed(victim), "Unrescued member must stay downed until actual final death"); return; }
+                require(elapsed == 200 && !downed(victim), "Native timeout after reconnect must cause actual final death at 200 ticks");
+                report.put("final_death_ticks", elapsed); restored = server.getTickCount(); phase = 35;
+            }
+            case 35 -> {
+                if (server.getTickCount() - restored < 2) { return; }
+                require(run.record.deaths == 1 && run.record.confirmedPlayerDeaths.equals(Set.of(id)) && run.record.eliminated.contains(id)
+                        && run.record.actions.getOrDefault(helper.getUUID(), 0) == 1, "Rescue duplicates must not add credit; only actual final death counts once");
+                var actor = actors.get(0); var player = server.getPlayerList().respawn(victim, false); player.connection.player = player;
+                actors.set(0, new NativeOwnerProbe.Actor(player, actor.channel(), actor.connection())); restored = server.getTickCount(); phase = 36;
+            }
+            case 36 -> {
+                if (server.getTickCount() - restored < 3) { return; }
+                require(runtime.runForPlayer(id) == null && !victim.level().dimension().equals(InstanceServiceDimension.KEY), "Final-dead respawn must return outside before reconnect");
+                disconnectActor(0, server); reconnectActor(0, server); restored = server.getTickCount(); phase = 37;
+            }
+            case 37 -> {
+                if (server.getTickCount() - restored < 3) { return; }
+                require(run.record.deaths == 1 && run.record.eliminated.contains(id) && runtime.runForPlayer(id) == null
+                        && cn.saodg.api.SaodgApi.runId(victim) == null && runtime.viewingRunForPlayer(id) == run
+                        && !victim.level().dimension().equals(InstanceServiceDimension.KEY), "Actual eliminated-member login must retain only the casualty review, without re-entering combat");
+                for (int i = 0; i < actors.size(); i++) {
+                    var player = actors.get(i).player();
+                    require(player.getInventory().save(new ListTag()).equals(inventories.get(player.getUUID())) && xp(player) == experience.get(player.getUUID()), "Both actual logins, rescue, final death and respawn must preserve inventory and native XP");
+                    require(coins(player) == coins.get(player.getUUID()) + (i == 1 ? 1 : 0), "Only the native rescuer may receive its one owner coin");
+                    PlayerSaveBarrier.nativeFiles(server).save(player);
+                }
+                report.put("confirmed_deaths", run.record.deaths); report.put("rescue_actions", run.record.actions.get(helper.getUUID()));
+                report.put("eliminated_reconnect_read_only", true); report.put("inventory_and_xp_preserved", true);
+                report.put("native_coin_delta", 1); report.put("embedded_connection_ticks", drivenConnectionTicks);
+                report.put("native_rescue_hook", SaoRescueHooks.health(server)); cleanup(runtime);
+            }
+            default -> throw new IllegalStateException("Unknown native reconnect phase " + phase);
         }
     }
     private CompoundTag data(ServerPlayer player) throws Exception { return (CompoundTag) nativeData.getMethod("get", Player.class).invoke(null, player); }
