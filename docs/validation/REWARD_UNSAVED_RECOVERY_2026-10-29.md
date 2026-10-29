@@ -40,4 +40,6 @@ python tools/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint 
 
 外层日志 `logs/reward-unsaved-recovery-retry-04115-20261029.log`；两进程日志及身份报告已按原字节复制至根 `logs/process-recovery-20261029-030338-3ebcd27b-{crash.log,recover.log,result.json}`。原实验与导出均保留。
 
+SHA256：crash `ea1c76a9a778c409e17ba515f604a36eb2dc389b921fff071021f3296386d153`；recover `59b2a0adc6c7b5259f8279463176144fda58825bb1095e19f18bf31d913ea8cf`；result `e06161d4cab6d141efce516e05bab0d501b3816aad7725f987cde3314147eda7`。
+
 这证明一次静默缺失写入及重启后的原生免费奖励恢复，不覆盖部分文件写入、系统断电、SAO 钱包、付费箱、真实远程客户端或完整故障矩阵。未重跑 T05/T07、全量 JUnit 或默认 GameTest；不需更新当前开发包，正式开本保持关闭。
