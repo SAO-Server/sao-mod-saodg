@@ -135,6 +135,7 @@ public final class UiSyncService {
             boolean readOnly = run.record.eliminated.contains(player.getUUID());
             CompoundTag view = new CompoundTag(); view.putUUID("id", run.record.id); view.putString("phase", run.record.phase.name()); view.putLong("revision", run.record.revision);
             view.putBoolean("read_only", readOnly);
+            view.putInt("cell_stride", cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE);
             view.putLong("elapsed", run.record.elapsed); view.putLong("limit", run.record.limitTicks); view.putInt("keys", run.record.keys);
             if (run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) { view.putLong("settlement_remaining", Math.max(0, run.rewardUntil - server.getTickCount())); }
             view.putInt("route_keys", run.record.routePolicy == 1 ? run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors) : 0);
@@ -181,9 +182,9 @@ public final class UiSyncService {
                 CompoundTag edge = new CompoundTag(); edge.putInt("a", link.a()); edge.putInt("b", link.b());
                 edge.putBoolean("main_route", run.bloodRoute.rooms().contains(link.a()) && run.bloodRoute.rooms().contains(link.b()));
                 boolean known = run.record.discovered.contains(link.a()) && run.record.discovered.contains(link.b()); edge.putBoolean("known", known);
-                var placed = run.layout.rooms().get(link.a()); var port = cn.saodg.domain.layout.Layout.port(placed, link.portA());
-                edge.putInt("x", placed.origin().x() * 48 + (port.min().x() + port.max().x()) / 2);
-                edge.putInt("z", placed.origin().z() * 48 + (port.min().z() + port.max().z()) / 2);
+                var placed = run.layout.rooms().get(link.a()); var port = cn.saodg.domain.layout.RoomGeometry.doorway(cn.saodg.domain.layout.Layout.port(placed, link.portA()), link.portal());
+                edge.putInt("x", placed.origin().x() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + (port.min().x() + port.max().x()) / 2);
+                edge.putInt("z", placed.origin().z() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + (port.min().z() + port.max().z()) / 2);
                 edge.putBoolean("east_west", port.facing() == cn.saodg.domain.layout.Facing.EAST || port.facing() == cn.saodg.domain.layout.Facing.WEST);
                 edge.putBoolean("locked", known && instances.encounters().isLinkLocked(run, link)); links.add(edge);
             }
@@ -199,10 +200,10 @@ public final class UiSyncService {
                         && online.level().dimension().equals(InstanceServiceDimension.KEY)) {
                     var room = instances.encounters().roomAt(run, online.blockPosition()); entry.putInt("room", room == null ? -1 : room.index());
                     if (room != null && run.record.discovered.contains(room.index()) && bossArena == (room.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && room.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN))) {
-                        entry.putInt("cell_x", bossArena ? 2 : Math.floorDiv(online.blockPosition().getX() - run.record.slot * 1024, 48));
-                        entry.putInt("cell_z", bossArena ? 2 : Math.floorDiv(online.blockPosition().getZ(), 48));
+                        entry.putInt("cell_x", bossArena ? 2 : Math.floorDiv(online.blockPosition().getX() - run.record.slot * 1024, cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE));
+                        entry.putInt("cell_z", bossArena ? 2 : Math.floorDiv(online.blockPosition().getZ(), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE));
                         double mapX = online.getX() - run.record.slot * 1024, mapZ = online.getZ();
-                        if (bossArena) { mapX += (2 - room.origin().x()) * 48; mapZ += (2 - room.origin().z()) * 48; }
+                        if (bossArena) { mapX += (2 - room.origin().x()) * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE; mapZ += (2 - room.origin().z()) * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE; }
                         entry.putFloat("map_x", Math.round(mapX * 4) / 4f); entry.putFloat("map_z", Math.round(mapZ * 4) / 4f);
                         entry.putFloat("yaw", net.minecraft.util.Mth.wrapDegrees(online.getYRot()));
                     }

@@ -7,6 +7,7 @@ import cn.saodg.domain.encounter.SentinelStages;
 import cn.saodg.domain.layout.Layout;
 import cn.saodg.domain.layout.LayoutGenerator;
 import cn.saodg.domain.layout.Point;
+import cn.saodg.domain.layout.RoomGeometry;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.infrastructure.persistence.RunRecord;
 import cn.saodg.platform.forge.InstanceServiceDimension;
@@ -113,7 +114,7 @@ public final class CombatGameTest {
         PortalPeer[] portalPeer = {null}; boolean[] portalGroupChecked = {false}, portalPending = {false}; long[] portalSince = {0}; BlockPos[] activatedPortal = {null};
         UUID[] optionalKilled = {null}; int[] priorStarDeaths = {0}; boolean[] optionalDeathChecked = {false}, optionalClearChecked = {false};
         int[] revisitStage = {0}, revisitRoom = {-1}, revisitCount = {0}; boolean[] revisitChecked = {false};
-        boolean[] reconnectCheckpointChecked = {false};
+        boolean[] reconnectCheckpointChecked = {false}, spacingChecked = {false};
         int initialResults = runtime.prototypeResults().size();
         int originalPendingReturns = runtime.pendingReturns();
         helper.onEachTick(() -> {
@@ -255,6 +256,9 @@ public final class CombatGameTest {
                     return;
                 }
                 if (!run.record.phase.isCombatTimed()) { return; }
+                if (!spacingChecked[0]) {
+                    RoomSpacingGameTest.verifyGenerated(helper, runtime, run); spacingChecked[0] = true;
+                }
                 if (iteration[0] == successfulRuns + 1 && !deathInjected[0]) {
                     player.hurt(level.damageSources().generic(), 100000); deathInjected[0] = true; return;
                 }
@@ -330,7 +334,7 @@ public final class CombatGameTest {
                             helper.assertTrue(run.record.phase == RunPhase.EXPLORING && run.record.keys == 0 && !run.record.completed.contains(current.index()),
                                     "The first blood round must not complete the room or issue a boss key");
                             var bossLink = run.layout.links().stream().filter(Layout.Link::bossLock).findFirst().orElseThrow();
-                            var port = Layout.port(current, bossLink.a() == current.index() ? bossLink.portA() : bossLink.portB());
+                            var port = RoomGeometry.port(Layout.port(current, bossLink.a() == current.index() ? bossLink.portA() : bossLink.portB()));
                             var bloodOrigin = cn.saodg.platform.forge.StructurePlacer.origin(run.record.slot, current);
                             if (bossLink.portal()) { bloodOrigin = bloodOrigin.offset(-port.facing().dx, 0, -port.facing().dz); }
                             for (var block : BlockPos.betweenClosed(bloodOrigin.offset(port.min().x(), port.min().y(), port.min().z()), bloodOrigin.offset(port.max().x(), port.max().y(), port.max().z()))) {
@@ -459,7 +463,7 @@ public final class CombatGameTest {
                     if (portalPending[0]) { helper.assertTrue(server.getTickCount() - portalSince[0] < 60, "Entering the real portal must start the boss promptly"); return; }
                     var blood = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
                     var bossLink = run.layout.links().stream().filter(Layout.Link::bossLock).findFirst().orElseThrow();
-                    var port = Layout.port(blood, bossLink.a() == blood.index() ? bossLink.portA() : bossLink.portB());
+                    var port = RoomGeometry.port(Layout.port(blood, bossLink.a() == blood.index() ? bossLink.portA() : bossLink.portB()));
                     runtime.teleportToRoom(run, player, blood.index());
                     runtime.encounters().authorizedSkillLocation(run, player);
                     helper.assertTrue(runtime.encounters().legalPosition(run, player), "Trusted fixture teleport must establish the blood-room checkpoint before testing readiness");
@@ -538,7 +542,7 @@ public final class CombatGameTest {
     }
     private static void useRouteDoor(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, int index, int from) throws Exception {
         var link = run.layout.links().get(index); var room = run.layout.rooms().get(from);
-        var port = Layout.port(room, link.a() == from ? link.portA() : link.portB());
+        var port = RoomGeometry.doorway(Layout.port(room, link.a() == from ? link.portA() : link.portB()), link.portal());
         var origin = StructurePlacer.origin(run.record.slot, room);
         var target = origin.offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
         var level = player.server.getLevel(InstanceServiceDimension.KEY);

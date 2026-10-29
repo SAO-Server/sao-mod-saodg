@@ -46,7 +46,7 @@ public final class AuthoringService {
             throw new IOException("authoring temporary journal exists without authoritative file; preserved");
         }
         if (saved != null) {
-            if (saved.getInt("schema") != 1 || !saved.contains("previews", Tag.TAG_LIST) || !saved.contains("visitors", Tag.TAG_LIST)) { throw new IOException("unknown/corrupt authoring schema"); }
+            if (saved.getInt("schema") != 1 && saved.getInt("schema") != 2 || !saved.contains("previews", Tag.TAG_LIST) || !saved.contains("visitors", Tag.TAG_LIST)) { throw new IOException("unknown/corrupt authoring schema"); }
             cn.saodg.infrastructure.persistence.RewardCodec.requireList(saved, "previews"); cn.saodg.infrastructure.persistence.RewardCodec.requireList(saved, "visitors");
             if (saved.getList("previews", Tag.TAG_COMPOUND).size() > 2 || saved.getList("visitors", Tag.TAG_COMPOUND).size() > 128) { throw new IOException("authoring capacity exceeded"); }
             Set<Integer> slots = new HashSet<>();
@@ -58,7 +58,7 @@ public final class AuthoringService {
                     preview.error = tag.getString("error"); preview.arrival = new BlockPos(tag.getInt("arrival_x"), tag.getInt("arrival_y"), tag.getInt("arrival_z"));
                     List<RunRecord.Region> regions = new ArrayList<>();
                     for (Tag region : tag.getList("regions", Tag.TAG_COMPOUND)) {
-                        CompoundTag r = (CompoundTag) region; regions.add(new RunRecord.Region(0, new Cell(r.getInt("x"), r.getInt("z")), r.getInt("height")));
+                        CompoundTag r = (CompoundTag) region; regions.add(new RunRecord.Region(0, new Cell(r.getInt("x"), r.getInt("z")), r.getInt("height"), false, RunRecord.regionStride(r)));
                     }
                     preview.regions = List.copyOf(regions);
                     if (preview.slot < 8 || preview.slot > 9 || !slots.add(preview.slot) || regions.isEmpty() || regions.size() > 36
@@ -88,7 +88,7 @@ public final class AuthoringService {
         UUID id = UUID.randomUUID(); var layout = new Layout(0, snapshot.hash(), List.of(room), List.of());
         Preview preview = new Preview(); preview.id = id; preview.owner = actor; preview.slot = slot; preview.rotation = degrees;
         preview.room = roomId; preview.hash = snapshot.hash(); preview.phase = Phase.PLACING;
-        preview.regions = room.occupied().stream().map(cell -> new RunRecord.Region(0, cell, definition.height())).toList();
+        preview.regions = room.occupied().stream().map(cell -> new RunRecord.Region(0, cell, definition.height(), false, cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE)).toList();
         preview.arrival = StructurePlacer.world(slot, room, definition, definition.arrival());
         preview.placer = new StructurePlacer(level(), id, StructurePlacer.prepare(level(), slot, layout, snapshot));
         previews.put(id, preview); checkpoint();
@@ -179,7 +179,7 @@ public final class AuthoringService {
     private void check() { if (!server.isSameThread() || !healthy) { throw new IllegalStateException("saodg.authoring.not_ready"); } }
     private void checkpoint() throws IOException {
         if (!healthy) { throw new IOException("authoring journal frozen"); }
-        CompoundTag state = new CompoundTag(); state.putInt("schema", 1); ListTag saved = new ListTag(); previews.values().forEach(preview -> saved.add(save(preview))); state.put("previews", saved);
+        CompoundTag state = new CompoundTag(); state.putInt("schema", 2); ListTag saved = new ListTag(); previews.values().forEach(preview -> saved.add(save(preview))); state.put("previews", saved);
         ListTag returns = new ListTag(); visitors.values().forEach(marker -> returns.add(marker.copy())); state.put("visitors", returns);
         try { journal.save(state); } catch (IOException error) {
             healthy = false;
@@ -192,7 +192,7 @@ public final class AuthoringService {
         tag.putInt("rotation", preview.rotation); tag.putString("room", preview.room); tag.putString("hash", preview.hash); tag.putString("phase", preview.phase.name());
         tag.putString("error", preview.error == null ? "" : preview.error); tag.putInt("arrival_x", preview.arrival.getX()); tag.putInt("arrival_y", preview.arrival.getY()); tag.putInt("arrival_z", preview.arrival.getZ());
         ListTag regions = new ListTag();
-        for (var region : preview.regions) { CompoundTag r = new CompoundTag(); r.putInt("x", region.cell().x()); r.putInt("z", region.cell().z()); r.putInt("height", region.height()); regions.add(r); }
+        for (var region : preview.regions) { CompoundTag r = new CompoundTag(); r.putInt("x", region.cell().x()); r.putInt("z", region.cell().z()); r.putInt("height", region.height()); r.putInt("stride", region.stride()); regions.add(r); }
         tag.put("regions", regions); return tag;
     }
 }

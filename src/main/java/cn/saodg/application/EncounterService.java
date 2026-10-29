@@ -7,6 +7,7 @@ import cn.saodg.domain.encounter.BossDefinition;
 import cn.saodg.domain.layout.Cell;
 import cn.saodg.domain.layout.Layout;
 import cn.saodg.domain.layout.Point;
+import cn.saodg.domain.layout.RoomGeometry;
 import cn.saodg.domain.puzzle.PuzzleProgress;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.domain.score.Score;
@@ -485,7 +486,7 @@ public final class EncounterService {
     private int aliveRegistered(InstanceService.RuntimeRun run) { return (int) run.record.managed.keySet().stream().filter(id -> !run.record.confirmedEnemyDeaths.contains(id)).count(); }
     private int globalAlive() { return instances.runs().stream().mapToInt(this::aliveRegistered).sum(); }
     public Layout.PlacedRoom roomAt(InstanceService.RuntimeRun run, BlockPos pos) {
-        Cell cell = new Cell(Math.floorDiv(pos.getX() - run.record.slot * 1024, 48), Math.floorDiv(pos.getZ(), 48));
+        Cell cell = new Cell(Math.floorDiv(pos.getX() - run.record.slot * 1024, RoomGeometry.CELL_STRIDE), Math.floorDiv(pos.getZ(), RoomGeometry.CELL_STRIDE));
         return run.layout.rooms().stream().filter(r -> r.occupied().contains(cell)).findFirst().orElse(null);
     }
     private Layout.PlacedRoom bossRoom(InstanceService.RuntimeRun run) { return run.layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.BOSS).findFirst().orElseThrow(); }
@@ -543,7 +544,7 @@ public final class EncounterService {
     }
     private void verifyDoorBlocks(InstanceService.RuntimeRun run) throws IOException {
         for (var link : run.layout.links()) { for (int endpoint : new int[] {link.a(), link.b()}) {
-            var placed = run.layout.rooms().get(endpoint); var port = Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB());
+            var placed = run.layout.rooms().get(endpoint); var port = RoomGeometry.doorway(Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB()), link.portal());
             if (link.portal() && placed.kind() == Layout.Kind.BOSS) { continue; }
             BlockPos base = StructurePlacer.origin(run.record.slot, placed);
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
@@ -558,7 +559,7 @@ public final class EncounterService {
         if (run.record.routePolicy != 1 || run.bloodRoute == null) { return -1; }
         for (int index : run.bloodRoute.keySources().keySet()) {
             var link = run.layout.links().get(index); if (link.a() != room && link.b() != room) { continue; }
-            var placed = run.layout.rooms().get(room); var port = Layout.port(placed, link.a() == room ? link.portA() : link.portB());
+            var placed = run.layout.rooms().get(room); var port = RoomGeometry.doorway(Layout.port(placed, link.a() == room ? link.portA() : link.portB()), link.portal());
             var origin = StructurePlacer.origin(run.record.slot, placed);
             if (position.getX() >= origin.getX() + port.min().x() && position.getX() <= origin.getX() + port.max().x()
                     && position.getY() >= origin.getY() + port.min().y() && position.getY() <= origin.getY() + port.max().y()
@@ -571,7 +572,7 @@ public final class EncounterService {
         for (Layout.Link link : run.layout.links()) {
             boolean closed = link.portal() || locked(run, link);
             for (int endpoint : new int[] {link.a(), link.b()}) {
-                var placed = run.layout.rooms().get(endpoint); var port = Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB());
+                var placed = run.layout.rooms().get(endpoint); var port = RoomGeometry.doorway(Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB()), link.portal());
                 if (link.portal() && placed.kind() == Layout.Kind.BOSS) { continue; }
                 BlockPos base = StructurePlacer.origin(run.record.slot, placed);
                 for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
@@ -606,7 +607,8 @@ public final class EncounterService {
         MemberKey key = new MemberKey(run.record.id, player.getUUID());
         Layout.PlacedRoom placed = roomAt(run, player.blockPosition());
         if (placed == null || !run.record.discovered.contains(placed.index()) || !run.record.members.contains(player.getUUID()) || run.record.eliminated.contains(player.getUUID())
-                || roomAt(run, position) == null || roomAt(run, position).index() != placed.index()) { return false; }
+                || routeDoor(run, placed.index(), position) < 0
+                        && (roomAt(run, position) == null || roomAt(run, position).index() != placed.index())) { return false; }
         if (routeDoor(run, placed.index(), position) >= 0) {
             int door = routeDoor(run, placed.index(), position);
             MemberKey doorMember = new MemberKey(run.record.id, player.getUUID());
@@ -731,7 +733,7 @@ public final class EncounterService {
         boolean ownedPortal = false;
         for (var link : run.layout.links()) {
             if (!link.bossLock() || link.a() != blood.index() && link.b() != blood.index()) { continue; }
-            var port = Layout.port(blood, link.a() == blood.index() ? link.portA() : link.portB()); var origin = StructurePlacer.origin(run.record.slot, blood);
+            var port = RoomGeometry.port(Layout.port(blood, link.a() == blood.index() ? link.portA() : link.portB())); var origin = StructurePlacer.origin(run.record.slot, blood);
             if (link.portal()) { origin = origin.offset(-port.facing().dx, 0, -port.facing().dz); }
             if (roomAt(run, position) != null && roomAt(run, position).index() == blood.index()
                     && cn.saodg.platform.forge.DoorwayBlocks.portalCell(port, origin, position)

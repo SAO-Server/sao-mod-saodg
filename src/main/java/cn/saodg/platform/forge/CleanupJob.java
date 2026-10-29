@@ -41,10 +41,11 @@ public final class CleanupJob implements AutoCloseable {
         int changes = 0;
         while (scans-- > 0 && changes < budget && regionIndex < regions.size()) {
             RunRecord.Region region = regions.get(regionIndex);
-            int x = slot * 1024 + region.cell().x() * 48, z = region.cell().z() * 48;
+            int size = region.stride();
+            int x = slot * 1024 + region.cell().x() * size, z = region.cell().z() * size;
             if (cursor == 0) {
-                for (int cx = x >> 4; cx <= (x + 47) >> 4; cx++) {
-                    for (int cz = z >> 4; cz <= (z + 47) >> 4; cz++) {
+                for (int cx = x >> 4; cx <= (x + size - 1) >> 4; cx++) {
+                    for (int cz = z >> 4; cz <= (z + size - 1) >> 4; cz++) {
                         ChunkPos chunk = new ChunkPos(cx, cz);
                         if (tickets.add(chunk)) {
                             level.getChunkSource().addRegionTicket(TICKET, chunk, 2, id, true);
@@ -53,7 +54,7 @@ public final class CleanupJob implements AutoCloseable {
                         if (!level.areEntitiesLoaded(chunk.toLong())) { return false; }
                     }
                 }
-                for (Entity entity : level.getEntities((Entity) null, new AABB(x, 0, z, x + 48, 256, z + 48))) {
+                for (Entity entity : level.getEntities((Entity) null, new AABB(x, 0, z, x + size, 256, z + size))) {
                     if (!ownedTemporaryEntity.test(entity)) {
                         throw new StructurePlacer.ForeignContentException("cleanup found unknown entity or player asset: " + entity.getUUID());
                     }
@@ -61,13 +62,13 @@ public final class CleanupJob implements AutoCloseable {
                 }
             }
             int index = cursor++;
-            BlockPos pos = new BlockPos(x + index % 48, 64 + index / (48 * 48), z + index / 48 % 48);
+            BlockPos pos = new BlockPos(x + index % size, 64 + index / (size * size), z + index / size % size);
             if (level.getBlockEntity(pos) != null) { throw new StructurePlacer.ForeignContentException("cleanup found unknown block entity: " + pos); }
             if (!preflight && !level.getBlockState(pos).isAir()) {
                 if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16)) { throw new IllegalStateException("cleanup write rejected: " + pos); }
                 changes++;
             }
-            if (cursor >= 48 * 48 * region.height()) { regionIndex++; cursor = 0; }
+            if (cursor >= size * size * region.height()) { regionIndex++; cursor = 0; }
         }
         if (regionIndex == regions.size() && preflight) { preflight = false; regionIndex = 0; return false; }
         return regionIndex == regions.size();

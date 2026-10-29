@@ -195,8 +195,8 @@ public final class CompanionService implements AutoCloseable {
                 if (server.getTickCount() % 20 == 0) {
                     Set<UUID> scanned = new HashSet<>();
                     for (var region : run.record.regions) {
-                        int x = run.record.slot * 1024 + region.cell().x() * 48, z = region.cell().z() * 48;
-                        for (Entity entity : level().getEntities((Entity) null, new net.minecraft.world.phys.AABB(x, 64, z, x + 48, 112, z + 48))) {
+                        int x = run.record.slot * 1024 + region.cell().x() * region.stride(), z = region.cell().z() * region.stride();
+                        for (Entity entity : level().getEntities((Entity) null, new net.minecraft.world.phys.AABB(x, 64, z, x + region.stride(), 112, z + region.stride()))) {
                             if (!scanned.add(entity.getUUID())) { continue; }
                             if (scanned.size() > 512) { throw new IOException("saodg.companion.scan_capacity"); }
                             joined(entity);
@@ -267,8 +267,8 @@ public final class CompanionService implements AutoCloseable {
             var nativePosition = port.recoveryPosition(lease.binding);
             if (nativePosition.isPresent() && instances.inside(run, nativePosition.get())) { chunks.add(new ChunkPos(nativePosition.get())); }
             for (var region : run.record.regions) {
-                int x = run.record.slot * 1024 + region.cell().x() * 48, z = region.cell().z() * 48;
-                for (int cx = x >> 4; cx <= (x + 47) >> 4; cx++) { for (int cz = z >> 4; cz <= (z + 47) >> 4; cz++) { chunks.add(new ChunkPos(cx, cz)); } }
+                int x = run.record.slot * 1024 + region.cell().x() * region.stride(), z = region.cell().z() * region.stride();
+                for (int cx = x >> 4; cx <= (x + region.stride() - 1) >> 4; cx++) { for (int cz = z >> 4; cz <= (z + region.stride() - 1) >> 4; cz++) { chunks.add(new ChunkPos(cx, cz)); } }
             }
             recovery = new Recovery(new ArrayList<>(chunks)); recoveries.put(lease.id, recovery);
         }

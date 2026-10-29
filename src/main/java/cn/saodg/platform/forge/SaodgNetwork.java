@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 
 /** Mandatory protocol with bounded intent packets and per-player snapshot/delta projections. */
 public final class SaodgNetwork {
-    public static final String PROTOCOL_VERSION = "18";
+    public static final String PROTOCOL_VERSION = "19";
     private static SimpleChannel channel;
     private static Consumer<StateUpdate> clientReceiver = ignored -> {};
 

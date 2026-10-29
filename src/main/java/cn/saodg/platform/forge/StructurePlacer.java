@@ -2,6 +2,8 @@ package cn.saodg.platform.forge;
 
 import cn.saodg.domain.layout.Layout;
 import cn.saodg.domain.layout.Point;
+import cn.saodg.domain.layout.RoomGeometry;
+import cn.saodg.domain.layout.Port;
 import cn.saodg.infrastructure.content.DungeonContent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -109,12 +111,13 @@ public final class StructurePlacer implements AutoCloseable {
     }
 
     public static BlockPos origin(int slot, Layout.PlacedRoom room) {
-        return new BlockPos(slot * 1024 + room.origin().x() * 48, 64, room.origin().z() * 48);
+        return new BlockPos(slot * 1024 + room.origin().x() * RoomGeometry.CELL_STRIDE, 64, room.origin().z() * RoomGeometry.CELL_STRIDE);
     }
 
     public static BlockPos world(int slot, Layout.PlacedRoom room, DungeonContent.Room definition, Point local) {
         Point rotated = definition.shape().rotatePoint(local, room.rotation(), 48);
-        return origin(slot, room).offset(rotated.x(), rotated.y(), rotated.z());
+        Point physical = RoomGeometry.expand(rotated);
+        return origin(slot, room).offset(physical.x(), physical.y(), physical.z());
     }
 
     public static List<Write> prepare(ServerLevel level, int slot, Layout layout, DungeonContent.Snapshot snapshot) {
@@ -141,6 +144,24 @@ public final class StructurePlacer implements AutoCloseable {
                 }
             }
         }
+        // Restore the short passages between cells of a single multi-cell room.
+        for (var room : layout.rooms()) {
+            for (var cell : room.shape().cells()) {
+                for (var facing : List.of(cn.saodg.domain.layout.Facing.EAST, cn.saodg.domain.layout.Facing.SOUTH)) {
+                    if (!room.shape().cells().contains(cell.add(facing.dx, facing.dz))) { continue; }
+                    int x = cell.x() * RoomGeometry.CELL_STRIDE, z = cell.z() * RoomGeometry.CELL_STRIDE;
+                    var port = facing.dx != 0
+                            ? new Port("internal", new Point(x + 47, 2, z + 21), new Point(x + 47, 6, z + 26), facing)
+                            : new Port("internal", new Point(x + 21, 2, z + 47), new Point(x + 26, 6, z + 47), facing);
+                    bridge(result, origin(slot, room), port);
+                }
+            }
+        }
+        for (var link : layout.links()) {
+            if (link.portal()) { continue; }
+            var room = layout.rooms().get(link.a());
+            bridge(result, origin(slot, room), RoomGeometry.port(Layout.port(room, link.portA())));
+        }
         // Visible masonry seals unused ports and the main route's unopened gates.
         var bloodRoute = layout.rooms().stream().anyMatch(room -> room.kind() == Layout.Kind.OUTPOST)
                 ? cn.saodg.domain.layout.BloodRoute.of(layout) : null;
@@ -150,23 +171,47 @@ public final class StructurePlacer implements AutoCloseable {
         }
         for (var room : layout.rooms()) {
             for (var port : room.ports()) {
-                boolean locked = false;
-                boolean bossDoor = false, witherDoor = false, portalGate = false;
+                boolean portalGate = false;
                 for (int i = 0; i < layout.links().size(); i++) {
                     var link = layout.links().get(i);
                     if (((link.a() == room.index() && link.portA().equals(port.id())) || (link.b() == room.index() && link.portB().equals(port.id())))
                             && (link.bossLock() || bloodRoute != null && bloodRoute.keySources().containsKey(i))) {
-                        locked = true; bossDoor = link.bossLock(); witherDoor = !bossDoor; portalGate = link.portal();
+                        portalGate = link.portal();
                     }
                 }
                 BlockPos offset = origin(slot, room);
-                for (BlockPos pos : BlockPos.betweenClosed(offset.offset(port.min().x(), port.min().y(), port.min().z()),
-                        offset.offset(port.max().x(), port.max().y(), port.max().z()))) {
+                var physical = RoomGeometry.port(port);
+                for (BlockPos pos : BlockPos.betweenClosed(offset.offset(physical.min().x(), physical.min().y(), physical.min().z()),
+                        offset.offset(physical.max().x(), physical.max().y(), physical.max().z()))) {
                     boolean arena = room.kind() == Layout.Kind.BOSS && room.origin().equals(Layout.BOSS_ARENA_ORIGIN);
-                    result.add(new Write(pos.immutable(), portalGate ? Blocks.STONE_BRICKS.defaultBlockState() : DoorwayBlocks.state(port, offset, pos, !arena && connected.contains(room.index() + ":" + port.id()), locked, bossDoor, witherDoor)));
+                    result.add(new Write(pos.immutable(), portalGate ? Blocks.STONE_BRICKS.defaultBlockState() : DoorwayBlocks.state(physical, offset, pos, !arena && connected.contains(room.index() + ":" + port.id()), false, false, false)));
                 }
             }
         }
+        for (int index = 0; index < layout.links().size(); index++) {
+            var link = layout.links().get(index); if (link.portal()) { continue; }
+            var room = layout.rooms().get(link.a()); var port = RoomGeometry.doorway(Layout.port(room, link.portA()), false);
+            var base = origin(slot, room); boolean wither = bloodRoute != null && bloodRoute.keySources().containsKey(index);
+            for (var pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
+                result.add(new Write(pos.immutable(), DoorwayBlocks.state(port, base, pos, true, link.bossLock() || wither, link.bossLock(), wither)));
+            }
+        }
         return result;
+    }
+
+    /** A six-wide walkable connector with its own floor, roof and side walls. */
+    private static void bridge(List<Write> writes, BlockPos base, Port port) {
+        boolean eastWest = port.facing().dx != 0;
+        int axis = eastWest ? port.min().x() + port.facing().dx : port.min().z() + port.facing().dz;
+        int start = (eastWest ? port.min().z() : port.min().x()) - 1;
+        int end = (eastWest ? port.max().z() : port.max().x()) + 1;
+        for (int tangent = start; tangent <= end; tangent++) {
+            for (int y = 0; y <= port.max().y() + 1; y++) {
+                var position = eastWest ? base.offset(axis, y, tangent) : base.offset(tangent, y, axis);
+                var state = y <= 1 || y == port.max().y() + 1 || tangent == start || tangent == end
+                        ? Blocks.STONE_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                writes.add(new Write(position, state));
+            }
+        }
     }
 }

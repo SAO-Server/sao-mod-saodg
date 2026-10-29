@@ -159,7 +159,7 @@ public final class RoomInteractionService {
         var path = exitPath(scope); if (path.isEmpty()) { throw new IllegalStateException("saodg.ui.exit_blocked"); }
         if (path.size() == 1) { player.sendSystemMessage(Component.translatable("saodg.ui.exit_at_entrance")); return; }
         int next = path.get(1); var link = scope.run().layout.links().stream().filter(edge -> edge.a() == scope.placed().index() && edge.b() == next || edge.b() == scope.placed().index() && edge.a() == next).findFirst().orElseThrow();
-        var port = Layout.port(scope.placed(), link.a() == scope.placed().index() ? link.portA() : link.portB());
+        var port = cn.saodg.domain.layout.RoomGeometry.doorway(Layout.port(scope.placed(), link.a() == scope.placed().index() ? link.portA() : link.portB()), link.portal());
         BlockPos door = StructurePlacer.origin(scope.run().record.slot, scope.placed()).offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
         waypoints.put(new Member(scope.run().record.id, player.getUUID()), new Waypoint(scope.placed().index(), next, door, server.getTickCount() + 100L));
         player.sendSystemMessage(Component.translatable("saodg.ui.exit_step", Component.translatable("saodg.direction." + port.facing().name().toLowerCase(java.util.Locale.ROOT)), next + 1));

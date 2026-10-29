@@ -49,7 +49,7 @@ public final class MapProjectionGameTest {
             var origin = layout.rooms().get(0).origin();
             var teleport = InstanceService.class.getDeclaredMethod("controlledTeleport", ServerPlayer.class, ServerLevel.class,
                     double.class, double.class, double.class, float.class, float.class); teleport.setAccessible(true);
-            teleport.invoke(runtime, peer.player(), server.getLevel(InstanceServiceDimension.KEY), origin.x() * 48 + 12.25, 100d, origin.z() * 48 + 14.75, 45f, 0f);
+            teleport.invoke(runtime, peer.player(), server.getLevel(InstanceServiceDimension.KEY), origin.x() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + 12.25, 100d, origin.z() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + 14.75, 45f, 0f);
             memberships.put(peer.player().getUUID(), runId);
             helper.assertTrue(viewer.player().level() != peer.player().level() && runtime.runForPlayer(viewer.player().getUUID()) == null,
                     "A returned casualty is outside the instance and has no gameplay membership");
@@ -79,7 +79,7 @@ public final class MapProjectionGameTest {
             }
             var team = view.getList("team", Tag.TAG_COMPOUND); var peerId = peer.player().getUUID();
             CompoundTag marker = team.stream().map(value -> (CompoundTag) value).filter(value -> value.getUUID("id").equals(peerId)).findFirst().orElseThrow();
-            helper.assertTrue(marker.getFloat("map_x") == origin.x() * 48 + 12.25f && marker.getFloat("map_z") == origin.z() * 48 + 14.75f
+            helper.assertTrue(marker.getFloat("map_x") == origin.x() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + 12.25f && marker.getFloat("map_z") == origin.z() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + 14.75f
                             && marker.getFloat("yaw") == 45 && !marker.getBoolean("self"),
                     "An outside casualty sees the actual teammate's fractional position and direction across dimensions");
             helper.assertTrue(!team.getCompound(0).contains("map_x") && !snapshot(runtime.ui(), outsider.player()).contains("run"),

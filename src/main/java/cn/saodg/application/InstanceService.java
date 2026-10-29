@@ -1007,8 +1007,9 @@ public final class InstanceService {
 
     public boolean inside(RuntimeRun run, BlockPos position) {
         if (position.getY() < 64 || position.getY() >= 112) { return false; }
-        int x = Math.floorDiv(position.getX() - run.record.slot * 1024, 48), z = Math.floorDiv(position.getZ(), 48);
-        return run.record.regions.stream().anyMatch(r -> r.cell().x() == x && r.cell().z() == z);
+        return run.record.regions.stream().anyMatch(r ->
+                Math.floorDiv(position.getX() - run.record.slot * 1024, r.stride()) == r.cell().x()
+                        && Math.floorDiv(position.getZ(), r.stride()) == r.cell().z());
     }
 
     public void checkpoint() throws IOException {

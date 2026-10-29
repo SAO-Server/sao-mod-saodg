@@ -159,6 +159,8 @@ public final class DungeonScreen extends Screen {
         for (Component paragraph : paragraphs) { lines.addAll(font.split(paragraph, Math.max(40, panelWidth - 26))); }
         return lines;
     }
+    private static int mapStride(CompoundTag run) { return run.getInt("cell_stride") == 49 ? 49 : 48; }
+
     private void renderGuide(GuiGraphics graphics) {
         var profile = root().getCompound("profile");
         if (profile.getBoolean("known")) {
@@ -522,7 +524,7 @@ public final class DungeonScreen extends Screen {
         }
         for (Tag value : run.getList("links", Tag.TAG_COMPOUND)) {
             CompoundTag link = (CompoundTag) value;
-            int px = x + (int) ((link.getInt("x") + .5) * size / 48.0), pz = y + (int) ((link.getInt("z") + .5) * size / 48.0);
+            int px = x + (int) ((link.getInt("x") + .5) * size / mapStride(run)), pz = y + (int) ((link.getInt("z") + .5) * size / mapStride(run));
             if (px < x || pz < y || px > x + 6 * size || pz > y + 6 * size) { continue; }
             int color = link.getBoolean("main_route") ? 0xFFFF8A3D : !link.getBoolean("known") ? 0xFF65717C : link.getBoolean("locked") ? 0xFFE39F64 : 0xFFC8DAE4;
             if (link.getBoolean("east_west")) { graphics.fill(px - 1, pz - 2, px + 2, pz + 3, color); }
@@ -534,10 +536,10 @@ public final class DungeonScreen extends Screen {
             if (!member.getBoolean("online") || member.getBoolean("eliminated") || !member.contains("cell_x")) { continue; }
             int cx = member.getInt("cell_x"), cz = member.getInt("cell_z");
             if (cx < 0 || cz < 0 || cx > 5 || cz > 5) { continue; }
-            double mapX = member.contains("map_x") ? member.getFloat("map_x") : cx * 48 + 24;
-            double mapZ = member.contains("map_z") ? member.getFloat("map_z") : cz * 48 + 24;
-            if (!Double.isFinite(mapX) || !Double.isFinite(mapZ) || mapX < 0 || mapZ < 0 || mapX >= 288 || mapZ >= 288) { continue; }
-            int px = x + (int) (mapX * size / 48), pz = y + (int) (mapZ * size / 48);
+            double mapX = member.contains("map_x") ? member.getFloat("map_x") : cx * mapStride(run) + 24;
+            double mapZ = member.contains("map_z") ? member.getFloat("map_z") : cz * mapStride(run) + 24;
+            if (!Double.isFinite(mapX) || !Double.isFinite(mapZ) || mapX < 0 || mapZ < 0 || mapX >= 6 * mapStride(run) || mapZ >= 6 * mapStride(run)) { continue; }
+            int px = x + (int) (mapX * size / mapStride(run)), pz = y + (int) (mapZ * size / mapStride(run));
             int color = member.getBoolean("self") ? 0xFFFFE28B : 0xFFA0E9F0;
             graphics.fill(px - 1, pz - 1, px + 2, pz + 2, 0xFF111820);
             graphics.fill(px, pz, px + 1, pz + 1, color);
