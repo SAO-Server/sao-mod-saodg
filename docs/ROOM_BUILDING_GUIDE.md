@@ -2,7 +2,9 @@
 
 想先看简单操作，打开[一页可视化指南](structure-guide.html)。
 
-适用 Minecraft Java 1.20.1，配套[完整方案](DUNGEON_DESIGN.md)。当前 0.41.41 支持定义加载、多格拼接、四方向旋转和独立预览；0.41.21 起可用房间 schema 4 的 `door_y` 配置不同模板的门高。实际建筑的通行和方向性方块旋转仍需逐房检查。
+适用 Minecraft Java 1.20.1，配套[完整方案](DUNGEON_DESIGN.md)。当前0.41.47支持定义加载、多格拼接、声明旋转和独立预览；schema 4的 `door_y` 配置门高，schema 5可使用稀疏主体/墙层合成分片。实际通行和方向性方块旋转仍需逐房检查，精选refined房间目前只声明0度。
+
+使用技能导出的分层文件时，在schema 5的parts中填写 `body_template`、`wall_template`、`offset`，不要再同时填写 `template`。两层同尺寸、同原点、不重叠且省略空气；加载器先合成完整体积，再按原流程检查与放置。旧schema与完整template格式仍支持。[完整示例、refined来源和验证范围](validation/REFINED_LAYERS_0.41.47_2026-10-30.md)。
 
 ## 1. 先做一间单格房
 

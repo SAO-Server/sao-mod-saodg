@@ -1,5 +1,7 @@
 # 实现状态与后续开发
 
+0.41.47实现schema 5主体/墙模板合成，实际接入精选7间refined的34稀疏层/17分片；新选房优先级及有界较优布局选择保留旧模板兜底。2项目录/分层GameTest通过，三档各32种子纯图样本均出现refined；保留前两次真实失败及修复。customEncounterSkills默认false，临时关闭自制攻击/粒子；尚未替换运行端，SAO/灾变实体与实际放置通行继续开发。[产物、来源、失败与范围](validation/REFINED_LAYERS_0.41.47_2026-10-30.md)。
+
 0.41.46 实际SAO-0.8重新加载确认：用户已进入测试存档；97/97脚本0错误/0警告，SAODG原内容散列保持，Apotheosis成功注册24 Boss且旧首领配置解析错误消失。此前0.41.45中文界面/标题也由用户确认。其余界面、远程联机、专服本体冷启动和正式经济仍待完成。[实际重载证据](validation/APOTHEOSIS_BOSS_RESOURCES_0.41.46_2026-10-30.md)。
 
 0.41.46 修复实际SAO-0.8冷启动发现的Apotheosis通用bosses目录冲突：首领配置移至dungeon_bosses，ID/数值/内容散列保持，旧外部路径可读并提示迁移。1项实际资源GameTest及打包检查通过；用户确认0.41.45中文界面和版本正常后保存关闭，已备份更新两端0.41.46，真实Apotheosis重新加载尚待确认。[客户端反馈、冲突、产物与回执](validation/APOTHEOSIS_BOSS_RESOURCES_0.41.46_2026-10-30.md)。
