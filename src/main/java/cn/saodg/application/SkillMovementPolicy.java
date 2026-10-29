@@ -10,11 +10,18 @@ import net.minecraft.world.phys.Vec3;
 public final class SkillMovementPolicy {
     private static boolean scoped(Entity entity) { return entity.level().dimension().equals(InstanceServiceDimension.KEY) || cn.saodg.api.SaodgApi.isManaged(entity); }
     public static boolean allows(Entity entity, Vec3 destination, boolean teleport) {
+        return allows(entity, destination, teleport, 64);
+    }
+    /** Native companions may catch up across a large room; keep the scan bounded by a whole instance. */
+    public static boolean allowsCompanionTeleport(Entity entity, Vec3 destination) {
+        return allows(entity, destination, true, 512);
+    }
+    private static boolean allows(Entity entity, Vec3 destination, boolean teleport, int maximumDistance) {
         if (!(entity.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) { return false; }
         if (!scoped(entity)) { return true; }
         var service = InstanceService.find(level.getServer()); var run = service == null ? null : service.run(service.ownerOf(entity));
         if (run == null || run.layout == null || !service.healthy() || !run.record.phase.isCombatTimed() || !service.encounters().legalPosition(run, entity)
-                || !Double.isFinite(destination.x) || !Double.isFinite(destination.y) || !Double.isFinite(destination.z) || entity.position().distanceToSqr(destination) > 64 * 64) { return false; }
+                || !Double.isFinite(destination.x) || !Double.isFinite(destination.y) || !Double.isFinite(destination.z) || entity.position().distanceToSqr(destination) > maximumDistance * maximumDistance) { return false; }
         Vec3 from = entity.position(); var initial = service.encounters().roomAt(run, entity.blockPosition()); int previous = initial.index();
         int steps = Math.max(1, (int) Math.ceil(from.distanceTo(destination) * 2));
         for (int index = 0; index <= steps; index++) {

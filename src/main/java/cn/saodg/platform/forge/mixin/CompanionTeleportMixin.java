@@ -19,6 +19,6 @@ public abstract class CompanionTeleportMixin {
         if (!(entity.level() instanceof ServerLevel level)) { return; }
         var service = InstanceService.find(level.getServer());
         if (service != null && service.companions().tracked(entity)
-                && !SkillMovementPolicy.allows(entity, new Vec3(x, y, z), true)) { callback.cancel(); }
+                && !SkillMovementPolicy.allowsCompanionTeleport(entity, new Vec3(x, y, z))) { callback.cancel(); }
     }
 }

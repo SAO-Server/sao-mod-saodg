@@ -26,6 +26,7 @@ final class NativePetFollowProbe {
             Vec3 destination = sameRoom.add(.8, 0, .8); goal.tick();
             require(pet.position().distanceToSqr(destination) < 1.0E-8, "Legal same-room native follow teleport was blocked or changed");
             report.put("same_room_native_teleport_and_original_offset_preserved", true);
+            report.put("same_room_distance_squared", petHome.distanceToSqr(destination));
             pet.setPos(petHome); owner.setPos(ownerHome); runtime.encounters().authorizedSkillLocation(run, owner);
             var closed = run.layout.links().stream().filter(link -> !link.portal() && (link.a() == source.index() || link.b() == source.index())
                     && runtime.encounters().isLinkLocked(run, link)).findFirst().orElseThrow();
@@ -46,14 +47,14 @@ final class NativePetFollowProbe {
     }
 
     private static Vec3 sameRoomPoint(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer owner, Mob pet, int room) {
-        for (var region : run.record.regions) {
+        for (int minimum : new int[] {70, 33}) { for (var region : run.record.regions) {
             if (region.room() != room) { continue; }
             for (int x = 4; x <= 42; x += 3) { for (int z = 4; z <= 42; z += 3) {
                 var point = new Vec3(run.record.slot * 1024 + region.cell().x() * region.stride() + x + .5, pet.getY(), region.cell().z() * region.stride() + z + .5);
-                if (pet.position().distanceToSqr(point) <= 33 * 33 || !ReturnLocation.safe(owner.serverLevel(), point.x, point.y, point.z)) { continue; }
-                if (SkillMovementPolicy.allows(pet, point.add(.8, 0, .8), true)) { return point; }
+                if (pet.position().distanceToSqr(point) <= minimum * minimum || !ReturnLocation.safe(owner.serverLevel(), point.x, point.y, point.z)) { continue; }
+                if (SkillMovementPolicy.allowsCompanionTeleport(pet, point.add(.8, 0, .8))) { return point; }
             } }
-        }
+        } }
         throw new IllegalStateException("No legal same-room long-distance native follow control");
     }
     private static void require(boolean value, String message) { if (!value) { throw new IllegalStateException(message); } }
