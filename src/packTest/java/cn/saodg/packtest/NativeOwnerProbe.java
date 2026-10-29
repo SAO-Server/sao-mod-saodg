@@ -47,6 +47,7 @@ public final class NativeOwnerProbe {
         new NativeExperienceProbe();
         new NativeExperiencePipelineProbe();
         new NativeExperienceRestartProbe();
+        new NativeRescueProbe();
     }
     private void started(ServerStartedEvent event) {
         if (!Boolean.getBoolean("saodg.packAcceptance")) { return; }
