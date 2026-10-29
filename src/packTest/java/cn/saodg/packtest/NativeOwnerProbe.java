@@ -51,6 +51,7 @@ public final class NativeOwnerProbe {
         new NativeTrialProbe();
         new NativeDualRecoveryProbe();
         new NativeDualTrialProbe();
+        new NativeCrystalDropProbe();
     }
     private void started(ServerStartedEvent event) {
         if (!Boolean.getBoolean("saodg.packAcceptance")) { return; }
