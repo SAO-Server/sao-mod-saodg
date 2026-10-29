@@ -189,7 +189,7 @@ final class NativeDualTrialProbe {
         } finally { player.setPos(home); }
     }
 
-    private static BlockPos probeDoor(InstanceService runtime, NativeTrialProbe from, NativeTrialProbe to) {
+    private static BlockPos probeDoor(InstanceService runtime, NativeTrialProbe from, NativeTrialProbe to) throws Exception {
         var player = from.actors.get(0).player(); var room = to.run.layout.rooms().get(to.run.bloodRoute.rooms().get(1));
         int next = to.run.bloodRoute.rooms().get(2);
         var link = to.run.layout.links().stream().filter(edge -> edge.a() == room.index() && edge.b() == next || edge.b() == room.index() && edge.a() == next).findFirst().orElseThrow();
