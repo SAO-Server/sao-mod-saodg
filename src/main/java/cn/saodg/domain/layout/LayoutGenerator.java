@@ -22,6 +22,9 @@ public final class LayoutGenerator {
     }
 
     public Layout generate(long seed, String hash, List<Layout.Kind> sequence, List<Template> pool) {
+        return generate(seed, hash, sequence, pool, true);
+    }
+    private Layout generate(long seed, String hash, List<Layout.Kind> sequence, List<Template> pool, boolean prefer) {
         if (sequence.isEmpty() || sequence.get(0) != Layout.Kind.ENTRANCE
                 || sequence.get(sequence.size() - 1) != Layout.Kind.BOSS) {
             throw new IllegalArgumentException("entrance and boss endpoints required");
@@ -126,8 +129,10 @@ public final class LayoutGenerator {
                     long load = candidates.stream().mapToLong(c -> links.stream().filter(link -> link.a() == c.link.a() || link.b() == c.link.a()).count()).min().orElseThrow();
                     candidates.removeIf(c -> links.stream().filter(link -> link.a() == c.link.a() || link.b() == c.link.a()).count() != load);
                 }
-                int priority = candidates.stream().mapToInt(c -> c.template.priority()).max().orElse(0);
-                candidates.removeIf(c -> c.template.priority() < priority);
+                if (prefer) {
+                    int priority = candidates.stream().mapToInt(c -> c.template.priority()).max().orElse(0);
+                    candidates.removeIf(c -> c.template.priority() < priority);
+                }
                 boolean hasUnused = candidates.stream().anyMatch(c -> !selected.contains(c.template.id()));
                 if (hasUnused) { candidates.removeIf(c -> selected.contains(c.template.id())); }
                 if (candidates.isEmpty()) { failed = true; break; }
@@ -151,7 +156,14 @@ public final class LayoutGenerator {
                 return layout;
             }
         }
-        throw new IllegalStateException("layout exhausted 32 attempts; seed=" + seed + ", content=" + hash);
+        if (pool.stream().anyMatch(template -> template.priority() > 0)) {
+            if (prefer) { return generate(seed, hash, sequence, pool, false); }
+            var fallback = pool.stream().filter(template -> template.priority() == 0).toList();
+            if (sequence.stream().allMatch(kind -> fallback.stream().anyMatch(template -> template.kind() == kind))) {
+                return generate(seed, hash, sequence, fallback, false);
+            }
+        }
+        throw new IllegalStateException("layout exhausted bounded attempts; seed=" + seed + ", content=" + hash);
     }
 
     private boolean fits(Candidate c, Set<Cell> occupied) {
