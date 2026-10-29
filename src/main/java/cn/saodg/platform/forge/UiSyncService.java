@@ -92,12 +92,9 @@ public final class UiSyncService {
         if (!SaodgNetwork.remotePresent(player)) { return; }
         Session session = sessions.computeIfAbsent(player.getUUID(), ignored -> new Session());
         CompoundTag now = snapshot(player, session.notice);
-        CompoundTag changed = new CompoundTag(); List<String> removed = new ArrayList<>();
-        for (String key : now.getAllKeys()) { if (full || !Objects.equals(now.get(key), session.sent.get(key))) { changed.put(key, now.get(key).copy()); } }
-        for (String key : session.sent.getAllKeys()) { if (!now.contains(key)) { removed.add(key); } }
-        if (!full && !open && changed.isEmpty() && removed.isEmpty()) { return; }
-        long base = session.revision; session.revision = Math.incrementExact(base);
-        SaodgNetwork.send(player, new StateUpdate(session.stream, full ? -1 : base, session.revision, full, open, changed, removed));
+        StateUpdate update = StateUpdate.diff(session.stream, session.revision, full, open, session.sent, now);
+        if (update == null) { return; }
+        SaodgNetwork.send(player, update); session.revision = update.revision();
         session.sent = now;
     }
 
