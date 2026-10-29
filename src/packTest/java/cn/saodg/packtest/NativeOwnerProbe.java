@@ -43,6 +43,7 @@ public final class NativeOwnerProbe {
         new SpawnPublicationProbe();
         new ProfilePartyProbe();
         new BindingAssetProbe();
+        new LegacyWalletFenceProbe();
         new NativeExperienceProbe();
     }
     private void started(ServerStartedEvent event) {
