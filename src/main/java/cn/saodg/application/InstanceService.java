@@ -58,6 +58,7 @@ public final class InstanceService {
     private final Map<UUID, RuntimeRun> runs = new LinkedHashMap<>();
     private final Map<UUID, UUID> playerRuns = new HashMap<>();
     private final Map<UUID, UUID> entityRuns = new HashMap<>();
+    private final Map<Entity, UUID> insertingEnemies = new IdentityHashMap<>();
     private final Map<UUID, CompoundTag> returns = new LinkedHashMap<>();
     private final Map<UUID, Lobby> lobbies = new HashMap<>();
     private final Map<UUID, Long> lobbyExpiry = new HashMap<>();
@@ -373,6 +374,29 @@ public final class InstanceService {
             throw new IllegalStateException("invalid managed entity registration");
         }
         run.record.managed.put(registration.id(), registration); entityRuns.put(registration.id(), run.record.id);
+    }
+    /** Legacy scaling suppression only; insertion never grants run or combat authority. */
+    public boolean isInsertingEnemy(Entity entity) {
+        if (entity == null || !server.isSameThread() || entity.isRemoved()) { return false; }
+        UUID id = insertingEnemies.get(entity);
+        return id != null && runs.containsKey(id) && entity.level() == server.getLevel(InstanceServiceDimension.KEY);
+    }
+    public boolean addRegisteredEnemy(RuntimeRun run, Entity entity) {
+        assertThread();
+        var registration = run.record.managed.get(entity.getUUID());
+        var world = server.getLevel(InstanceServiceDimension.KEY);
+        boolean supported = entity instanceof cn.saodg.platform.forge.entity.DungeonEnemy
+                || run.record.vanillaEnemies && entity.getClass() == net.minecraft.world.entity.monster.Zombie.class
+                && entity.getType() == net.minecraft.world.entity.EntityType.ZOMBIE;
+        if (runs.get(run.record.id) != run || !run.record.phase.isCombatTimed() || !supported || entity.isRemoved()
+                || entity.level() != world || world.getEntity(entity.getUUID()) != null || registration == null
+                || !run.record.id.equals(entityRuns.get(entity.getUUID())) || insertingEnemies.containsKey(entity)
+                || !registration.entityType().equals(String.valueOf(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())))) {
+            throw new IllegalStateException("invalid registered enemy insertion");
+        }
+        insertingEnemies.put(entity, run.record.id);
+        try { return world.addFreshEntity(entity); }
+        finally { insertingEnemies.remove(entity); }
     }
     public void teleportToRoom(RuntimeRun run, ServerPlayer player, int room) throws IOException {
         assertThread();

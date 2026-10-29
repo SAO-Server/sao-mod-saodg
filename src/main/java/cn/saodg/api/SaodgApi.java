@@ -12,7 +12,7 @@ public final class SaodgApi {
         if (entity == null) { return false; }
         if (runId(entity) != null) { return true; }
         var service = entity.level() instanceof ServerLevel level ? InstanceService.find(level.getServer()) : null;
-        return service != null && (service.companions().tracked(entity) || service.projectiles().tracked(entity));
+        return service != null && (service.isInsertingEnemy(entity) || service.companions().tracked(entity) || service.projectiles().tracked(entity));
     }
 
     public static UUID runId(Entity entity) {

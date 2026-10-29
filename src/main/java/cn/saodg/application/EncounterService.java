@@ -261,7 +261,7 @@ public final class EncounterService {
         progress.beginWave(prepared.stream().filter(enemy -> run.record.managed.get(enemy.getUUID()).required()).map(Entity::getUUID).collect(java.util.stream.Collectors.toSet()));
         diagnose(run, roomId); instances.checkpoint(); // Persist planned UUIDs before entity joins/world callbacks.
         for (var enemy : prepared) {
-            if (!level().addFreshEntity(enemy)) { throw new IOException("managed entity insertion failed"); }
+            if (!instances.addRegisteredEnemy(run, enemy)) { throw new IOException("managed entity insertion failed"); }
             int index = prepared.indexOf(enemy);
             if (!boss && enemy instanceof DungeonEnemy tactical && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, tactical, waveDefinition.behaviors().get(index % waveDefinition.behaviors().size())); }
             if (run.record.managed.get(enemy.getUUID()).required()) { enemy.setCustomName(Component.literal("★ ").append(enemy.getDisplayName().copy()).withStyle(net.minecraft.ChatFormatting.GOLD)); enemy.setCustomNameVisible(true); }
@@ -855,7 +855,7 @@ public final class EncounterService {
             tag.putString("reward_policy", "managed_completion"); enemy.getPersistentData().put("saodg", tag);
         }
         adds.beginWave(prepared.stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet())); instances.checkpoint();
-        for (var enemy : prepared) { if (!level().addFreshEntity(enemy)) { throw new IOException("guard insertion rejected"); } }
+        for (var enemy : prepared) { if (!instances.addRegisteredEnemy(run, enemy)) { throw new IOException("guard insertion rejected"); } }
     }
 
     private void diagnose(InstanceService.RuntimeRun run, int roomId) {

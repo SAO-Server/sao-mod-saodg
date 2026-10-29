@@ -50,10 +50,34 @@ final class NativeDualTrialProbe {
     private int firstPartySize = 2, secondPartySize = 2;
     private final Set<UUID> scalingBodies = new HashSet<>();
     private int scalingChecks;
+    private int insertionIdentityChecks;
     private boolean damageChecked;
 
     NativeDualTrialProbe() {
-        if (Boolean.getBoolean("saodg.packNativeDualTrialAcceptance")) { MinecraftForge.EVENT_BUS.addListener(this::tick); }
+        if (Boolean.getBoolean("saodg.packNativeDualTrialAcceptance")) {
+            MinecraftForge.EVENT_BUS.addListener(this::tick);
+            if (Boolean.getBoolean("saodg.packNativePartySizeMatrixAcceptance")) {
+                MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGH, false,
+                        net.minecraftforge.event.entity.EntityJoinLevelEvent.class, this::inspectInsertion);
+            }
+        }
+    }
+
+    private void inspectInsertion(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {
+        if (!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) { return; }
+        var runtime = InstanceService.find(level.getServer()); var entity = event.getEntity();
+        if (runtime == null || !runtime.isInsertingEnemy(entity)) { return; }
+        require(SaodgApi.isManaged(entity) && runtime.ownerOf(entity) == null,
+                "Insertion must suppress legacy scaling without granting unindexed combat authority");
+        var copy = entity.getType().create(level); require(copy != null, "Insertion identity control factory failed");
+        try {
+            copy.load(entity.saveWithoutId(new CompoundTag()));
+            require(copy.getUUID().equals(entity.getUUID()) && !runtime.isInsertingEnemy(copy)
+                    && !SaodgApi.isManaged(copy) && runtime.ownerOf(copy) == null,
+                    "Copied UUID/NBT must not inherit the insertion object's suppression or combat identity");
+            insertionIdentityChecks++;
+            report.put("preindex_insertion_identity_checks", insertionIdentityChecks);
+        } finally { copy.discard(); }
     }
 
     private void tick(TickEvent.ServerTickEvent event) {
@@ -267,6 +291,7 @@ final class NativeDualTrialProbe {
         for (var managed : run.record.managed.values()) {
             var entity = server.getLevel(InstanceServiceDimension.KEY).getEntity(managed.id());
             if (!(entity instanceof LivingEntity living) || !living.isAlive()) { continue; }
+            require(!InstanceService.require(server).isInsertingEnemy(entity), "Insertion scope leaked after addFreshEntity returned");
             double base = 20;
             if (managed.boss()) {
                 var placed = run.layout.rooms().get(managed.room()); var room = run.snapshot.rooms().get(placed.definitionId());
