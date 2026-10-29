@@ -121,6 +121,19 @@ GameTest 结果位于 `run/gameTestServer/logs/latest.log`；可保存 Gradle �
 
 ## 当前入口与配置
 
+0.41.26 补齐安全回程的公共大厅回退。在房主存档或服务器世界的 `serverconfig/saodg-server.toml` 配置：
+
+```toml
+[safeReturn]
+hubEnabled = true
+hubDimension = "minecraft:overworld"
+hubX = 100.5
+hubY = 70.0
+hubZ = 100.5
+```
+
+坐标是玩家脚部的世界坐标；请按实际建好的大厅填写，修改后重启加载。`hubEnabled` 默认 false，不会自动建平台。顺序为安全的原返回点、启用且安全的公共大厅、原有世界出生点搜索；大厅维度不存在、配置错误、落点堵塞或有危险时继续回退，不能将大厅设在 `saodg:dungeon`。全部候选都不安全时保留待回程记录，管理员修好落点后再重试。回退保留原朝向和原游戏模式，不修改出生点/全服死亡规则。[验证范围](validation/SAFE_RETURN_HUB_0.41.26_2026-10-29.md)。
+
 - `/saodg`：说明当前工程状态。
 - `/saodg admin status`：OP 2，显示版本、协议、预设、人数/并发上限和开本阻断原因。
 - 网络通道：`saodg:main`，源码协议 `15`。界面操作意图、完整投影与增量同步要求两端版本相符；握手规则夹具通过，真实端点仍待验收。
