@@ -13,11 +13,16 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
 /** Definition/appearance fixtures only. Actual movement, hit timing, walls and real parties need separate runtime scenarios. */
-@GameTestHolder(Saodg.MOD_ID)
+@GameTestHolder("saodg_boss_resources")
 @PrefixGameTestTemplate(false)
 public final class SentinelContentGameTest {
     private static JsonObject current(GameTestHelper helper) throws Exception {
-        var resource = helper.getLevel().getServer().getResourceManager().getResource(new ResourceLocation("saodg", "bosses/ruin_sentinel.json")).orElseThrow();
+        var resources = helper.getLevel().getServer().getResourceManager();
+        helper.assertTrue(resources.getResource(new ResourceLocation("saodg", "bosses/ruin_sentinel.json")).isEmpty(),
+                "Bundled SAODG data must not be exposed to Apotheosis's generic boss registry");
+        helper.assertTrue(cn.saodg.application.InstanceService.require(helper.getLevel().getServer()).content().bosses().containsKey("saodg:ruin_sentinel"),
+                "The existing dungeon boss ID must still resolve in the active content snapshot");
+        var resource = resources.getResource(new ResourceLocation("saodg", "dungeon_bosses/ruin_sentinel.json")).orElseThrow();
         try (var reader = new InputStreamReader(resource.open(), StandardCharsets.UTF_8)) { return JsonParser.parseReader(reader).getAsJsonObject(); }
     }
     private static void rejected(GameTestHelper helper, JsonObject json) {

@@ -406,7 +406,7 @@ data/saodg/
   dungeons/ruins_01.json
   rooms/ruins/combat_01.json
   encounters/ruins/basic_wave.json
-  bosses/ruin_sentinel.json
+  dungeon_bosses/ruin_sentinel.json
   score_profiles/default.json
   reward_profiles/ruins_01.json
   loot_tables/dungeon/ruins_common.json

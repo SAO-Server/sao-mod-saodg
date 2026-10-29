@@ -235,7 +235,7 @@ encounters = {
 }
 for name, waves in encounters.items():
     write_json(ROOT / "encounters/ruins" / (name + ".json"), dict(schema_version=3, content_version="ruins-encounters-4", waves=waves))
-write_json(ROOT / "bosses/ruin_sentinel.json", dict(schema_version=2, content_version="ruin-sentinel-2", health=320, attack=6,
+write_json(ROOT / "dungeon_bosses/ruin_sentinel.json", dict(schema_version=2, content_version="ruin-sentinel-2", health=320, attack=6,
            first_threshold=0.7, final_threshold=0.35, intermission_ticks=1200,
            guards=dict(count=2, health=30, attack=3), cadence=dict(charge_ticks=12, second_charges=2, chain_recovery_ticks=35, final_window_ticks=90, targeted_slam=True), attacks=dict(windup_ticks=30, first_interval=100, second_interval=80,
            final_interval=60, cleave_radius=6, slam_radius=5, charge_distance=6, charge_width=1.5)))

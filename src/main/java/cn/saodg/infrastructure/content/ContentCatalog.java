@@ -91,7 +91,14 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                     }
                     if (!room.boss().isEmpty() && !bosses.containsKey(room.boss())) {
                         var reference = new ResourceLocation(room.boss());
-                        JsonObject boss = readJson(resources, new ResourceLocation(reference.getNamespace(), "bosses/" + reference.getPath() + ".json"));
+                        var location = new ResourceLocation(reference.getNamespace(), "dungeon_bosses/" + reference.getPath() + ".json");
+                        if (resources.getResource(location).isEmpty()) {
+                            // Keep external legacy datapacks readable, but never ship SAODG definitions in
+                            // Apotheosis's generic bosses directory. New packs must use dungeon_bosses.
+                            location = new ResourceLocation(reference.getNamespace(), "bosses/" + reference.getPath() + ".json");
+                            Saodg.LOGGER.warn("SAODG legacy boss resource {}; move this datapack definition to dungeon_bosses to avoid other mods' registries", location);
+                        }
+                        JsonObject boss = readJson(resources, location);
                         bosses.put(room.boss(), parseBoss(boss)); digest.update(canonical(boss).getBytes(StandardCharsets.UTF_8));
                     }
                     if (!room.encounter().isEmpty() && room.kind() != Layout.Kind.ELITE && room.kind() != Layout.Kind.OUTPOST && encounters.get(room.encounter()).waves().size() != 1) {
