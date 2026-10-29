@@ -33,6 +33,7 @@ final class NativeExplorationProbe {
     private Map<UUID, Integer> duplicateActions;
     private int duplicateSecrets;
     private boolean initialized, done;
+    private final Map<Integer, Map<String, Object>> puzzles = new LinkedHashMap<>();
     boolean done() { return done; }
 
     boolean tick(InstanceService runtime, NativeTrialProbe team, NativeTrialProbe other) throws Exception {
@@ -90,6 +91,9 @@ final class NativeExplorationProbe {
             report.put("puzzle_type", puzzle.type()); return false;
         }
         if (state != null && state.puzzle != null) {
+            puzzles.put(placed.index(), Map.of("type", state.puzzle.type(), "completed", state.puzzle.completed(),
+                    "required_actors", state.puzzle.requiredActors(), "contributors", state.puzzle.contributors().size()));
+            report.put("puzzles", puzzles);
             report.put("puzzle_required_actors", state.puzzle.requiredActors());
             report.put("puzzle_solo_mode", state.puzzle.solo());
             if (state.puzzle.type().equals("seals")) {
@@ -119,9 +123,11 @@ final class NativeExplorationProbe {
             duplicate = at; duplicateSecrets = run.record.secrets.size(); duplicateActions = Map.copyOf(run.record.actions); return false;
         }
         require(run.record.completed.contains(placed.index()), "Explored room did not complete: " + placed.definitionId());
-        if (++roomIndex < rooms.size()) { enter(runtime, team, rooms.get(roomIndex)); entered = tick; return false; }
+        if (++roomIndex < rooms.size()) { soloSealInputs = 0; sealResetChecked = false; enter(runtime, team, rooms.get(roomIndex)); entered = tick; return false; }
         int total = rooms.stream().mapToInt(room -> run.snapshot.rooms().get(room.definitionId()).secrets().size()).sum();
         require(run.record.secrets.size() == total && duplicates == total && inscriptions > 0, "Full secrets, duplicate controls or inscription sharing missing");
+        require(puzzles.size() == rooms.stream().filter(room -> room.kind() == Layout.Kind.PUZZLE).count()
+                && puzzles.values().stream().allMatch(puzzle -> Boolean.TRUE.equals(puzzle.get("completed"))), "Not every generated puzzle was completed");
         report.put("all_exploration_rooms_completed", rooms.size()); report.put("all_secrets", total); report.put("duplicate_packets_unchanged", duplicates);
         report.put("inscription_decoders", inscriptions); report.put("shared_inscription_decoders", team.actors.size() > 1 ? inscriptions : 0);
         report.put("physical_use_item_on_packets", clicks); report.put("foreign_progress_unchanged", true);

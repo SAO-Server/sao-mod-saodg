@@ -49,6 +49,8 @@ final class NativeDualTrialProbe {
     private long firstExplorationSeed, secondExplorationSeed;
     private int firstPartySize = 2, secondPartySize = 2;
     private boolean fourTwoCase;
+    private boolean difficultyMatrix;
+    private String firstDifficulty = "trial", secondDifficulty = "trial";
     private final Set<UUID> scalingBodies = new HashSet<>();
     private int scalingChecks;
     private int insertionIdentityChecks;
@@ -107,8 +109,8 @@ final class NativeDualTrialProbe {
                 if (first.run.record.phase == RunPhase.GENERATING || first.run.record.phase == RunPhase.READY) { return; }
                 entered(runtime, first);
                 var second = new NativeTrialProbe(false); teams.add(second);
-                second.prepareTeam(server, runtime, fourTwoCase ? "dg_42four_b" : "dg_dual_b", secondExplorationSeed, secondPartySize);
-                if (fourTwoCase) { requireCleanRoster(runtime, second); }
+                second.prepareTeam(server, runtime, difficultyMatrix ? "dg_43elite_b" : fourTwoCase ? "dg_42four_b" : "dg_dual_b", secondExplorationSeed, secondPartySize, secondDifficulty);
+                if (fourTwoCase || difficultyMatrix) { requireCleanRoster(runtime, second); }
                 require(first.run.record.slot != second.run.record.slot && !first.run.record.id.equals(second.run.record.id), "Distinct native parties require distinct instances");
                 stage = 2; return;
             }
@@ -259,22 +261,30 @@ final class NativeDualTrialProbe {
         oldKeep = server.overworld().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
         server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
         boolean sizes = Boolean.getBoolean("saodg.packNativePartySizeMatrixAcceptance");
+        difficultyMatrix = Boolean.getBoolean("saodg.packNativeDifficultyMatrixAcceptance");
+        require(!difficultyMatrix || sizes, "Difficulty matrix requires the party scaling and exploration checks");
         if (sizes) {
             require(Boolean.getBoolean("saodg.packNativeExplorationMatrixAcceptance"), "Party size matrix requires full exploration");
             String matrixCase = System.getProperty("saodg.packNativePartySizeCase", "solo_three");
             require(matrixCase.equals("solo_three") || matrixCase.equals("four_two"), "Unknown native party size case");
             fourTwoCase = matrixCase.equals("four_two");
             firstPartySize = fourTwoCase ? 4 : 1; secondPartySize = fourTwoCase ? 2 : 3;
+            if (difficultyMatrix) {
+                require(!fourTwoCase, "Difficulty matrix uses two fresh two-member parties");
+                firstPartySize = 2; secondPartySize = 2; firstDifficulty = "standard"; secondDifficulty = "elite";
+                report.put("difficulty_matrix", Map.of("first", firstDifficulty, "second", secondDifficulty));
+            }
             report.put("party_size_matrix", Map.of("first", firstPartySize, "second", secondPartySize));
         }
         if (Boolean.getBoolean("saodg.packNativeExplorationMatrixAcceptance")) {
             require(Boolean.getBoolean("saodg.packNativeExplorationAcceptance"), "Exploration matrix requires the full exploration driver");
-            firstExplorationSeed = seedForPuzzle(runtime, sizes ? "seals" : "runes"); secondExplorationSeed = seedForPuzzle(runtime, "seals");
-            report.put("exploration_seed_matrix", Map.of(fourTwoCase ? "seals_four" : sizes ? "seals_solo" : "runes", firstExplorationSeed,
-                    fourTwoCase ? "seals_two" : sizes ? "seals_three" : "seals", secondExplorationSeed));
+            firstExplorationSeed = seedForPuzzle(runtime, sizes ? "seals" : "runes", firstDifficulty);
+            secondExplorationSeed = seedForPuzzle(runtime, "seals", secondDifficulty);
+            report.put("exploration_seed_matrix", Map.of(difficultyMatrix ? "standard" : fourTwoCase ? "seals_four" : sizes ? "seals_solo" : "runes", firstExplorationSeed,
+                    difficultyMatrix ? "elite" : fourTwoCase ? "seals_two" : sizes ? "seals_three" : "seals", secondExplorationSeed));
         }
-        var first = new NativeTrialProbe(false); teams.add(first); first.prepareTeam(server, runtime, fourTwoCase ? "dg_42four_a" : "dg_dual_a", firstExplorationSeed, firstPartySize);
-        if (fourTwoCase) { requireCleanRoster(runtime, first); }
+        var first = new NativeTrialProbe(false); teams.add(first); first.prepareTeam(server, runtime, difficultyMatrix ? "dg_43std_a" : fourTwoCase ? "dg_42four_a" : "dg_dual_a", firstExplorationSeed, firstPartySize, firstDifficulty);
+        if (fourTwoCase || difficultyMatrix) { requireCleanRoster(runtime, first); }
         report.put("scope", "native_embedded_parties_two_generated_main_routes_high_damage_teleport_not_remote_clients_or_balance");
         stage = 1; since = server.getTickCount();
     }
@@ -370,17 +380,17 @@ final class NativeDualTrialProbe {
     private static int firstKeySource(NativeTrialProbe team) {
         return team.run.bloodRoute.rooms().stream().filter(team.run.bloodRoute.keySources()::containsValue).findFirst().orElseThrow();
     }
-    private static long seedForPuzzle(InstanceService runtime, String wanted) {
+    private static long seedForPuzzle(InstanceService runtime, String wanted, String difficulty) {
         var snapshot = runtime.content(); var definition = snapshot.dungeons().get("saodg:ruins_01");
         var generator = new cn.saodg.domain.layout.LayoutGenerator();
         for (long seed = 0; seed < 1000; seed++) {
-            var layout = generator.generate(seed, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
+            var layout = generator.generate(seed, snapshot.hash(), definition.sequences().get(difficulty), snapshot.pool(definition));
             boolean puzzle = layout.rooms().stream().anyMatch(room -> wanted.equals(snapshot.rooms().get(room.definitionId()).puzzle()));
             long inscriptions = layout.rooms().stream().map(room -> snapshot.rooms().get(room.definitionId()))
                     .flatMap(room -> room.secretScenes().stream()).filter(scene -> scene.kind() == cn.saodg.domain.exploration.SecretProgress.Kind.INSCRIPTION).count();
             if (puzzle && inscriptions > 0) { return seed; }
         }
-        throw new IllegalStateException("No bounded generated trial seed for puzzle " + wanted);
+        throw new IllegalStateException("No bounded generated " + difficulty + " seed for puzzle " + wanted);
     }
 
     private static int routeKeys(NativeTrialProbe team) {

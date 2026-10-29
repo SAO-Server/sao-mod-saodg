@@ -147,6 +147,9 @@ final class NativeTrialProbe {
         prepareTeam(server, runtime, prefix, seed, 2);
     }
     void prepareTeam(MinecraftServer server, InstanceService runtime, String prefix, long seed, int size) throws Exception {
+        prepareTeam(server, runtime, prefix, seed, size, "trial");
+    }
+    void prepareTeam(MinecraftServer server, InstanceService runtime, String prefix, long seed, int size, String difficulty) throws Exception {
         require(size >= 1 && size <= 4, "Unsupported private party size");
         teams = Class.forName("com.sao.saomenu.party.SAOTeamManager");
         for (int i = 0; i < size; i++) {
@@ -170,13 +173,14 @@ final class NativeTrialProbe {
         // Do not save the Forge spec, enable success rewards, bypass asset checks or seed a runtime record.
         SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(true);
         try {
-            var lobby = runtime.createLobby(owner, "trial");
+            var lobby = runtime.createLobby(owner, difficulty);
             for (int index = 1; index < size; index++) { var guest = actors.get(index).player(); runtime.invite(owner, guest); runtime.joinLobby(guest, owner.getUUID()); }
             lobby = runtime.lobbyFor(owner.getUUID());
             for (var actor : actors) { runtime.confirm(actor.player(), lobby.revision()); }
             run = runtime.run(runtime.startLobby(owner, lobby.revision(), seed));
         } finally { SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(false); }
         require(run != null && !run.record.rewardsEnabled && run.record.members.size() == size, "Native party admission size mismatch");
+        report.put("difficulty", difficulty);
         report.put("run", run.record.id.toString()); report.put("scope", "native_generated_party_main_route_high_damage_teleport_driver_not_remote_client_or_balance");
         phase = 1; phaseSince = server.getTickCount();
     }
