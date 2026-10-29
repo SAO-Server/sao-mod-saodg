@@ -344,7 +344,12 @@ final class NativeRescueProbe {
             }
             case 20 -> {
                 if (server.getTickCount() - restored < 3) { return; }
-                require(!runtime.canAct(victim.getUUID()) && !victim.level().dimension().equals(InstanceServiceDimension.KEY), "Confirmed-dead respawn must return outside and cannot regain combat membership");
+                report.put("respawn_projection", Map.of("dimension", victim.level().dimension().location().toString(),
+                        "owns_run", runtime.runForPlayer(victim.getUUID()) != null, "eliminated", run.record.eliminated.contains(victim.getUUID()),
+                        "read_only_review", runtime.viewingRunForPlayer(victim.getUUID()) == run));
+                require(runtime.runForPlayer(victim.getUUID()) == null && !victim.level().dimension().equals(InstanceServiceDimension.KEY)
+                        && run.record.eliminated.contains(victim.getUUID()) && runtime.viewingRunForPlayer(victim.getUUID()) == run,
+                        "Confirmed-dead respawn must return outside, lose active instance membership and retain only the casualty review");
                 for (int i = 0; i < actors.size(); i++) {
                     var player = actors.get(i).player();
                     require(player.getInventory().save(new ListTag()).equals(inventories.get(player.getUUID())) && xp(player) == experience.get(player.getUUID()), "All crystals/rescues/deaths/respawns must preserve the declared inventory and native XP baseline");
