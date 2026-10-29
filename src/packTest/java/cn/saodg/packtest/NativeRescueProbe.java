@@ -41,18 +41,41 @@ final class NativeRescueProbe {
     private final List<ChunkPos> tickets = new ArrayList<>();
     private final Map<UUID, ListTag> inventories = new HashMap<>();
     private final Map<UUID, Integer> coins = new HashMap<>(), experience = new HashMap<>();
+    private final Map<UUID, Integer> lastPlayerTick = new HashMap<>(), playerTicks = new HashMap<>();
+    private int drivenConnectionTicks;
     private Class<?> social, teams, nativeData;
     private ServerLevel world;
     private Method tickDowned;
     private boolean done;
     private Throwable failure;
     private int ticks, phase, waited, began, resumed, restored;
-    NativeRescueProbe() { MinecraftForge.EVENT_BUS.addListener(this::tick); }
+    NativeRescueProbe() { MinecraftForge.EVENT_BUS.addListener(this::tick); MinecraftForge.EVENT_BUS.addListener(this::playerTick); }
+
+    private void playerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player
+                && actors.stream().anyMatch(actor -> actor.player() == player)) {
+            lastPlayerTick.put(player.getUUID(), player.server.getTickCount());
+            playerTicks.merge(player.getUUID(), 1, Integer::sum);
+        }
+    }
+
+    /** Embedded channels have no socket listener to tick their play handler. Drive that normal
+     * handler once per real server tick only when a natural player tick has not already occurred. */
+    private void tickEmbeddedPlayers(MinecraftServer server) {
+        for (var actor : actors) {
+            var player = actor.player(); int before = playerTicks.getOrDefault(player.getUUID(), 0);
+            if (lastPlayerTick.getOrDefault(player.getUUID(), -1) != server.getTickCount()) {
+                player.connection.tick(); drivenConnectionTicks++;
+                require(playerTicks.getOrDefault(player.getUUID(), 0) == before + 1, "Normal play handler must emit exactly one native player tick");
+            }
+        }
+    }
 
     private void tick(TickEvent.ServerTickEvent event) {
         if (done || event.phase != TickEvent.Phase.END || !Boolean.getBoolean("saodg.packNativeRescueAcceptance") || ++ticks < 40) { return; }
         var server = event.getServer(); var runtime = InstanceService.require(server);
         try {
+            if (phase >= 1 && phase <= 6) { tickEmbeddedPlayers(server); }
             if (phase == 0) { setup(server, runtime); phase = 1; return; }
             if (phase == 1) { if (++waited < 10) { return; } begin(server, runtime); phase = 2; return; }
             if (phase >= 2 && phase <= 5) {
@@ -99,6 +122,7 @@ final class NativeRescueProbe {
                     PlayerSaveBarrier.nativeFiles(server).save(player);
                 }
                 report.put("native_rescue_hook", SaoRescueHooks.health(server)); report.put("native_coin_delta", 1);
+                report.put("embedded_connection_ticks", drivenConnectionTicks); report.put("native_player_ticks", new LinkedHashMap<>(playerTicks));
                 report.put("inventory_and_xp_preserved", true); cleanup(runtime); return;
             }
             if (phase == 7) {
