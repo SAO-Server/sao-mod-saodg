@@ -93,6 +93,7 @@ public final class InstanceService {
         public CleanupJob cleanup;
         public final Map<UUID, Long> downedSince = new HashMap<>();
         public final Map<UUID, Long> uncertainSince = new HashMap<>();
+        public final Map<UUID, Long> disconnectedSince = new HashMap<>();
         public final Map<UUID, String> socialTeams = new HashMap<>();
         public net.minecraft.core.BlockPos rewardChest;
         public long rewardUntil;
@@ -906,7 +907,11 @@ public final class InstanceService {
 
     public void loggedOut(ServerPlayer player) {
         ui.remove(player.getUUID());
-        if (playerRuns.containsKey(player.getUUID())) { reconnectUntil.put(player.getUUID(), ticks + SaodgConfig.RECONNECT_WINDOW_TICKS.get()); }
+        UUID member = player.getUUID(); RuntimeRun run = runs.get(playerRuns.get(member));
+        if (run != null && !run.record.eliminated.contains(member)) {
+            reconnectUntil.putIfAbsent(member, ticks + SaodgConfig.RECONNECT_WINDOW_TICKS.get());
+            run.disconnectedSince.putIfAbsent(member, ticks);
+        }
     }
     public void respawned(ServerPlayer player) {
         assertThread(); pendingRespawns.put(player.getUUID(), server.getTickCount() + 1L);
@@ -930,8 +935,16 @@ public final class InstanceService {
             if (run != null) { run.record.eliminated.add(member); checkpoint(); }
             returnPlayer(player); return;
         }
-        playerRuns.put(member, run.record.id); reconnectUntil.remove(member);
+        playerRuns.put(member, run.record.id);
         encounters.rejoined(run, player);
+        Long disconnectedAt = run.disconnectedSince.remove(member);
+        if (disconnectedAt != null) {
+            // Native player state does not tick offline. Preserve elapsed online watchdog time.
+            long paused = Math.max(0, ticks - disconnectedAt);
+            run.downedSince.computeIfPresent(member, (id, since) -> since + paused);
+            run.uncertainSince.computeIfPresent(member, (id, since) -> since + paused);
+        }
+        reconnectUntil.remove(member);
     }
 
     private boolean pendingReturn(RuntimeRun run, UUID member) {
@@ -964,6 +977,7 @@ public final class InstanceService {
                 || Math.abs(position.getDouble(0) - player.getX()) > 0.01 || Math.abs(position.getDouble(1) - player.getY()) > 0.01
                 || Math.abs(position.getDouble(2) - player.getZ()) > 0.01) { throw new IOException("returned player save does not match"); }
         returns.remove(player.getUUID()); playerRuns.remove(player.getUUID()); reconnectUntil.remove(player.getUUID());
+        for (RuntimeRun run : runs.values()) { run.disconnectedSince.remove(player.getUUID()); }
         checkpoint(); player.sendSystemMessage(Component.translatable("saodg.run.returned"));
     }
 

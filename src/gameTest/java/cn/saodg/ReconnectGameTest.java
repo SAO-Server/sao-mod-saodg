@@ -30,7 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Actual PlayerList removal, save/load and replacement body; no manual logout/login callbacks or synthetic run. */
+/** Actual PlayerList removal, save/load and replacement body; watchdog timestamps are seeded explicitly. */
 @GameTestHolder("saodg_reconnect")
 @PrefixGameTestTemplate(false)
 public final class ReconnectGameTest {
@@ -64,6 +64,7 @@ public final class ReconnectGameTest {
         ListTag inventory;
         int stage, room;
         long disconnectedAt, revision;
+        long downedWatchdog, uncertainWatchdog;
         int keys;
         boolean closed;
         Fixture(GameTestHelper helper) {
@@ -114,7 +115,11 @@ public final class ReconnectGameTest {
                     if (!run.record.discovered.contains(room) || server.getTickCount() % 5 != 1) { return; }
                     check(runtime.encounters().legalPosition(run, member.player()), "The checkpoint room must be legally reached through the first open connection");
                     keys = run.record.keys; revision = run.record.revision;
+                    // Standalone has no native downed owner; exercise its watchdog bookkeeping through real login events.
+                    downedWatchdog = server.getTickCount() - 80L; uncertainWatchdog = server.getTickCount() - 190L;
+                    run.downedSince.put(memberId, downedWatchdog); run.uncertainSince.put(memberId, uncertainWatchdog);
                     disconnect(member); disconnectedAt = server.getTickCount(); stage++;
+                    check(run.disconnectedSince.containsKey(memberId), "Actual logout must pause this member's watchdog clocks");
                     check(server.getPlayerList().getPlayer(memberId) == null && runtime.ownerOf(originalBody) == null,
                             "The actual old body must leave PlayerList and lose ownership");
                 }
@@ -122,6 +127,11 @@ public final class ReconnectGameTest {
                     if (server.getTickCount() - disconnectedAt < 5) { return; }
                     check(server.getPlayerList().getPlayer(memberId) == null, "The member must stay genuinely offline across ticks");
                     member = join(memberId, "rejoin_member");
+                    long paused = server.getTickCount() - disconnectedAt;
+                    check(run.downedSince.get(memberId) == downedWatchdog + paused
+                                    && run.uncertainSince.get(memberId) == uncertainWatchdog + paused
+                                    && !run.disconnectedSince.containsKey(memberId),
+                            "Rejoin must exclude offline ticks without erasing prior online watchdog time");
                     check(member.player() != originalBody && server.getPlayerList().getPlayer(memberId) == member.player(), "Rejoin must publish a different actual body with the same UUID");
                     check(member.player().level().dimension().equals(InstanceServiceDimension.KEY)
                                     && member.player().position().distanceToSqr(arrival.getX() + .5, arrival.getY(), arrival.getZ() + .5) < .01
@@ -139,6 +149,7 @@ public final class ReconnectGameTest {
                                     && member.player().gameMode.getGameModeForPlayer() == GameType.CREATIVE,
                             "Expired actual reconnect must return home and restore the original game mode");
                     check(run.record.eliminated.contains(memberId) && runtime.ownerOf(member.player()) == null && runtime.runForPlayer(memberId) == null
+                                    && !run.disconnectedSince.containsKey(memberId)
                                     && runtime.pendingReturns() == pendingBefore + 1 && inventory.equals(member.player().getInventory().save(new ListTag())),
                             "Expiry releases only the member's return marker, keeps inventory, and never revives their participation");
                     disconnect(member); member = join(memberId, "rejoin_member");
