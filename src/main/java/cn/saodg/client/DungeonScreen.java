@@ -147,11 +147,15 @@ public final class DungeonScreen extends Screen {
                         Component.translatable("saodg.difficulty." + requirement.getString("difficulty")), requirement.getInt("completed"), requirement.getInt("required")));
             }
             paragraphs.add(Component.translatable("saodg.guide.clear_count", difficulty.getInt("clear_count")));
-            paragraphs.add(Component.translatable(difficulty.getString("preparation")));
+            paragraphs.add(Component.translatable(guide.getBoolean("vanilla_enemies") ? "saodg.guide.preparation_vanilla" : difficulty.getString("preparation")));
             if (guide.getBoolean("vanilla_enemies")) { paragraphs.add(Component.translatable("saodg.guide.vanilla_testing")); }
+            paragraphs.add(Component.translatable("saodg.guide.starred_rules"));
+            paragraphs.add(Component.translatable("saodg.guide.route_rules"));
+            paragraphs.add(Component.translatable("saodg.guide.portal_rules"));
             paragraphs.add(Component.translatable("saodg.guide.death_inherit"));
             paragraphs.add(Component.translatable(!guide.getBoolean("rewards_enabled") ? "saodg.guide.rewards_disabled"
                     : !guide.getBoolean("reward_profile_available") ? "saodg.reward.material_profile_missing" : guide.getBoolean("material_rewards") ? "saodg.guide.rewards_material" : difficulty.getString("rewards")));
+            if (guide.getBoolean("rewards_enabled")) { paragraphs.add(Component.translatable("saodg.guide.reward_flow")); }
             paragraphs.add(Component.translatable("saodg.guide.qualification"));
             paragraphs.add(Component.translatable("saodg.ui.development_gate"));
         }
