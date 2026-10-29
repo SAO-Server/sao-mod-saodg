@@ -80,7 +80,7 @@ public final class EncounterService {
             combat = new SentinelCombatService.State(tick, definition); phaseStarted = tick;
         }
     }
-    private record DeathCandidate(UUID runId, LivingDeathEvent event, long due, UUID actor, UUID sourceRun) {}
+    private record DeathCandidate(UUID runId, LivingDeathEvent event, long due, UUID actor, UUID sourceRun, boolean nativeTimeout) {}
     private record DamageCandidate(UUID run, UUID actor, String proof, LivingDamageEvent event, float before, long due) {}
     private record RescueCandidate(UUID run, UUID actor, ServerPlayer rescued, long due) {}
 
@@ -297,7 +297,8 @@ public final class EncounterService {
         if (runId == null) { return; }
         Entity source = event.getSource().getDirectEntity() instanceof Projectile ? event.getSource().getDirectEntity() : event.getSource().getEntity();
         source = ProjectileEffectScope.source(source);
-        var candidate = new DeathCandidate(runId, event, server.getTickCount() + 1L, instances.contributingPlayer(source), instances.ownerOf(source));
+        var candidate = new DeathCandidate(runId, event, server.getTickCount() + 1L, instances.contributingPlayer(source), instances.ownerOf(source),
+                cn.saodg.integration.sao.SaoRescueHooks.nativeFinalDeath(event.getEntity(), event.getSource()));
         if (!(event.getEntity() instanceof ServerPlayer)) {
             if (!enemyDeaths.containsKey(event.getEntity().getUUID()) && enemyDeaths.size() >= 512) { ambiguousEnemyRuns.add(runId); return; }
             var candidates = enemyDeaths.computeIfAbsent(event.getEntity().getUUID(), ignored -> new ArrayList<>());
@@ -347,7 +348,7 @@ public final class EncounterService {
             if (run == null || !run.record.phase.isCombatTimed()) { continue; }
             LivingEntity entity = death.event().getEntity();
             boolean dead = entity.isDeadOrDying() && entity.getHealth() <= 0 && !entity.isAlive();
-            if (death.event().isCanceled() || !dead || death.event().getSource().is(DamageTypes.GENERIC_KILL)) { continue; }
+            if (death.event().isCanceled() || !dead || death.event().getSource().is(DamageTypes.GENERIC_KILL) && !death.nativeTimeout()) { continue; }
             if (entity instanceof ServerPlayer) {
                 if (run.record.confirmedPlayerDeaths.add(entity.getUUID())) {
                     run.record.eliminated.add(entity.getUUID()); run.record.deaths++;

@@ -36,6 +36,7 @@ import java.util.*;
 /** Disposable native actors, real player ticks and production rescue proof confirmation; no runtime admission bypass. */
 final class NativeRescueProbe {
     private final Map<String, Object> report = new LinkedHashMap<>();
+    private final boolean edges = Boolean.getBoolean("saodg.packNativeRescueEdgesAcceptance");
     private final List<NativeOwnerProbe.Actor> actors = new ArrayList<>();
     private final List<InstanceService.RuntimeRun> runs = new ArrayList<>();
     private final List<ChunkPos> tickets = new ArrayList<>();
@@ -49,6 +50,7 @@ final class NativeRescueProbe {
     private boolean done;
     private Throwable failure;
     private int ticks, phase, waited, began, resumed, restored;
+    private Boolean oldKeepInventory;
     NativeRescueProbe() { MinecraftForge.EVENT_BUS.addListener(this::tick); MinecraftForge.EVENT_BUS.addListener(this::playerTick); }
 
     private void playerTick(TickEvent.PlayerTickEvent event) {
@@ -72,12 +74,17 @@ final class NativeRescueProbe {
     }
 
     private void tick(TickEvent.ServerTickEvent event) {
-        if (done || event.phase != TickEvent.Phase.END || !Boolean.getBoolean("saodg.packNativeRescueAcceptance") || ++ticks < 40) { return; }
+        if (done || event.phase != TickEvent.Phase.END || !(edges || Boolean.getBoolean("saodg.packNativeRescueAcceptance")) || ++ticks < 40) { return; }
         var server = event.getServer(); var runtime = InstanceService.require(server);
         try {
-            if (phase >= 1 && phase <= 6) { tickEmbeddedPlayers(server); }
+            if (phase >= 1 && phase <= 6 || phase >= 10 && phase <= 20) { tickEmbeddedPlayers(server); }
+            if (phase >= 10) { tickEdges(server, runtime); return; }
             if (phase == 0) { setup(server, runtime); phase = 1; return; }
-            if (phase == 1) { if (++waited < 10) { return; } begin(server, runtime); phase = 2; return; }
+            if (phase == 1) {
+                if (++waited < 10) { return; }
+                if (edges) { beginEdges(server, runtime); } else { begin(server, runtime); phase = 2; }
+                return;
+            }
             if (phase >= 2 && phase <= 5) {
                 require(runs.stream().allMatch(run -> runtime.run(run.record.id) == run && run.record.phase == RunPhase.EXPLORING
                         && run.record.deaths == 0 && run.record.eliminated.isEmpty()), "Downed/rescue must not count as death or end either run");
@@ -147,18 +154,26 @@ final class NativeRescueProbe {
         teams = Class.forName("com.sao.saomenu.party.SAOTeamManager");
         tickDowned = social.getDeclaredMethod("tickDowned", ServerPlayer.class, CompoundTag.class); tickDowned.setAccessible(true);
         world = Objects.requireNonNull(server.getLevel(InstanceServiceDimension.KEY));
-        for (int i = 0; i < 3; i++) {
+        report.put("mode", edges ? "edges" : "timing");
+        if (edges) {
+            oldKeepInventory = world.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY);
+            world.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY).set(true, server);
+        }
+        for (int i = 0; i < (edges ? 4 : 3); i++) {
             var actor = NativeOwnerProbe.prepareActor(server, "dg_rescue_" + i); actors.add(actor); var player = actor.player();
             server.getPlayerList().placeNewPlayer(actor.connection(), player); player.setGameMode(GameType.SURVIVAL); player.setNoGravity(true);
             player.getInventory().clearContent(); var item = new ItemStack(Items.IRON_INGOT, 7); item.getOrCreateTag().putString("rescue_probe", player.getUUID().toString()); player.getInventory().setItem(0, item);
             inventories.put(player.getUUID(), player.getInventory().save(new ListTag()).copy()); coins.put(player.getUUID(), coins(player)); experience.put(player.getUUID(), xp(player));
         }
-        for (int i = 1; i < 3; i++) {
+        for (int i = 1; i < actors.size(); i++) {
             teams.getMethod("handleInvite", MinecraftServer.class, ServerPlayer.class, String.class).invoke(null, server, actors.get(0).player(), actors.get(i).player().getGameProfile().getName());
             teams.getMethod("handleInviteResponse", MinecraftServer.class, ServerPlayer.class, boolean.class).invoke(null, server, actors.get(i).player(), true);
         }
-        seed(runtime, List.of(actors.get(0).player(), actors.get(1).player()), 81201);
-        seed(runtime, List.of(actors.get(2).player()), 81202);
+        if (edges) { seed(runtime, actors.stream().map(NativeOwnerProbe.Actor::player).toList(), 81203); }
+        else {
+            seed(runtime, List.of(actors.get(0).player(), actors.get(1).player()), 81201);
+            seed(runtime, List.of(actors.get(2).player()), 81202);
+        }
         runtime.checkpoint(); report.put("actors", actors.stream().map(actor -> actor.player().getUUID().toString()).toList());
         report.put("runs", runs.stream().map(run -> run.record.id.toString()).toList());
     }
@@ -203,6 +218,16 @@ final class NativeRescueProbe {
 
     private void cleanup(InstanceService runtime) throws Exception {
         phase = 7; waited = 0;
+        if (edges) {
+            for (int i = 0; i < actors.size(); i++) {
+                var actor = actors.get(i);
+                if (!actor.player().isAlive()) {
+                    var player = actor.player().server.getPlayerList().respawn(actor.player(), false);
+                    player.connection.player = player;
+                    actors.set(i, new NativeOwnerProbe.Actor(player, actor.channel(), actor.connection()));
+                }
+            }
+        }
         for (var actor : actors) { actor.player().setShiftKeyDown(false); runtime.returnPlayer(actor.player()); actor.player().setNoGravity(false); }
         for (var run : runs) { if (runtime.run(run.record.id) != null) { runtime.abort(run.record.id, "native_rescue_probe_finished"); } }
     }
@@ -217,11 +242,118 @@ final class NativeRescueProbe {
             finally { actor.channel().finishAndReleaseAll(); }
         }
         if (world != null) { tickets.forEach(chunk -> world.setChunkForced(chunk.x, chunk.z, false)); }
+        if (oldKeepInventory != null) { world.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY).set(oldKeepInventory, server); }
         report.put("passed", failure == null && !report.containsKey("cleanup_error"));
         try {
             var path = Path.of("native-rescue-probe-" + UUID.randomUUID() + ".json"); Files.writeString(path, new GsonBuilder().setPrettyPrinting().create().toJson(report), StandardOpenOption.CREATE_NEW);
             LoggerFactory.getLogger("SAODG-Native-Rescue").info("SAODG_NATIVE_RESCUE_RESULT {} {}", path, report);
         } catch (Exception error) { LoggerFactory.getLogger("SAODG-Native-Rescue").error("Private report write failed", error); }
+    }
+    private void beginEdges(MinecraftServer server, InstanceService runtime) throws Exception {
+        var victim = actors.get(0).player();
+        require(((net.minecraftforge.common.ForgeConfigSpec.BooleanValue) Class.forName("cn.blockforge.generated.mod1cab0b39.SaoConfig").getField("CRYSTALS").get(null)).get(), "Native crystals must be enabled for this case");
+        var item = (net.minecraft.world.item.Item) Class.forName("cn.blockforge.generated.mod1cab0b39.GeneratedMod").getMethod("item", String.class).invoke(null, "revival_crystal");
+        victim.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(item));
+        victim.invulnerableTime = 0; victim.hurt(victim.damageSources().generic(), 100000);
+        require(victim.isAlive() && victim.getHealth() == 10 && !downed(victim) && victim.getOffhandItem().isEmpty(), "Actual lethal damage must consume one native revival crystal, restore 10 health and avoid downed state");
+        report.put("native_crystal_consumed", 1); report.put("crystal_health", victim.getHealth());
+        began = server.getTickCount(); phase = 10;
+    }
+    private void down(ServerPlayer player, MinecraftServer server) throws Exception {
+        require(Boolean.TRUE.equals(social.getMethod("tryDown", ServerPlayer.class, net.minecraft.world.damagesource.DamageSource.class)
+                .invoke(null, player, player.damageSources().generic())), "Native tryDown rejected edge setup");
+        require(data(player).getInt("downed") == 200 && player.isAlive(), "Native downed window must start at its real 200 ticks");
+        began = server.getTickCount();
+    }
+    private void tickEdges(MinecraftServer server, InstanceService runtime) throws Exception {
+        var victim = actors.get(0).player(); var helper = actors.get(1).player(); var replacement = actors.get(2).player(); var run = runs.get(0);
+        require(runtime.run(run.record.id) == run && run.record.phase == RunPhase.EXPLORING, "Living helpers must keep the edge-test run active");
+        if (phase <= 16) { require(run.record.deaths == 0 && run.record.eliminated.isEmpty(), "Crystal and all rescues must avoid confirmed deaths"); }
+        switch (phase) {
+            case 10 -> {
+                if (server.getTickCount() - began < 2) { return; }
+                require(run.record.actions.isEmpty(), "A consumed self-revival crystal is not a teammate rescue proof");
+                victim.removeAllEffects(); down(victim, server); phase = 11;
+            }
+            case 11 -> {
+                require(victim.isAlive() && downed(victim), "Unassisted countdown must stay downed before final rescue");
+                if (data(victim).getInt("downed") > 60) { return; }
+                require(data(victim).getInt("downed") == 60 && server.getTickCount() - began == 140, "Schedule rescue at exactly the last 60 native ticks");
+                helper.setShiftKeyDown(true); resumed = server.getTickCount(); phase = 12;
+            }
+            case 12 -> {
+                int held = server.getTickCount() - resumed;
+                require(held <= 60 && victim.isAlive(), "The final-tick successful rescue must not fall through into native timeout damage");
+                if (downed(victim)) { return; }
+                require(held == 60 && victim.getHealth() >= 6, "Rescue must finish at original countdown zero, without shortening its hold");
+                report.put("final_tick_rescue_elapsed", server.getTickCount() - began); report.put("final_tick_rescue_hold", held);
+                report.put("final_tick_hook", SaoRescueHooks.health(server)); helper.setShiftKeyDown(false); restored = server.getTickCount(); phase = 13;
+            }
+            case 13 -> {
+                if (server.getTickCount() - restored < 2) { return; }
+                require(run.record.actions.getOrDefault(helper.getUUID(), 0) == 1, "Final-tick rescue must confirm exactly once");
+                down(victim, server); helper.setShiftKeyDown(true); resumed = server.getTickCount(); phase = 14;
+            }
+            case 14 -> {
+                if (server.getTickCount() - resumed < 20) { return; }
+                require(downed(victim) && data(victim).getInt("rescue") == 20, "First rescuer needs exactly 20 real ticks before handover");
+                helper.setShiftKeyDown(false); replacement.setShiftKeyDown(true); resumed = server.getTickCount(); phase = 15;
+            }
+            case 15 -> {
+                int held = server.getTickCount() - resumed;
+                if (held == 1) {
+                    require(data(victim).getInt("rescue") == 1 && data(victim).getString("rescuer").equals(replacement.getUUID().toString()), "Changing rescuer must reset to one, without inheriting the prior 20 ticks");
+                    report.put("handover_reset", 1);
+                }
+                require(held <= 60 && victim.isAlive(), "Replacement rescuer must finish within its own 60 ticks");
+                if (downed(victim)) { return; }
+                require(held == 60, "Replacement rescuer must hold all 60 real ticks");
+                replacement.setShiftKeyDown(false); report.put("replacement_hold_ticks", held); restored = server.getTickCount(); phase = 16;
+            }
+            case 16 -> {
+                if (server.getTickCount() - restored < 2) { return; }
+                require(run.record.actions.getOrDefault(helper.getUUID(), 0) == 1 && run.record.actions.getOrDefault(replacement.getUUID(), 0) == 1,
+                        "Interrupted helper must get no extra proof; successful replacement receives its own proof");
+                down(victim, server); phase = 17;
+            }
+            case 17 -> {
+                int elapsed = server.getTickCount() - began; require(elapsed <= 200, "Native timeout damage did not finish on time");
+                if (victim.isAlive()) { require(downed(victim), "Unrescued body must remain downed until native final death"); return; }
+                require(elapsed == 200 && !downed(victim), "Unassisted native final death must occur exactly at countdown zero");
+                report.put("native_final_death_ticks", elapsed); report.put("native_final_death_hook", SaoRescueHooks.health(server)); restored = server.getTickCount(); phase = 18;
+            }
+            case 18 -> {
+                if (server.getTickCount() - restored < 2) { return; }
+                require(run.record.deaths == 1 && run.record.confirmedPlayerDeaths.equals(Set.of(victim.getUUID())) && run.record.eliminated.contains(victim.getUUID()), "Only the actual native timeout must confirm one final player death");
+                var administrative = actors.get(3).player(); administrative.invulnerableTime = 0;
+                administrative.hurt(administrative.damageSources().genericKill(), Float.MAX_VALUE);
+                require(!administrative.isAlive(), "Negative control must actually die from ordinary administrative generic_kill");
+                restored = server.getTickCount(); phase = 19;
+            }
+            case 19 -> {
+                if (server.getTickCount() - restored < 2) { return; }
+                require(run.record.deaths == 1 && !run.record.confirmedPlayerDeaths.contains(actors.get(3).player().getUUID()), "Generic-kill outside the native timeout call must retain the old administrative exclusion");
+                report.put("confirmed_deaths", run.record.deaths); report.put("administrative_kill_excluded", true);
+                for (int i : new int[] {0, 3}) {
+                    var actor = actors.get(i); var player = server.getPlayerList().respawn(actor.player(), false); player.connection.player = player;
+                    actors.set(i, new NativeOwnerProbe.Actor(player, actor.channel(), actor.connection()));
+                }
+                restored = server.getTickCount(); phase = 20;
+            }
+            case 20 -> {
+                if (server.getTickCount() - restored < 3) { return; }
+                require(!runtime.canAct(victim.getUUID()) && !victim.level().dimension().equals(InstanceServiceDimension.KEY), "Confirmed-dead respawn must return outside and cannot regain combat membership");
+                for (int i = 0; i < actors.size(); i++) {
+                    var player = actors.get(i).player();
+                    require(player.getInventory().save(new ListTag()).equals(inventories.get(player.getUUID())) && xp(player) == experience.get(player.getUUID()), "All crystals/rescues/deaths/respawns must preserve the declared inventory and native XP baseline");
+                    require(coins(player) == coins.get(player.getUUID()) + (i == 1 || i == 2 ? 1 : 0), "Only the two successful native rescuers may receive one coin each");
+                    PlayerSaveBarrier.nativeFiles(server).save(player);
+                }
+                report.put("respawn_return_and_assets", true); report.put("embedded_connection_ticks", drivenConnectionTicks);
+                cleanup(runtime);
+            }
+            default -> throw new IllegalStateException("Unknown native rescue edge phase " + phase);
+        }
     }
     private CompoundTag data(ServerPlayer player) throws Exception { return (CompoundTag) nativeData.getMethod("get", Player.class).invoke(null, player); }
     private boolean downed(ServerPlayer player) throws Exception { return Boolean.TRUE.equals(social.getMethod("downed", Player.class).invoke(null, player)); }

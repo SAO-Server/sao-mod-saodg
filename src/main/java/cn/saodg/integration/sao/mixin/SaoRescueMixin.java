@@ -8,6 +8,8 @@ import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import net.minecraft.world.damagesource.DamageSource;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** No static dependency on SAO. A different class binary never receives this local-slot hook. */
@@ -23,5 +25,15 @@ public abstract class SaoRescueMixin {
             remap = false, require = 0)
     private static void saodg$confirmedNativeBranch(ServerPlayer rescued, CompoundTag data, CallbackInfo callback) {
         SaoRescueHooks.success(rescued, data);
+    }
+    @ModifyVariable(method = "tickDowned", at = @At("LOAD"), index = 2, remap = false, require = 0)
+    private static int saodg$successfulFinalTick(int remaining, ServerPlayer rescued, CompoundTag data) {
+        return SaoRescueHooks.remaining(remaining, rescued, data);
+    }
+    @Redirect(method = "tickDowned", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerPlayer;m_6469_(Lnet/minecraft/world/damagesource/DamageSource;F)Z"),
+            remap = false, require = 0)
+    private static boolean saodg$nativeFinalDeath(ServerPlayer player, DamageSource source, float amount, ServerPlayer rescued, CompoundTag data) {
+        return SaoRescueHooks.timeoutHurt(player, source, amount, data);
     }
 }
