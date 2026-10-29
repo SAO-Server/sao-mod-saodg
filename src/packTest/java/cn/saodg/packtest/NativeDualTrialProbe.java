@@ -43,6 +43,7 @@ final class NativeDualTrialProbe {
     private NativeIceCastProbe iceCastProbe;
     private NativeIceMatrixProbe iceMatrixProbe;
     private NativePetProbe petProbe;
+    private NativeTacticalProbe tacticalProbe;
     private NativeSpiritProbe spiritProbe;
     private NativeExplorationProbe explorationProbe;
     private NativeExplorationProbe secondExplorationProbe;
@@ -157,6 +158,11 @@ final class NativeDualTrialProbe {
                         report.put("native_ice_targets", NativeIceTargetProbe.verify(runtime, first, second));
                     }
                     damageChecked = true;
+                }
+                if (Boolean.getBoolean("saodg.packNativeTacticalAcceptance")) {
+                    if (tacticalProbe == null) { tacticalProbe = new NativeTacticalProbe(); }
+                    if (!tacticalProbe.tick(runtime, first)) { return; }
+                    report.put("native_tactical", tacticalProbe.report);
                 }
                 if (Boolean.getBoolean("saodg.packNativeSpiritAcceptance")) {
                     if (spiritProbe == null) { spiritProbe = new NativeSpiritProbe(); }
@@ -332,9 +338,12 @@ final class NativeDualTrialProbe {
         else { require(team.run.record.phase == RunPhase.SETTLING, "Unexpected active native phase"); }
     }
 
-    private static void freeze(MinecraftServer server, NativeTrialProbe team) {
+    private void freeze(MinecraftServer server, NativeTrialProbe team) {
         if (team.run == null) { return; }
-        for (UUID id : team.run.record.managed.keySet()) { if (server.getLevel(InstanceServiceDimension.KEY).getEntity(id) instanceof Mob mob) { mob.setNoAi(true); } }
+        for (UUID id : team.run.record.managed.keySet()) {
+            if (tacticalProbe != null && tacticalProbe.controls(id)) { continue; }
+            if (server.getLevel(InstanceServiceDimension.KEY).getEntity(id) instanceof Mob mob) { mob.setNoAi(true); }
+        }
     }
     private void observeScaling(MinecraftServer server, NativeTrialProbe team) {
         var run = team.run; double factor = 1 + .55 * (run.record.members.size() - 1);
@@ -449,6 +458,7 @@ final class NativeDualTrialProbe {
     }
 
     private void finish(MinecraftServer server, InstanceService runtime) {
+        if (tacticalProbe != null) { tacticalProbe.close(); }
         if (done) { return; } done = true;
         if (initialSlots == null || !runtime.slots().equals(initialSlots) || runtime.pendingReturns() != 0
                 || !runtime.runs().stream().map(run -> run.record.id).collect(java.util.stream.Collectors.toSet()).equals(retainedRuns.keySet())) {
