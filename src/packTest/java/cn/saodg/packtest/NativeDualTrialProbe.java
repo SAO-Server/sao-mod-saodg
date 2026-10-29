@@ -55,8 +55,11 @@ final class NativeDualTrialProbe {
             if (stage == 0) { setup(server, runtime); return; }
             require(server.getTickCount() - since < (stage == 99 ? 3600 : 9000), "Dual trial timed out at stage " + stage);
             if (stage == 99) {
-                if (teams.stream().anyMatch(team -> team.run != null && runtime.run(team.run.record.id) != null)) { return; }
+                if (teams.stream().anyMatch(team -> team.run != null && runtime.run(team.run.record.id) != null && !quarantined(runtime, team))) { return; }
                 finish(server, runtime); return;
+            }
+            for (var team : teams) {
+                if (quarantined(runtime, team)) { throw new IllegalStateException("Native trial entered protective quarantine: " + team.run.record.id); }
             }
             var first = teams.get(0);
             if (stage == 1) {
@@ -136,7 +139,7 @@ final class NativeDualTrialProbe {
             }
             try {
                 if (stage == 99) { report.put("cleanup_error", error.toString()); finish(server, runtime); return; }
-                for (var team : teams) { if (team.run != null && runtime.run(team.run.record.id) != null) { runtime.abort(team.run.record.id, "native_dual_trial_fixture_failure"); } }
+                for (var team : teams) { if (team.run != null && runtime.run(team.run.record.id) != null && !quarantined(runtime, team)) { runtime.abort(team.run.record.id, "native_dual_trial_fixture_failure"); } }
                 stage = 99; since = server.getTickCount();
             } catch (Throwable cleanup) { report.put("cleanup_error", cleanup.toString()); finish(server, runtime); }
         }
@@ -238,10 +241,20 @@ final class NativeDualTrialProbe {
         for (var actor : team.actors) { runtime.leave(actor.player()); }
     }
 
+    private static boolean quarantined(InstanceService runtime, NativeTrialProbe team) {
+        if (team.run == null) { return false; }
+        var lease = runtime.slots().get(team.run.record.slot);
+        return lease != null && team.run.record.id.equals(lease.runId()) && lease.state() == SlotAllocator.State.QUARANTINED;
+    }
+
     private void finish(MinecraftServer server, InstanceService runtime) {
         if (done) { return; } done = true;
         if (!runtime.runs().isEmpty() || runtime.pendingReturns() != 0 || runtime.slots().values().stream().anyMatch(lease -> lease.state() != SlotAllocator.State.FREE)) {
             report.put("cleanup_error", "Instances, return markers or slots remain occupied");
+            report.put("retained_runs", runtime.runs().stream().map(run -> Map.of(
+                    "id", run.record.id.toString(), "phase", run.record.phase.name(), "reason", run.record.reason,
+                    "slot", run.record.slot, "slot_state", runtime.slots().get(run.record.slot).state().name())).toList());
+            report.put("pending_returns", runtime.pendingReturns());
         }
         for (var team : teams) { team.closeActors(server); }
         if (oldKeep != null) { server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, server); }
