@@ -23,7 +23,16 @@ public final class SkillMovementPolicy {
             if (!service.inside(run, pos) || room == null || !service.encounters().canMoveBetween(run, previous, room.index())) { return false; }
             previous = room.index();
         }
-        return !teleport || level.noCollision(entity, entity.getBoundingBox().move(destination.subtract(from)));
+        var body = entity.getBoundingBox().move(destination.subtract(from));
+        for (double x : new double[] {body.minX, body.maxX - 1.0E-6}) {
+            for (double z : new double[] {body.minZ, body.maxZ - 1.0E-6}) {
+                var bottom = BlockPos.containing(x, body.minY, z); var top = BlockPos.containing(x, body.maxY - 1.0E-6, z);
+                var room = service.encounters().roomAt(run, bottom);
+                if (!service.inside(run, bottom) || !service.inside(run, top) || room == null
+                        || !service.encounters().canMoveBetween(run, previous, room.index())) { return false; }
+            }
+        }
+        return !teleport || level.noCollision(entity, body);
     }
     public static void arrived(Entity entity) {
         if (!(entity.level() instanceof ServerLevel level)) { return; }

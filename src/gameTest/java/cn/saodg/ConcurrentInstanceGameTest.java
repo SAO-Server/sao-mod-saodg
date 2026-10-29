@@ -319,6 +319,15 @@ public final class ConcurrentInstanceGameTest {
                             "Same-run roster vitals must come from the actual online bodies, not cached or other-instance health");
                 }
                 check(view.getUUID("id").equals(run.record.id) && ids.equals(Set.copyOf(run.record.members)), "Each actual player's projection must contain only their own run and frozen roster");
+                var player = actors.get(i).player(); var home = player.position();
+                check(cn.saodg.application.SkillMovementPolicy.allows(player, home, false), "A legal body must retain ordinary stationary movement permission");
+                check(cn.saodg.application.SkillMovementPolicy.allows(player, new Vec3(home.x, 109, home.z), false),
+                        "A native airborne destination with its whole body inside the room must remain legal");
+                check(!cn.saodg.application.SkillMovementPolicy.allows(player, new Vec3(home.x, 111, home.z), false)
+                                && !cn.saodg.application.SkillMovementPolicy.allows(player, new Vec3(home.x, 111, home.z), true),
+                        "Both velocity and teleport must reject a body above the instance ceiling even when its feet are inside");
+                check(player.position().equals(home) && runtime.runForPlayer(player.getUUID()) == run,
+                        "Movement permission queries must not move the body or change its run");
             }
         }
         Arrow arrow(ServerPlayer player) {
