@@ -34,7 +34,9 @@ final class NativeIceCastProbe {
     private final boolean charged;
     private final List<Integer> hitAges = new java.util.ArrayList<>();
     private CompoundTag fixtureData, fixtureBefore;
-    private double originalMaxHealth;
+    private record TargetFixture(LivingEntity entity, double maximum, float health) {}
+    private final List<TargetFixture> targets = new java.util.ArrayList<>();
+    private int deathsBefore;
     private ServerPlayer player;
     private InstanceService runtime;
     private InstanceService.RuntimeRun run;
@@ -45,7 +47,7 @@ final class NativeIceCastProbe {
     private Vec3 home, center;
     private float yaw, pitch, health, originalHealth;
     private int selected, displaced = -1, since, stage, lastAge, replacements;
-    private boolean hit, closed, targetAdjusted;
+    private boolean hit, closed;
 
     NativeIceCastProbe() { this(0, false); }
     NativeIceCastProbe(int slot, boolean charged) {
@@ -130,6 +132,7 @@ final class NativeIceCastProbe {
         require(hit && replacements >= 30 && !SaoIceBowHooks.castAllowed(player, previous), "Timeline or retired record cleanup failed");
         require(slot != 1 || hitAges.stream().anyMatch(value -> value != 30), "Only the shared final burst hit; native rain damage remains unverified");
         require(!charged || hitAges.stream().anyMatch(value -> value > 56), "Charged finisher sustained damage remains unverified");
+        require(slot == 0 || run.record.confirmedEnemyDeaths.size() == deathsBefore, "Nonlethal skill fixture caused a death or XP award");
         var before = target.saveWithoutId(new CompoundTag());
         SaoIceBowHooks.area(player, previous, center, 3.5, 14F, 60);
         require(target.saveWithoutId(new CompoundTag()).equals(before) && SkillAreaPolicy.permission(player, target) == null, "Retired cast regained damage permission or left an area scope");
@@ -142,14 +145,26 @@ final class NativeIceCastProbe {
     private void prepareFixture(Class<?> nativeData) throws Exception {
         // New isolated actors only: seed unlock/resource inputs; never fabricate Casts, ages, damage or cooldowns.
         fixtureData = nativeData(); fixtureBefore = fixtureData.copy();
+        var tuning = Class.forName("local.sao.gameplay.CombatTuning");
+        int requiredLevel = (int) tuning.getMethod("requirement", boolean.class, int.class).invoke(null, false, slot);
+        int experience = (int) Class.forName("local.sao.gameplay.GrowthPolicy").getMethod("floor", int.class).invoke(null, requiredLevel);
+        fixtureData.putInt("xp", experience);
+        require((int) nativeData.getMethod("level", Player.class).invoke(null, player) == requiredLevel, "Native fixture level did not match the pack's skill requirement");
         int maximum = (int) nativeData.getMethod("maxResource", Player.class).invoke(null, player);
         String resourceKey = (String) nativeData.getMethod("activeResource", Player.class).invoke(null, player);
         require(resourceKey.equals("stamina") && maximum > 41, "Unexpected native resource contract");
         fixtureData.putInt("mastery29", 36); fixtureData.putInt("combo", 3); fixtureData.putInt(resourceKey, charged ? maximum : maximum - 1);
-        originalMaxHealth = target.getAttribute(Attributes.MAX_HEALTH).getBaseValue(); originalHealth = target.getHealth();
-        targetAdjusted = true;
-        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(512); target.setHealth(512); health = target.getHealth();
-        report.put("fixture_inputs", Map.of("mastery29", 36, "combo", 3, "stamina", charged ? maximum : maximum - 1, "target_health", 512));
+        deathsBefore = run.record.confirmedEnemyDeaths.size();
+        for (var managed : run.record.managed.values()) {
+            var entity = player.serverLevel().getEntity(managed.id());
+            if (managed.required() && entity instanceof LivingEntity living && living.isAlive()) {
+                targets.add(new TargetFixture(living, living.getAttribute(Attributes.MAX_HEALTH).getBaseValue(), living.getHealth()));
+                living.getAttribute(Attributes.MAX_HEALTH).setBaseValue(512); living.setHealth(512);
+            }
+        }
+        health = target.getHealth();
+        report.put("fixture_inputs", Map.of("mastery29", 36, "combo", 3, "stamina", charged ? maximum : maximum - 1, "target_health", 512,
+                "native_level", requiredLevel, "temporary_xp", experience, "protected_targets", targets.size()));
     }
 
     private int distantRoom(InstanceService runtime, NativeTrialProbe team) {
@@ -193,10 +208,13 @@ final class NativeIceCastProbe {
         if (closed) { return; } closed = true;
         if (player == null) { return; }
         if (fixtureBefore != null) {
-            for (String key : List.of("mastery29", "combo", "stamina")) {
+            for (String key : List.of("mastery29", "combo", "stamina", "xp")) {
                 if (fixtureBefore.contains(key)) { fixtureData.put(key, fixtureBefore.get(key).copy()); } else { fixtureData.remove(key); }
             }
-            if (targetAdjusted && target != null && target.isAlive()) { target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(originalMaxHealth); target.setHealth(originalHealth); }
+            for (var value : targets) {
+                if (value.entity().isAlive()) { value.entity().getAttribute(Attributes.MAX_HEALTH).setBaseValue(value.maximum()); value.entity().setHealth(value.health()); }
+            }
+            report.put("fixture_inputs_and_target_health_restored", true);
         }
         if (displaced >= 0) {
             var bow = player.getInventory().getItem(selected); var original = player.getInventory().getItem(displaced);
