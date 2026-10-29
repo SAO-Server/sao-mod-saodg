@@ -133,7 +133,9 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
 
     private DungeonContent.Room parseRoom(String id, JsonObject json, ResourceManager resources, MessageDigest digest) throws Exception {
         int roomSchema = integer(json, "schema_version", -1);
-        if (roomSchema < 1 || roomSchema > 4 || roomSchema == 1 && json.has("puzzle_scene") || roomSchema < 3 && json.has("secret_scenes") || roomSchema < 4 && json.has("door_y")) { throw new IllegalArgumentException(id + ": unsupported room scene schema"); }
+        int priority = integer(json, "selection_priority", 0);
+        if (priority < 0 || priority > 100) { throw new IllegalArgumentException(id + ": invalid selection_priority"); }
+        if (roomSchema < 1 || roomSchema > 5 || roomSchema == 1 && json.has("puzzle_scene") || roomSchema < 3 && json.has("secret_scenes") || roomSchema < 4 && json.has("door_y")) { throw new IllegalArgumentException(id + ": unsupported room scene schema"); }
         List<Point> secrets = points(json.getAsJsonArray("secrets"));
         if (secrets.size() > 32 || new HashSet<>(secrets).size() != secrets.size()) { throw new IllegalArgumentException(id + ": invalid/duplicate secret markers"); }
         List<DungeonContent.SecretScene> secretScenes = new ArrayList<>();
@@ -255,14 +257,20 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         Set<Point> occupiedBlocks = new HashSet<>();
         for (JsonElement item : definitions) {
             JsonObject part = item.getAsJsonObject();
-            ResourceLocation template = new ResourceLocation(part.get("template").getAsString());
-            Point offset = point(part.getAsJsonArray("offset"));
-            byte[] bytes;
-            try (var input = resources.getResourceOrThrow(new ResourceLocation(template.getNamespace(), "structures/" + template.getPath() + ".nbt")).open()) {
-                bytes = input.readNBytes(2 * 1024 * 1024 + 1);
+            boolean layered = part.has("body_template") || part.has("wall_template");
+            if (layered && (roomSchema < 5 || part.has("template") || !part.has("body_template") || !part.has("wall_template"))) {
+                throw new IllegalArgumentException(id + ": layered parts require schema 5, body_template and wall_template, without template");
             }
-            if (bytes.length > 2 * 1024 * 1024) { throw new IllegalArgumentException(id + ": oversized template"); }
+            if (layered) { requireKeys(part, Set.of("body_template", "wall_template", "offset")); }
+            ResourceLocation template = new ResourceLocation(part.get(layered ? "body_template" : "template").getAsString());
+            Point offset = point(part.getAsJsonArray("offset"));
+            byte[] bytes = readTemplate(resources, template);
             var nbt = AtomicNbtStore.decode(bytes);
+            if (layered) {
+                var wallTemplate = new ResourceLocation(part.get("wall_template").getAsString());
+                byte[] walls = readTemplate(resources, wallTemplate);
+                nbt = LayeredRoomTemplate.compose(nbt, AtomicNbtStore.decode(walls)); digest.update(walls);
+            }
             var size = nbt.getList("size", Tag.TAG_INT);
             if (size.size() != 3 || size.getInt(0) < 1 || size.getInt(1) < 1 || size.getInt(2) < 1
                     || size.getInt(0) > 48 || size.getInt(1) > 48 || size.getInt(2) > 48
@@ -376,6 +384,15 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         }
         return new DungeonContent.Room(id, kind, shape, height, ports, rotations, parts, spawns, arrival, secrets, controls, seals, puzzle, encounter, boss,
                 canonical(json), enemies, health, attack, scene, secretScenes, doorY);
+    }
+
+    private static byte[] readTemplate(ResourceManager resources, ResourceLocation template) throws Exception {
+        byte[] bytes;
+        try (var input = resources.getResourceOrThrow(new ResourceLocation(template.getNamespace(), "structures/" + template.getPath() + ".nbt")).open()) {
+            bytes = input.readNBytes(2 * 1024 * 1024 + 1);
+        }
+        if (bytes.length > 2 * 1024 * 1024) { throw new IllegalArgumentException("oversized template: " + template); }
+        return bytes;
     }
 
     private static JsonObject readJson(ResourceManager resources, ResourceLocation file) throws Exception {

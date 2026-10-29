@@ -9,11 +9,15 @@ import java.util.Set;
 
 public final class LayoutGenerator {
     public static final Cell ENTRANCE_ORIGIN = new Cell(2, 5);
-    public record Template(String id, Layout.Kind kind, RoomShape shape, List<Port> ports, List<Integer> rotations) {
+    public record Template(String id, Layout.Kind kind, RoomShape shape, List<Port> ports, List<Integer> rotations, int priority) {
+        public Template(String id, Layout.Kind kind, RoomShape shape, List<Port> ports, List<Integer> rotations) {
+            this(id, kind, shape, ports, rotations, 0);
+        }
         public Template {
             ports = List.copyOf(ports);
             rotations = List.copyOf(rotations);
             if (ports.isEmpty() || rotations.isEmpty()) { throw new IllegalArgumentException("no ports/rotations"); }
+            if (priority < 0 || priority > 100) { throw new IllegalArgumentException("invalid room selection priority"); }
         }
     }
 
@@ -122,6 +126,8 @@ public final class LayoutGenerator {
                     long load = candidates.stream().mapToLong(c -> links.stream().filter(link -> link.a() == c.link.a() || link.b() == c.link.a()).count()).min().orElseThrow();
                     candidates.removeIf(c -> links.stream().filter(link -> link.a() == c.link.a() || link.b() == c.link.a()).count() != load);
                 }
+                int priority = candidates.stream().mapToInt(c -> c.template.priority()).max().orElse(0);
+                candidates.removeIf(c -> c.template.priority() < priority);
                 boolean hasUnused = candidates.stream().anyMatch(c -> !selected.contains(c.template.id()));
                 if (hasUnused) { candidates.removeIf(c -> selected.contains(c.template.id())); }
                 if (candidates.isEmpty()) { failed = true; break; }

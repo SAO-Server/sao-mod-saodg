@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "content_version": "ruins-dev-21",
+    "content_version": "ruins-refined-22",
     "display_name": "dungeon.saodg.ruins_01",
     "party": {
         "min": 1,
@@ -41,7 +41,14 @@
             "saodg:ruins/combat_t",
             "saodg:ruins/combat_cross",
             "saodg:ruins/elite_hall",
-            "saodg:ruins/safe_gallery"
+            "saodg:ruins/safe_gallery",
+            "saodg:refined/sword_oath",
+            "saodg:refined/seal_tomb",
+            "saodg:refined/folded_sword_viaduct",
+            "saodg:refined/crescent_drydock",
+            "saodg:refined/rootcourt_cloister",
+            "saodg:refined/silver_cathedral",
+            "saodg:refined/dry_aqueduct"
         ]
     },
     "reward_profile": "saodg:ruins_01",

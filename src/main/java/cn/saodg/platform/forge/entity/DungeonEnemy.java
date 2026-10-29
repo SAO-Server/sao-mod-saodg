@@ -41,7 +41,10 @@ public final class DungeonEnemy extends Zombie {
         if (level().isClientSide || role < 0 || role > 2 || state < 0 || state > 3) { return; }
         entityData.set(COMBAT_ROLE, role); entityData.set(COMBAT_STATE, state);
     }
-    @Override public boolean doHurtTarget(Entity target) { return getType() != cn.saodg.platform.forge.SaodgRegistries.SENTINEL.get() && combatRole() < 0 && super.doHurtTarget(target); }
+    @Override public boolean doHurtTarget(Entity target) {
+        return (!cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get()
+                || getType() != cn.saodg.platform.forge.SaodgRegistries.SENTINEL.get() && combatRole() < 0) && super.doHurtTarget(target);
+    }
     @Override public boolean isPushable() { return getType() != cn.saodg.platform.forge.SaodgRegistries.SENTINEL.get() && super.isPushable(); }
     @Override public void push(Entity other) { if (getType() != cn.saodg.platform.forge.SaodgRegistries.SENTINEL.get()) { super.push(other); } }
     @Override protected void pushEntities() { if (getType() != cn.saodg.platform.forge.SaodgRegistries.SENTINEL.get()) { super.pushEntities(); } }

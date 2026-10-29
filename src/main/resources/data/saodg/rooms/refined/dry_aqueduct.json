@@ -1,0 +1,124 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "body_template": "saodg:refined/dry_aqueduct/p00_body",
+            "wall_template": "saodg:refined/dry_aqueduct/p00_walls",
+            "offset": [
+                0,
+                0,
+                0
+            ]
+        },
+        {
+            "body_template": "saodg:refined/dry_aqueduct/p01_body",
+            "wall_template": "saodg:refined/dry_aqueduct/p01_walls",
+            "offset": [
+                0,
+                0,
+                48
+            ]
+        },
+        {
+            "body_template": "saodg:refined/dry_aqueduct/p02_body",
+            "wall_template": "saodg:refined/dry_aqueduct/p02_walls",
+            "offset": [
+                0,
+                0,
+                96
+            ]
+        }
+    ],
+    "footprint": [
+        1,
+        3
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            0,
+            2
+        ]
+    ],
+    "size": [
+        48,
+        34,
+        144
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 8,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "id": "north",
+            "facing": "north",
+            "min": [
+                21,
+                8,
+                0
+            ],
+            "max": [
+                26,
+                12,
+                0
+            ]
+        },
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                21,
+                8,
+                143
+            ],
+            "max": [
+                26,
+                12,
+                143
+            ]
+        }
+    ],
+    "spawns": [
+        [
+            11,
+            8,
+            70
+        ],
+        [
+            36,
+            12,
+            70
+        ],
+        [
+            23,
+            8,
+            137
+        ],
+        [
+            22,
+            8,
+            2
+        ]
+    ],
+    "arrival": [
+        23,
+        8,
+        2
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "encounter": "saodg:ruins/combat_guarded"
+}

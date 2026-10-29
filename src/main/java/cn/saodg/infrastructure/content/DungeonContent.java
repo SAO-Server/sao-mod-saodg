@@ -60,7 +60,10 @@ public final class DungeonContent {
             controls = List.copyOf(controls); bossSeals = List.copyOf(bossSeals);
             secretScenes = List.copyOf(secretScenes);
         }
-        public LayoutGenerator.Template template() { return new LayoutGenerator.Template(id, kind, shape, ports, rotations); }
+        public LayoutGenerator.Template template() {
+            var settings = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+            return new LayoutGenerator.Template(id, kind, shape, ports, rotations, settings.has("selection_priority") ? settings.get("selection_priority").getAsInt() : 0);
+        }
         public int baseY() { return 66 - doorY; }
     }
     public record Access(AdmissionRequirements requirements, String overview, String preparation, String rewards) {}

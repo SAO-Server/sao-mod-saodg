@@ -193,7 +193,8 @@ public final class EncounterService {
                 if (run.record.phase == RunPhase.BOSS_ACTIVE && tick % 10 == 0) { diagnose(run, roomId); }
             }
         }
-        enemyCombat.tick(run);
+        if (cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get()) { enemyCombat.tick(run); }
+        else { enemyCombat.close(run.record.id); }
         roomInteraction.tick(run);
     }
 
@@ -246,7 +247,7 @@ public final class EncounterService {
             double scaled = (boss ? bossDefinition.health() : waveDefinition.baseHealth(i, run.record.vanillaEnemies)) * (1 + .55 * (run.record.members.size() - 1));
             Objects.requireNonNull(enemy.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(scaled);
             Objects.requireNonNull(enemy.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(boss ? bossDefinition.attack() : waveDefinition.baseAttack(i, run.record.vanillaEnemies));
-            enemy.setHealth((float) scaled); enemy.setBaby(false); enemy.setNoAi(boss);
+            enemy.setHealth((float) scaled); enemy.setBaby(false); enemy.setNoAi(boss && cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get());
             enemy.setPersistenceRequired(); enemy.setCanPickUpLoot(false); enemy.setCanBreakDoors(false);
             var reinforcement = enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SPAWN_REINFORCEMENTS_CHANCE);
             if (reinforcement != null) { reinforcement.setBaseValue(0); }
@@ -264,7 +265,7 @@ public final class EncounterService {
         for (var enemy : prepared) {
             if (!instances.addRegisteredEnemy(run, enemy)) { throw new IOException("managed entity insertion failed"); }
             int index = prepared.indexOf(enemy);
-            if (!boss && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, enemy, waveDefinition.behaviors().get(index % waveDefinition.behaviors().size())); }
+            if (!boss && cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get() && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, enemy, waveDefinition.behaviors().get(index % waveDefinition.behaviors().size())); }
             if (!boss && waveDefinition.isMiniboss(index)) {
                 enemy.setCustomName(Component.translatable(waveDefinition.miniboss().name()));
                 broadcast(run, "saodg.encounter.miniboss", roomId + 1, Component.translatable(waveDefinition.miniboss().name()));
@@ -807,12 +808,14 @@ public final class EncounterService {
         if (!(found instanceof DungeonEnemy boss) || !boss.isAlive()) { return; }
         long tick = server.getTickCount();
         if (onlineAlive(run).isEmpty()) {
+            boss.setNoAi(true);
             resetBossCombat(state, tick); return;
         }
+        if (!cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get() && state.stages.phase() != SentinelStages.Phase.SEALS) { boss.setNoAi(false); }
         if (state.stages.observeHealth(boss.getHealth(), boss.getMaxHealth())) {
             state.phaseStarted = tick; state.combat.reset(tick, state.stages.phase() == SentinelStages.Phase.FINAL ? state.definition.finalInterval() : state.definition.secondInterval());
             if (state.stages.phase() == SentinelStages.Phase.SEALS) {
-                boss.setInvulnerable(true); state.adds = new EncounterProgress(UUID.randomUUID(), 1);
+                boss.setInvulnerable(true); boss.setNoAi(true); state.adds = new EncounterProgress(UUID.randomUUID(), 1);
                 // The boss-room definition has one boss; intermission creates exactly two bounded guards.
                 spawnAdds(run, index, state.adds);
                 var placed = run.layout.rooms().get(index); var definition = run.snapshot.rooms().get(placed.definitionId());
@@ -827,12 +830,12 @@ public final class EncounterService {
             inspectRequired(run, index, state.adds, room, true);
             state.stages.releaseSeals(state.adds.state() == EncounterProgress.State.COMPLETED);
             if (state.stages.phase() == SentinelStages.Phase.SECOND) {
-                boss.setInvulnerable(false); state.phaseStarted = tick; state.combat.reset(tick, state.definition.secondInterval());
+                boss.setInvulnerable(false); boss.setNoAi(cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get()); state.phaseStarted = tick; state.combat.reset(tick, state.definition.secondInterval());
                 broadcast(run, "saodg.boss.resumed"); diagnose(run, index); instances.checkpoint();
             } else if (tick - state.phaseStarted > state.definition.intermissionTicks()) { instances.abort(run.record.id, "boss_intermission_timeout"); }
             return;
         }
-        sentinelCombat.tick(run, index, boss, state.definition, state.stages.phase(), state.combat);
+        if (cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get()) { sentinelCombat.tick(run, index, boss, state.definition, state.stages.phase(), state.combat); }
     }
 
     private void spawnAdds(InstanceService.RuntimeRun run, int roomId, EncounterProgress adds) throws IOException {
