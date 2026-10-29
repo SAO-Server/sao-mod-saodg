@@ -62,7 +62,7 @@ minecraft {
                 if (!(stage in ['crash', 'recover'])) { throw new GradleException('recoveryStage must be crash or recover') }
                 property 'saodg.recoveryStage', stage
                 def checkpoint = providers.gradleProperty('recoveryCheckpoint').getOrElse('entrance')
-                if (!(checkpoint in ['entrance', 'settlement'])) { throw new GradleException('recoveryCheckpoint must be entrance or settlement') }
+                if (!(checkpoint in ['entrance', 'generation', 'settlement'])) { throw new GradleException('recoveryCheckpoint must be entrance, generation or settlement') }
                 property 'saodg.recoveryCheckpoint', checkpoint
             }
             mods {

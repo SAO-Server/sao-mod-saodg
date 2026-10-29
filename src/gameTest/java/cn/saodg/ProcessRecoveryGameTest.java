@@ -106,20 +106,42 @@ public final class ProcessRecoveryGameTest {
         server.saveEverything(false, true, true);
         var lobby = runtime.createLobby(player, "trial"); runtime.confirm(player, lobby.revision());
         UUID runId = runtime.startLobby(player, lobby.revision(), 88413); int slot = runtime.run(runId).record.slot;
+        boolean generation = "generation".equals(System.getProperty("saodg.recoveryCheckpoint"));
+        int totalWrites = runtime.run(runId).placer.remaining();
         helper.onEachTick(() -> {
             try {
                 var run = runtime.run(runId);
                 helper.assertTrue(run != null && run.record.phase != cn.saodg.domain.run.RunPhase.RETURNING, "The fixture must enter before deliberate interruption");
-                if (run.record.phase != cn.saodg.domain.run.RunPhase.EXPLORING) { return; }
+                if (generation) {
+                    helper.assertTrue(run.record.phase == cn.saodg.domain.run.RunPhase.GENERATING && run.placer.remaining() > 0,
+                            "Generation interruption must precede completed placement and admission");
+                    if (run.placer.remaining() > totalWrites / 2) { return; }
+                } else if (run.record.phase != cn.saodg.domain.run.RunPhase.EXPLORING) { return; }
                 runtime.checkpoint(); server.saveEverything(false, true, true);
                 var disk = PlayerSaveBarrier.singlePlayerFiles(server).read(player.getUUID());
-                helper.assertTrue(disk != null && disk.getString("Dimension").equals("saodg:dungeon") && disk.getInt("playerGameType") == GameType.ADVENTURE.getId(),
-                        "The crash must leave a real player file inside the active dungeon");
+                helper.assertTrue(disk != null && disk.getString("Dimension").equals(generation ? original.dimension().location().toString() : "saodg:dungeon")
+                                && disk.getInt("playerGameType") == (generation ? original.gameMode().getId() : GameType.ADVENTURE.getId()),
+                        "The crash must preserve a real player file in the correct pre/post-admission dimension and mode");
                 var fixture = new CompoundTag(); fixture.putUUID("player", player.getUUID()); fixture.putUUID("run", runId); fixture.putInt("slot", slot);
                 var arena = run.layout.rooms().stream().filter(room -> room.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS).findFirst().orElseThrow();
                 var arenaBase = cn.saodg.platform.forge.StructurePlacer.origin(slot, arena);
                 helper.assertTrue(arena.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN)
-                                && !server.getLevel(InstanceServiceDimension.KEY).getBlockState(arenaBase).isAir(), "The abrupt exit must include an actually placed detached arena");
+                                && (generation || !server.getLevel(InstanceServiceDimension.KEY).getBlockState(arenaBase).isAir()), "The abrupt exit must retain its detached-arena reservation");
+                if (generation) {
+                    var placedBase = cn.saodg.platform.forge.StructurePlacer.origin(slot, run.layout.rooms().get(0));
+                    helper.assertTrue(!server.getLevel(InstanceServiceDimension.KEY).getBlockState(placedBase).isAir()
+                                    && player.level() == helper.getLevel() && runtime.pendingReturns() == 1
+                                    && runtime.slots().get(slot).state() == cn.saodg.domain.instance.SlotAllocator.State.RESERVED,
+                            "Partly written rooms must be real while the player remains outside with a durable RESERVED slot and return marker");
+                    fixture.putBoolean("generation", true); fixture.putInt("total_writes", totalWrites); fixture.putInt("remaining_writes", run.placer.remaining());
+                    fixture.put("regions", run.record.save().getList("regions", Tag.TAG_COMPOUND).copy());
+                    var journal = new AtomicNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt")).load();
+                    helper.assertTrue(journal != null && journal.getList("runs", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
+                                    .anyMatch(value -> value.getUUID("id").equals(runId) && value.getString("phase").equals("GENERATING")
+                                            && value.getList("regions", Tag.TAG_COMPOUND).equals(fixture.getList("regions", Tag.TAG_COMPOUND))),
+                            "The actual world journal must confirm GENERATING and the full physical cleanup manifest before abrupt exit");
+                    System.out.println("SAODG_GENERATION_PARTIAL total=" + totalWrites + " remaining=" + run.placer.remaining());
+                }
                 fixture.putInt("arena_x", arenaBase.getX()); fixture.putInt("arena_y", arenaBase.getY()); fixture.putInt("arena_z", arenaBase.getZ());
                 fixture.putInt("arena_height", run.snapshot.rooms().get(arena.definitionId()).height());
                 fixture.put("home", original.save()); marker.save(fixture);
@@ -166,6 +188,18 @@ public final class ProcessRecoveryGameTest {
                                 && runtime.runs().stream().allMatch(value -> (value.placer == null || value.placer.ticketCount() == 0)
                                 && (value.cleanup == null || value.cleanup.ticketCount() == 0)),
                         "Only verified cleanup releases the crashed run's slot and tickets");
+                if (fixture.getBoolean("generation")) {
+                    helper.assertTrue(fixture.getInt("remaining_writes") > 0 && fixture.getInt("remaining_writes") <= fixture.getInt("total_writes") / 2,
+                            "Recovery must use the saved evidence of incomplete real placement");
+                    var dungeon = server.getLevel(InstanceServiceDimension.KEY);
+                    for (Tag value : fixture.getList("regions", Tag.TAG_COMPOUND)) {
+                        var region = (CompoundTag) value; int stride = cn.saodg.infrastructure.persistence.RunRecord.regionStride(region);
+                        var base = new BlockPos(slot * 1024 + region.getInt("x") * stride, 64, region.getInt("z") * stride);
+                        for (var at : BlockPos.betweenClosed(base, base.offset(stride - 1, region.getInt("height") - 1, stride - 1))) {
+                            helper.assertTrue(dungeon.getBlockState(at).isAir(), "Restart must erase every reserved partial-room/connector block using its persisted stride");
+                        }
+                    }
+                }
                 if (fixture.contains("arena_height")) {
                     var arenaBase = new BlockPos(fixture.getInt("arena_x"), fixture.getInt("arena_y"), fixture.getInt("arena_z"));
                     var dungeon = server.getLevel(InstanceServiceDimension.KEY);

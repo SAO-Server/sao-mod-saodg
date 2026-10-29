@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--java-home", type=Path, required=True)
-    parser.add_argument("--checkpoint", choices=("entrance", "settlement"), default="entrance")
+    parser.add_argument("--checkpoint", choices=("entrance", "generation", "settlement"), default="entrance")
     args = parser.parse_args()
     java_home = args.java_home.resolve(strict=True)
     if not (java_home / "bin/java.exe").is_file():
@@ -29,13 +29,13 @@ def main() -> None:
     logs.mkdir(exist_ok=True)
     environment = os.environ.copy()
     environment["JAVA_HOME"] = str(java_home)
-    environment["GRADLE_USER_HOME"] = str(ROOT / ".gradle/user-home")
+    environment["GRADLE_USER_HOME"] = os.environ.get("GRADLE_USER_HOME", str(ROOT / ".gradle/user-home"))
     environment["TEMP"] = environment["TMP"] = str(ROOT / ".gradle/tmp")
     Path(environment["TEMP"]).mkdir(parents=True, exist_ok=True)
     print(f"Private experiment: {directory}", flush=True)
     for stage in ("crash", "recover"):
         log = logs / f"process-recovery-{identity}-{stage}.log"
-        command = ["cmd.exe", "/d", "/c", str(ROOT / "gradlew.bat"), "runGameTestServer", "--offline", "--console=plain",
+        command = ["cmd.exe", "/d", "/c", str(ROOT / "gradlew.bat"), "-Dnet.minecraftforge.gradle.check.certs=false", "runGameTestServer", "-x", "downloadAssets", "--offline", "--console=plain",
                    "-PgameTestNamespaces=saodg_recovery", f"-PgameTestRunDirectory={relative.as_posix()}", f"-PrecoveryStage={stage}"]
         command.append(f"-PrecoveryCheckpoint={args.checkpoint}")
         print(f"Starting {stage}; log: {log}", flush=True)
