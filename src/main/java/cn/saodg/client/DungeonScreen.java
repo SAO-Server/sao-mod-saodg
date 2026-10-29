@@ -34,6 +34,8 @@ public final class DungeonScreen extends Screen {
     private String roomContext = "";
     private UUID lobbyContext = ClientState.EMPTY;
     private int invitePage, memberScroll;
+    private UUID resultId = ClientState.EMPTY;
+    private int resultScroll;
 
     public DungeonScreen() { super(Component.translatable("saodg.ui.title")); }
     @Override protected void init() {
@@ -67,23 +69,20 @@ public final class DungeonScreen extends Screen {
         button("saodg.display.open", x + panelWidth - 78, y + 3, 70, () -> minecraft.setScreen(new HudSettingsScreen(this)));
         for (Tab value : Tab.values()) {
             button("saodg.ui.tab." + value.name().toLowerCase(Locale.ROOT), x + 8 + value.ordinal() * tabWidth, y + 26, tabWidth - 3,
-                    () -> { tab = value; page = 0; confirmLeave = false; resetRevision = -1; rebuild(); });
+                    () -> { tab = value; page = 0; resultId = ClientState.EMPTY; resultScroll = 0; confirmLeave = false; resetRevision = -1; rebuild(); });
         }
         button("gui.done", x + panelWidth - 82, y + panelHeight - 25, 74, this::onClose);
         if (tab == Tab.GUIDE) { guideButtons(); }
         if (tab == Tab.LOBBY) { lobbyButtons(); }
         if (tab == Tab.ROOM) { roomButtons(); }
         if (tab == Tab.REWARDS) { rewardButtons(); }
-        if (tab == Tab.RESULTS) {
-            button("saodg.ui.previous", x + 10, y + panelHeight - 26, 60, () -> { page = Math.max(0, page - 1); });
-            button("saodg.ui.next", x + 74, y + panelHeight - 26, 60, () -> { page++; });
-        }
+        if (tab == Tab.RESULTS) { resultButtons(); }
         widgetSignature = signature();
     }
     private String signature() {
         return tab + ":" + root().getString("entry_blocker") + ":" + root().getBoolean("development_enabled") + ":" + root().getBoolean("operator")
                 + ":" + root().getCompound("lobby") + ":" + root().getList("nearby", Tag.TAG_COMPOUND)
-                + ":" + root().getCompound("invitation")
+                + ":" + root().getCompound("invitation") + ":" + root().getList("results", Tag.TAG_COMPOUND)
                 + ":" + root().getList("rewards", Tag.TAG_COMPOUND) + ":" + root().getCompound("run").getString("phase")
                 + ":" + ClientState.uuid(run(), "id") + ":" + run().getBoolean("read_only")
                 + ":" + root().getInt("pending_item_returns") + ":" + root().getBoolean("item_returns_available")
@@ -183,6 +182,9 @@ public final class DungeonScreen extends Screen {
         if (lines.size() > visible) { graphics.drawString(font, Component.translatable("saodg.guide.scroll", guideScroll + 1, lines.size()), x + 12, y + panelHeight - 65, 0x93ACBD); }
     }
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+        if (tab == Tab.RESULTS && mouseX >= x + 12 && mouseX < x + panelWidth - 12 && mouseY >= y + 74 && mouseY < resultBottom()) {
+            resultScroll = Math.max(0, resultScroll + (amount > 0 ? -3 : amount < 0 ? 3 : 0)); return true;
+        }
         if (tab == Tab.LOBBY && root().contains("lobby") && mouseX >= x + 12 && mouseX < x + panelWidth - 12
                 && mouseY >= y + 100 && mouseY < y + panelHeight - 76) {
             int direction = amount > 0 ? -1 : amount < 0 ? 1 : 0;
@@ -599,34 +601,79 @@ public final class DungeonScreen extends Screen {
             }
         }
     }
-    private void renderResults(GuiGraphics graphics) {
-        ListTag results = root().getList("results", Tag.TAG_COMPOUND);
-        if (results.isEmpty()) { graphics.drawString(font, Component.translatable("saodg.ui.no_results"), x + 12, y + 65, 0xDCEAF0); return; }
-        page = Math.min(page, results.size() - 1); CompoundTag result = results.getCompound(page);
-        if (!result.getString("outcome").isEmpty() && !result.getString("outcome").equals("COMPLETED")) { renderReview(graphics, result); return; }
-        graphics.drawCenteredString(font, Component.translatable("saodg.ui.result_title", result.getInt("score"), result.getString("grade")), x + panelWidth / 2, y + 67, 0xF4D483);
-        graphics.drawCenteredString(font, Component.translatable(result.getBoolean("clear_certified") ? "saodg.progression.certified" : "saodg.progression.not_certified"), x + panelWidth / 2, y + 83, 0x93ACBD);
-        String[] keys = {"combat_score", "exploration_score", "time_score", "teamwork_score"};
-        for (int i = 0; i < keys.length; i++) { graphics.drawString(font, Component.translatable("saodg.ui.score." + keys[i], result.getInt(keys[i])), x + 20, y + 100 + i * 18, 0xDCEAF0); }
-        graphics.drawString(font, Component.translatable("saodg.ui.result_time", ClientState.time(result.getLong("elapsed")), result.getInt("deaths")), x + 20, y + 177, 0x93ACBD);
-        drawParticipation(graphics, result.getCompound("participation"), x + 20, y + 197, panelWidth - 40);
-        String rewardNote = !result.getString("reward_status").equals("OFFERS_PREPARED") ? "saodg.ui.result_no_rewards"
-                : result.getCompound("participation").getString("reason").equals("legacy") ? "saodg.ui.result_pending"
-                : result.getCompound("participation").getBoolean("eligible") ? "saodg.ui.result_pending" : "saodg.ui.result_ineligible";
-        wrapped(graphics, Component.translatable(rewardNote), x + 20, y + 244, panelWidth - 40, 2, 0xEFB978);
+    private CompoundTag selectedResult() {
+        var results = root().getList("results", Tag.TAG_COMPOUND);
+        if (results.isEmpty()) { page = 0; resultId = ClientState.EMPTY; resultScroll = 0; return new CompoundTag(); }
+        for (int i = 0; i < results.size(); i++) {
+            if (!resultId.equals(ClientState.EMPTY) && ClientState.uuid(results.getCompound(i), "id").equals(resultId)) {
+                page = i; return results.getCompound(i);
+            }
+        }
+        page = Math.max(0, Math.min(page, results.size() - 1)); resultScroll = 0;
+        var selected = results.getCompound(page); resultId = ClientState.uuid(selected, "id"); return selected;
     }
-    private void renderReview(GuiGraphics graphics, CompoundTag review) {
-        String outcome = review.getString("outcome").toLowerCase(Locale.ROOT);
-        graphics.drawCenteredString(font, Component.translatable("saodg.review.outcome." + outcome), x + panelWidth / 2, y + 67, 0xEFB978);
-        wrapped(graphics, Component.translatable(review.getString("reason_key")), x + 20, y + 85, panelWidth - 40, 2, 0xB9CDD9);
-        var progress = review.getCompound("progress");
-        if (progress.getBoolean("known")) {
-            String[] done = {"combat", "puzzles", "secrets", "discovered"}, totals = {"combat_total", "puzzle_total", "secret_total", "rooms"};
-            for (int i = 0; i < done.length; i++) { graphics.drawString(font, Component.translatable("saodg.review.progress." + done[i], progress.getInt(done[i]), progress.getInt(totals[i])), x + 20, y + 113 + i * 16, 0xDCEAF0); }
-        } else { wrapped(graphics, Component.translatable("saodg.review.progress_unknown"), x + 20, y + 115, panelWidth - 40, 3, 0x93ACBD); }
-        graphics.drawString(font, Component.translatable("saodg.ui.result_time", ClientState.time(review.getLong("elapsed")), review.getInt("deaths")), x + 20, y + 184, 0x93ACBD);
-        drawParticipation(graphics, review.getCompound("participation"), x + 20, y + 204, panelWidth - 40);
-        wrapped(graphics, Component.translatable(review.getString("outcome").equals("FAILED") ? "saodg.review.no_rewards" : "saodg.review.no_failure"), x + 20, y + 248, panelWidth - 40, 2, 0xEFB978);
+    private void changeResult(int direction) {
+        page += direction; resultId = ClientState.EMPTY; resultScroll = 0; rebuild();
+    }
+    private void resultButtons() {
+        selectedResult(); int count = root().getList("results", Tag.TAG_COMPOUND).size();
+        var previous = button("saodg.ui.previous", x + 10, y + panelHeight - 26, 60, () -> changeResult(-1)); previous.active = page > 0;
+        var next = button("saodg.ui.next", x + 74, y + panelHeight - 26, 60, () -> changeResult(1)); next.active = page + 1 < count;
+        button("saodg.ui.result_rewards", x + 10, y + panelHeight - 50, panelWidth - 20, () -> {
+            UUID selectedRun = ClientState.uuid(selectedResult(), "id");
+            offer = ClientState.EMPTY; choice = ""; page = 0; rewardScroll = 0;
+            for (int i = 0; i < offers().size(); i++) {
+                var candidate = offers().getCompound(i);
+                if (ClientState.uuid(candidate, "run").equals(selectedRun)) {
+                    offer = ClientState.uuid(candidate, "id"); page = i / rewardLayout().pageSize(); break;
+                }
+            }
+            tab = Tab.REWARDS; confirmLeave = false; rebuild();
+        });
+    }
+    private int resultBottom() { return y + panelHeight - (root().getString("notice").isEmpty() ? 76 : 108); }
+    private void renderResults(GuiGraphics graphics) {
+        CompoundTag result = selectedResult();
+        if (result.isEmpty()) { wrapped(graphics, Component.translatable("saodg.ui.no_results"), x + 12, y + 65, panelWidth - 24, 3, 0xDCEAF0); return; }
+        graphics.drawString(font, Component.translatable("saodg.ui.result_page", page + 1, root().getList("results", Tag.TAG_COMPOUND).size()), x + 12, y + 56, 0x93ACBD);
+        var paragraphs = new java.util.ArrayList<Component>();
+        boolean completed = result.getString("outcome").isEmpty() || result.getString("outcome").equals("COMPLETED");
+        if (completed) {
+            paragraphs.add(Component.translatable("saodg.ui.result_title", result.getInt("score"), result.getString("grade")).withStyle(style -> style.withColor(0xF4D483)));
+            paragraphs.add(Component.translatable(result.getBoolean("clear_certified") ? "saodg.progression.certified" : "saodg.progression.not_certified").withStyle(style -> style.withColor(0x93ACBD)));
+            for (String key : new String[] {"combat_score", "exploration_score", "time_score", "teamwork_score"}) {
+                paragraphs.add(Component.translatable("saodg.ui.score." + key, result.getInt(key)));
+            }
+        } else {
+            paragraphs.add(Component.translatable("saodg.review.outcome." + result.getString("outcome").toLowerCase(Locale.ROOT)).withStyle(style -> style.withColor(0xEFB978)));
+            paragraphs.add(Component.translatable(result.getString("reason_key")));
+            var progress = result.getCompound("progress");
+            if (progress.getBoolean("known")) {
+                String[] done = {"combat", "puzzles", "secrets", "discovered"}, totals = {"combat_total", "puzzle_total", "secret_total", "rooms"};
+                for (int i = 0; i < done.length; i++) { paragraphs.add(Component.translatable("saodg.review.progress." + done[i], progress.getInt(done[i]), progress.getInt(totals[i]))); }
+            } else { paragraphs.add(Component.translatable("saodg.review.progress_unknown")); }
+        }
+        if (!result.getString("difficulty").isEmpty()) { paragraphs.add(Component.translatable("saodg.ui.result_difficulty", Component.translatable("saodg.difficulty." + result.getString("difficulty")))); }
+        paragraphs.add(Component.translatable("saodg.ui.result_time", ClientState.time(result.getLong("elapsed")), result.getInt("deaths")));
+        var evidence = result.getCompound("participation");
+        if (!evidence.isEmpty()) {
+            paragraphs.add(Component.translatable("saodg.ui.participation", ClientState.time(evidence.getLong("present")), ClientState.time(evidence.getLong("required")), evidence.getInt("actions")));
+            Component reason = Component.translatable("saodg.ui.qualification." + evidence.getString("reason"));
+            paragraphs.add((evidence.getBoolean("final") ? reason : Component.translatable("saodg.ui.qualification.progress", reason))
+                    .copy().withStyle(style -> style.withColor(evidence.getBoolean("eligible") ? 0x8BE3AF : 0xEFB978)));
+        }
+        String note = !completed ? result.getString("outcome").equals("FAILED") ? "saodg.review.no_rewards" : "saodg.review.no_failure"
+                : !result.getString("reward_status").equals("OFFERS_PREPARED") ? "saodg.ui.result_no_rewards"
+                : evidence.getString("reason").equals("legacy") || evidence.getBoolean("eligible") ? "saodg.ui.result_pending" : "saodg.ui.result_ineligible";
+        paragraphs.add(Component.translatable(note).withStyle(style -> style.withColor(0xEFB978)));
+        var lines = new java.util.ArrayList<net.minecraft.util.FormattedCharSequence>();
+        for (Component paragraph : paragraphs) { lines.addAll(font.split(paragraph, Math.max(32, panelWidth - 32))); lines.add(net.minecraft.util.FormattedCharSequence.EMPTY); }
+        int top = y + 74, bottom = Math.max(top + 11, resultBottom()), visible = Math.max(1, (bottom - top) / 11);
+        resultScroll = Math.max(0, Math.min(resultScroll, Math.max(0, lines.size() - visible)));
+        graphics.enableScissor(x + 12, top, x + panelWidth - 12, bottom);
+        for (int i = 0; i < visible && resultScroll + i < lines.size(); i++) { graphics.drawString(font, lines.get(resultScroll + i), x + 16, top + i * 11, 0xDCEAF0); }
+        graphics.disableScissor();
+        if (lines.size() > visible) { graphics.drawString(font, Component.translatable("saodg.ui.result_scroll", resultScroll + 1, Math.min(lines.size(), resultScroll + visible), lines.size()), x + 12, bottom + 4, 0x93ACBD); }
     }
     private void drawParticipation(GuiGraphics graphics, CompoundTag evidence, int left, int top, int available) {
         if (evidence.isEmpty()) { return; }
