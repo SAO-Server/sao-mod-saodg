@@ -39,6 +39,7 @@ final class NativeBowFlightProbe {
     private AbstractArrow arrow;
     private Vec3 home, origin;
     private int selected, since, stage, ammunition;
+    private int displacedSlot = -1, bowSlot = -1;
     private float yaw, pitch, health;
     private Set<UUID> previousArrows;
     private boolean impact, closed;
@@ -57,7 +58,13 @@ final class NativeBowFlightProbe {
                     && !RangedUsePolicy.ranged(new ItemStack(Items.STICK)), "Pinned native bow or ordinary item policy incorrect");
             report.put("native_registered_bow", ForgeRegistries.ITEMS.getKey(bow).toString());
             int slot = -1; for (int index = 0; index < 9; index++) { if (player.getInventory().getItem(index).isEmpty()) { slot = index; break; } }
-            require(slot >= 0, "New test actor needs a free hotbar slot; do not overwrite assets");
+            if (slot < 0) {
+                for (int index = 9; index < 36; index++) { if (player.getInventory().getItem(index).isEmpty()) { displacedSlot = index; break; } }
+                require(displacedSlot >= 0, "New test actor needs inventory space; do not overwrite assets");
+                slot = selected; player.getInventory().setItem(displacedSlot, player.getInventory().getItem(slot));
+                player.getInventory().setItem(slot, ItemStack.EMPTY);
+            }
+            bowSlot = slot;
             player.getInventory().setItem(slot, new ItemStack(bow)); player.getInventory().selected = slot;
             var arrows = new ItemStack(Items.ARROW, 4); require(player.getInventory().add(arrows) && arrows.isEmpty(), "New ammunition did not fit without asset loss");
             ammunition = countArrows(player);
@@ -118,7 +125,14 @@ final class NativeBowFlightProbe {
 
     void close() {
         if (closed) { return; } closed = true; MinecraftForge.EVENT_BUS.unregister(this);
-        if (player != null) { player.stopUsingItem(); player.getInventory().selected = selected; player.setPos(home); player.setYRot(yaw); player.setXRot(pitch); }
+        if (player != null) {
+            player.stopUsingItem();
+            if (displacedSlot >= 0 && bowSlot >= 0) {
+                var bow = player.getInventory().getItem(bowSlot); var original = player.getInventory().getItem(displacedSlot);
+                player.getInventory().setItem(bowSlot, original); player.getInventory().setItem(displacedSlot, bow);
+            }
+            player.getInventory().selected = selected; player.setPos(home); player.setYRot(yaw); player.setXRot(pitch);
+        }
     }
     private static Item nativeItem(String name) {
         return ForgeRegistries.ITEMS.getValues().stream().filter(item -> item.getClass().getName().equals("cn.blockforge.generated.mod1cab0b39." + name))
