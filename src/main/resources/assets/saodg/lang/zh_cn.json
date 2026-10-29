@@ -504,5 +504,12 @@
     "saodg.miniboss.native_name": "小首领·%s",
     "saodg.boss.native_bar": "最终首领 · %s",
     "saodg.boss.native_started": "原生最终首领已苏醒！按其原生机制战斗；本场不使用遗迹守门者的封印阶段。",
-    "saodg.boss.phase.native": "原生首领战"
+    "saodg.boss.phase.native": "原生首领战",
+    "saodg.pack_navigation.title": "SAO 主城",
+    "saodg.pack_navigation.services": "主城服务",
+    "saodg.pack_navigation.npc": "NPC 图鉴",
+    "saodg.pack_navigation.shop": "钱包商店",
+    "saodg.pack_navigation.wallet": "查看钱包",
+    "saodg.pack_navigation.dungeon": "副本队伍",
+    "saodg.pack_navigation.close": "关闭"
 }

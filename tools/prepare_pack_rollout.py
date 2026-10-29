@@ -90,6 +90,29 @@ def main() -> None:
                     info["blockers"].append("Runtime source differs; preserve manual changes: " + job["file"])
                 info["runtime_scripts"].append(entry)
             info["runtime_limits"] = runtime["limitations"]
+        info["runtime_dependencies"] = []
+        for job in manifest.get("pack_runtime_dependencies", {}).get(role, []):
+            relative = Path(job["file"])
+            if relative.is_absolute() or ".." in relative.parts or relative.parent.as_posix() != "kubejs/server_scripts" or relative.suffix != ".js":
+                raise ValueError("Unsupported runtime dependency path")
+            source = roots[job["source_role"]] / relative
+            if not source.is_file() or sha(source) != job["sha256"]:
+                raise ValueError("Runtime dependency source differs: " + relative.as_posix())
+            target = root / relative
+            current = sha(target) if target.is_file() else None
+            if current is not None and current != job["sha256"]:
+                raise ValueError("Preserve modified runtime dependency: " + relative.as_posix())
+            requires = []
+            if "required_target" in job:
+                required = Path(job["required_target"])
+                if required.is_absolute() or ".." in required.parts or required.parent.as_posix() != "kubejs/server_scripts" or required.suffix != ".js":
+                    raise ValueError("Unsupported dependency prerequisite path")
+                if not (root / required).is_file() or sha(root / required) != job["required_target_sha256"]:
+                    raise ValueError("Runtime dependency prerequisite differs: " + required.as_posix())
+                requires.append({"file": required.as_posix(), "sha256": job["required_target_sha256"]})
+            info["runtime_dependencies"].append({"file": relative.as_posix(), "before": current, "after": job["sha256"],
+                                                 "source_role": job["source_role"], "already_applied": current is not None, "requires": requires})
+            prepared.append((output / role / relative, source.read_bytes()))
         if role != "development":
             prepared.append((output / role / "mods" / artifact.name, artifact.read_bytes()))
         else:

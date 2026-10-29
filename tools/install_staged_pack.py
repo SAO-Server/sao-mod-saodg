@@ -26,8 +26,8 @@ def prepare(stage: Path, role: str) -> tuple[Path, list[dict]]:
     manifest = json.loads((stage / "rollout.json").read_text(encoding="utf-8"))
     info = manifest["roles"][role]; target = Path(info["root"]).resolve(strict=True)
     jobs = []
-    for row in info["new_addons"] + info["runtime_scripts"]:
-        jobs.append({"file": row["file"], "before": row["before"], "after": row["after"]})
+    for row in info["new_addons"] + info["runtime_scripts"] + info.get("runtime_dependencies", []):
+        jobs.append({"file": row["file"], "before": row["before"], "after": row["after"], "requires": row.get("requires", [])})
     scaling = info["scaling"]; jobs.append({"file": scaling["file"], "before": scaling["actual"], "after": scaling["after"]})
     jars = list((stage / role / "mods").glob("saodg-*.jar"))
     if len(jars) != 1 or digest(jars[0].read_bytes()) != manifest["artifact_sha256"]:
@@ -49,14 +49,26 @@ def prepare(stage: Path, role: str) -> tuple[Path, list[dict]]:
         after = inside(stage / role, row["file"]).read_bytes() if row["after"] is not None else None
         if (digest(after) if after is not None else None) != row["after"]:
             raise ValueError("Staged content digest mismatch: " + row["file"])
-        prepared.append({"file": row["file"], "before": before, "after": after})
+        requirements = row.get("requires", [])
+        require_dependencies(target, requirements)
+        prepared.append({"file": row["file"], "before": before, "after": after, "requires": requirements})
     return target, prepared
+
+
+def require_dependencies(target: Path, requirements: list[dict]) -> None:
+    for dependency in requirements:
+        if not allowed(dependency["file"]):
+            raise ValueError("Unsupported runtime prerequisite")
+        path = inside(target, dependency["file"])
+        if not path.is_file() or digest(path.read_bytes()) != dependency["sha256"]:
+            raise ValueError("Runtime prerequisite changed; preserve target: " + dependency["file"])
 
 
 def apply(target: Path, jobs: list[dict], receipt: Path) -> None:
     if receipt.parent.exists():
         raise ValueError("Use a new backup transaction directory")
     for row in jobs:
+        require_dependencies(target, row.get("requires", []))
         path = inside(target, row["file"])
         if (path.read_bytes() if path.is_file() else None) != row["before"]:
             raise ValueError("Concurrent edit before backup: " + row["file"])
@@ -70,6 +82,7 @@ def apply(target: Path, jobs: list[dict], receipt: Path) -> None:
                                "backup": str(index) + ".original" if row["before"] is not None else None})
     save_receipt(receipt, state)
     for row in jobs:
+        require_dependencies(target, row.get("requires", []))
         path = inside(target, row["file"])
         if (path.read_bytes() if path.is_file() else None) != row["before"]:
             raise ValueError("Concurrent edit; transaction retained: " + row["file"])

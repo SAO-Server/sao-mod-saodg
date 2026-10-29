@@ -459,5 +459,23 @@
                 "Client-local marketplace script is not certified; successful rewards and automatic economic activation remain disabled"
             ]
         }
+    },
+    "pack_runtime_dependencies": {
+        "server": [
+            {
+                "file": "kubejs/server_scripts/sao_ui_core.js",
+                "source_role": "development",
+                "sha256": "cf30717f3a3e674d2469dbef7a963b7b21087f4d5f72967b7013f06d5a2953a7",
+                "reason": "Existing sao_npc.js calls global.saoUI.registerPage; server export omits the framework",
+                "required_target": "kubejs/server_scripts/sao_npc.js",
+                "required_target_sha256": "3b73447ea4faaa866527d0f775c788020bf717a6089707c64c62fb210ff54693"
+            },
+            {
+                "file": "kubejs/server_scripts/sao_shop_goods.js",
+                "source_role": "client",
+                "sha256": "ef9187e0700877ae90f6cb2eeb119c73a43d481dc0ea46c8df64d2f01b6a0732",
+                "reason": "Existing NPC category shelves and shop_extensions consume global.saoShopGoods from the existing server JSON"
+            }
+        ]
     }
 }
