@@ -88,7 +88,9 @@ final class NativeExperiencePipelineProbe {
                 count = snapshot.encounters().get(snapshot.rooms().get(room.definitionId()).encounter()).waves().get(0).count();
                 require(count >= 2 && count <= 16, "Fixture requires a multi-enemy ordinary wave");
                 world = Objects.requireNonNull(server.getLevel(InstanceServiceDimension.KEY));
-                position = StructurePlacer.origin(0, room).offset(24, 6, 24); ticket = new ChunkPos(position);
+                var cell = room.occupied().iterator().next();
+                position = new BlockPos(cell.x() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + 24, 70,
+                        cell.z() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + 24); ticket = new ChunkPos(position);
                 addedTicket = !world.getForcedChunks().contains(ticket.toLong());
                 if (addedTicket) { world.setChunkForced(ticket.x, ticket.z, true); }
                 world.getChunk(ticket.x, ticket.z); report.put("stage", "publish_enemies"); phase = 1; return;
@@ -170,6 +172,11 @@ final class NativeExperiencePipelineProbe {
         allocator.transition(lease.slot(), id, SlotAllocator.State.ACTIVE); runtime.checkpoint();
         var move = InstanceService.class.getDeclaredMethod("controlledTeleport", ServerPlayer.class, ServerLevel.class, double.class, double.class, double.class, float.class, float.class); move.setAccessible(true);
         move.invoke(runtime, player, world, position.getX() - .5, (double) position.getY(), position.getZ() + .5, 0f, 0f);
+        report.put("run", id.toString()); report.put("actor", player.getUUID().toString()); report.put("enemy", enemies.get(0).getUUID().toString());
+        report.put("damage_authorization", Map.of("operator", player.hasPermissions(2), "can_act", runtime.canAct(player.getUUID()),
+                "can_damage", runtime.encounters().canDamage(player, enemies.get(0)), "player_legal", runtime.encounters().legalPosition(run, player),
+                "enemy_legal", runtime.encounters().legalPosition(run, enemies.get(0)), "enemy_lookup", world.getEntity(enemies.get(0).getUUID()) == enemies.get(0),
+                "downed", runtime.profiles().downed(player.getUUID()).toString(), "room", room.index(), "position", position.toShortString()));
         require(!player.hasPermissions(2) && runtime.canAct(player.getUUID()) && runtime.encounters().canDamage(player, enemies.get(0)), "Normal damage/member policies must allow the real hit");
         PlayerSaveBarrier.nativeFiles(server).save(player); player.containerMenu = ChestMenu.threeRows(93, player.getInventory());
         var target = enemies.get(0);
