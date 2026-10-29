@@ -227,8 +227,8 @@ final class NativeDualTrialProbe {
         server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
         if (Boolean.getBoolean("saodg.packNativeExplorationMatrixAcceptance")) {
             require(Boolean.getBoolean("saodg.packNativeExplorationAcceptance"), "Exploration matrix requires the full exploration driver");
-            firstExplorationSeed = seedForPuzzle(runtime, "memory"); secondExplorationSeed = seedForPuzzle(runtime, "seals");
-            report.put("exploration_seed_matrix", Map.of("memory", firstExplorationSeed, "seals", secondExplorationSeed));
+            firstExplorationSeed = seedForPuzzle(runtime, "runes"); secondExplorationSeed = seedForPuzzle(runtime, "seals");
+            report.put("exploration_seed_matrix", Map.of("runes", firstExplorationSeed, "seals", secondExplorationSeed));
         }
         var first = new NativeTrialProbe(false); teams.add(first); first.prepareTeam(server, runtime, "dg_dual_a", firstExplorationSeed);
         report.put("scope", "four_native_embedded_players_two_generated_main_routes_high_damage_teleport_not_remote_clients_or_balance");
