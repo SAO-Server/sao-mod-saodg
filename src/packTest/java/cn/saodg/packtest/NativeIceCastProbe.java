@@ -30,6 +30,8 @@ import java.util.Map;
 final class NativeIceCastProbe {
     final Map<String, Object> report = new LinkedHashMap<>();
     private ServerPlayer player;
+    private InstanceService runtime;
+    private InstanceService.RuntimeRun run;
     private LivingEntity target;
     private Method cast, resource, data;
     private Field casts;
@@ -41,6 +43,7 @@ final class NativeIceCastProbe {
 
     boolean tick(InstanceService runtime, NativeTrialProbe own, NativeTrialProbe other) throws Exception {
         if (stage == 0) {
+            this.runtime = runtime; run = own.run;
             player = own.actors.get(0).player(); target = target(own); home = player.position();
             yaw = player.getYRot(); pitch = player.getXRot(); selected = player.getInventory().selected; health = target.getHealth();
             var combat = Class.forName("cn.blockforge.generated.mod1cab0b39.Combat");
@@ -66,6 +69,7 @@ final class NativeIceCastProbe {
             report.put("foreign_center_rebinding_rejected", true);
             int room = distantRoom(runtime, own);
             runtime.teleportToRoom(own.run, player, room);
+            runtime.encounters().authorizedSkillLocation(own.run, player);
             require(SaoSkillHooks.cast(player) && !SaodgApi.canHarm(player, target) && player.distanceToSqr(target) > 32 * 32, "Movement control does not distinguish original field from current caster");
             report.put("caster_moved_to_other_room_without_direct_target_permission", room);
             since = player.server.getTickCount(); stage = 1; return false;
@@ -97,17 +101,13 @@ final class NativeIceCastProbe {
     }
 
     private int distantRoom(InstanceService runtime, NativeTrialProbe team) {
-        var original = player.position();
-        try {
-            for (var room : team.run.layout.rooms().stream().sorted(java.util.Comparator.comparingInt(room -> room.kind() == Layout.Kind.SAFE || room.kind() == Layout.Kind.ENTRANCE ? 0 : 1)).toList()) {
-                if (room.kind() == Layout.Kind.BOSS) { continue; }
-                var definition = team.run.snapshot.rooms().get(room.definitionId()); var block = StructurePlacer.world(team.run.record.slot, room, definition, definition.arrival());
-                var point = new Vec3(block.getX() + .5, block.getY(), block.getZ() + .5);
-                if (point.distanceToSqr(target.position()) <= 32 * 32 || !ReturnLocation.safe(player.serverLevel(), point.x, point.y, point.z)) { continue; }
-                player.setPos(point);
-                if (SaoSkillHooks.cast(player) && !SaodgApi.canHarm(player, target)) { return room.index(); }
-            }
-        } finally { player.setPos(original); }
+        var targetRoom = runtime.encounters().roomAt(team.run, target.blockPosition());
+        for (var room : team.run.layout.rooms().stream().sorted(java.util.Comparator.comparingInt(room -> room.kind() == Layout.Kind.SAFE || room.kind() == Layout.Kind.ENTRANCE ? 0 : 1)).toList()) {
+            if (room.kind() == Layout.Kind.BOSS || runtime.encounters().canMoveBetween(team.run, room.index(), targetRoom.index())) { continue; }
+            var definition = team.run.snapshot.rooms().get(room.definitionId()); var block = StructurePlacer.world(team.run.record.slot, room, definition, definition.arrival());
+            var point = new Vec3(block.getX() + .5, block.getY(), block.getZ() + .5);
+            if (point.distanceToSqr(target.position()) > 32 * 32 && ReturnLocation.safe(player.serverLevel(), point.x, point.y, point.z)) { return room.index(); }
+        }
         throw new IllegalStateException("No legal distant room for the native fixed-field control");
     }
     private void aim() {
@@ -145,6 +145,7 @@ final class NativeIceCastProbe {
             player.getInventory().setItem(selected, original); player.getInventory().setItem(displaced, bow);
         }
         player.setPos(home); player.setYRot(yaw); player.setXRot(pitch);
+        runtime.encounters().authorizedSkillLocation(run, player);
     }
     private static LivingEntity target(NativeTrialProbe team) {
         var level = team.actors.get(0).player().serverLevel();
