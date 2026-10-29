@@ -48,6 +48,7 @@ final class NativeDualTrialProbe {
     private NativeExplorationProbe secondExplorationProbe;
     private long firstExplorationSeed, secondExplorationSeed;
     private int firstPartySize = 2, secondPartySize = 2;
+    private boolean fourTwoCase;
     private final Set<UUID> scalingBodies = new HashSet<>();
     private int scalingChecks;
     private int insertionIdentityChecks;
@@ -106,7 +107,8 @@ final class NativeDualTrialProbe {
                 if (first.run.record.phase == RunPhase.GENERATING || first.run.record.phase == RunPhase.READY) { return; }
                 entered(runtime, first);
                 var second = new NativeTrialProbe(false); teams.add(second);
-                second.prepareTeam(server, runtime, "dg_dual_b", secondExplorationSeed, secondPartySize);
+                second.prepareTeam(server, runtime, fourTwoCase ? "dg_42four_b" : "dg_dual_b", secondExplorationSeed, secondPartySize);
+                if (fourTwoCase) { requireCleanRoster(runtime, second); }
                 require(first.run.record.slot != second.run.record.slot && !first.run.record.id.equals(second.run.record.id), "Distinct native parties require distinct instances");
                 stage = 2; return;
             }
@@ -117,7 +119,10 @@ final class NativeDualTrialProbe {
                 require(runtime.runs().size() == 2 + retainedRuns.size() && runtime.pendingReturns() == firstPartySize + secondPartySize, "Both trials and their member return markers must coexist with the protected baseline");
                 // Enter the first combat room using the same production helper as the single-team driver.
                 for (var team : teams) { for (var actor : team.actors) { runtime.teleportToRoom(team.run, actor.player(), firstKeySource(team)); } }
-                report.put("four_members_two_generated_instances", true); stage = 3; return;
+                report.put("simultaneous_members", firstPartySize + secondPartySize);
+                report.put("two_generated_instances", true);
+                if (firstPartySize + secondPartySize == 4) { report.put("four_members_two_generated_instances", true); }
+                stage = 3; return;
             }
             if (stage == 3) {
                 if (required(server, first).isEmpty() || required(server, second).isEmpty()) { return; }
@@ -256,16 +261,28 @@ final class NativeDualTrialProbe {
         boolean sizes = Boolean.getBoolean("saodg.packNativePartySizeMatrixAcceptance");
         if (sizes) {
             require(Boolean.getBoolean("saodg.packNativeExplorationMatrixAcceptance"), "Party size matrix requires full exploration");
-            firstPartySize = 1; secondPartySize = 3; report.put("party_size_matrix", Map.of("first", firstPartySize, "second", secondPartySize));
+            String matrixCase = System.getProperty("saodg.packNativePartySizeCase", "solo_three");
+            require(matrixCase.equals("solo_three") || matrixCase.equals("four_two"), "Unknown native party size case");
+            fourTwoCase = matrixCase.equals("four_two");
+            firstPartySize = fourTwoCase ? 4 : 1; secondPartySize = fourTwoCase ? 2 : 3;
+            report.put("party_size_matrix", Map.of("first", firstPartySize, "second", secondPartySize));
         }
         if (Boolean.getBoolean("saodg.packNativeExplorationMatrixAcceptance")) {
             require(Boolean.getBoolean("saodg.packNativeExplorationAcceptance"), "Exploration matrix requires the full exploration driver");
             firstExplorationSeed = seedForPuzzle(runtime, sizes ? "seals" : "runes"); secondExplorationSeed = seedForPuzzle(runtime, "seals");
-            report.put("exploration_seed_matrix", Map.of(sizes ? "seals_solo" : "runes", firstExplorationSeed, sizes ? "seals_three" : "seals", secondExplorationSeed));
+            report.put("exploration_seed_matrix", Map.of(fourTwoCase ? "seals_four" : sizes ? "seals_solo" : "runes", firstExplorationSeed,
+                    fourTwoCase ? "seals_two" : sizes ? "seals_three" : "seals", secondExplorationSeed));
         }
-        var first = new NativeTrialProbe(false); teams.add(first); first.prepareTeam(server, runtime, "dg_dual_a", firstExplorationSeed, firstPartySize);
-        report.put("scope", "four_native_embedded_players_two_generated_main_routes_high_damage_teleport_not_remote_clients_or_balance");
+        var first = new NativeTrialProbe(false); teams.add(first); first.prepareTeam(server, runtime, fourTwoCase ? "dg_42four_a" : "dg_dual_a", firstExplorationSeed, firstPartySize);
+        if (fourTwoCase) { requireCleanRoster(runtime, first); }
+        report.put("scope", "native_embedded_parties_two_generated_main_routes_high_damage_teleport_not_remote_clients_or_balance");
         stage = 1; since = server.getTickCount();
+    }
+
+    private static void requireCleanRoster(InstanceService runtime, NativeTrialProbe team) {
+        var party = runtime.profiles().party(team.actors.get(0).player().getUUID());
+        require(party.known() && party.value().unresolvedMembers() == 0, "Fresh native test party must have no unresolved names");
+        team.report.put("native_roster_has_no_unresolved_members", true);
     }
 
     private static void entered(InstanceService runtime, NativeTrialProbe team) {
