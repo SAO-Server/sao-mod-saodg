@@ -44,6 +44,7 @@ final class NativeDualTrialProbe {
     private NativeIceMatrixProbe iceMatrixProbe;
     private NativePetProbe petProbe;
     private NativeTacticalProbe tacticalProbe;
+    private NativeAiProbe nativeAiProbe;
     private NativeSpiritProbe spiritProbe;
     private NativeExplorationProbe explorationProbe;
     private NativeExplorationProbe secondExplorationProbe;
@@ -164,6 +165,11 @@ final class NativeDualTrialProbe {
                     if (!tacticalProbe.tick(runtime, first)) { return; }
                     report.put("native_tactical", tacticalProbe.report);
                 }
+                if (Boolean.getBoolean("saodg.packNativeAiAcceptance")) {
+                    if (nativeAiProbe == null) { nativeAiProbe = new NativeAiProbe(); }
+                    if (!nativeAiProbe.tick(runtime, first)) { return; }
+                    report.put("native_ai", nativeAiProbe.report);
+                }
                 if (Boolean.getBoolean("saodg.packNativeSpiritAcceptance")) {
                     if (spiritProbe == null) { spiritProbe = new NativeSpiritProbe(); }
                     if (!spiritProbe.tick(runtime, first)) { return; }
@@ -252,6 +258,7 @@ final class NativeDualTrialProbe {
                 report.put("both_returns_xp_and_final_history_isolated", true); finish(server, runtime);
             }
         } catch (Throwable error) {
+            if (nativeAiProbe != null) { nativeAiProbe.close(runtime, teams.get(0)); report.put("native_ai", nativeAiProbe.report); }
             if (iceCastProbe != null) { iceCastProbe.close(); report.put("native_ice_cast", iceCastProbe.report); }
             if (iceMatrixProbe != null) { iceMatrixProbe.close(); report.put("native_ice_matrix", iceMatrixProbe.report); }
             if (petProbe != null) { petProbe.close(); report.put("native_pet", petProbe.report); }
@@ -347,6 +354,7 @@ final class NativeDualTrialProbe {
         if (team.run == null) { return; }
         for (UUID id : team.run.record.managed.keySet()) {
             if (tacticalProbe != null && tacticalProbe.controls(id)) { continue; }
+            if (nativeAiProbe != null && nativeAiProbe.controls(id)) { continue; }
             if (server.getLevel(InstanceServiceDimension.KEY).getEntity(id) instanceof Mob mob) { mob.setNoAi(true); }
         }
     }
@@ -484,6 +492,7 @@ final class NativeDualTrialProbe {
 
     private void finish(MinecraftServer server, InstanceService runtime) {
         if (tacticalProbe != null) { tacticalProbe.close(); }
+        if (nativeAiProbe != null) { nativeAiProbe.close(runtime, teams.get(0)); }
         if (done) { return; } done = true;
         if (initialSlots == null || !runtime.slots().equals(initialSlots) || runtime.pendingReturns() != 0
                 || !runtime.runs().stream().map(run -> run.record.id).collect(java.util.stream.Collectors.toSet()).equals(retainedRuns.keySet())) {
