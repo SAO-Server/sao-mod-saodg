@@ -1,0 +1,243 @@
+package cn.saodg.packtest;
+
+import cn.saodg.api.SaodgApi;
+import cn.saodg.application.InstanceService;
+import cn.saodg.domain.instance.SlotAllocator;
+import cn.saodg.domain.layout.Layout;
+import cn.saodg.domain.layout.RoomGeometry;
+import cn.saodg.domain.run.RunPhase;
+import cn.saodg.platform.forge.InstanceServiceDimension;
+import cn.saodg.platform.forge.SaodgConfig;
+import cn.saodg.platform.forge.StructurePlacer;
+import com.google.gson.GsonBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import org.slf4j.LoggerFactory;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.*;
+
+/** Four native players, two production-generated trials; private pack fixture only. */
+final class NativeDualTrialProbe {
+    private final List<NativeTrialProbe> teams = new ArrayList<>();
+    private final Map<String, Object> report = new LinkedHashMap<>();
+    private Boolean oldKeep;
+    private Throwable failure;
+    private boolean done, secondHeld, foreignDoorChecked;
+    private int ticks, stage, since;
+    private BlockPos heldDoor;
+    private int heldKeys;
+    private Set<Integer> heldOpened;
+
+    NativeDualTrialProbe() {
+        if (Boolean.getBoolean("saodg.packNativeDualTrialAcceptance")) { MinecraftForge.EVENT_BUS.addListener(this::tick); }
+    }
+
+    private void tick(TickEvent.ServerTickEvent event) {
+        if (done || event.phase != TickEvent.Phase.END || ++ticks < 40) { return; }
+        var server = event.getServer(); var runtime = InstanceService.require(server);
+        try {
+            for (var team : teams) { team.drivePlayers(server); freeze(server, team); }
+            if (stage == 0) { setup(server, runtime); return; }
+            require(server.getTickCount() - since < (stage == 99 ? 3600 : 9000), "Dual trial timed out at stage " + stage);
+            if (stage == 99) {
+                if (teams.stream().anyMatch(team -> team.run != null && runtime.run(team.run.record.id) != null)) { return; }
+                finish(server, runtime); return;
+            }
+            var first = teams.get(0);
+            if (stage == 1) {
+                if (first.run.record.phase == RunPhase.GENERATING || first.run.record.phase == RunPhase.READY) { return; }
+                entered(runtime, first);
+                var second = new NativeTrialProbe(false); teams.add(second);
+                second.prepareTeam(server, runtime, "dg_dual_b", 0);
+                require(first.run.record.slot != second.run.record.slot && !first.run.record.id.equals(second.run.record.id), "Distinct native parties require distinct instances");
+                stage = 2; return;
+            }
+            var second = teams.get(1);
+            if (stage == 2) {
+                if (second.run.record.phase == RunPhase.GENERATING || second.run.record.phase == RunPhase.READY) { return; }
+                entered(runtime, first); entered(runtime, second);
+                require(runtime.runs().size() == 2 && runtime.pendingReturns() == 4, "Both trials and all four return markers must coexist");
+                // Enter the first combat room using the same production helper as the single-team driver.
+                for (var team : teams) { for (var actor : team.actors) { runtime.teleportToRoom(team.run, actor.player(), team.run.bloodRoute.rooms().get(1)); } }
+                report.put("four_members_two_generated_instances", true); stage = 3; return;
+            }
+            if (stage == 3) {
+                if (required(server, first).isEmpty() || required(server, second).isEmpty()) { return; }
+                probeDamage(runtime, first, second); probeDamage(runtime, second, first);
+                report.put("bidirectional_colocated_foreign_damage_rejected", true); stage = 4;
+            }
+            if (server.getTickCount() % 5 != 0) { return; }
+            if (stage == 4) {
+                if (second.run.record.completed.contains(second.run.bloodRoute.rooms().get(1))) {
+                    if (!secondHeld) {
+                        secondHeld = true; heldKeys = second.run.record.keys; heldOpened = Set.copyOf(second.run.record.openedRouteDoors);
+                        require(heldKeys > 0, "Second team must earn a real clear key before the foreign-door probe");
+                        heldDoor = probeDoor(runtime, first, second); foreignDoorChecked = true;
+                    }
+                } else { advance(runtime, second); }
+                var positions = second.actors.stream().map(actor -> actor.player().position()).toList();
+                boolean portal = first.run.record.phase == RunPhase.BOSS_READY;
+                advance(runtime, first);
+                if (portal && first.run.record.phase == RunPhase.BOSS_ACTIVE) {
+                    require(second.actors.stream().map(actor -> actor.player().position()).toList().equals(positions)
+                            && second.run.record.phase == RunPhase.EXPLORING, "First blood portal must never transfer the other team");
+                    report.put("blood_portal_transfers_own_party_only", true);
+                }
+                if (first.run.record.phase == RunPhase.SETTLING) {
+                    require(secondHeld && foreignDoorChecked, "Second party must remain active with its earned unopened key door");
+                    settled(runtime, first, second); leave(runtime, first); stage = 5;
+                }
+            } else if (stage == 5) {
+                require(runtime.run(second.run.record.id) == second.run && second.run.record.phase == RunPhase.EXPLORING
+                        && second.run.record.keys == heldKeys && second.run.record.openedRouteDoors.equals(heldOpened), "First cleanup must preserve second progress and keys");
+                var level = server.getLevel(InstanceServiceDimension.KEY);
+                require(level.getBlockState(heldDoor).is(Blocks.COAL_BLOCK) && second.run.placer.ticketCount() > 0, "First cleanup must retain second door and tickets");
+                for (var actor : second.actors) { require(runtime.runForPlayer(actor.player().getUUID()) == second.run && actor.player().level() == level, "Active second members must not return with the first party"); }
+                if (runtime.run(first.run.record.id) != null) { return; }
+                first.verifyReturned(server, runtime);
+                require(runtime.pendingReturns() == 2, "Only the second party's return markers must remain");
+                for (UUID id : first.run.record.managed.keySet()) { require(level.getEntity(id) == null, "First cleanup left a managed enemy"); }
+                report.put("first_cleanup_preserves_active_second_party", true); stage = 6;
+            } else if (stage == 6) {
+                advance(runtime, second);
+                if (second.run.record.phase == RunPhase.SETTLING) { settled(runtime, second, first); leave(runtime, second); stage = 7; }
+            } else if (stage == 7) {
+                if (runtime.run(second.run.record.id) != null) { return; }
+                for (var team : teams) {
+                    team.verifyReturned(server, runtime);
+                    var other = team == first ? second : first;
+                    for (var actor : team.actors) {
+                        require(runtime.resultSummaries(actor.player().getUUID(), 100).stream().map(value -> (CompoundTag) value)
+                                .noneMatch(value -> value.getUUID("id").equals(other.run.record.id)), "Later foreign completion must not enter the first party's history");
+                    }
+                }
+                report.put("both_returns_xp_and_final_history_isolated", true); finish(server, runtime);
+            }
+        } catch (Throwable error) {
+            if (failure == null) {
+                failure = error; report.put("error", error.toString());
+                LoggerFactory.getLogger("SAODG-Native-Dual-Trial").error("SAODG_NATIVE_DUAL_TRIAL_FAILED", error);
+            }
+            try {
+                if (stage == 99) { report.put("cleanup_error", error.toString()); finish(server, runtime); return; }
+                for (var team : teams) { if (team.run != null && runtime.run(team.run.record.id) != null) { runtime.abort(team.run.record.id, "native_dual_trial_fixture_failure"); } }
+                stage = 99; since = server.getTickCount();
+            } catch (Throwable cleanup) { report.put("cleanup_error", cleanup.toString()); finish(server, runtime); }
+        }
+    }
+
+    private void setup(MinecraftServer server, InstanceService runtime) throws Exception {
+        require(Path.of("").toAbsolutePath().getFileName().toString().equals("pack-acceptance-20261028-081137-fd148a65"), "Private directory mismatch");
+        require(!Boolean.getBoolean("saodg.packNativeTrialAcceptance") && server.getPlayerList().getPlayerCount() == 0
+                && runtime.healthy() && runtime.runs().isEmpty() && runtime.slots().values().stream().allMatch(lease -> lease.state() == SlotAllocator.State.FREE), "No players, other probe or occupied slots allowed");
+        require(!SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get() && !SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get()
+                && !SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && !SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get()
+                && SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER && SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get()
+                && SaodgConfig.MAX_CONCURRENT_RUNS.get() == 2 && runtime.nativeExperienceAvailable(), "Private gates, native XP or concurrency mismatch");
+        oldKeep = server.overworld().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
+        server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
+        var first = new NativeTrialProbe(false); teams.add(first); first.prepareTeam(server, runtime, "dg_dual_a", 0);
+        report.put("scope", "four_native_embedded_players_two_generated_main_routes_high_damage_teleport_not_remote_clients_or_balance");
+        stage = 1; since = server.getTickCount();
+    }
+
+    private static void entered(InstanceService runtime, NativeTrialProbe team) {
+        require(team.run.record.phase == RunPhase.EXPLORING && team.run.placer.remaining() == 0 && team.run.placer.ticketCount() > 0, "Native generation/entry incomplete");
+        for (var actor : team.actors) { require(runtime.runForPlayer(actor.player().getUUID()) == team.run
+                && actor.player().level().dimension().equals(InstanceServiceDimension.KEY), "Native member in wrong instance"); }
+        team.report.put("actual_generation_and_entry", true);
+    }
+
+    private static void advance(InstanceService runtime, NativeTrialProbe team) throws Exception {
+        require(runtime.run(team.run.record.id) == team.run && team.run.record.reason.isEmpty(), "Native run unexpectedly aborted");
+        if (team.run.record.phase == RunPhase.BOSS_ACTIVE) { team.boss(runtime); }
+        else if (team.run.record.phase == RunPhase.EXPLORING || team.run.record.phase == RunPhase.BOSS_READY) { team.explore(runtime); }
+        else { require(team.run.record.phase == RunPhase.SETTLING, "Unexpected active native phase"); }
+    }
+
+    private static void freeze(MinecraftServer server, NativeTrialProbe team) {
+        if (team.run == null) { return; }
+        for (UUID id : team.run.record.managed.keySet()) { if (server.getLevel(InstanceServiceDimension.KEY).getEntity(id) instanceof Mob mob) { mob.setNoAi(true); } }
+    }
+
+    private static List<LivingEntity> required(MinecraftServer server, NativeTrialProbe team) {
+        return team.run.record.managed.values().stream().filter(registration -> registration.required())
+                .map(registration -> server.getLevel(InstanceServiceDimension.KEY).getEntity(registration.id()))
+                .filter(entity -> entity instanceof LivingEntity living && living.isAlive()).map(entity -> (LivingEntity) entity).toList();
+    }
+
+    private static void probeDamage(InstanceService runtime, NativeTrialProbe from, NativeTrialProbe to) {
+        var player = from.actors.get(0).player(); var target = required(player.server, to).get(0); var home = player.position();
+        var actions = Map.copyOf(to.run.record.actions); var deaths = Set.copyOf(to.run.record.confirmedEnemyDeaths);
+        try {
+            player.setPos(target.position()); float health = target.getHealth(), absorption = target.getAbsorptionAmount(); target.invulnerableTime = 0;
+            require(runtime.runForPlayer(player.getUUID()) == from.run && player.distanceToSqr(target) < .001, "Colocated attacker must retain first-party identity");
+            target.hurt(target.damageSources().playerAttack(player), 100000);
+            require(target.isAlive() && target.getHealth() == health && target.getAbsorptionAmount() == absorption
+                    && to.run.record.actions.equals(actions) && to.run.record.confirmedEnemyDeaths.equals(deaths), "Foreign actual native attack changed enemy, progression or credit");
+            require(!SaodgApi.canHarm(player, target) && !SaodgApi.canSupport(player, to.actors.get(0).player()), "Native party separation must reach damage/support filters");
+        } finally { player.setPos(home); }
+    }
+
+    private static BlockPos probeDoor(InstanceService runtime, NativeTrialProbe from, NativeTrialProbe to) {
+        var player = from.actors.get(0).player(); var room = to.run.layout.rooms().get(to.run.bloodRoute.rooms().get(1));
+        int next = to.run.bloodRoute.rooms().get(2);
+        var link = to.run.layout.links().stream().filter(edge -> edge.a() == room.index() && edge.b() == next || edge.b() == room.index() && edge.a() == next).findFirst().orElseThrow();
+        require(runtime.encounters().isLinkLocked(to.run, link), "Second team's next door must still be locked");
+        var port = RoomGeometry.doorway(Layout.port(room, link.a() == room.index() ? link.portA() : link.portB()), false);
+        var origin = StructurePlacer.origin(to.run.record.slot, room);
+        var marker = origin.offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
+        var home = player.position(); long revision = to.run.record.revision; int keys = to.run.record.keys;
+        try {
+            player.setPos(marker.getX() + .5 - port.facing().dx * 2, origin.getY() + port.min().y(), marker.getZ() + .5 - port.facing().dz * 2);
+            require(runtime.encounters().roomInteraction().reachable(player, marker) && !runtime.encounters().interact(player, marker)
+                    && to.run.record.keys == keys && to.run.record.revision == revision && runtime.encounters().isLinkLocked(to.run, link)
+                    && player.level().getBlockState(marker).is(Blocks.COAL_BLOCK), "Reachable foreign interaction must not consume the legitimately earned second-party key");
+        } finally { player.setPos(home); }
+        return marker;
+    }
+
+    private static void settled(InstanceService runtime, NativeTrialProbe team, NativeTrialProbe other) {
+        require(team.run.rewardChest != null && Boolean.TRUE.equals(team.report.get("blood_and_party_portal"))
+                && team.run.record.completed.contains(team.run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.BOSS).findFirst().orElseThrow().index()), "Missing own portal, boss clear or reward scene");
+        for (var actor : team.actors) {
+            var summaries = runtime.resultSummaries(actor.player().getUUID(), 100).stream().map(value -> (CompoundTag) value).toList();
+            require(summaries.stream().anyMatch(value -> value.getUUID("id").equals(team.run.record.id) && value.getString("outcome").equals("COMPLETED"))
+                    && summaries.stream().noneMatch(value -> value.getUUID("id").equals(other.run.record.id)), "Result history must contain own success and no foreign run");
+            require(runtime.rewards().offers(actor.player().getUUID()).stream().noneMatch(offer -> offer.runId().equals(team.run.record.id)), "Disabled rewards unexpectedly enabled");
+        }
+        team.report.put("boss_and_own_history_only", true); team.report.put("success_rewards_disabled", true);
+    }
+
+    private static void leave(InstanceService runtime, NativeTrialProbe team) throws Exception {
+        for (var actor : team.actors) { runtime.leave(actor.player()); }
+    }
+
+    private void finish(MinecraftServer server, InstanceService runtime) {
+        if (done) { return; } done = true;
+        if (!runtime.runs().isEmpty() || runtime.pendingReturns() != 0 || runtime.slots().values().stream().anyMatch(lease -> lease.state() != SlotAllocator.State.FREE)) {
+            report.put("cleanup_error", "Instances, return markers or slots remain occupied");
+        }
+        for (var team : teams) { team.closeActors(server); }
+        if (oldKeep != null) { server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, server); }
+        report.put("teams", teams.stream().map(team -> team.report).toList());
+        report.put("passed", failure == null && !report.containsKey("cleanup_error") && teams.stream().noneMatch(team -> team.report.containsKey("cleanup_error")));
+        try {
+            var file = Path.of("native-dual-trial-probe-" + UUID.randomUUID() + ".json");
+            Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(report), StandardOpenOption.CREATE_NEW);
+            LoggerFactory.getLogger("SAODG-Native-Dual-Trial").info("SAODG_NATIVE_DUAL_TRIAL_RESULT {} {}", file, report);
+        } catch (Exception error) { LoggerFactory.getLogger("SAODG-Native-Dual-Trial").error("Private dual trial report write failed", error); }
+    }
+
+    private static void require(boolean value, String message) { if (!value) { throw new IllegalStateException(message); } }
+}

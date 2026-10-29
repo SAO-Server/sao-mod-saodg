@@ -29,10 +29,10 @@ import java.util.*;
 
 /** Real generated main-route cycle in the authorized private pack; never added to the runtime JAR. */
 final class NativeTrialProbe {
-    private final List<NativeOwnerProbe.Actor> actors = new ArrayList<>();
+    final List<NativeOwnerProbe.Actor> actors = new ArrayList<>();
     private final Map<UUID, Integer> lastPlayerTick = new HashMap<>(), initialXp = new HashMap<>();
-    private final Map<String, Object> report = new LinkedHashMap<>();
-    private InstanceService.RuntimeRun run;
+    final Map<String, Object> report = new LinkedHashMap<>();
+    InstanceService.RuntimeRun run;
     private Class<?> teams;
     private Boolean oldKeep;
     private int ticks, phase, phaseSince, attacker, drivenTicks;
@@ -40,7 +40,11 @@ final class NativeTrialProbe {
     private Throwable failure;
 
     NativeTrialProbe() {
-        MinecraftForge.EVENT_BUS.addListener(this::tick);
+        this(true);
+    }
+
+    NativeTrialProbe(boolean registerServerTick) {
+        if (registerServerTick) { MinecraftForge.EVENT_BUS.addListener(this::tick); }
         MinecraftForge.EVENT_BUS.addListener((TickEvent.PlayerTickEvent event) -> {
             if (!done && event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player
                     && actors.stream().anyMatch(actor -> actor.player() == player)) {
@@ -53,16 +57,7 @@ final class NativeTrialProbe {
         if (done || event.phase != TickEvent.Phase.END || !Boolean.getBoolean("saodg.packNativeTrialAcceptance") || ++ticks < 40) { return; }
         var server = event.getServer(); var runtime = InstanceService.require(server);
         try {
-            for (var actor : actors) {
-                var player = actor.player();
-                if (server.getPlayerList().getPlayer(player.getUUID()) == player) {
-                    player.getAbilities().invulnerable = true;
-                    if (lastPlayerTick.getOrDefault(player.getUUID(), -1) != server.getTickCount()) {
-                        player.connection.tick(); drivenTicks++;
-                        require(lastPlayerTick.getOrDefault(player.getUUID(), -1) == server.getTickCount(), "Missing native player tick");
-                    }
-                }
-            }
+            drivePlayers(server);
             if (phase == 0) { setup(server, runtime); return; }
             require(server.getTickCount() - phaseSince < (phase == 3 ? 3600 : 6000), "Native trial phase timed out: " + phase);
             if (phase == 3) {
@@ -114,9 +109,26 @@ final class NativeTrialProbe {
         require(runtime.nativeExperienceAvailable(), "Native XP owner unavailable");
         oldKeep = server.overworld().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
         server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
+        prepareTeam(server, runtime, "dg_trial_", 0);
+    }
+
+    void drivePlayers(MinecraftServer server) {
+        for (var actor : actors) {
+            var player = actor.player();
+            if (server.getPlayerList().getPlayer(player.getUUID()) == player) {
+                player.getAbilities().invulnerable = true;
+                if (lastPlayerTick.getOrDefault(player.getUUID(), -1) != server.getTickCount()) {
+                    player.connection.tick(); drivenTicks++;
+                    require(lastPlayerTick.getOrDefault(player.getUUID(), -1) == server.getTickCount(), "Missing native player tick");
+                }
+            }
+        }
+    }
+
+    void prepareTeam(MinecraftServer server, InstanceService runtime, String prefix, long seed) throws Exception {
         teams = Class.forName("com.sao.saomenu.party.SAOTeamManager");
         for (int i = 0; i < 2; i++) {
-            var actor = NativeOwnerProbe.prepareActor(server, "dg_trial_" + i); actors.add(actor);
+            var actor = NativeOwnerProbe.prepareActor(server, prefix + i); actors.add(actor);
             server.getPlayerList().placeNewPlayer(actor.connection(), actor.player());
             initialXp.put(actor.player().getUUID(), xp(actor.player()));
             require(runtime.profiles().downed(actor.player().getUUID()).known() && !runtime.profiles().downed(actor.player().getUUID()).value(), "Native profile unavailable");
@@ -135,14 +147,14 @@ final class NativeTrialProbe {
         try {
             var lobby = runtime.createLobby(owner, "trial"); runtime.invite(owner, guest); runtime.joinLobby(guest, owner.getUUID());
             lobby = runtime.lobbyFor(owner.getUUID()); runtime.confirm(owner, lobby.revision()); runtime.confirm(guest, lobby.revision());
-            run = runtime.run(runtime.startLobby(owner, lobby.revision(), 0));
+            run = runtime.run(runtime.startLobby(owner, lobby.revision(), seed));
         } finally { SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(false); }
         require(run != null && !run.record.rewardsEnabled && run.record.members.size() == 2, "Two-member admission failed");
         report.put("run", run.record.id.toString()); report.put("scope", "native_two_member_generated_main_route_high_damage_teleport_driver_not_remote_client_or_balance");
         phase = 1; phaseSince = server.getTickCount();
     }
 
-    private void explore(InstanceService runtime) throws Exception {
+    void explore(InstanceService runtime) throws Exception {
         if (actors.stream().anyMatch(actor -> !runtime.canAct(actor.player().getUUID()))) { return; }
         var player = actors.get(0).player(); var current = runtime.encounters().roomAt(run, player.blockPosition());
         require(current != null, "Leader outside generated room");
@@ -183,7 +195,7 @@ final class NativeTrialProbe {
         portalObserved = true; report.put("blood_and_party_portal", true);
     }
 
-    private void boss(InstanceService runtime) throws Exception {
+    void boss(InstanceService runtime) throws Exception {
         if (actors.stream().anyMatch(actor -> !runtime.canAct(actor.player().getUUID()))) { return; }
         var room = run.layout.rooms().stream().filter(placed -> placed.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
         var state = runtime.encounters().rooms(run.record.id).get(room.index()); if (state == null || state.boss == null) { return; }
@@ -225,7 +237,7 @@ final class NativeTrialProbe {
         phase = 3; phaseSince = server.getTickCount();
     }
 
-    private void verifyReturned(MinecraftServer server, InstanceService runtime) {
+    void verifyReturned(MinecraftServer server, InstanceService runtime) {
         var amounts = new LinkedHashMap<String, Integer>(); int links = 0;
         for (var actor : actors) {
             var player = actor.player(); int earned = 0;
@@ -245,6 +257,16 @@ final class NativeTrialProbe {
     }
 
     private void finish(MinecraftServer server) {
+        closeActors(server);
+        report.put("passed", failure == null && !report.containsKey("cleanup_error"));
+        try {
+            var file = Path.of("native-trial-probe-" + UUID.randomUUID() + ".json");
+            Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(report), StandardOpenOption.CREATE_NEW);
+            LoggerFactory.getLogger("SAODG-Native-Trial").info("SAODG_NATIVE_TRIAL_RESULT {} {}", file, report);
+        } catch (Exception error) { LoggerFactory.getLogger("SAODG-Native-Trial").error("Private trial report write failed", error); }
+    }
+
+    void closeActors(MinecraftServer server) {
         if (done) { return; } done = true;
         for (var actor : actors) {
             try {
@@ -256,12 +278,7 @@ final class NativeTrialProbe {
             finally { actor.channel().finishAndReleaseAll(); }
         }
         if (oldKeep != null) { server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, server); }
-        report.put("embedded_connection_ticks", drivenTicks); report.put("passed", failure == null && !report.containsKey("cleanup_error"));
-        try {
-            var file = Path.of("native-trial-probe-" + UUID.randomUUID() + ".json");
-            Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(report), StandardOpenOption.CREATE_NEW);
-            LoggerFactory.getLogger("SAODG-Native-Trial").info("SAODG_NATIVE_TRIAL_RESULT {} {}", file, report);
-        } catch (Exception error) { LoggerFactory.getLogger("SAODG-Native-Trial").error("Private trial report write failed", error); }
+        report.put("embedded_connection_ticks", drivenTicks);
     }
     private static int xp(ServerPlayer player) { return player.getPersistentData().getCompound("SaoProgress").getInt("xp"); }
     private static void require(boolean value, String message) { if (!value) { throw new IllegalStateException(message); } }
