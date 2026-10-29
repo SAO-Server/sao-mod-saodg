@@ -80,6 +80,8 @@ public final class ReconnectGameTest {
         cn.saodg.application.EncounterService.BossRuntime bossState;
         net.minecraft.world.entity.LivingEntity boss;
         long sealOrigin;
+        net.minecraft.world.level.ChunkPos homeChunk;
+        boolean forcedHome;
         int keys;
         boolean closed;
         Fixture(GameTestHelper helper, boolean bossMode) {
@@ -93,7 +95,15 @@ public final class ReconnectGameTest {
             SaodgConfig.GENERATION_TIMEOUT_TICKS.set(1800); SaodgConfig.RECONNECT_WINDOW_TICKS.set(bossMode ? 80 : 20);
             if (bossMode) { SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(false); }
             try {
-                home = helper.absolutePos(new BlockPos(1, 1, 1));
+                home = bossMode ? new BlockPos(1000, 70, 1000) : helper.absolutePos(new BlockPos(1, 1, 1));
+                if (bossMode) {
+                    homeChunk = new net.minecraft.world.level.ChunkPos(home);
+                    forcedHome = !helper.getLevel().getForcedChunks().contains(homeChunk.toLong());
+                    if (forcedHome) { helper.getLevel().setChunkForced(homeChunk.x, homeChunk.z, true); }
+                    for (BlockPos pos : BlockPos.betweenClosed(home.offset(-3, -1, -3), home.offset(3, 2, 3))) {
+                        helper.getLevel().setBlock(pos, pos.getY() < home.getY() ? Blocks.STONE_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+                    }
+                }
                 helper.getLevel().setBlock(home.below(), Blocks.STONE.defaultBlockState(), 2);
                 helper.getLevel().setBlock(home, Blocks.AIR.defaultBlockState(), 2); helper.getLevel().setBlock(home.above(), Blocks.AIR.defaultBlockState(), 2);
                 leader = join(UUID.randomUUID(), "rejoin_leader"); member = join(memberId, "rejoin_member"); originalBody = member.player();
@@ -324,6 +334,7 @@ public final class ReconnectGameTest {
                     if (helper.getLevel().getServer().getPlayerList().getPlayer(actor.player().getUUID()) == actor.player()) { disconnect(actor); }
                 } finally { actor.channel().finishAndReleaseAll(); }
             }
+            if (forcedHome) { helper.getLevel().setChunkForced(homeChunk.x, homeChunk.z, false); }
         }
     }
 }
