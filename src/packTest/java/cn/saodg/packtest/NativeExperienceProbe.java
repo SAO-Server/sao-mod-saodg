@@ -177,6 +177,11 @@ final class NativeExperienceProbe {
             runtime.registerEnemy(run, registration); runtime.encounters().entered(run); field.set(runtime, journal);
             move.invoke(runtime, player, world, origin.getX() + 23.5, 70.0, origin.getZ() + 24.5, 0f, 0f);
             target.setPos(origin.getX() + 24.5, 70, origin.getZ() + 24.5); target.setHealth(target.getMaxHealth());
+            report.put("damage_authorization", Map.of("can_act", runtime.canAct(player.getUUID()), "can_damage", runtime.encounters().canDamage(player, target),
+                    "downed", runtime.profiles().downed(player.getUUID()).toString(), "player_owner", String.valueOf(runtime.ownerOf(player)),
+                    "enemy_owner", String.valueOf(runtime.ownerOf(target)), "player_legal", runtime.encounters().legalPosition(run, player),
+                    "enemy_legal", runtime.encounters().legalPosition(run, target), "player_dimension", player.level().dimension().location().toString(),
+                    "player_health", player.getHealth(), "enemy_lookup", world.getEntity(target.getUUID()) == target));
             require(runtime.canAct(player.getUUID()) && runtime.encounters().canDamage(player, target), "Real damage must be authorized through the normal member and room policies");
             observingDamage = true; cancelDeath = true;
             target.invulnerableTime = 0; target.hurt(world.damageSources().playerAttack(player), 10000);
