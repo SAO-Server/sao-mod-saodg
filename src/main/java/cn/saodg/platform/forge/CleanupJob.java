@@ -54,7 +54,7 @@ public final class CleanupJob implements AutoCloseable {
                         if (!level.areEntitiesLoaded(chunk.toLong())) { return false; }
                     }
                 }
-                for (Entity entity : level.getEntities((Entity) null, new AABB(x, 0, z, x + size, 256, z + size))) {
+                for (Entity entity : level.getEntities((Entity) null, new AABB(x, level.getMinBuildHeight(), z, x + size, level.getMaxBuildHeight(), z + size))) {
                     if (!ownedTemporaryEntity.test(entity)) {
                         throw new StructurePlacer.ForeignContentException("cleanup found unknown entity or player asset: " + entity.getUUID());
                     }
@@ -62,7 +62,7 @@ public final class CleanupJob implements AutoCloseable {
                 }
             }
             int index = cursor++;
-            BlockPos pos = new BlockPos(x + index % size, 64 + index / (size * size), z + index / size % size);
+            BlockPos pos = new BlockPos(x + index % size, region.baseY() + index / (size * size), z + index / size % size);
             if (level.getBlockEntity(pos) != null) { throw new StructurePlacer.ForeignContentException("cleanup found unknown block entity: " + pos); }
             if (!preflight && !level.getBlockState(pos).isAir()) {
                 if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16)) { throw new IllegalStateException("cleanup write rejected: " + pos); }

@@ -110,6 +110,7 @@ public final class ProgressionService {
         var access = definition.access().get(difficulty);
         if (access == null) { return "saodg.error.content"; }
         var profile = profile(player); if (!profile.known) { return profile.reason; }
+        if (cn.saodg.platform.forge.SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get()) { return ""; }
         return switch (access.requirements().check(profile.level.level(), route -> clears(player.getUUID(), route))) {
             case NONE -> ""; case LEVEL -> "saodg.progression.level_locked"; case CLEARS -> "saodg.progression.clear_locked";
         };

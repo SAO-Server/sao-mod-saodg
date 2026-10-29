@@ -29,11 +29,13 @@ public final class LobbyStartDiagnosticsGameTest {
     public static void bothPartyViewsMatchActualEnvironmentRejection(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
         boolean enabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get(); var preset = SaodgConfig.PRESET.get();
+        boolean unrestricted = SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get();
         var difficulty = server.getWorldData().getDifficulty();
         var dataField = InstanceService.class.getDeclaredField("data"); dataField.setAccessible(true);
         var data = (DungeonWorldData) dataField.get(runtime); var healthField = DungeonWorldData.class.getDeclaredField("healthy"); healthField.setAccessible(true);
         boolean healthy = healthField.getBoolean(data); Actor owner = null, guest = null;
         try {
+            SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(false);
             owner = actor(server, "start_owner"); guest = actor(server, "start_guest");
             runtime.createLobby(owner.player(), "trial"); runtime.invite(owner.player(), guest.player()); runtime.joinLobby(guest.player(), owner.player().getUUID());
             var originalLobby = runtime.lobbyFor(owner.player().getUUID());
@@ -48,9 +50,14 @@ public final class LobbyStartDiagnosticsGameTest {
             healthField.setBoolean(data, healthy);
             helper.assertTrue(runtime.startEnvironmentBlocker().isEmpty() && snapshot(runtime, owner.player()).getString("entry_blocker").isEmpty(), "Restored healthy test environment must clear its environment hint");
             helper.assertTrue(runtime.lobbyFor(owner.player().getUUID()).equals(originalLobby) && runtime.runs().isEmpty(), "Rejected starts and diagnostic snapshots cannot change roster/readiness or allocate an instance");
+            helper.assertTrue(!runtime.progression().rejection(owner.player(), runtime.content().dungeons().get("saodg:ruins_01"), "elite").isEmpty(), "New actors normally lack elite qualification");
+            SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(true); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(false); SaodgConfig.PRESET.set(SaodgConfig.Preset.SAO_SERVER);
+            helper.assertTrue(runtime.startEnvironmentBlocker().isEmpty() && snapshot(runtime, owner.player()).getBoolean("development_enabled")
+                    && runtime.progression().rejection(owner.player(), runtime.content().dungeons().get("saodg:ruins_01"), "elite").isEmpty(), "Open entry must ignore legacy opt-in, preset and elite prerequisites in server and UI");
+            healthField.setBoolean(data, false); check(helper, runtime, owner.player(), guest.player(), "saodg.ui.storage_unavailable"); healthField.setBoolean(data, healthy);
             helper.succeed();
         } finally {
-            healthField.setBoolean(data, healthy); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(enabled); SaodgConfig.PRESET.set(preset); server.setDifficulty(difficulty, true);
+            healthField.setBoolean(data, healthy); SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(unrestricted); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(enabled); SaodgConfig.PRESET.set(preset); server.setDifficulty(difficulty, true);
             try { if (owner != null && runtime.lobbyFor(owner.player().getUUID()) != null) { runtime.leave(owner.player()); } }
             finally { try { close(server, guest); } finally { close(server, owner); } }
         }

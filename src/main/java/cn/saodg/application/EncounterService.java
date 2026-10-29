@@ -280,8 +280,8 @@ public final class EncounterService {
             } else {
                 room.missing.remove(id);
                 Layout.PlacedRoom actual = roomAt(run, entity.blockPosition());
-                if (actual == null || actual.index() != roomId || entity.getY() < 65 || entity.getY() > 86) {
-                    var placed = run.layout.rooms().get(roomId); var definition = run.snapshot.rooms().get(placed.definitionId());
+                var placed = run.layout.rooms().get(roomId); var definition = run.snapshot.rooms().get(placed.definitionId());
+                if (actual == null || actual.index() != roomId || entity.getY() < definition.baseY() + 1 || entity.getY() >= definition.baseY() + definition.height()) {
                     BlockPos spawn = StructurePlacer.world(run.record.slot, placed, definition, definition.spawns().get(0));
                     if (!ReturnLocation.safe(level(), spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5)) { throw new IOException("enemy recovery point unsafe"); }
                     if (entity instanceof net.minecraft.world.entity.Mob mob) { mob.getNavigation().stop(); mob.setTarget(null); }

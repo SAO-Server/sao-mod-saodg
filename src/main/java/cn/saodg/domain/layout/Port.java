@@ -19,9 +19,12 @@ public record Port(String id, Point min, Point max, Facing facing) {
     }
 
     public void validate(RoomShape shape, int size, int height) {
+        validate(shape, size, height, 2);
+    }
+    public void validate(RoomShape shape, int size, int height, int doorY) {
         if (!shape.contains(min, size, height) || !shape.contains(max, size, height)
-                || min.y() != 2 || max.y() != 6) {
-            throw new IllegalArgumentException("port must lie in occupied cells at Y=2..6");
+                || min.y() != doorY || max.y() != doorY + 4) {
+            throw new IllegalArgumentException("port must lie in occupied cells at configured door_y..door_y+4");
         }
         boolean eastWest = facing == Facing.EAST || facing == Facing.WEST;
         int axis = eastWest ? min.x() : min.z();

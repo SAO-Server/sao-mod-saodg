@@ -42,19 +42,26 @@ public final class DungeonContent {
     public record Room(String id, Layout.Kind kind, RoomShape shape, int height, List<Port> ports,
                        List<Integer> rotations, List<Part> parts, List<Point> spawns, Point arrival,
                        List<Point> secrets, List<Point> controls, List<Point> bossSeals, String puzzle, String encounter, String boss,
-                       String json, int enemies, double health, double attack, PuzzleScene puzzleScene, List<SecretScene> secretScenes) {
+                       String json, int enemies, double health, double attack, PuzzleScene puzzleScene, List<SecretScene> secretScenes, int doorY) {
+        public Room(String id, Layout.Kind kind, RoomShape shape, int height, List<Port> ports, List<Integer> rotations,
+                    List<Part> parts, List<Point> spawns, Point arrival, List<Point> secrets, List<Point> controls, List<Point> bossSeals,
+                    String puzzle, String encounter, String boss, String json, int enemies, double health, double attack, PuzzleScene puzzleScene, List<SecretScene> secretScenes) {
+            this(id, kind, shape, height, ports, rotations, parts, spawns, arrival, secrets, controls, bossSeals, puzzle, encounter, boss, json, enemies, health, attack, puzzleScene, secretScenes, 2);
+        }
         public Room(String id, Layout.Kind kind, RoomShape shape, int height, List<Port> ports, List<Integer> rotations,
                     List<Part> parts, List<Point> spawns, Point arrival, List<Point> secrets, List<Point> controls, List<Point> bossSeals,
                     String puzzle, String encounter, String boss, String json, int enemies, double health, double attack, PuzzleScene puzzleScene) {
             this(id, kind, shape, height, ports, rotations, parts, spawns, arrival, secrets, controls, bossSeals, puzzle, encounter, boss, json, enemies, health, attack, puzzleScene, List.of());
         }
         public Room {
+            if (doorY < 2 || doorY + 5 >= height) { throw new IllegalArgumentException("door_y requires floor and roof inside room"); }
             ports = List.copyOf(ports); rotations = List.copyOf(rotations); parts = List.copyOf(parts);
             spawns = List.copyOf(spawns); secrets = List.copyOf(secrets);
             controls = List.copyOf(controls); bossSeals = List.copyOf(bossSeals);
             secretScenes = List.copyOf(secretScenes);
         }
         public LayoutGenerator.Template template() { return new LayoutGenerator.Template(id, kind, shape, ports, rotations); }
+        public int baseY() { return 66 - doorY; }
     }
     public record Access(AdmissionRequirements requirements, String overview, String preparation, String rewards) {}
     public record Definition(String id, String version, List<String> roomPool, Map<String, List<Layout.Kind>> sequences,

@@ -61,6 +61,8 @@ public final class ConcurrentInstanceGameTest {
         final InstanceService runtime;
         final List<Actor> actors = new ArrayList<>();
         final boolean oldEnabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get();
+        final boolean oldUnrestricted = SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get();
+        final SaodgConfig.Preset oldPreset = SaodgConfig.PRESET.get();
         final boolean oldRewards = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
         final boolean oldVanilla = SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get();
         final int oldTimeout = SaodgConfig.GENERATION_TIMEOUT_TICKS.get();
@@ -83,7 +85,8 @@ public final class ConcurrentInstanceGameTest {
         void start() throws Exception {
             var server = helper.getLevel().getServer();
             helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
-            SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(true); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(false);
+            SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(true); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(false);
+            SaodgConfig.PRESET.set(SaodgConfig.Preset.SAO_SERVER); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(false);
             SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(true); SaodgConfig.GENERATION_TIMEOUT_TICKS.set(1800);
             try {
                 for (int i = 0; i < 4; i++) { actors.add(Actor.join(helper, i)); }
@@ -356,6 +359,7 @@ public final class ConcurrentInstanceGameTest {
                 for (Actor actor : actors) { runtime.returnPlayer(actor.player()); }
             } catch (Exception error) { Saodg.LOGGER.error("Concurrent fixture return remains pending", error); }
             SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(oldEnabled); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(oldRewards);
+            SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(oldUnrestricted); SaodgConfig.PRESET.set(oldPreset);
             SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(oldVanilla); SaodgConfig.GENERATION_TIMEOUT_TICKS.set(oldTimeout);
             helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, helper.getLevel().getServer());
             for (Actor actor : actors) { actor.player().server.getPlayerList().remove(actor.player()); actor.channel().finishAndReleaseAll(); }

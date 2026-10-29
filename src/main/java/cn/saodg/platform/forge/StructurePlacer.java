@@ -117,7 +117,7 @@ public final class StructurePlacer implements AutoCloseable {
     public static BlockPos world(int slot, Layout.PlacedRoom room, DungeonContent.Room definition, Point local) {
         Point rotated = definition.shape().rotatePoint(local, room.rotation(), 48);
         Point physical = RoomGeometry.expand(rotated);
-        return origin(slot, room).offset(physical.x(), physical.y(), physical.z());
+        return origin(slot, room).offset(physical.x(), physical.y() + definition.baseY() - 64, physical.z());
     }
 
     public static List<Write> prepare(ServerLevel level, int slot, Layout layout, DungeonContent.Snapshot snapshot) {

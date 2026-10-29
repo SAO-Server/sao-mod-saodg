@@ -110,7 +110,7 @@ public final class UiSyncService {
             CompoundTag view = new CompoundTag(); view.putUUID("id", invitation.id());
             view.putString("owner", member(invitation.owner()).getString("name")); root.put("invitation", view);
         }
-        root.putBoolean("development_enabled", SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get() && SaodgConfig.PRESET.get() == SaodgConfig.Preset.STANDALONE);
+        root.putBoolean("development_enabled", SaodgConfig.developmentEntryEnabled());
         root.putString("entry_blocker", instances.startEnvironmentBlocker());
         var lobby = instances.lobbyFor(player.getUUID());
         if (lobby != null) {

@@ -126,11 +126,11 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
 
     private DungeonContent.Room parseRoom(String id, JsonObject json, ResourceManager resources, MessageDigest digest) throws Exception {
         int roomSchema = integer(json, "schema_version", -1);
-        if (roomSchema < 1 || roomSchema > 3 || roomSchema == 1 && json.has("puzzle_scene") || roomSchema < 3 && json.has("secret_scenes")) { throw new IllegalArgumentException(id + ": unsupported room scene schema"); }
+        if (roomSchema < 1 || roomSchema > 4 || roomSchema == 1 && json.has("puzzle_scene") || roomSchema < 3 && json.has("secret_scenes") || roomSchema < 4 && json.has("door_y")) { throw new IllegalArgumentException(id + ": unsupported room scene schema"); }
         List<Point> secrets = points(json.getAsJsonArray("secrets"));
         if (secrets.size() > 32 || new HashSet<>(secrets).size() != secrets.size()) { throw new IllegalArgumentException(id + ": invalid/duplicate secret markers"); }
         List<DungeonContent.SecretScene> secretScenes = new ArrayList<>();
-        if (roomSchema == 3) {
+        if (roomSchema >= 3) {
             var configured = json.getAsJsonArray("secret_scenes");
             if (configured == null || configured.size() != secrets.size()) { throw new IllegalArgumentException(id + ": every secret requires its own scene"); }
             Set<Integer> indexes = new HashSet<>();
@@ -212,14 +212,23 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         if (height < 8 || height > 48 || json.getAsJsonArray("size").get(0).getAsInt() != width * 48
                 || json.getAsJsonArray("size").get(2).getAsInt() != depth * 48) { throw new IllegalArgumentException(id + ": invalid size"); }
         List<Port> ports = new ArrayList<>();
+        int doorY = 2;
+        if (json.has("door_y")) {
+            var raw = json.get("door_y");
+            if (!raw.isJsonPrimitive() || !raw.getAsJsonPrimitive().isNumber() || !raw.getAsString().matches("[0-9]{1,2}")) { throw new IllegalArgumentException(id + ": door_y must be an integer"); }
+            doorY = raw.getAsInt();
+        }
+        if (doorY < 2 || doorY + 5 >= height) { throw new IllegalArgumentException(id + ": door_y leaves no floor/roof"); }
         Set<String> portNames = new HashSet<>();
         for (JsonElement item : json.getAsJsonArray("ports")) {
             JsonObject p = item.getAsJsonObject();
             Port port = new Port(p.get("id").getAsString(), point(p.getAsJsonArray("min")), point(p.getAsJsonArray("max")),
                     Facing.valueOf(p.get("facing").getAsString().toUpperCase(Locale.ROOT)));
-            port.validate(shape, 48, height);
+            port.validate(shape, 48, height, doorY);
             if (!portNames.add(port.id())) { throw new IllegalArgumentException(id + ": duplicate port"); }
-            ports.add(port);
+            // Graph and door logic use a common reference plane; markers/templates retain authored local Y.
+            var shift = new Point(0, 2 - doorY, 0);
+            ports.add(new Port(port.id(), port.min().add(shift), port.max().add(shift), port.facing()));
         }
         List<Integer> rotations = new ArrayList<>();
         for (JsonElement angle : json.getAsJsonArray("rotations")) {
@@ -359,7 +368,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             throw new IllegalArgumentException(id + ": missing encounter/boss definition");
         }
         return new DungeonContent.Room(id, kind, shape, height, ports, rotations, parts, spawns, arrival, secrets, controls, seals, puzzle, encounter, boss,
-                canonical(json), enemies, health, attack, scene, secretScenes);
+                canonical(json), enemies, health, attack, scene, secretScenes, doorY);
     }
 
     private static JsonObject readJson(ResourceManager resources, ResourceLocation file) throws Exception {

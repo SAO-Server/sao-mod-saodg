@@ -67,7 +67,8 @@ public final class NativeExperienceGameTest {
         for (String section : new String[] {"runs", "returns", "rewards", "slots", "outbox"}) { state.put(section, new ListTag()); }
         DungeonWorldData.validate(state); state.putInt("schema_version", 2); DungeonWorldData.validate(state);
         state.putInt("schema_version", 3); DungeonWorldData.validate(state);
-        helper.assertTrue(DungeonWorldData.SCHEMA == 3, "Physical placement extents require writer schema 3");
+        state.putInt("schema_version", 4); DungeonWorldData.validate(state);
+        helper.assertTrue(DungeonWorldData.SCHEMA == 4, "Vertical placement extents require writer schema 4");
         state.putInt("schema_version", 99); boolean refused = false;
         try { DungeonWorldData.validate(state); } catch (IOException expected) { refused = true; }
         helper.assertTrue(refused && state.getInt("schema_version") == 99, "Unknown headers are rejected without rewriting them"); helper.succeed();

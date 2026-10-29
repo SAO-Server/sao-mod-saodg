@@ -593,8 +593,10 @@ public final class InstanceService {
     public String startEnvironmentBlocker() {
         assertThread();
         if (server.getWorldData().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) { return "saodg.error.peaceful"; }
-        if (SaodgConfig.PRESET.get() != SaodgConfig.Preset.STANDALONE) { return "saodg.ui.formal_preset"; }
-        if (!SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get()) { return "saodg.ui.development_disabled"; }
+        if (!SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get()) {
+            if (SaodgConfig.PRESET.get() != SaodgConfig.Preset.STANDALONE) { return "saodg.ui.formal_preset"; }
+            if (!SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get()) { return "saodg.ui.development_disabled"; }
+        }
         if (!data.healthy()) { return "saodg.ui.storage_unavailable"; }
         return "";
     }
@@ -611,13 +613,13 @@ public final class InstanceService {
         var snapshot = catalog.snapshot();
         var definition = snapshot.dungeons().get(roster.selection().dungeonId());
         if (definition == null) { throw new IllegalStateException("saodg.error.content"); }
-        if (roster.members().size() < definition.minimumPlayers() || roster.members().size() > definition.maximumPlayers()) {
+        if ((!SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get() && roster.members().size() < definition.minimumPlayers()) || roster.members().size() > definition.maximumPlayers()) {
             throw new IllegalStateException("saodg.progression.party_size");
         }
         if (profiles.detected() && (!nativeExperienceAvailable() || !nativeExperience.ownerAvailable())) { throw new IllegalStateException("saodg.native_xp.owner_unavailable"); }
         requireEntryMembers(roster.members());
         requireProgressionMembers(actor, roster.members(), definition, roster.selection().difficulty());
-        String admission = cn.saodg.integration.kubejs.BridgeRegistry.admission(server,
+        String admission = SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get() ? "" : cn.saodg.integration.kubejs.BridgeRegistry.admission(server,
                 new cn.saodg.api.AdmissionPolicy.Request(lobby.id(), roster.revision(), roster.selection().dungeonId(), roster.selection().difficulty(), roster.members()),
                 SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER);
         if (!admission.isEmpty()) { throw new IllegalStateException(admission); }
@@ -644,7 +646,7 @@ public final class InstanceService {
             if (!nativeExperience.hasCapacity(nativeXpReserve + activeReserve)) { throw new IllegalStateException("saodg.native_xp.capacity"); }
         }
         String rewardPort = "saodg:native";
-        if (SaodgConfig.PRESET.get() != SaodgConfig.Preset.STANDALONE) {
+        if (SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && SaodgConfig.PRESET.get() != SaodgConfig.Preset.STANDALONE) {
             var port = cn.saodg.integration.kubejs.BridgeRegistry.wallet(server);
             if (port == null) { throw new IllegalStateException("saodg.reward.adapter_unavailable"); } rewardPort = port.id();
         }
@@ -1059,7 +1061,7 @@ public final class InstanceService {
         for (UUID member : run.record.members) {
             ServerPlayer player = server.getPlayerList().getPlayer(member);
             if (player == null || !player.isAlive() || run.record.eliminated.contains(member)) { continue; }
-            if (player.level() != dimension() || !inside(run, player.blockPosition()) || player.getY() < 65) {
+            if (player.level() != dimension() || !inside(run, player.blockPosition())) {
                 var room = run.layout.rooms().get(0); var def = run.snapshot.rooms().get(room.definitionId());
                 BlockPos p = StructurePlacer.world(run.record.slot, room, def, def.arrival());
                 controlledTeleport(player, dimension(), p.getX() + .5, p.getY(), p.getZ() + .5, 0, 0);
@@ -1069,9 +1071,9 @@ public final class InstanceService {
     }
 
     public boolean inside(RuntimeRun run, BlockPos position) {
-        if (position.getY() < 64 || position.getY() >= 112) { return false; }
         return run.record.regions.stream().anyMatch(r ->
-                Math.floorDiv(position.getX() - run.record.slot * 1024, r.stride()) == r.cell().x()
+                position.getY() >= r.baseY() && position.getY() < Math.max(112, r.baseY() + r.height())
+                        && Math.floorDiv(position.getX() - run.record.slot * 1024, r.stride()) == r.cell().x()
                         && Math.floorDiv(position.getZ(), r.stride()) == r.cell().z());
     }
 

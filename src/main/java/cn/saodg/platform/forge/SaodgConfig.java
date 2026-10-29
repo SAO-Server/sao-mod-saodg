@@ -13,6 +13,7 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.IntValue GENERATION_TIMEOUT_TICKS;
     public static final ForgeConfigSpec.IntValue RECONNECT_WINDOW_TICKS;
     public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_RUNS;
+    public static final ForgeConfigSpec.BooleanValue UNRESTRICTED_DEVELOPMENT_ENTRY;
     public static final ForgeConfigSpec.IntValue BLOCK_BUDGET;
     public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_REWARDS;
     public static final ForgeConfigSpec.BooleanValue DEVELOPMENT_MATERIAL_REWARDS;
@@ -23,7 +24,9 @@ public final class SaodgConfig {
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
         builder.push("dungeon");
-        ENABLE_DEVELOPMENT_RUNS = builder.comment("Opt-in standalone development worlds; ready party leaders may start. Keep false until instance and pack acceptance passes.")
+        UNRESTRICTED_DEVELOPMENT_ENTRY = builder.comment("Open generation/start for development, including existing worlds: bypass the old opt-in, preset acceptance, level/clear prerequisites, minimum party size and script admission policy. Actual player, storage, asset, return and instance-isolation checks remain. Set false to restore restricted admission.")
+                .define("unrestrictedDevelopmentEntry", true);
+        ENABLE_DEVELOPMENT_RUNS = builder.comment("Legacy standalone opt-in, used only when unrestrictedDevelopmentEntry is false.")
                 .define("enableDevelopmentRuns", false);
         ENABLE_DEVELOPMENT_REWARDS = builder.comment("Only newly started development runs; grants the selected development items and dungeon XP, never SAO money.")
                 .define("enableDevelopmentRewards", false);
@@ -50,4 +53,9 @@ public final class SaodgConfig {
     }
 
     private SaodgConfig() {}
+
+    public static boolean developmentEntryEnabled() {
+        return UNRESTRICTED_DEVELOPMENT_ENTRY.get()
+                || ENABLE_DEVELOPMENT_RUNS.get() && PRESET.get() == Preset.STANDALONE;
+    }
 }

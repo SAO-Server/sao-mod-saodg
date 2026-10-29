@@ -196,7 +196,7 @@ public final class CompanionService implements AutoCloseable {
                     Set<UUID> scanned = new HashSet<>();
                     for (var region : run.record.regions) {
                         int x = run.record.slot * 1024 + region.cell().x() * region.stride(), z = region.cell().z() * region.stride();
-                        for (Entity entity : level().getEntities((Entity) null, new net.minecraft.world.phys.AABB(x, 64, z, x + region.stride(), 112, z + region.stride()))) {
+                        for (Entity entity : level().getEntities((Entity) null, new net.minecraft.world.phys.AABB(x, region.baseY(), z, x + region.stride(), Math.max(112, region.baseY() + region.height()), z + region.stride()))) {
                             if (!scanned.add(entity.getUUID())) { continue; }
                             if (scanned.size() > 512) { throw new IOException("saodg.companion.scan_capacity"); }
                             joined(entity);
@@ -215,7 +215,9 @@ public final class CompanionService implements AutoCloseable {
                 }
                 if (entity instanceof Mob mob && (!instances.canAct(lease.binding.owner()) || mob.getTarget() != null && !run.record.id.equals(instances.ownerOf(mob.getTarget())))) { mob.setTarget(null); }
                 var room = instances.encounters().roomAt(run, entity.blockPosition());
-                if (!instances.inside(run, entity.blockPosition()) || room == null || entity.getY() < 65 || entity.getY() > 86
+                if (!instances.inside(run, entity.blockPosition()) || room == null
+                        || entity.getY() < run.snapshot.rooms().get(room.definitionId()).baseY() + 1
+                        || entity.getY() >= run.snapshot.rooms().get(room.definitionId()).baseY() + run.snapshot.rooms().get(room.definitionId()).height()
                         || room.index() != lease.room && !instances.encounters().canMoveBetween(run, lease.room, room.index())) {
                     if (!move(run, lease, entity, lease.room)) { recall(run, lease); }
                 } else { lease.room = room.index(); lease.position = entity.blockPosition().immutable(); }

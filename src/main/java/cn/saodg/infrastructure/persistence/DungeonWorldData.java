@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /** SavedData is a mirror; the verified journal is authoritative for critical transitions. */
 public final class DungeonWorldData extends SavedData {
-    public static final int SCHEMA = 3;
+    public static final int SCHEMA = 4;
     private final AtomicNbtStore barrier;
     private CompoundTag state;
     private boolean healthy = true;
@@ -77,7 +77,7 @@ public final class DungeonWorldData extends SavedData {
 
     public static void validate(CompoundTag state) throws IOException {
         RunReviewCodec.validateLedger(state);
-        if (!state.contains("schema_version", Tag.TAG_INT) || state.getInt("schema_version") != 1 && state.getInt("schema_version") != 2 && state.getInt("schema_version") != SCHEMA
+        if (!state.contains("schema_version", Tag.TAG_INT) || state.getInt("schema_version") < 1 || state.getInt("schema_version") > SCHEMA
                 || !state.contains("revision", Tag.TAG_LONG) || state.getLong("revision") < 0) {
             throw new IOException("unknown/corrupt SAODG journal schema; original preserved");
         }
