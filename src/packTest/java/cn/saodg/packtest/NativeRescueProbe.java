@@ -141,7 +141,7 @@ final class NativeRescueProbe {
 
     private void seed(InstanceService runtime, List<ServerPlayer> players, long seed) throws Exception {
         var allocatorField = InstanceService.class.getDeclaredField("allocator"); allocatorField.setAccessible(true); var allocator = (SlotAllocator) allocatorField.get(runtime);
-        var id = UUID.randomUUID(); var lease = allocator.reserve(id, 1); var snapshot = runtime.content(); var definition = snapshot.dungeons().get("saodg:ruins_01");
+        var id = UUID.randomUUID(); var lease = allocator.reserve(id, 2); var snapshot = runtime.content(); var definition = snapshot.dungeons().get("saodg:ruins_01");
         var layout = new LayoutGenerator().generate(seed, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
         var record = new RunRecord(id, lease.slot(), players.stream().map(ServerPlayer::getUUID).toList(), layout, snapshot, definition, "trial");
         record.phase = RunPhase.EXPLORING; record.vanillaEnemies = true; record.discovered.add(0); record.completed.add(0);
