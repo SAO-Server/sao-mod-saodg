@@ -1,5 +1,7 @@
 # 原生恢复、月光结晶与 0.41.34
 
+后续：既有第二队回程/生产清理和四人物完整双队主线回归已通过，原隔离记录与未知物品 NBT 完整保留。[后续运行、失败保留及范围](NATIVE_DUAL_RETAINED_0.41.34_2026-10-29.md)。以下现场描述为各次检查当时的状态。
+
 ## 上次中断的恢复已通过
 
 测试夹具提交 `831573740730`，独立导出 `.gradle/native-dual-fixture-831573740730-bce60152` 执行 `packTestJar --offline --console=plain -x downloadMCMeta` 成功，15 秒。附加包 SHA256 `8bd3bc47fd03e3a2d5d9afdba1a60f7c76d30e94e720aab97cd9a95f442ce4ed`，生产模组仍为 0.41.33 / `0167436130aa956398bae9cf14b1c375c959597c2d3342bb0ea26b255680de84`。
