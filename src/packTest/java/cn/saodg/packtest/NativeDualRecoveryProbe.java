@@ -20,7 +20,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.*;
 
-/** Re-login only the four known disposable actors from the interrupted b4b93a3 trial. */
+/** Re-login only the fixed disposable actors belonging to an explicitly selected interrupted trial. */
 final class NativeDualRecoveryProbe {
     private static final Map<String, UUID> ACTORS = Map.of(
             "dg_dual_a0", UUID.fromString("d9fa0e7c-1db4-4198-8aaa-bacc7d625ddf"),
@@ -28,11 +28,19 @@ final class NativeDualRecoveryProbe {
             "dg_dual_b0", UUID.fromString("e2ece7fa-ab6d-4694-8bd9-e0fd5b24a2d0"),
             "dg_dual_b1", UUID.fromString("a1f0d0c9-e0f5-4aea-b25f-8dc3c821eeb5"));
     private static final UUID INTERRUPTED_RUN = UUID.fromString("df65c463-3a47-4083-9d93-135091f73606");
+    private static final UUID CRYSTAL_RUN = UUID.fromString("ba19b52d-c38c-44bd-a024-51fcddee274d");
+    private static final UUID CRYSTAL_QUARANTINE = UUID.fromString("f99ebe03-0e35-4e73-822a-063b6b01c318");
+    private static final Map<String, UUID> CRYSTAL_ACTORS = Map.of(
+            "dg_dual_a0", UUID.fromString("dc0d6305-a9e1-437d-8eac-9d14d3b7fa89"),
+            "dg_dual_a1", UUID.fromString("2c54cead-ee69-4ff4-8d12-648871da25d6"),
+            "dg_dual_b0", UUID.fromString("e9e995cc-fd3b-4469-896f-c66c824beead"),
+            "dg_dual_b1", UUID.fromString("3bd04084-0a5c-48de-9718-1d6f8c301b72"));
     private static Boolean completed;
     private final Map<String, Object> report = new LinkedHashMap<>();
     private final Map<UUID, CompoundTag> before = new HashMap<>();
     private final Map<UUID, Integer> pendingXp = new HashMap<>();
     private NativeTrialProbe connections;
+    private CompoundTag quarantineBefore;
     private int ticks, since;
     private boolean done;
 
@@ -41,6 +49,17 @@ final class NativeDualRecoveryProbe {
     }
 
     static boolean ready() { return Boolean.TRUE.equals(completed); }
+
+    static UUID retainedRunId() {
+        return System.getProperty("saodg.packNativeDualRecoveryScenario", "interrupted_b4b93a3").equals("crystal_quarantine_04134") ? CRYSTAL_QUARANTINE : null;
+    }
+
+    private void verifyQuarantine(InstanceService runtime) {
+        if (quarantineBefore == null) { return; }
+        var retained = runtime.run(CRYSTAL_QUARANTINE);
+        require(retained != null && retained.record.save().equals(quarantineBefore)
+                && runtime.slots().get(retained.record.slot).state() == SlotAllocator.State.QUARANTINED, "Existing quarantine record or lease changed during return recovery");
+    }
 
     private void tick(TickEvent.ServerTickEvent event) {
         if (done || event.phase != TickEvent.Phase.END || ++ticks < 40) { return; }
@@ -52,11 +71,21 @@ final class NativeDualRecoveryProbe {
                         && !SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get() && !SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get()
                         && !SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && !SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get()
                         && SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER, "Recovery requires an empty private server and unchanged gates");
-                require(runtime.runs().stream().allMatch(run -> run.record.id.equals(INTERRUPTED_RUN)), "Only the known interrupted test run may be recovered");
+                String scenario = System.getProperty("saodg.packNativeDualRecoveryScenario", "interrupted_b4b93a3");
+                require(scenario.equals("interrupted_b4b93a3") || scenario.equals("crystal_quarantine_04134"), "Unknown recovery scenario");
+                UUID interrupted = retainedRunId() == null ? INTERRUPTED_RUN : CRYSTAL_RUN;
+                var actors = retainedRunId() == null ? ACTORS : CRYSTAL_ACTORS;
+                require(runtime.runs().stream().allMatch(run -> run.record.id.equals(interrupted) || run.record.id.equals(retainedRunId())), "Only the selected interrupted run and fixed protected quarantine may exist");
+                if (retainedRunId() != null) {
+                    var retained = runtime.run(CRYSTAL_QUARANTINE);
+                    require(retained != null && retained.record.slot == 0 && retained.record.reason.equals("preflight_foreign_content")
+                            && runtime.slots().get(0).state() == SlotAllocator.State.QUARANTINED, "Known quarantine must already exist and remain protected");
+                    quarantineBefore = retained.record.save();
+                }
                 require(runtime.pendingReturns() == 2, "Expected exactly the interrupted second party's two offline return markers");
-                report.put("initial_status", runtime.status()); report.put("actors", ACTORS);
+                report.put("scenario", scenario); report.put("initial_status", runtime.status()); report.put("actors", actors);
                 connections = new NativeTrialProbe(false); var saves = PlayerSaveBarrier.nativeFiles(server);
-                for (var entry : ACTORS.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
+                for (var entry : actors.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
                     var baseline = saves.read(entry.getValue());
                     require(baseline != null && baseline.hasUUID("UUID") && baseline.getUUID("UUID").equals(entry.getValue()), "Known disposable actor file missing or mismatched");
                     before.put(entry.getValue(), baseline.copy()); pendingXp.put(entry.getValue(), runtime.nativeExperience().pending(entry.getValue()));
@@ -74,9 +103,11 @@ final class NativeDualRecoveryProbe {
                 report.put("actual_logins_and_returns", true); since = server.getTickCount(); return;
             }
             require(server.getTickCount() - since < 2400, "Production restart cleanup timed out");
+            verifyQuarantine(runtime);
             connections.drivePlayers(server);
             for (var actor : connections.actors) { require(server.getPlayerList().getPlayer(actor.player().getUUID()) == actor.player(), "Recovery actor disconnected"); }
-            if (!runtime.runs().isEmpty() || runtime.slots().values().stream().anyMatch(lease -> lease.state() != SlotAllocator.State.FREE)) { return; }
+            if (runtime.runs().stream().anyMatch(run -> !run.record.id.equals(retainedRunId()))
+                    || runtime.slots().values().stream().anyMatch(lease -> lease.state() != SlotAllocator.State.FREE && !Objects.equals(lease.runId(), retainedRunId()))) { return; }
             var saves = PlayerSaveBarrier.nativeFiles(server); var amounts = new LinkedHashMap<String, Object>();
             for (var actor : connections.actors) {
                 var player = actor.player(); var baseline = before.get(player.getUUID()); saves.save(player); var after = saves.read(player.getUUID());
@@ -93,7 +124,9 @@ final class NativeDualRecoveryProbe {
             }
             require(runtime.pendingReturns() == 0, "Offline return markers reappeared after cleanup");
             report.put("native_xp", amounts); report.put("assets_and_growth_preserved", true);
-            report.put("production_restart_cleanup_complete", true); report.put("final_status", runtime.status()); finish(server, true);
+            report.put("production_restart_cleanup_complete", true);
+            if (quarantineBefore != null) { report.put("existing_quarantine_record_preserved", true); }
+            report.put("final_status", runtime.status()); finish(server, true);
         } catch (Throwable error) {
             report.put("error", error.toString()); LoggerFactory.getLogger("SAODG-Native-Dual-Recovery").error("SAODG_NATIVE_DUAL_RECOVERY_FAILED", error); finish(server, false);
         }

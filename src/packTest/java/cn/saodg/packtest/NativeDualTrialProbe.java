@@ -37,6 +37,8 @@ final class NativeDualTrialProbe {
     private BlockPos heldDoor;
     private int heldKeys;
     private Set<Integer> heldOpened;
+    private Map<Integer, SlotAllocator.Lease> initialSlots;
+    private Map<UUID, CompoundTag> retainedRuns = Map.of();
 
     NativeDualTrialProbe() {
         if (Boolean.getBoolean("saodg.packNativeDualTrialAcceptance")) { MinecraftForge.EVENT_BUS.addListener(this::tick); }
@@ -74,7 +76,7 @@ final class NativeDualTrialProbe {
             if (stage == 2) {
                 if (second.run.record.phase == RunPhase.GENERATING || second.run.record.phase == RunPhase.READY) { return; }
                 entered(runtime, first); entered(runtime, second);
-                require(runtime.runs().size() == 2 && runtime.pendingReturns() == 4, "Both trials and all four return markers must coexist");
+                require(runtime.runs().size() == 2 + retainedRuns.size() && runtime.pendingReturns() == 4, "Both trials and all four return markers must coexist with the protected baseline");
                 // Enter the first combat room using the same production helper as the single-team driver.
                 for (var team : teams) { for (var actor : team.actors) { runtime.teleportToRoom(team.run, actor.player(), firstKeySource(team)); } }
                 report.put("four_members_two_generated_instances", true); stage = 3; return;
@@ -147,12 +149,20 @@ final class NativeDualTrialProbe {
 
     private void setup(MinecraftServer server, InstanceService runtime) throws Exception {
         require(Path.of("").toAbsolutePath().getFileName().toString().equals("pack-acceptance-20261028-081137-fd148a65"), "Private directory mismatch");
+        UUID retained = NativeDualRecoveryProbe.retainedRunId();
+        require(retained == null || Boolean.getBoolean("saodg.packNativeDualRecoveryAcceptance") && NativeDualRecoveryProbe.ready(), "Protected baseline requires successful matching recovery in this process");
         require(!Boolean.getBoolean("saodg.packNativeTrialAcceptance") && server.getPlayerList().getPlayerCount() == 0
-                && runtime.healthy() && runtime.runs().isEmpty() && runtime.slots().values().stream().allMatch(lease -> lease.state() == SlotAllocator.State.FREE), "No players, other probe or occupied slots allowed");
+                && runtime.healthy() && runtime.pendingReturns() == 0
+                && runtime.runs().stream().allMatch(run -> run.record.id.equals(retained))
+                && runtime.slots().values().stream().allMatch(lease -> lease.state() == SlotAllocator.State.FREE
+                        || Objects.equals(lease.runId(), retained) && lease.state() == SlotAllocator.State.QUARANTINED), "No players, other probe or unexpected occupied slots allowed");
         require(!SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get() && !SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get()
                 && !SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && !SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get()
                 && SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER && SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get()
                 && SaodgConfig.MAX_CONCURRENT_RUNS.get() == 2 && runtime.nativeExperienceAvailable(), "Private gates, native XP or concurrency mismatch");
+        initialSlots = runtime.slots();
+        retainedRuns = runtime.runs().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(run -> run.record.id, run -> run.record.save()));
+        report.put("retained_baseline_runs", retainedRuns.keySet());
         oldKeep = server.overworld().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
         server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
         var first = new NativeTrialProbe(false); teams.add(first); first.prepareTeam(server, runtime, "dg_dual_a", 0);
@@ -249,13 +259,17 @@ final class NativeDualTrialProbe {
 
     private void finish(MinecraftServer server, InstanceService runtime) {
         if (done) { return; } done = true;
-        if (!runtime.runs().isEmpty() || runtime.pendingReturns() != 0 || runtime.slots().values().stream().anyMatch(lease -> lease.state() != SlotAllocator.State.FREE)) {
+        if (initialSlots == null || !runtime.slots().equals(initialSlots) || runtime.pendingReturns() != 0
+                || !runtime.runs().stream().map(run -> run.record.id).collect(java.util.stream.Collectors.toSet()).equals(retainedRuns.keySet())) {
             report.put("cleanup_error", "Instances, return markers or slots remain occupied");
             report.put("retained_runs", runtime.runs().stream().map(run -> Map.of(
                     "id", run.record.id.toString(), "phase", run.record.phase.name(), "reason", run.record.reason,
                     "slot", run.record.slot, "slot_state", runtime.slots().get(run.record.slot).state().name())).toList());
             report.put("pending_returns", runtime.pendingReturns());
         }
+        if (retainedRuns.entrySet().stream().anyMatch(entry -> runtime.run(entry.getKey()) == null || !runtime.run(entry.getKey()).record.save().equals(entry.getValue()))) {
+            report.put("cleanup_error", "Protected quarantine baseline record changed");
+        } else if (!retainedRuns.isEmpty()) { report.put("existing_quarantine_record_preserved", true); }
         for (var team : teams) { team.closeActors(server); }
         if (oldKeep != null) { server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, server); }
         report.put("teams", teams.stream().map(team -> team.report).toList());
