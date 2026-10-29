@@ -81,6 +81,11 @@ class LayoutTest {
             int minimumLarge = Math.min(4, sequence.size() / 4);
             assertTrue(layout.rooms().stream().filter(room -> room.shape().cells().size() > 1).count() >= minimumLarge,
                     "Main and side routes must contain at least " + minimumLarge + " merged rooms, seed=" + seed);
+            for (var puzzle : layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.PUZZLE).toList()) {
+                assertEquals(1, layout.links().stream().filter(link -> link.a() == puzzle.index() || link.b() == puzzle.index()).count(),
+                        "Puzzle rooms must end a side branch, seed=" + seed);
+                assertFalse(route.rooms().contains(puzzle.index()), "Puzzles cannot be mandatory passage rooms");
+            }
             int blood = route.rooms().get(route.rooms().size() - 1);
             assertEquals(2, layout.links().stream().filter(link -> link.a() == blood || link.b() == blood).count());
             int firstBranch = route.rooms().size();

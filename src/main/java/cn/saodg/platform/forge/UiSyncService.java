@@ -152,14 +152,20 @@ public final class UiSyncService {
             }
             ListTag rooms = new ListTag();
             var visibleRooms = cn.saodg.domain.layout.MapVisibility.visible(run.layout, run.record.discovered);
+            Map<Integer, cn.saodg.domain.layout.Cell> outlines = new HashMap<>();
+            for (int index : visibleRooms) {
+                if (!run.record.discovered.contains(index)) { outlines.put(index, cn.saodg.domain.layout.MapVisibility.outlineCell(run.layout, index, run.record.discovered)); }
+            }
             for (var placed : run.layout.rooms()) {
                 if (!visibleRooms.contains(placed.index())) { continue; }
                 if (bossArena != (placed.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && placed.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN))) { continue; }
                 boolean discovered = run.record.discovered.contains(placed.index());
                 CompoundTag room = new CompoundTag(); room.putInt("id", placed.index()); room.putString("kind", discovered ? placed.kind().name() : "UNKNOWN");
                 room.putBoolean("discovered", discovered); room.putBoolean("completed", discovered && run.record.completed.contains(placed.index()));
+                room.putBoolean("main_route", run.bloodRoute.rooms().contains(placed.index()));
                 ListTag cells = new ListTag();
-                for (var cell : placed.occupied().stream().sorted(Comparator.comparingInt(cn.saodg.domain.layout.Cell::x).thenComparingInt(cn.saodg.domain.layout.Cell::z)).toList()) {
+                var shownCells = discovered ? placed.occupied() : Set.of(outlines.get(placed.index()));
+                for (var cell : shownCells.stream().sorted(Comparator.comparingInt(cn.saodg.domain.layout.Cell::x).thenComparingInt(cn.saodg.domain.layout.Cell::z)).toList()) {
                     CompoundTag c = new CompoundTag(); c.putInt("x", bossArena ? 2 : cell.x()); c.putInt("z", bossArena ? 2 : cell.z()); cells.add(c);
                 }
                 room.put("cells", cells); rooms.add(room);
@@ -170,7 +176,10 @@ public final class UiSyncService {
                 if (link.portal() || bossArena) { continue; }
                 if (!visibleRooms.contains(link.a()) || !visibleRooms.contains(link.b())
                         || !run.record.discovered.contains(link.a()) && !run.record.discovered.contains(link.b())) { continue; }
+                if (outlines.containsKey(link.a()) && !outlines.get(link.a()).equals(cn.saodg.domain.layout.MapVisibility.portCell(run.layout, link.a(), link.portA()))
+                        || outlines.containsKey(link.b()) && !outlines.get(link.b()).equals(cn.saodg.domain.layout.MapVisibility.portCell(run.layout, link.b(), link.portB()))) { continue; }
                 CompoundTag edge = new CompoundTag(); edge.putInt("a", link.a()); edge.putInt("b", link.b());
+                edge.putBoolean("main_route", run.bloodRoute.rooms().contains(link.a()) && run.bloodRoute.rooms().contains(link.b()));
                 boolean known = run.record.discovered.contains(link.a()) && run.record.discovered.contains(link.b()); edge.putBoolean("known", known);
                 var placed = run.layout.rooms().get(link.a()); var port = cn.saodg.domain.layout.Layout.port(placed, link.portA());
                 edge.putInt("x", placed.origin().x() * 48 + (port.min().x() + port.max().x()) / 2);

@@ -67,7 +67,7 @@ public final class LayoutGenerator {
                             candidates.add(new Candidate(template, shape, ports, rotation, ENTRANCE_ORIGIN, null));
                         } else {
                             for (Layout.PlacedRoom existing : rooms) {
-                                if (existing.kind() == Layout.Kind.BOSS) { continue; }
+                                if (existing.kind() == Layout.Kind.BOSS || existing.kind() == Layout.Kind.PUZZLE) { continue; }
                                 if (mainRoom && existing.index() != rooms.size() - 1) { continue; }
                                 if (!mainRoom && kind != Layout.Kind.BOSS && (existing.kind() == Layout.Kind.ENTRANCE || existing.kind() == Layout.Kind.OUTPOST
                                         || branchDepth.getOrDefault(existing.index(), 0) >= 2

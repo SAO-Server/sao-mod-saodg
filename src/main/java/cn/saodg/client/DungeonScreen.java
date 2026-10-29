@@ -503,15 +503,19 @@ public final class DungeonScreen extends Screen {
                 if (room.getString("kind").equals("UNKNOWN")) {
                     for (var rect : shape.borders()) { graphics.fill(x + rect.x0(), y + rect.y0(), x + rect.x1(), y + rect.y1(), 0xFF65717C); }
                 }
+                if (room.getBoolean("main_route")) {
+                    for (var rect : shape.borders()) { graphics.fill(x + rect.x0(), y + rect.y0(), x + rect.x1(), y + rect.y1(), 0xFFFF8A3D); }
+                }
                 if (room.getInt("id") == run.getInt("current_room")) {
                     for (var rect : shape.borders()) { graphics.fill(x + rect.x0(), y + rect.y0(), x + rect.x1(), y + rect.y1(), 0xFFF2E6AF); }
                 }
             }
         }
-        if (size >= 18) {
+        if (size >= 10) {
             var mapFont = net.minecraft.client.Minecraft.getInstance().font;
             for (Tag value : run.getList("rooms", Tag.TAG_COMPOUND)) {
                 var room = (CompoundTag) value; var shape = roomShapes.get(room.getInt("id")); if (shape == null) { continue; }
+                if (size < 18 && !room.getString("kind").equals("UNKNOWN")) { continue; }
                 var cell = shape.label(); String label = room.getString("kind").equals("UNKNOWN") ? "?" : Integer.toString(room.getInt("id") + 1);
                 graphics.drawString(mapFont, label, x + cell.x() * size + (size - mapFont.width(label)) / 2, y + cell.z() * size + (size - 8) / 2, 0xFFFFFF);
             }
@@ -520,9 +524,10 @@ public final class DungeonScreen extends Screen {
             CompoundTag link = (CompoundTag) value;
             int px = x + (int) ((link.getInt("x") + .5) * size / 48.0), pz = y + (int) ((link.getInt("z") + .5) * size / 48.0);
             if (px < x || pz < y || px > x + 6 * size || pz > y + 6 * size) { continue; }
-            int color = !link.getBoolean("known") ? 0xFF65717C : link.getBoolean("locked") ? 0xFFE39F64 : 0xFFC8DAE4;
+            int color = link.getBoolean("main_route") ? 0xFFFF8A3D : !link.getBoolean("known") ? 0xFF65717C : link.getBoolean("locked") ? 0xFFE39F64 : 0xFFC8DAE4;
             if (link.getBoolean("east_west")) { graphics.fill(px - 1, pz - 2, px + 2, pz + 3, color); }
             else { graphics.fill(px - 2, pz - 1, px + 3, pz + 2, color); }
+            if (link.getBoolean("known") && link.getBoolean("locked")) { graphics.fill(px, pz, px + 1, pz + 1, 0xFFFF4E4E); }
         }
         for (Tag value : run.getList("team", Tag.TAG_COMPOUND)) {
             CompoundTag member = (CompoundTag) value;

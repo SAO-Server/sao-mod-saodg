@@ -68,7 +68,7 @@ public final class LobbyMembershipGameTest {
         var buffer = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         try { intent.encode(buffer); helper.assertTrue(ClientAction.decode(buffer).equals(intent), "Removal keeps exact lobby, revision and member identity over the wire"); }
         finally { buffer.release(); }
-        helper.assertTrue(SaodgNetwork.accepts("17") && !SaodgNetwork.accepts("16"), "Both endpoints must use the current map/action protocol 17");
+        helper.assertTrue(SaodgNetwork.accepts("18") && !SaodgNetwork.accepts("17"), "Both endpoints must use the current map/action protocol 18");
         helper.succeed();
     }
     private static Actor actor(MinecraftServer server, String name) throws Exception {

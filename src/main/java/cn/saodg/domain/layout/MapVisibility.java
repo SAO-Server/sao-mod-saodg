@@ -14,5 +14,18 @@ public final class MapVisibility {
         }
         return Set.copyOf(visible);
     }
+    /** Unknown rooms expose only the cell touching a discovered doorway, not their real footprint. */
+    public static Cell outlineCell(Layout layout, int room, Set<Integer> discovered) {
+        for (var link : layout.links()) {
+            if (link.portal()) { continue; }
+            if (link.a() == room && discovered.contains(link.b())) { return portCell(layout, room, link.portA()); }
+            if (link.b() == room && discovered.contains(link.a())) { return portCell(layout, room, link.portB()); }
+        }
+        throw new IllegalArgumentException("outline requires a discovered neighbor");
+    }
+    public static Cell portCell(Layout layout, int room, String portId) {
+        var placed = layout.rooms().get(room); var port = Layout.port(placed, portId);
+        return placed.origin().add(Math.floorDiv(port.min().x(), 48), Math.floorDiv(port.min().z(), 48));
+    }
     private MapVisibility() {}
 }

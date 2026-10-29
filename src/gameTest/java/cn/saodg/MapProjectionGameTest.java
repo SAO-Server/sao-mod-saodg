@@ -64,11 +64,19 @@ public final class MapProjectionGameTest {
             for (var value : view.getList("rooms", Tag.TAG_COMPOUND)) {
                 var room = (CompoundTag) value; visible.add(room.getInt("id"));
                 helper.assertTrue(room.getInt("id") == 0 ? room.getBoolean("discovered")
-                        : room.getString("kind").equals("UNKNOWN") && !room.getBoolean("completed") && !room.contains("definition"),
-                        "Frontier exposes geometry, not an unvisited template/type/completion");
+                        : room.getString("kind").equals("UNKNOWN") && !room.getBoolean("completed") && !room.contains("definition")
+                        && room.getList("cells", Tag.TAG_COMPOUND).size() == 1,
+                        "Frontier exposes only one placeholder cell, not the unvisited footprint/template/type/completion");
+                helper.assertTrue(room.getBoolean("main_route") == run.bloodRoute.rooms().contains(room.getInt("id")),
+                        "Room route highlighting must come from the authoritative blood spine");
             }
             helper.assertTrue(visible.equals(expected) && visible.size() < layout.rooms().size() - 1 && record.discovered.equals(Set.of(0)),
                     "Outline expands only one actual connection and cannot discover rooms or reveal the entire map");
+            for (var value : view.getList("links", Tag.TAG_COMPOUND)) {
+                var link = (CompoundTag) value;
+                helper.assertTrue(link.getBoolean("main_route") == (run.bloodRoute.rooms().contains(link.getInt("a")) && run.bloodRoute.rooms().contains(link.getInt("b"))),
+                        "Only actual main-route connections receive route highlighting");
+            }
             var team = view.getList("team", Tag.TAG_COMPOUND); var peerId = peer.player().getUUID();
             CompoundTag marker = team.stream().map(value -> (CompoundTag) value).filter(value -> value.getUUID("id").equals(peerId)).findFirst().orElseThrow();
             helper.assertTrue(marker.getFloat("map_x") == origin.x() * 48 + 12.25f && marker.getFloat("map_z") == origin.z() * 48 + 14.75f
@@ -86,6 +94,23 @@ public final class MapProjectionGameTest {
             helper.assertTrue(snapshot(runtime.ui(), viewer.player()).contains("lobby") && !snapshot(runtime.ui(), viewer.player()).contains("run"),
                     "A new lobby takes priority over a previous casualty view");
             runtime.leave(viewer.player());
+            var merged = layout.rooms().stream().filter(room -> room.shape().cells().size() > 1).findFirst().orElseThrow();
+            var mergedLink = layout.links().stream().filter(link -> !link.portal() && (link.a() == merged.index() || link.b() == merged.index())).findFirst().orElseThrow();
+            int neighbor = mergedLink.a() == merged.index() ? mergedLink.b() : mergedLink.a();
+            record.discovered.clear(); record.discovered.add(neighbor);
+            var hiddenMerged = snapshot(runtime.ui(), viewer.player()).getCompound("run").getList("rooms", Tag.TAG_COMPOUND).stream()
+                    .map(value -> (CompoundTag) value).filter(value -> value.getInt("id") == merged.index()).findFirst().orElseThrow();
+            helper.assertTrue(hiddenMerged.getString("kind").equals("UNKNOWN") && hiddenMerged.getList("cells", Tag.TAG_COMPOUND).size() == 1,
+                    "An actual merged room must stay a 1x1 unknown placeholder");
+            var stub = hiddenMerged.getList("cells", Tag.TAG_COMPOUND).getCompound(0);
+            helper.assertTrue(merged.occupied().contains(new cn.saodg.domain.layout.Cell(stub.getInt("x"), stub.getInt("z"))),
+                    "Placeholder must sit inside the actual room at a reachable doorway");
+            record.discovered.add(merged.index());
+            var revealedMerged = snapshot(runtime.ui(), viewer.player()).getCompound("run").getList("rooms", Tag.TAG_COMPOUND).stream()
+                    .map(value -> (CompoundTag) value).filter(value -> value.getInt("id") == merged.index()).findFirst().orElseThrow();
+            helper.assertTrue(revealedMerged.getBoolean("discovered") && revealedMerged.getList("cells", Tag.TAG_COMPOUND).size() == merged.occupied().size(),
+                    "Entering the room reveals its full merged shape instead of permanently rendering it as 1x1");
+            record.discovered.clear(); record.discovered.add(0);
             var boss = layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
             record.phase = RunPhase.BOSS_ACTIVE; record.discovered.add(boss.index());
             var bossView = snapshot(runtime.ui(), viewer.player()).getCompound("run");
