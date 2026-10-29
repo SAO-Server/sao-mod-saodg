@@ -105,6 +105,14 @@ public final class RoomSpacingGameTest {
             try { RunRecord.load(corrupt); } catch (java.io.IOException expected) { rejected = true; }
             helper.assertTrue(rejected, "Unknown stride cannot select a guessed cleanup region");
         }
+        var missing = tag.copy(); missing.getList("regions", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).remove("stride");
+        var mixed = tag.copy(); mixed.getList("regions", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).putInt("stride", 48);
+        var wrongType = tag.copy(); wrongType.getList("regions", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).putString("stride", "49");
+        for (var corrupt : List.of(missing, mixed, wrongType)) {
+            boolean rejected = false;
+            try { RunRecord.load(corrupt); } catch (java.io.IOException expected) { rejected = true; }
+            helper.assertTrue(rejected, "Partly missing, mixed or mistyped stride cannot silently select another cleanup extent");
+        }
         helper.succeed();
     }
 }

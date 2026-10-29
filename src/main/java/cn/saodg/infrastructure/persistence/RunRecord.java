@@ -91,7 +91,7 @@ public final class RunRecord {
         this.dungeonId = dungeonId; this.difficulty = difficulty; this.contentHash = contentHash;
         this.definitionJson = definitionJson; this.seed = seed; this.targetTicks = targetTicks; this.limitTicks = limitTicks;
         if (slot < 0 || slot >= 4 || members.isEmpty() || members.size() > 4 || new HashSet<>(members).size() != members.size()
-                || regions.isEmpty() || regions.size() > 37 || regions.stream().filter(Region::bossArena).count() > 1 || regions.stream().map(Region::cell).distinct().count() != regions.size()
+                || regions.isEmpty() || regions.size() > 37 || regions.stream().map(Region::stride).distinct().count() != 1 || regions.stream().filter(Region::bossArena).count() > 1 || regions.stream().map(Region::cell).distinct().count() != regions.size()
                 || targetTicks < 0 || limitTicks <= targetTicks) { throw new IllegalArgumentException("invalid run snapshot"); }
     }
 

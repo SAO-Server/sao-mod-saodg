@@ -62,6 +62,7 @@ public final class AuthoringService {
                     }
                     preview.regions = List.copyOf(regions);
                     if (preview.slot < 8 || preview.slot > 9 || !slots.add(preview.slot) || regions.isEmpty() || regions.size() > 36
+                            || regions.stream().map(RunRecord.Region::stride).distinct().count() != 1
                             || regions.stream().map(RunRecord.Region::cell).distinct().count() != regions.size() || previews.put(preview.id, preview) != null) {
                         throw new IOException("invalid authoring reservation");
                     }
