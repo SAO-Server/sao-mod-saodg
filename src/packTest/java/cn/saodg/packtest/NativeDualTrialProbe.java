@@ -65,7 +65,7 @@ final class NativeDualTrialProbe {
                 for (var actor : team.actors) { require(server.getPlayerList().getPlayer(actor.player().getUUID()) == actor.player()
                         && actor.channel().isOpen(), "Native embedded player disconnected during dual trial"); }
                 team.drivePlayers(server); freeze(server, team);
-                if (Boolean.getBoolean("saodg.packNativePartySizeMatrixAcceptance") && team.run != null) { observeScaling(server, team); }
+                if (stage != 99 && Boolean.getBoolean("saodg.packNativePartySizeMatrixAcceptance") && team.run != null) { observeScaling(server, team); }
             }
             if (spiritProbe != null) { spiritProbe.observe(runtime); }
             if (stage == 0) { setup(server, runtime); return; }

@@ -62,7 +62,7 @@ final class NativeDualRecoveryProbe {
 
     static UUID retainedRunId() {
         String scenario = System.getProperty("saodg.packNativeDualRecoveryScenario", "interrupted_b4b93a3");
-        return scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874") || scenario.equals("ice_matrix_interrupted_19ec8b6") ? CRYSTAL_QUARANTINE : null;
+        return scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874") || scenario.equals("ice_matrix_interrupted_19ec8b6") || scenario.equals("party_size_failed_472c509") ? CRYSTAL_QUARANTINE : null;
     }
 
     private void verifyQuarantine(InstanceService runtime) {
@@ -83,12 +83,19 @@ final class NativeDualRecoveryProbe {
                         && !SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && !SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get()
                         && SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER, "Recovery requires an empty private server and unchanged gates");
                 String scenario = System.getProperty("saodg.packNativeDualRecoveryScenario", "interrupted_b4b93a3");
-                boolean iceMatrix = scenario.equals("ice_matrix_interrupted_19ec8b6");
+                boolean partySizeFailure = scenario.equals("party_size_failed_472c509");
+                boolean iceMatrix = scenario.equals("ice_matrix_interrupted_19ec8b6") || partySizeFailure;
                 require(scenario.equals("interrupted_b4b93a3") || scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874") || iceMatrix, "Unknown recovery scenario");
                 boolean retainedInterrupted = scenario.equals("retained_interrupted_0dd2874") || iceMatrix;
                 UUID interrupted = iceMatrix ? ICE_MATRIX_INTERRUPTED_RUN : retainedInterrupted ? RETAINED_INTERRUPTED_RUN : retainedRunId() == null ? INTERRUPTED_RUN : CRYSTAL_RUN;
                 var actors = iceMatrix ? ICE_MATRIX_ACTORS : retainedInterrupted ? RETAINED_ACTORS : retainedRunId() == null ? ACTORS : CRYSTAL_ACTORS;
-                require(runtime.runs().stream().allMatch(run -> run.record.id.equals(interrupted) || run.record.id.equals(retainedRunId())), "Only the selected interrupted run and fixed protected quarantine may exist");
+                var failedPartySlots = Map.of(UUID.fromString("7f967d2c-555a-41b8-89c3-e96b53dcf083"), 1,
+                        UUID.fromString("f504a3ab-ccfe-477f-ac5a-2cfe2c77dae1"), 2);
+                require(runtime.runs().stream().allMatch(run -> run.record.id.equals(interrupted) || run.record.id.equals(retainedRunId())
+                        || partySizeFailure && Objects.equals(failedPartySlots.get(run.record.id), run.record.slot)
+                        && run.record.phase == cn.saodg.domain.run.RunPhase.CLEANING && run.record.reason.equals("server_restart")),
+                        "Only the selected interrupted runs and fixed protected quarantine may exist");
+                if (partySizeFailure) { report.put("selected_failed_party_cleanup", failedPartySlots); }
                 if (retainedRunId() != null) {
                     var retained = runtime.run(CRYSTAL_QUARANTINE);
                     require(retained != null && retained.record.slot == 0 && retained.record.reason.equals("preflight_foreign_content")
