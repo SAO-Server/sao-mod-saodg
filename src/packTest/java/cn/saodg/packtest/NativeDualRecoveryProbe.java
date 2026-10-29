@@ -35,6 +35,12 @@ final class NativeDualRecoveryProbe {
             "dg_dual_a1", UUID.fromString("2c54cead-ee69-4ff4-8d12-648871da25d6"),
             "dg_dual_b0", UUID.fromString("e9e995cc-fd3b-4469-896f-c66c824beead"),
             "dg_dual_b1", UUID.fromString("3bd04084-0a5c-48de-9718-1d6f8c301b72"));
+    private static final UUID RETAINED_INTERRUPTED_RUN = UUID.fromString("8046219f-5eda-451f-9f58-9e3a6b28828d");
+    private static final Map<String, UUID> RETAINED_ACTORS = Map.of(
+            "dg_dual_a0", UUID.fromString("00ea8004-d175-41db-a041-25ca7da3224c"),
+            "dg_dual_a1", UUID.fromString("309deb7f-4362-437d-b38c-0519cdb3899b"),
+            "dg_dual_b0", UUID.fromString("cfef9688-f86d-4189-b982-c6a03b8bffa2"),
+            "dg_dual_b1", UUID.fromString("7a109c2a-9218-4a34-94f0-f0b8d76fd816"));
     private static Boolean completed;
     private final Map<String, Object> report = new LinkedHashMap<>();
     private final Map<UUID, CompoundTag> before = new HashMap<>();
@@ -51,7 +57,8 @@ final class NativeDualRecoveryProbe {
     static boolean ready() { return Boolean.TRUE.equals(completed); }
 
     static UUID retainedRunId() {
-        return System.getProperty("saodg.packNativeDualRecoveryScenario", "interrupted_b4b93a3").equals("crystal_quarantine_04134") ? CRYSTAL_QUARANTINE : null;
+        String scenario = System.getProperty("saodg.packNativeDualRecoveryScenario", "interrupted_b4b93a3");
+        return scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874") ? CRYSTAL_QUARANTINE : null;
     }
 
     private void verifyQuarantine(InstanceService runtime) {
@@ -72,9 +79,10 @@ final class NativeDualRecoveryProbe {
                         && !SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && !SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get()
                         && SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER, "Recovery requires an empty private server and unchanged gates");
                 String scenario = System.getProperty("saodg.packNativeDualRecoveryScenario", "interrupted_b4b93a3");
-                require(scenario.equals("interrupted_b4b93a3") || scenario.equals("crystal_quarantine_04134"), "Unknown recovery scenario");
-                UUID interrupted = retainedRunId() == null ? INTERRUPTED_RUN : CRYSTAL_RUN;
-                var actors = retainedRunId() == null ? ACTORS : CRYSTAL_ACTORS;
+                require(scenario.equals("interrupted_b4b93a3") || scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874"), "Unknown recovery scenario");
+                boolean retainedInterrupted = scenario.equals("retained_interrupted_0dd2874");
+                UUID interrupted = retainedInterrupted ? RETAINED_INTERRUPTED_RUN : retainedRunId() == null ? INTERRUPTED_RUN : CRYSTAL_RUN;
+                var actors = retainedInterrupted ? RETAINED_ACTORS : retainedRunId() == null ? ACTORS : CRYSTAL_ACTORS;
                 require(runtime.runs().stream().allMatch(run -> run.record.id.equals(interrupted) || run.record.id.equals(retainedRunId())), "Only the selected interrupted run and fixed protected quarantine may exist");
                 if (retainedRunId() != null) {
                     var retained = runtime.run(CRYSTAL_QUARANTINE);
