@@ -273,8 +273,14 @@ final class NativeDualTrialProbe {
                 base = run.snapshot.bosses().get(room.boss()).health();
             }
             double expected = base * factor;
-            require(Math.abs(living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getBaseValue() - expected) < .01
-                    && Math.abs(living.getMaxHealth() - expected) < .01, "Native enemy party health scaling changed or was applied more than once");
+            double actualBase = living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getBaseValue();
+            if (Math.abs(actualBase - expected) >= .01 || Math.abs(living.getMaxHealth() - expected) >= .01) {
+                var type = String.valueOf(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(living.getType()));
+                report.put("scaling_mismatch", Map.of("party_size", run.record.members.size(), "type", type, "boss", managed.boss(), "expected", expected,
+                        "actual_base", actualBase, "actual_max", living.getMaxHealth(), "factor", factor,
+                        "modifiers", living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getModifiers().toString()));
+                throw new IllegalStateException("Native party health mismatch: " + type + ", members=" + run.record.members.size() + ", expected=" + expected + ", base=" + actualBase + ", max=" + living.getMaxHealth());
+            }
             scalingBodies.add(living.getUUID()); scalingChecks++;
         }
         team.report.put("party_health_multiplier", factor); team.report.put("ordinary_native_enemy_max_health", 20 * factor);
