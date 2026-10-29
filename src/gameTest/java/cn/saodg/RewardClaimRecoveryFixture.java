@@ -35,7 +35,7 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.UUID;
 
-/** T05/T06/T07: real successful run and claim at explicit persistence fault boundaries. */
+/** T05/T06/T07/T08: real successful run and claim at explicit persistence/response fault boundaries. */
 final class RewardClaimRecoveryFixture {
     static void claimAndHalt(GameTestHelper helper, InstanceService.RuntimeRun run, ServerPlayer player) throws Exception {
         var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
@@ -57,6 +57,9 @@ final class RewardClaimRecoveryFixture {
         ListTag beforeInventory = player.getInventory().save(new ListTag()).copy();
         CompoundTag beforeProgress = NativeRewardTransactionPort.dungeonData(player).getCompound("progress").copy();
         runtime.checkpoint(); server.saveEverything(false, true, true);
+        if ("reward_response".equals(System.getProperty("saodg.recoveryCheckpoint"))) {
+            haltDroppedResponse(helper, runtime, run, player, offer, choice, beforeInventory, beforeProgress, directory); return;
+        }
         if ("reward_unsaved".equals(System.getProperty("saodg.recoveryCheckpoint"))) {
             haltUnsaved(helper, runtime, run, player, offer, choice, beforeInventory, beforeProgress, directory); return;
         }
@@ -204,15 +207,64 @@ final class RewardClaimRecoveryFixture {
         } finally { savesField.set(port, original); }
     }
 
+    private static void haltDroppedResponse(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player,
+                                           RewardOperation offer, String choice, ListTag beforeInventory, CompoundTag beforeProgress, Path directory) throws Exception {
+        var server = helper.getLevel().getServer(); var channel = player.connection.connection.channel;
+        check(channel instanceof io.netty.channel.embedded.EmbeddedChannel && !player.hasPermissions(2), "Use a real non-OP PlayerList actor with an isolated packet transport");
+        var transport = (io.netty.channel.embedded.EmbeddedChannel) channel; int[] dropped = {0};
+        transport.pipeline().addFirst("drop_reward_response", new io.netty.channel.ChannelOutboundHandlerAdapter() {
+            @Override public void write(io.netty.channel.ChannelHandlerContext context, Object message, io.netty.channel.ChannelPromise promise) throws Exception {
+                if (message instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket packet
+                        && packet.content().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                        && text.getKey().equals("saodg.reward.applied")) {
+                    dropped[0]++; io.netty.util.ReferenceCountUtil.release(message); promise.setSuccess(); return;
+                }
+                context.write(message, promise);
+            }
+        });
+        int command = server.getCommands().getDispatcher().execute("saodg claim " + offer.id() + " " + choice + " " + offer.revision(), player.createCommandSourceStack());
+        transport.runPendingTasks();
+        var confirmed = runtime.rewards().operation(offer.id());
+        check(command == 1 && dropped[0] == 1 && confirmed.state() == RewardOperation.State.CONFIRMED
+                && confirmed.selected().equals(choice) && confirmed.choices().equals(offer.choices()), "The actual command must commit the fixed reward and lose exactly its success packet");
+        check(AssetGuard.owner(server, player.getUUID()) == null, "A committed transaction cannot retain its asset lease because the response was lost");
+        var fixture = new CompoundTag(); fixture.putBoolean("reward_response", true);
+        fixture.putUUID("run", run.record.id); fixture.putUUID("player", player.getUUID()); fixture.putUUID("operation", offer.id()); fixture.putInt("slot", run.record.slot);
+        fixture.put("operation_confirmed", RewardCodec.operation(confirmed)); fixture.put("receipt", receipt(player, offer.id()).copy());
+        check(beforeInventory.size() == 1 && beforeInventory.getCompound(0).getByte("Slot") == 0
+                && ItemStack.of(beforeInventory.getCompound(0)).is(Items.DIAMOND), "Independent expected inventory requires only the original diamond stack");
+        var expectedInventory = beforeInventory.copy(); var payload = confirmed.payload();
+        var token = new ItemStack(SaodgRegistries.TRIAL_TOKEN.get(), payload.items().get(0).count()).save(new CompoundTag()); token.putByte("Slot", (byte) 1);
+        expectedInventory.add(token); fixture.put("inventory_after", expectedInventory);
+        var expectedProgress = beforeProgress.copy(); long xp = Math.addExact(beforeProgress.getLong("dungeon_xp"), payload.dungeonXp());
+        expectedProgress.putLong("dungeon_xp", xp); expectedProgress.putInt("level", cn.saodg.domain.progression.DungeonLevel.of(xp).level()); fixture.put("progress_after", expectedProgress);
+        fixture.put("regions", run.record.save().getList("regions", Tag.TAG_COMPOUND).copy()); fixture.put("review", review(runtime, player.getUUID(), run.record.id).copy());
+        fixture.put("home", new ReturnLocation(helper.getLevel().dimension(), 1000.5, 70, 1000.5, 0, 0, GameType.CREATIVE).save());
+        var offers = new ListTag(); runtime.rewards().offers(player.getUUID()).stream().filter(value -> value.runId().equals(run.record.id))
+                .sorted(Comparator.comparing(value -> value.id().toString())).forEach(value -> offers.add(RewardCodec.operation(value))); fixture.put("offers", offers);
+        assertMemoryAssets(player, fixture); assertDiskAssets(server, player.getUUID(), fixture);
+        check(operation(journal(server), offer.id()).equals(confirmed), "The world confirmation must already be durable before disconnecting");
+        server.getPlayerList().remove(player); transport.finishAndReleaseAll();
+        check(server.getPlayerList().getPlayer(player.getUUID()) == null && !channel.isOpen(), "The original player must actually disconnect after the missing reply");
+        check(runtime.rewards().claim(player, offer.id(), choice, offer.revision()).status() == RewardService.Status.REJECTED,
+                "A stale disconnected player object cannot replay the claim");
+        assertDiskAssets(server, player.getUUID(), fixture); runtime.checkpoint();
+        new AtomicNbtStore(directory.resolve("recovery-fixture.nbt")).save(fixture);
+        Files.writeString(directory.resolve("recovery-prepared.json"), resultJson(fixture, false));
+        System.out.println("SAODG_REWARD_RESPONSE_BOUNDARY operation=" + offer.id() + " world=CONFIRMED player=MATCH dropped=" + dropped[0] + " disconnected=true");
+        System.out.println("SAODG_RECOVERY_CRASH_READY " + run.record.id); System.out.flush(); Runtime.getRuntime().halt(73);
+    }
+
     static void verify(GameTestHelper helper, AtomicNbtStore marker, Path directory) throws Exception {
-        var fixture = marker.load(); check(fixture != null && (fixture.getBoolean("reward_receipt") || fixture.getBoolean("reward_intent") || fixture.getBoolean("reward_unsaved")), "The original claim-boundary fixture is required");
+        var fixture = marker.load(); check(fixture != null && (fixture.getBoolean("reward_receipt") || fixture.getBoolean("reward_intent") || fixture.getBoolean("reward_unsaved") || fixture.getBoolean("reward_response")), "The original claim-boundary fixture is required");
         boolean unsaved = fixture.getBoolean("reward_unsaved"), needsGrant = fixture.getBoolean("reward_intent") || unsaved;
-        String checkpoint = unsaved ? "reward_unsaved" : needsGrant ? "reward_intent" : "reward_receipt";
+        boolean response = fixture.getBoolean("reward_response");
+        String checkpoint = response ? "reward_response" : unsaved ? "reward_unsaved" : needsGrant ? "reward_intent" : "reward_receipt";
         check(checkpoint.equals(System.getProperty("saodg.recoveryCheckpoint")), "The restart must select the original claim checkpoint");
         var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
         UUID playerId = fixture.getUUID("player"), runId = fixture.getUUID("run"), operationId = fixture.getUUID("operation");
-        var intent = RewardCodec.operation(fixture.getCompound(unsaved ? "operation_pending" : "operation_intent"));
-        check(runtime.rewards().operation(operationId).equals(intent), "Startup without the player must retain the exact selected durable intent");
+        var intent = RewardCodec.operation(fixture.getCompound(response ? "operation_confirmed" : unsaved ? "operation_pending" : "operation_intent"));
+        check(runtime.rewards().operation(operationId).equals(intent), "Startup without the player must retain the exact durable reward operation");
         check(review(runtime, playerId, runId).equals(fixture.getCompound("review")), "The completed run must not turn into a restart failure");
         if (unsaved) { check(operationId.equals(AssetGuard.owner(server, playerId)), "Startup must restore the pending application lock before the player logs in"); }
         if (needsGrant) {
@@ -222,6 +274,10 @@ final class RewardClaimRecoveryFixture {
                     && !savedDungeon(disk).getCompound("reward_receipts").contains(operationId.toString()), "Before login the original ungranted player file must remain unchanged");
         } else { assertDiskAssets(server, playerId, fixture); }
         var actor = ProcessRecoveryGameTest.login(server, playerId); var player = actor.player();
+        if (response) {
+            assertMemoryAssets(player, fixture); assertDiskAssets(server, playerId, fixture);
+            assertClaimedQuery(runtime, player, fixture);
+        }
         if (needsGrant) {
             var firstReceipt = receipt(player, operationId);
             check(firstReceipt.hasUUID("commit") && firstReceipt.getUUID("operation").equals(operationId)
@@ -252,6 +308,7 @@ final class RewardClaimRecoveryFixture {
                     check(duplicate.status() == RewardService.Status.ALREADY_APPLIED, "Every replay of the old request must report already applied");
                     assertMemoryAssets(player, fixture);
                 }
+                if (response) { assertClaimedQuery(runtime, player, fixture); }
                 for (Tag value : fixture.getList("offers", Tag.TAG_COMPOUND)) {
                     var original = RewardCodec.operation((CompoundTag) value);
                     if (!original.id().equals(operationId)) { check(runtime.rewards().operation(original.id()).equals(original), "Repair must leave the other pending reward untouched"); }
@@ -284,6 +341,19 @@ final class RewardClaimRecoveryFixture {
                 && NativeRewardTransactionPort.dungeonData(player).getCompound("progress").equals(fixture.getCompound("progress_after"))
                 && receipt(player, fixture.getUUID("operation")).equals(fixture.getCompound("receipt")), "Recovery must preserve full inventory, progression and the original receipt/commit UUID");
         check(player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getLong("sao_kol_balance") == 456789L, "The test wallet field must remain unchanged");
+    }
+    private static void assertClaimedQuery(InstanceService runtime, ServerPlayer player, CompoundTag fixture) throws Exception {
+        var method = cn.saodg.platform.forge.UiSyncService.class.getDeclaredMethod("snapshot", ServerPlayer.class, String.class); method.setAccessible(true);
+        var snapshot = (CompoundTag) method.invoke(runtime.ui(), player, "");
+        var pending = snapshot.getList("rewards", Tag.TAG_COMPOUND);
+        check(pending.stream().noneMatch(value -> ((CompoundTag) value).getUUID("id").equals(fixture.getUUID("operation"))), "A fresh reward-page projection must not offer the committed reward again");
+        for (Tag value : fixture.getList("offers", Tag.TAG_COMPOUND)) {
+            var original = RewardCodec.operation((CompoundTag) value);
+            if (!original.id().equals(fixture.getUUID("operation"))) {
+                check(pending.stream().anyMatch(entry -> ((CompoundTag) entry).getUUID("id").equals(original.id())
+                        && ((CompoundTag) entry).getString("state").equals(original.state().name())), "The fresh reward page must retain the other unclaimed offer");
+            }
+        }
     }
     private static void assertDiskAssets(MinecraftServer server, UUID player, CompoundTag fixture) throws Exception {
         var disk = PlayerSaveBarrier.singlePlayerFiles(server).read(player);

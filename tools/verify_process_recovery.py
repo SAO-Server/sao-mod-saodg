@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--java-home", type=Path, required=True)
-    parser.add_argument("--checkpoint", choices=("entrance", "generation", "transfer", "cleanup", "settlement", "reward_receipt", "reward_intent", "reward_unsaved"), default="entrance")
+    parser.add_argument("--checkpoint", choices=("entrance", "generation", "transfer", "cleanup", "settlement", "reward_receipt", "reward_intent", "reward_unsaved", "reward_response"), default="entrance")
     args = parser.parse_args()
     java_home = args.java_home.resolve(strict=True)
     if not (java_home / "bin/java.exe").is_file():
