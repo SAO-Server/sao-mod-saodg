@@ -60,6 +60,7 @@ final class NativeSpiritProbe {
             first.setItemSlot(EquipmentSlot.MAINHAND, asset); var before = first.saveWithoutId(new CompoundTag()); expire.invoke(first);
             require(!first.isRemoved() && first.saveWithoutId(new CompoundTag()).equals(before) && !firstLease.nativeEndObserved,
                     "Native end erased a spirit carrying an item or changed its assets");
+            if (Boolean.getBoolean("saodg.packNativeSpiritCorruptBindingAcceptance")) { corruptBindings(runtime); }
             require(owner.getInventory().add(first.getMainHandItem().copy()), "No inventory space to retain the fixture-owned spirit item");
             first.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY); report.put("nonempty_spirit_preserved_item_transferred_to_owner", true);
             stage = 1; return false;
@@ -83,6 +84,38 @@ final class NativeSpiritProbe {
                 && body.getPersistentData().getCompound("saodg").getUUID("birth_nonce").equals(lease.binding.token().getUUID("birth"))
                 && lease.binding.token().getLong("until") == owner.serverLevel().getGameTime() + duration, "Native birth timing or instance/owner binding failed");
         return lease;
+    }
+
+    private void corruptBindings(InstanceService runtime) throws Exception {
+        var nativeMount = Class.forName("cn.blockforge.generated.mod1cab0b39.SaoMount");
+        String ownerKey = (String) nativeMount.getField("TAG_PET_OWNER").get(null), untilKey = (String) nativeMount.getField("TAG_PET_UNTIL").get(null);
+        var original = first.getPersistentData().copy(); var results = new LinkedHashMap<String, Object>(); report.put("corrupt_binding_end_controls", results);
+        for (String control : java.util.List.of("nonce_missing", "nonce_changed", "marker_wrong_type", "owner_missing", "owner_changed", "until_missing", "until_changed")) {
+            var data = first.getPersistentData();
+            try {
+                switch (control) {
+                    case "nonce_missing" -> data.getCompound("saodg").remove("birth_nonce");
+                    case "nonce_changed" -> data.getCompound("saodg").putUUID("birth_nonce", UUID.randomUUID());
+                    case "marker_wrong_type" -> data.putString("saodg", "invalid_fixture_marker");
+                    case "owner_missing" -> data.remove(ownerKey);
+                    case "owner_changed" -> data.putUUID(ownerKey, UUID.randomUUID());
+                    case "until_missing" -> data.remove(untilKey);
+                    case "until_changed" -> data.putLong(untilKey, data.getLong(untilKey) + 1);
+                    default -> throw new IllegalStateException(control);
+                }
+                require(runtime.ownerOf(first) == null, "Corrupt binding retained native spirit combat authority");
+                var before = first.saveWithoutId(new CompoundTag()); expire.invoke(first);
+                results.put(control, Map.of("original_body_alive", !first.isRemoved() && first.isAlive(), "native_end_observed", firstLease.nativeEndObserved,
+                        "item_count_on_body", first.getMainHandItem().getCount()));
+                require(!first.isRemoved() && first.saveWithoutId(new CompoundTag()).equals(before) && !firstLease.nativeEndObserved,
+                        "Unresolved spirit binding allowed native deletion of its item-bearing body: " + control);
+            } finally {
+                for (String key : data.getAllKeys().stream().toList()) { data.remove(key); }
+                for (String key : original.getAllKeys()) { data.put(key, original.get(key).copy()); }
+            }
+        }
+        require(run.record.id.equals(runtime.ownerOf(first)), "Restoring the fixture's original fields did not restore its original identity");
+        report.put("original_fields_restored_without_rebinding", true);
     }
 
     void observe(InstanceService runtime) {
