@@ -1,5 +1,7 @@
 # 开发与构建
 
+0.41.17 的 `-PgameTestNamespaces=saodg_start` 可只运行一项双人物开始环境诊断检查：真实 UI 快照与真实开始拒绝相同，四种环境检查不改变队伍或创建实例；已通过，包含在默认套件中，[记录与产物](validation/LOBBY_START_DIAGNOSTICS_0.41.17_2026-10-29.md)。
+
 私有 packTest 的 `-Dsaodg.packNativeXpRestartAcceptance=true` 仅在既有授权私有目录核对上轮成功实际击杀报告，重新登录同一已领取人物并用生产服务检查 10 次去重、人物保存及原 commit。正常重启检查已通过，测试服已停、夹具已归档；不覆盖未确认/硬退出窗口，[记录](validation/NATIVE_XP_RESTART_2026-10-29.md)。
 
 私有 packTest 的 `-Dsaodg.packNativeXpPipelineAcceptance=true` 建立一份隔离活动战斗场景，后续使用真实伤害、生产下一 tick 死亡确认/世界检查点、原生经验服务、Rhino 门禁、人物文件保存和正常退出清理。已有 0→13、重复十次不再发放证据；仅允许既有授权私有目录、入口/奖励关闭的 SAO_SERVER、无真实玩家/原有实例，不属于默认套件或完整真人副本验收。夹具已归档、测试服已停，[证据与限制](validation/NATIVE_XP_PIPELINE_2026-10-29.md)。
