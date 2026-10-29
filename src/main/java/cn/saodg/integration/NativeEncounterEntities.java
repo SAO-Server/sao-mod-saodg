@@ -18,6 +18,7 @@ public final class NativeEncounterEntities {
     private static final String CATA = "com.github.L_Ender.cataclysm.entity.InternalAnimationMonster.";
     private static final String MISSILE = "com.github.L_Ender.cataclysm.entity.projectile.Wither_Homing_Missile_Entity";
     private static final Map<String, String> HASHES = Map.of(
+            "cn.blockforge.generated.mod1cab0b39.SaoEvents", "6daf0eb184452b7520d54b1624c063cb06e14edcedc3223b88edc05d59164691",
             SAO, "5b0356fc643c342560027431d94b32385ad18ba633bfd89a982beace18ee63cb",
             CATA + "Draugar.Draugr_Entity", "23089b548ed8fe17958aee7dd114b6cef8adb6f89ce93627e4258e521d017193",
             CATA + "Draugar.Royal_Draugr_Entity", "e115232bef60780bc38204ed165eed1e9de0d5f80f414f7cc5aa83ade47fc233",
@@ -45,7 +46,7 @@ public final class NativeEncounterEntities {
         });
     }
     public static boolean available() {
-        return packPresent() && java.util.stream.Stream.concat(NativeEncounterIds.ORDINARY.stream(), NativeEncounterIds.MINIBOSSES.stream())
+        return packPresent() && verified("cn.blockforge.generated.mod1cab0b39.SaoEvents") && java.util.stream.Stream.concat(NativeEncounterIds.ORDINARY.stream(), NativeEncounterIds.MINIBOSSES.stream())
                 .allMatch(NativeEncounterEntities::registered) && registered(NativeEncounterIds.FINAL_BOSS) && verified(MISSILE);
     }
     private static boolean registered(String id) {
@@ -64,5 +65,11 @@ public final class NativeEncounterEntities {
         return (Mob) entity;
     }
     public static boolean missile(Entity entity) { return entity != null && entity.getClass().getName().equals(MISSILE) && verified(MISSILE); }
+    public static String equipmentHash(net.minecraft.world.entity.LivingEntity entity) {
+        var items = new net.minecraft.nbt.ListTag();
+        for (var stack : entity.getAllSlots()) { items.add(stack.save(new net.minecraft.nbt.CompoundTag())); }
+        var tag = new net.minecraft.nbt.CompoundTag(); tag.put("equipment", items);
+        return cn.saodg.domain.reward.RewardPayload.sha256(cn.saodg.infrastructure.persistence.RewardCodec.canonical(tag));
+    }
     private NativeEncounterEntities() {}
 }

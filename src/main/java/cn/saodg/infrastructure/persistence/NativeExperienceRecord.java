@@ -20,12 +20,16 @@ public final class NativeExperienceRecord {
     public int expectedXp;
 
     public NativeExperienceRecord(UUID id, UUID commit, UUID run, UUID enemy, UUID encounter, UUID player, int amount, String type, String owner, String name) {
-        if (id == null || commit == null || run == null || enemy == null || encounter == null || player == null || amount < 1 || amount > 120
-                || type == null || !(type.matches("saodg:[a-z0-9_/.-]{1,128}") || type.equals("minecraft:zombie")) || owner == null || !owner.matches("saodg:[a-z0-9_]{1,100}")
+        if (id == null || commit == null || run == null || enemy == null || encounter == null || player == null || amount < 1 || amount > maximumAmount(type)
+                || type == null || !(type.matches("saodg:[a-z0-9_/.-]{1,128}") || type.equals("minecraft:zombie") || cn.saodg.domain.encounter.NativeEncounterIds.approved(type)) || owner == null || !owner.matches("saodg:[a-z0-9_]{1,100}")
                 || name == null || name.length() > 128) { throw new IllegalArgumentException("invalid native experience request"); }
         this.id = id; this.commit = commit; this.run = run; this.enemy = enemy; this.encounter = encounter; this.player = player;
         this.amount = amount; this.type = type; this.owner = owner; this.name = name;
         fingerprint = RewardPayload.sha256(run + "|" + enemy + "|" + encounter + "|" + player + "|" + amount + "|" + type + "|" + owner);
+    }
+    public static int maximumAmount(String type) {
+        // Pinned SaoMonster constructor caps mobLevel at45; its native award is12+3*mobLevel.
+        return type != null && type.startsWith("mod_1cab0b39:") && cn.saodg.domain.encounter.NativeEncounterIds.approved(type) ? 147 : 120;
     }
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("id", id); tag.putUUID("commit", commit);

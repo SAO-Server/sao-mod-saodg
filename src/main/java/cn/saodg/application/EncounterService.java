@@ -262,7 +262,8 @@ public final class EncounterService {
             if (reinforcement != null) { reinforcement.setBaseValue(0); }
             String type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(enemy.getType()).toString();
             boolean required = boss || i < waveDefinition.starredCount();
-            RunRecord.ManagedEntity registration = new RunRecord.ManagedEntity(enemy.getUUID(), progress.id(), roomId, type, boss, required, !boss && waveDefinition.isMiniboss(i));
+            RunRecord.ManagedEntity registration = new RunRecord.ManagedEntity(enemy.getUUID(), progress.id(), roomId, type, boss, required, !boss && waveDefinition.isMiniboss(i),
+                    run.record.nativeEntities ? cn.saodg.integration.NativeEncounterEntities.equipmentHash(enemy) : "");
             instances.registerEnemy(run, registration);
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
             tag.putInt("spawn_wave", progress.wave());

@@ -51,6 +51,8 @@ final class NativeDualRecoveryProbe {
     private final Map<UUID, Integer> pendingXp = new HashMap<>();
     private NativeTrialProbe connections;
     private CompoundTag quarantineBefore;
+    private CompoundTag nativeQuarantineBefore;
+    private static final UUID NATIVE_QUARANTINE = UUID.fromString("eb23c3d7-3a8f-4289-83ca-5e605a5ce715");
     private int ticks, since;
     private boolean done;
 
@@ -62,7 +64,11 @@ final class NativeDualRecoveryProbe {
 
     static UUID retainedRunId() {
         String scenario = System.getProperty("saodg.packNativeDualRecoveryScenario", "interrupted_b4b93a3");
-        return scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874") || scenario.equals("ice_matrix_interrupted_19ec8b6") || scenario.equals("party_size_failed_472c509") ? CRYSTAL_QUARANTINE : null;
+        return scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874") || scenario.equals("ice_matrix_interrupted_19ec8b6") || scenario.equals("party_size_failed_472c509") || scenario.equals("native_roster_failed_95a58f3") ? CRYSTAL_QUARANTINE : null;
+    }
+    static Set<UUID> retainedRunIds() {
+        if (System.getProperty("saodg.packNativeDualRecoveryScenario", "").equals("native_roster_failed_95a58f3")) { return Set.of(CRYSTAL_QUARANTINE, NATIVE_QUARANTINE); }
+        return retainedRunId() == null ? Set.of() : Set.of(retainedRunId());
     }
 
     private void verifyQuarantine(InstanceService runtime) {
@@ -70,6 +76,11 @@ final class NativeDualRecoveryProbe {
         var retained = runtime.run(CRYSTAL_QUARANTINE);
         require(retained != null && retained.record.save().equals(quarantineBefore)
                 && runtime.slots().get(retained.record.slot).state() == SlotAllocator.State.QUARANTINED, "Existing quarantine record or lease changed during return recovery");
+        if (nativeQuarantineBefore != null) {
+            var nativeRun = runtime.run(NATIVE_QUARANTINE);
+            require(nativeRun != null && nativeRun.record.save().equals(nativeQuarantineBefore)
+                    && runtime.slots().get(1).state() == SlotAllocator.State.QUARANTINED, "Failed native run and its unresolved equipment must remain preserved");
+        }
     }
 
     private void tick(TickEvent.ServerTickEvent event) {
@@ -84,14 +95,15 @@ final class NativeDualRecoveryProbe {
                         && SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER, "Recovery requires an empty private server and unchanged gates");
                 String scenario = System.getProperty("saodg.packNativeDualRecoveryScenario", "interrupted_b4b93a3");
                 boolean partySizeFailure = scenario.equals("party_size_failed_472c509");
-                boolean iceMatrix = scenario.equals("ice_matrix_interrupted_19ec8b6") || partySizeFailure;
+                boolean nativeRosterFailure = scenario.equals("native_roster_failed_95a58f3");
+                boolean iceMatrix = scenario.equals("ice_matrix_interrupted_19ec8b6") || partySizeFailure || nativeRosterFailure;
                 require(scenario.equals("interrupted_b4b93a3") || scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874") || iceMatrix, "Unknown recovery scenario");
                 boolean retainedInterrupted = scenario.equals("retained_interrupted_0dd2874") || iceMatrix;
                 UUID interrupted = iceMatrix ? ICE_MATRIX_INTERRUPTED_RUN : retainedInterrupted ? RETAINED_INTERRUPTED_RUN : retainedRunId() == null ? INTERRUPTED_RUN : CRYSTAL_RUN;
                 var actors = iceMatrix ? ICE_MATRIX_ACTORS : retainedInterrupted ? RETAINED_ACTORS : retainedRunId() == null ? ACTORS : CRYSTAL_ACTORS;
                 var failedPartySlots = Map.of(UUID.fromString("7f967d2c-555a-41b8-89c3-e96b53dcf083"), 1,
                         UUID.fromString("f504a3ab-ccfe-477f-ac5a-2cfe2c77dae1"), 2);
-                require(runtime.runs().stream().allMatch(run -> run.record.id.equals(interrupted) || run.record.id.equals(retainedRunId())
+                require(runtime.runs().stream().allMatch(run -> run.record.id.equals(interrupted) || retainedRunIds().contains(run.record.id)
                         || partySizeFailure && Objects.equals(failedPartySlots.get(run.record.id), run.record.slot)
                         && run.record.phase == cn.saodg.domain.run.RunPhase.CLEANING && run.record.reason.equals("server_restart")),
                         "Only the selected interrupted runs and fixed protected quarantine may exist");
@@ -101,6 +113,12 @@ final class NativeDualRecoveryProbe {
                     require(retained != null && retained.record.slot == 0 && retained.record.reason.equals("preflight_foreign_content")
                             && runtime.slots().get(0).state() == SlotAllocator.State.QUARANTINED, "Known quarantine must already exist and remain protected");
                     quarantineBefore = retained.record.save();
+                    if (nativeRosterFailure) {
+                        var nativeRun = runtime.run(NATIVE_QUARANTINE);
+                        require(nativeRun != null && nativeRun.record.slot == 1 && nativeRun.record.reason.equals("preflight_foreign_content")
+                                && runtime.slots().get(1).state() == SlotAllocator.State.QUARANTINED, "Only the exact failed native fixture quarantine may be retained");
+                        nativeQuarantineBefore = nativeRun.record.save(); report.put("native_failed_quarantine_preserved", NATIVE_QUARANTINE);
+                    }
                 }
                 int expectedReturns = 2;
                 if (retainedInterrupted) {
@@ -140,8 +158,8 @@ final class NativeDualRecoveryProbe {
             verifyQuarantine(runtime);
             connections.drivePlayers(server);
             for (var actor : connections.actors) { require(server.getPlayerList().getPlayer(actor.player().getUUID()) == actor.player(), "Recovery actor disconnected"); }
-            if (runtime.runs().stream().anyMatch(run -> !run.record.id.equals(retainedRunId()))
-                    || runtime.slots().values().stream().anyMatch(lease -> lease.state() != SlotAllocator.State.FREE && !Objects.equals(lease.runId(), retainedRunId()))) { return; }
+            if (runtime.runs().stream().anyMatch(run -> !retainedRunIds().contains(run.record.id))
+                    || runtime.slots().values().stream().anyMatch(lease -> lease.state() != SlotAllocator.State.FREE && !retainedRunIds().contains(lease.runId()))) { return; }
             var saves = PlayerSaveBarrier.nativeFiles(server); var amounts = new LinkedHashMap<String, Object>();
             for (var actor : connections.actors) {
                 var player = actor.player(); var baseline = before.get(player.getUUID()); saves.save(player); var after = saves.read(player.getUUID());

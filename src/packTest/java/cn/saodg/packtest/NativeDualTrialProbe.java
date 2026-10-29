@@ -274,12 +274,13 @@ final class NativeDualTrialProbe {
     private void setup(MinecraftServer server, InstanceService runtime) throws Exception {
         require(Path.of("").toAbsolutePath().getFileName().toString().equals("pack-acceptance-20261028-081137-fd148a65"), "Private directory mismatch");
         UUID retained = NativeDualRecoveryProbe.retainedRunId();
+        var retainedIds = NativeDualRecoveryProbe.retainedRunIds();
         require(retained == null || Boolean.getBoolean("saodg.packNativeDualRecoveryAcceptance") && NativeDualRecoveryProbe.ready(), "Protected baseline requires successful matching recovery in this process");
         require(!Boolean.getBoolean("saodg.packNativeTrialAcceptance") && server.getPlayerList().getPlayerCount() == 0
                 && runtime.healthy() && runtime.pendingReturns() == 0
-                && runtime.runs().stream().allMatch(run -> run.record.id.equals(retained))
+                && runtime.runs().stream().allMatch(run -> retainedIds.contains(run.record.id))
                 && runtime.slots().values().stream().allMatch(lease -> lease.state() == SlotAllocator.State.FREE
-                        || Objects.equals(lease.runId(), retained) && lease.state() == SlotAllocator.State.QUARANTINED), "No players, other probe or unexpected occupied slots allowed");
+                        || retainedIds.contains(lease.runId()) && lease.state() == SlotAllocator.State.QUARANTINED), "No players, other probe or unexpected occupied slots allowed");
         require(!SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get() && !SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get()
                 && !SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && !SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get()
                 && SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER && SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get()

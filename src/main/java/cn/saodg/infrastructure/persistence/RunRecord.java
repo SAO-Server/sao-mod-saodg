@@ -58,11 +58,13 @@ public final class RunRecord {
     public final Set<UUID> confirmedEnemyDeaths = new HashSet<>();
     public final Set<UUID> confirmedPlayerDeaths = new HashSet<>();
     public CompoundTag encounterDiagnostics = new CompoundTag();
-    public record ManagedEntity(UUID id, UUID encounterId, int room, String entityType, boolean boss, boolean required, boolean miniboss) {
+    public record ManagedEntity(UUID id, UUID encounterId, int room, String entityType, boolean boss, boolean required, boolean miniboss, String equipmentHash) {
+        public ManagedEntity(UUID id, UUID encounterId, int room, String entityType, boolean boss, boolean required, boolean miniboss) { this(id, encounterId, room, entityType, boss, required, miniboss, ""); }
         public ManagedEntity(UUID id, UUID encounterId, int room, String entityType, boolean boss, boolean required) { this(id, encounterId, room, entityType, boss, required, false); }
         public ManagedEntity(UUID id, UUID encounterId, int room, String entityType, boolean boss) { this(id, encounterId, room, entityType, boss, true); }
         public ManagedEntity {
             Objects.requireNonNull(id); Objects.requireNonNull(encounterId);
+            if (equipmentHash == null || !equipmentHash.isEmpty() && (!equipmentHash.matches("[0-9a-f]{64}") || !cn.saodg.domain.encounter.NativeEncounterIds.approved(entityType))) { throw new IllegalArgumentException("invalid native birth equipment fingerprint"); }
             if (room < 0 || room >= 36 || boss && !required || miniboss && (boss || !required) || entityType == null || !(entityType.startsWith("saodg:") || !boss && entityType.equals("minecraft:zombie")
                     || cn.saodg.domain.encounter.NativeEncounterIds.approved(entityType) && boss == entityType.equals(cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS))) {
                 throw new IllegalArgumentException("invalid managed entity registration");
@@ -130,6 +132,7 @@ public final class RunRecord {
             entry.putInt("room", entity.room()); entry.putString("type", entity.entityType()); entry.putBoolean("boss", entity.boss());
             entry.putBoolean("required", entity.required());
             entry.putBoolean("miniboss", entity.miniboss());
+            if (!entity.equipmentHash().isEmpty()) { entry.putString("spawn_equipment_hash", entity.equipmentHash()); }
             entry.putBoolean("confirmed_dead", confirmedEnemyDeaths.contains(entity.id())); entities.add(entry);
             if (nativeExperienceLinks.containsKey(entity.id())) { entry.putUUID("native_xp", nativeExperienceLinks.get(entity.id())); }
         }
@@ -250,7 +253,8 @@ public final class RunRecord {
                 CompoundTag entry = (CompoundTag) value;
                 if (entry.contains("required") && (!entry.contains("required", Tag.TAG_BYTE) || entry.getByte("required") < 0 || entry.getByte("required") > 1)) { throw new IllegalArgumentException("invalid required enemy flag"); }
                 if (entry.contains("miniboss") && (!entry.contains("miniboss", Tag.TAG_BYTE) || entry.getByte("miniboss") < 0 || entry.getByte("miniboss") > 1)) { throw new IllegalArgumentException("invalid miniboss enemy flag"); }
-                ManagedEntity entity = new ManagedEntity(entry.getUUID("id"), entry.getUUID("encounter"), entry.getInt("room"), entry.getString("type"), entry.getBoolean("boss"), !entry.contains("required") || entry.getBoolean("required"), entry.getBoolean("miniboss"));
+                if (entry.contains("spawn_equipment_hash") && !entry.contains("spawn_equipment_hash", Tag.TAG_STRING)) { throw new IllegalArgumentException("invalid birth equipment fingerprint type"); }
+                ManagedEntity entity = new ManagedEntity(entry.getUUID("id"), entry.getUUID("encounter"), entry.getInt("room"), entry.getString("type"), entry.getBoolean("boss"), !entry.contains("required") || entry.getBoolean("required"), entry.getBoolean("miniboss"), entry.getString("spawn_equipment_hash"));
                 if (entity.entityType().equals("minecraft:zombie") && !run.vanillaEnemies) { throw new IllegalArgumentException("vanilla enemy requires its frozen policy"); }
                 if (cn.saodg.domain.encounter.NativeEncounterIds.approved(entity.entityType()) && !run.nativeEntities) { throw new IllegalArgumentException("native enemy requires its frozen roster policy"); }
                 if (members.contains(entity.id()) || run.managed.size() >= 512 || run.managed.put(entity.id(), entity) != null) { throw new IllegalArgumentException("duplicate/excess managed entities"); }

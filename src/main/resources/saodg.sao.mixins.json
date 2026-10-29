@@ -35,6 +35,7 @@
         "SaoEpicEntryMixin",
         "SaoEpicMixin",
         "SaoExternalExperienceMixin",
+        "SaoMonsterExperienceMixin",
         "SaoMoonlightDropsMixin"
     ],
     "injectors": {

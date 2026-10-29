@@ -1021,7 +1021,15 @@ public final class InstanceService {
             run.cleanup = new CleanupJob(dimension(), run.record, entity -> {
                 if (projectiles.canRemove(run, entity)) { return true; }
                 if (!isRegisteredEnemy(run, entity) || entity.isVehicle() || entity.isPassenger()) { return false; }
-                for (var stack : ((LivingEntity) entity).getAllSlots()) { if (!stack.isEmpty()) { return false; } }
+                for (var stack : ((LivingEntity) entity).getAllSlots()) {
+                    if (!stack.isEmpty()) {
+                        var registration = run.record.managed.get(entity.getUUID());
+                        return run.record.nativeEntities && cn.saodg.integration.NativeEncounterEntities.matches(entity)
+                                && entity instanceof net.minecraft.world.entity.Mob mob && !mob.canPickUpLoot()
+                                && !registration.equipmentHash().isEmpty()
+                                && registration.equipmentHash().equals(cn.saodg.integration.NativeEncounterEntities.equipmentHash((LivingEntity) entity));
+                    }
+                }
                 return true;
             });
         }

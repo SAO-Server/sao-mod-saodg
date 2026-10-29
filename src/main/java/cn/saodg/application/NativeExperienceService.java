@@ -129,7 +129,7 @@ public final class NativeExperienceService {
     public void capture(InstanceService.RuntimeRun run, RunRecord.ManagedEntity registration, ServerPlayer player, int amount, LivingDeathEvent event) {
         assertThread();
         if (!healthy || !assets.available() || amount < 1 || run.record.confirmedEnemyDeaths.contains(registration.id())) { return; }
-        if (amount > 120) { healthy = false; Saodg.LOGGER.error("SAODG native XP amount {} exceeds pinned owner bound for run {} enemy {}; new admission disabled", amount, run.record.id, registration.id()); return; }
+        if (amount > NativeExperienceRecord.maximumAmount(registration.entityType())) { healthy = false; Saodg.LOGGER.error("SAODG native XP amount {} exceeds pinned owner bound for run {} enemy {}; new admission disabled", amount, run.record.id, registration.id()); return; }
         var candidates = captures.get(registration.id());
         if (candidates != null) { candidates.entrySet().removeIf(entry -> entry.getKey().isCanceled()); }
         if (captures.size() >= 512 && candidates == null || candidates != null && candidates.size() >= 8 && !candidates.containsKey(event)) {
