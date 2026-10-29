@@ -42,6 +42,9 @@ public final class ProcessRecoveryGameTest {
         }
         var marker = new AtomicNbtStore(directory.resolve("recovery-fixture.nbt"));
         String stage = System.getProperty("saodg.recoveryStage", "");
+        if ("reward_receipt".equals(System.getProperty("saodg.recoveryCheckpoint")) && stage.equals("recover")) {
+            RewardClaimRecoveryFixture.verify(helper, marker, directory); return;
+        }
         if ("transfer".equals(System.getProperty("saodg.recoveryCheckpoint"))) {
             if (stage.equals("crash")) { TransferRecoveryFixture.prepare(helper, marker, directory); }
             else if (stage.equals("recover")) { TransferRecoveryFixture.verify(helper, marker, directory); }
@@ -58,9 +61,13 @@ public final class ProcessRecoveryGameTest {
     }
 
     public static boolean preparingSettlement() {
-        return "crash".equals(System.getProperty("saodg.recoveryStage")) && "settlement".equals(System.getProperty("saodg.recoveryCheckpoint"));
+        return "crash".equals(System.getProperty("saodg.recoveryStage"))
+                && java.util.Set.of("settlement", "reward_receipt").contains(System.getProperty("saodg.recoveryCheckpoint", ""));
     }
     public static void haltSettlement(GameTestHelper helper, InstanceService.RuntimeRun run, ServerPlayer player) throws Exception {
+        if ("reward_receipt".equals(System.getProperty("saodg.recoveryCheckpoint"))) {
+            RewardClaimRecoveryFixture.claimAndHalt(helper, run, player); return;
+        }
         var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
         var directory = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getParent();
         if (!preparingSettlement() || !directory.getFileName().toString().startsWith("gameTestServer-recovery-")) { throw new IllegalStateException("Settlement halt requires its explicit isolated experiment"); }
