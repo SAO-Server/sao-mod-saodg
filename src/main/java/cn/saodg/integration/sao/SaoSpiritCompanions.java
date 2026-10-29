@@ -92,6 +92,8 @@ public final class SaoSpiritCompanions implements CompanionPort {
     private Optional<Binding> known(Entity entity) {
         Birth birth = births.get(entity.getUUID());
         if (birth != null && birth.entity().get() == entity && identity(birth.binding(), entity)) { return Optional.of(birth.binding()); }
+        // Journal identity can reattach a loaded body after restart, never a detached copy of its NBT.
+        if (entity.level() != level() || entity.isRemoved() || level() == null || level().getEntity(entity.getUUID()) != entity) { return Optional.empty(); }
         return journal.get().stream().map(lease -> lease.binding).filter(binding -> identity(binding, entity)).findFirst();
     }
     @Override public Optional<Binding> born(Entity entity, ServerPlayer owner, long duration) {
@@ -123,8 +125,9 @@ public final class SaoSpiritCompanions implements CompanionPort {
         endings.put(entity.getUUID(), new Birth(new WeakReference<>(entity), binding.get())); return true;
     }
     @Override public Optional<Binding> observedEnd(Entity entity) {
-        Birth end = endings.remove(entity.getUUID());
+        Birth end = endings.get(entity.getUUID());
         if (end == null || end.entity().get() != entity || !entity.isRemoved()) { return Optional.empty(); }
+        endings.remove(entity.getUUID(), end);
         births.remove(entity.getUUID()); return Optional.of(end.binding());
     }
     private boolean ended(Binding binding) { return journal.get().stream().anyMatch(lease -> lease.binding.equals(binding) && lease.nativeEndObserved); }
