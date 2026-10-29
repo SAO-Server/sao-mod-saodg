@@ -1,0 +1,180 @@
+package cn.saodg;
+
+import cn.saodg.application.InstanceService;
+import cn.saodg.domain.instance.SlotAllocator;
+import cn.saodg.domain.run.RunPhase;
+import cn.saodg.platform.forge.InstanceServiceDimension;
+import cn.saodg.platform.forge.SaodgConfig;
+import cn.saodg.platform.forge.StructurePlacer;
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.ConnectionProtocol;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.network.NetworkHooks;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Actual PlayerList removal, save/load and replacement body; no manual logout/login callbacks or synthetic run. */
+@GameTestHolder("saodg_reconnect")
+@PrefixGameTestTemplate(false)
+public final class ReconnectGameTest {
+    @GameTest(template = "empty", batch = "reconnect", timeoutTicks = 4000)
+    public static void replacementBodyRejoinsTrustedRoomButExpiredWindowReturnsHome(GameTestHelper helper) {
+        helper.startSequence().thenWaitUntil(() -> {
+            var runtime = InstanceService.require(helper.getLevel().getServer());
+            helper.assertTrue(runtime.runs().stream().allMatch(run -> runtime.slots().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED),
+                    "Waiting for previous instance jobs");
+        }).thenExecute(() -> {
+            try { new Fixture(helper).start(); }
+            catch (Exception error) { throw new GameTestAssertException("Reconnect setup: " + error); }
+        });
+    }
+    private record Actor(ServerPlayer player, EmbeddedChannel channel) {}
+    private static final class Fixture {
+        final GameTestHelper helper;
+        final InstanceService runtime;
+        final List<Actor> actors = new ArrayList<>();
+        final boolean oldEnabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get();
+        final boolean oldRewards = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
+        final int oldTimeout = SaodgConfig.GENERATION_TIMEOUT_TICKS.get();
+        final int oldWindow = SaodgConfig.RECONNECT_WINDOW_TICKS.get();
+        final boolean oldKeep;
+        final int pendingBefore;
+        final UUID memberId = UUID.randomUUID();
+        Actor leader, member;
+        ServerPlayer originalBody;
+        InstanceService.RuntimeRun run;
+        BlockPos home, arrival;
+        ListTag inventory;
+        int stage, room;
+        long disconnectedAt, revision;
+        int keys;
+        boolean closed;
+        Fixture(GameTestHelper helper) {
+            this.helper = helper; runtime = InstanceService.require(helper.getLevel().getServer());
+            oldKeep = helper.getLevel().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY); pendingBefore = runtime.pendingReturns();
+        }
+        void start() throws Exception {
+            var server = helper.getLevel().getServer();
+            helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
+            SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(true); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(false);
+            SaodgConfig.GENERATION_TIMEOUT_TICKS.set(1800); SaodgConfig.RECONNECT_WINDOW_TICKS.set(20);
+            try {
+                home = helper.absolutePos(new BlockPos(1, 1, 1));
+                helper.getLevel().setBlock(home.below(), Blocks.STONE.defaultBlockState(), 2);
+                helper.getLevel().setBlock(home, Blocks.AIR.defaultBlockState(), 2); helper.getLevel().setBlock(home.above(), Blocks.AIR.defaultBlockState(), 2);
+                leader = join(UUID.randomUUID(), "rejoin_leader"); member = join(memberId, "rejoin_member"); originalBody = member.player();
+                for (var actor : List.of(leader, member)) {
+                    actor.player().teleportTo(helper.getLevel(), home.getX() + .5, home.getY(), home.getZ() + .5, 23, 7);
+                    actor.player().setGameMode(GameType.CREATIVE);
+                }
+                var stack = new ItemStack(Items.DIAMOND, 3); stack.getOrCreateTag().putString("saodg_reconnect_fixture", "preserve-full-nbt");
+                member.player().getInventory().setItem(0, stack); inventory = member.player().getInventory().save(new ListTag());
+                runtime.createLobby(leader.player(), "trial"); var lobby = runtime.invite(leader.player(), member.player());
+                runtime.confirm(leader.player(), lobby.revision()); runtime.confirm(member.player(), lobby.revision());
+                run = runtime.run(runtime.startLobby(leader.player(), lobby.revision(), 88413L));
+                helper.onEachTick(() -> {
+                    if (closed) { return; }
+                    try { tick(); }
+                    catch (Exception error) { close(); throw new GameTestAssertException("Reconnect stage " + stage + ": " + error); }
+                });
+            } catch (Exception error) { close(); throw error; }
+        }
+        void tick() throws Exception {
+            var server = helper.getLevel().getServer();
+            if (stage < 5) { check(runtime.run(run.record.id) == run && run.record.phase != RunPhase.RETURNING && run.record.phase != RunPhase.CLEANING,
+                    "The online peer must keep this actual instance alive during member reconnects"); }
+            switch (stage) {
+                case 0 -> {
+                    if (run.record.phase != RunPhase.EXPLORING) { return; }
+                    room = run.bloodRoute.rooms().get(1);
+                    var placed = run.layout.rooms().get(room); var definition = run.snapshot.rooms().get(placed.definitionId());
+                    arrival = StructurePlacer.world(run.record.slot, placed, definition, definition.arrival());
+                    runtime.teleportToRoom(run, member.player(), room); stage++;
+                }
+                case 1 -> {
+                    // Discovery and lastRoom must come from ordinary production sampling, not an injected checkpoint.
+                    if (!run.record.discovered.contains(room) || server.getTickCount() % 5 != 1) { return; }
+                    check(runtime.encounters().legalPosition(run, member.player()), "The checkpoint room must be legally reached through the first open connection");
+                    keys = run.record.keys; revision = run.record.revision;
+                    disconnect(member); disconnectedAt = server.getTickCount(); stage++;
+                    check(server.getPlayerList().getPlayer(memberId) == null && runtime.ownerOf(originalBody) == null,
+                            "The actual old body must leave PlayerList and lose ownership");
+                }
+                case 2 -> {
+                    if (server.getTickCount() - disconnectedAt < 5) { return; }
+                    check(server.getPlayerList().getPlayer(memberId) == null, "The member must stay genuinely offline across ticks");
+                    member = join(memberId, "rejoin_member");
+                    check(member.player() != originalBody && server.getPlayerList().getPlayer(memberId) == member.player(), "Rejoin must publish a different actual body with the same UUID");
+                    check(member.player().level().dimension().equals(InstanceServiceDimension.KEY)
+                                    && member.player().position().distanceToSqr(arrival.getX() + .5, arrival.getY(), arrival.getZ() + .5) < .01
+                                    && runtime.ownerOf(member.player()).equals(run.record.id) && runtime.ownerOf(originalBody) == null,
+                            "Real login event must send the new body to the trusted non-entry arrival and cannot reauthorize the old body");
+                    check(run.record.keys == keys && run.record.revision == revision && !run.record.eliminated.contains(memberId)
+                                    && runtime.pendingReturns() == pendingBefore + 2 && inventory.equals(member.player().getInventory().save(new ListTag())),
+                            "Short rejoin preserves run progress, returns, eligibility and full-NBT inventory");
+                    disconnect(member); disconnectedAt = server.getTickCount(); stage++;
+                }
+                case 3 -> {
+                    if (server.getTickCount() - disconnectedAt < 25) { return; }
+                    member = join(memberId, "rejoin_member");
+                    check(member.player().level() == helper.getLevel() && member.player().position().distanceToSqr(home.getX() + .5, home.getY(), home.getZ() + .5) < .01
+                                    && member.player().gameMode.getGameModeForPlayer() == GameType.CREATIVE,
+                            "Expired actual reconnect must return home and restore the original game mode");
+                    check(run.record.eliminated.contains(memberId) && runtime.ownerOf(member.player()) == null && runtime.runForPlayer(memberId) == null
+                                    && runtime.pendingReturns() == pendingBefore + 1 && inventory.equals(member.player().getInventory().save(new ListTag())),
+                            "Expiry releases only the member's return marker, keeps inventory, and never revives their participation");
+                    disconnect(member); member = join(memberId, "rejoin_member");
+                    check(member.player().level() == helper.getLevel() && runtime.runForPlayer(memberId) == null && run.record.eliminated.contains(memberId),
+                            "A second new body cannot regain expired membership");
+                    runtime.abort(run.record.id, "reconnect_fixture_complete"); stage = 5;
+                }
+                case 5 -> {
+                    if (runtime.run(run.record.id) != null) { return; }
+                    check(runtime.pendingReturns() == pendingBefore && runtime.slots().get(run.record.slot).state() == SlotAllocator.State.FREE,
+                            "Normal abort/cleanup releases both return state and the real slot");
+                    close(); helper.succeed();
+                }
+                default -> throw new IllegalStateException("Unexpected reconnect fixture stage");
+            }
+        }
+        Actor join(UUID id, String name) throws Exception {
+            var connection = new Connection(PacketFlow.SERVERBOUND); var channel = new EmbeddedChannel(); channel.pipeline().addLast("packet_handler", connection);
+            connection.channelActive(channel.pipeline().context(connection)); connection.setProtocol(ConnectionProtocol.PLAY);
+            NetworkHooks.registerServerLoginChannel(connection, new net.minecraft.network.protocol.handshake.ClientIntentionPacket("reconnect-test", 0, ConnectionProtocol.LOGIN));
+            var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), new GameProfile(id, name));
+            Actor actor = new Actor(player, channel); actors.add(actor); helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player); return actor;
+        }
+        void disconnect(Actor actor) {
+            helper.getLevel().getServer().getPlayerList().remove(actor.player()); actor.channel().finishAndReleaseAll();
+        }
+        void check(boolean value, String message) { helper.assertTrue(value, message); }
+        void close() {
+            if (closed) { return; } closed = true;
+            SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(oldEnabled); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(oldRewards);
+            SaodgConfig.GENERATION_TIMEOUT_TICKS.set(oldTimeout); SaodgConfig.RECONNECT_WINDOW_TICKS.set(oldWindow);
+            helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, helper.getLevel().getServer());
+            for (var actor : actors) {
+                try {
+                    if (helper.getLevel().getServer().getPlayerList().getPlayer(actor.player().getUUID()) == actor.player()) { disconnect(actor); }
+                } finally { actor.channel().finishAndReleaseAll(); }
+            }
+        }
+    }
+}
