@@ -346,6 +346,12 @@ final class NativeDualTrialProbe {
             if (managed.boss()) {
                 var placed = run.layout.rooms().get(managed.room()); var room = run.snapshot.rooms().get(placed.definitionId());
                 base = run.snapshot.bosses().get(room.boss()).health();
+            } else if (managed.miniboss()) {
+                var placed = run.layout.rooms().get(managed.room()); var definition = run.snapshot.rooms().get(placed.definitionId());
+                var progress = InstanceService.require(server).encounters().rooms(run.record.id).get(managed.room()).encounter;
+                var wave = run.snapshot.encounters().get(definition.encounter()).waves().get(progress.wave() - 1);
+                require(wave.miniboss() != null, "Miniboss journal must match an explicit content definition");
+                base = wave.miniboss().health();
             }
             double expected = base * factor;
             double actualBase = living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getBaseValue();
