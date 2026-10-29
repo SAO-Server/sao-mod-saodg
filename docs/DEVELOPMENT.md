@@ -1,5 +1,7 @@
 # 开发与构建
 
+0.41.19 传送门的只读注视提示使用专用 OUTLINE 射线，其他机关沿用碰撞射线。`-PgameTestNamespaces=saodg_combat` 的 1 项完整通关夹具已通过新增瞄准／遮挡／无状态改变断言，客户端视觉未验收。[记录与开发包](validation/PORTAL_WARNING_0.41.19_2026-10-29.md)。
+
 0.41.18 的队友生命展示使用可选状态字段、沿用协议 20；单独运行 `test --tests cn.saodg.client.PartyMemberViewTest` 和 `-PgameTestNamespaces=saodg_concurrent` 已通过。后者增加同实例实际人物生命投影检查，首次元数据超时及离线缓存复用均保留记录。[行为、命令与开发包](validation/PARTY_VITALS_0.41.18_2026-10-29.md)。
 
 0.41.17 的 `-PgameTestNamespaces=saodg_start` 可只运行一项双人物开始环境诊断检查：真实 UI 快照与真实开始拒绝相同，四种环境检查不改变队伍或创建实例；已通过，包含在默认套件中，[记录与产物](validation/LOBBY_START_DIAGNOSTICS_0.41.17_2026-10-29.md)。
