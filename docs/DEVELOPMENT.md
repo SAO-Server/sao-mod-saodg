@@ -1,5 +1,7 @@
 # 开发与构建
 
+私有packTest的 `-Dsaodg.packNativeTrialAcceptance=true` 执行原生双人队伍、真实大厅与生成、主路钥匙/血房/独立首领/成功历史及原生XP、回程清理链路。仅授权私有目录、入口/奖励关闭且无玩家/实例时可用；一次同步测试准入临时开放并立即恢复配置，不允许在原服启用。使用房间传送/高伤害，不代表真人与完整内容验收；夹具已归档、私有服已停。[结果和限制](validation/NATIVE_GENERATED_TRIAL_0.41.32_2026-10-29.md)。
+
 0.41.20 的 `SkillMovementPolicy` 在既有路径检查后验证最终身体范围。仅 `-PgameTestNamespaces=saodg_concurrent` 已通过四人实际对象的合法落点／身体越顶断言及原双实例流程；SAO/TACZ 的实际原生施放仍需单独验收。[记录与开发包](validation/MOVEMENT_VOLUME_0.41.20_2026-10-29.md)。
 
 0.41.19 传送门的只读注视提示使用专用 OUTLINE 射线，其他机关沿用碰撞射线。`-PgameTestNamespaces=saodg_combat` 的 1 项完整通关夹具已通过新增瞄准／遮挡／无状态改变断言，客户端视觉未验收。[记录与开发包](validation/PORTAL_WARNING_0.41.19_2026-10-29.md)。
