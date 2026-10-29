@@ -589,12 +589,21 @@ public final class InstanceService {
         }
     }
 
+    /** Shared server-owned environment rejection for both the menu and the actual start command. */
+    public String startEnvironmentBlocker() {
+        assertThread();
+        if (server.getWorldData().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) { return "saodg.error.peaceful"; }
+        if (SaodgConfig.PRESET.get() != SaodgConfig.Preset.STANDALONE) { return "saodg.ui.formal_preset"; }
+        if (!SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get()) { return "saodg.ui.development_disabled"; }
+        if (!data.healthy()) { return "saodg.ui.storage_unavailable"; }
+        return "";
+    }
+
     public UUID startLobby(ServerPlayer actor, long revision, long seed) throws IOException {
         assertThread();
         requireOnlineActor(actor);
-        if (server.getWorldData().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) { throw new IllegalStateException("saodg.error.peaceful"); }
-        if (!SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get() || SaodgConfig.PRESET.get() != SaodgConfig.Preset.STANDALONE
-                || !data.healthy()) { throw new IllegalStateException("saodg.error.disabled"); }
+        String environmentBlocker = startEnvironmentBlocker();
+        if (!environmentBlocker.isEmpty()) { throw new IllegalStateException(environmentBlocker); }
         Lobby lobby = requireLobby(actor.getUUID());
         Lobby.Roster roster = lobby.freeze(actor.getUUID(), revision);
         if (!roster.selection().contentVersion().equals(catalog.snapshot().hash())) { throw new IllegalStateException("saodg.error.content_changed"); }

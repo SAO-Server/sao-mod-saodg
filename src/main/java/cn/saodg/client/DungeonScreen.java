@@ -236,9 +236,9 @@ public final class DungeonScreen extends Screen {
             var start = button("saodg.ui.start", x + 18 + actionWidth, bottom, actionWidth, () -> request(ClientAction.Kind.START));
             start.active = lobby().getBoolean("owner") && root().getBoolean("development_enabled")
                     && root().getString("entry_blocker").isEmpty() && lobby().getBoolean("content_current") && lobby().getBoolean("progression_ready") && lobby().getBoolean("all_ready");
-            String startBlocker = !lobby().getBoolean("owner") ? "saodg.ui.owner_only"
+            String startBlocker = !root().getString("entry_blocker").isEmpty() ? root().getString("entry_blocker")
                     : !root().getBoolean("development_enabled") ? "saodg.ui.development_disabled"
-                    : !root().getString("entry_blocker").isEmpty() ? root().getString("entry_blocker")
+                    : !lobby().getBoolean("owner") ? "saodg.ui.owner_only"
                     : !lobby().getBoolean("content_current") ? "saodg.ui.content_changed_guide"
                     : !lobby().getBoolean("progression_ready") ? "saodg.progression.team_locked"
                     : !lobby().getBoolean("all_ready") ? "saodg.party.waiting_ready" : "";
