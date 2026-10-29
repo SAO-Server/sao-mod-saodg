@@ -1,0 +1,10 @@
+--- a/kubejs/server_scripts/sao_souls_difficulty.js
++++ b/kubejs/server_scripts/sao_souls_difficulty.js
+@@ -273,6 +273,7 @@
+ }
+ 
+ function saoApplySoulEntity(entity) {
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(entity)) return;
+   if(entity && entity.getForgePersistentData().contains('saoArenaRun075'))return;
+ 
+   try {

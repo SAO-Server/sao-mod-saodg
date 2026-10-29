@@ -29,7 +29,7 @@ function enemy() {
         attributes.set('minecraft:generic.' + id, attr);
     }
     return { type: 'minecraft:zombie', health: 20, level: { dimension: 'saodg:dungeon', isClientSide() { return false; } },
-        isLiving() { return true; }, getPersistentData() { return data; }, getAttribute(id) { return attributes.get(id); } };
+        isLiving() { return true; }, getPersistentData() { return data; }, getForgePersistentData() { return data; }, getAttribute(id) { return attributes.get(id); } };
 }
 let managed = true, queries = 0;
 world.global.saoDungeonIsManaged = () => { queries++; return managed; };
@@ -52,5 +52,10 @@ for (const bridgePresent of [true, false]) {
     assert.equal(ordinary.getAttribute('minecraft:generic.max_health').base, expected);
     assert.equal(ordinary.health, expected);
     assert.equal(ordinary.getPersistentData().getBoolean('soulsBuffed'), true);
+}
+if (fs.readFileSync(script, 'utf8').includes('saoArenaRun075')) {
+    const arena = enemy(); arena.getPersistentData().putBoolean('saoArenaRun075', true);
+    world.saoApplySoulEntity(arena);
+    assert.equal(arena.getAttribute('minecraft:generic.max_health').base, 20, 'Existing client arena exclusion must survive the merge');
 }
 console.log('PASS: managed spawn/recheck unchanged; ordinary and absent-bridge scaling retained without compounding.');

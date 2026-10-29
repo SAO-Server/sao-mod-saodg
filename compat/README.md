@@ -1,5 +1,7 @@
 # 待安装兼容材料
 
+2026-10-30开始三端接入：开发源码 `Saomodpackdevidkwhy` 已本地提交optional桥与disabled配置；服务器 `SAO-server-0.7` 和用户确认的客户端 `SAO-0.8` 使用不同精确脚本基线。客户端保留竞技场排除，独立缩放补丁见 `saodg-sao-client-0.8-mob-scaling.patch`。`tools/prepare_pack_rollout.py` 只暂存角色专用文件和清单，不安装/启动；钱包及旧收益保护仍需逐端合并。[证据、路径和部署状态](../docs/validation/VANILLA_TACTICS_AND_PACK_ROLLOUT_0.41.44_2026-10-30.md)。
+
 普通怪维度缩放另有独立补丁：`sao_souls_difficulty.js` 对受管实体先退出，避免将副本已经应用的人数生命倍率再乘维度倍率；非受管怪、可选桥未安装时保留原逻辑。两份精确源见 `SOURCE_MANIFEST.json` 的 `managed_mob_scaling`，不混入既有六文件安装事务。先执行 `python tools/verify_compat_patches.py <源目录> --profile sao-server-0.7 --mob-scaling-only` 校验；新版源使用默认 `current`。私有验收副本可用 `python tools/compat_profile_install.py --target <私有目录> --scope mob-scaling --mode apply` 单独安装，回滚仍使用该次回执。真实多人运行结果另记验收文档，语法检查不等同运行通过。
 
 旧服 NPC 缺失 UI 基础依赖另有[单文件补入／回滚工具](../docs/LEGACY_UI_DEPENDENCY.md)。它与下面的六文件补丁安装器独立，补入现有项目的真实提供器，不导入新版商城/市场。
