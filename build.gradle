@@ -62,7 +62,7 @@ minecraft {
                 if (!(stage in ['crash', 'recover'])) { throw new GradleException('recoveryStage must be crash or recover') }
                 property 'saodg.recoveryStage', stage
                 def checkpoint = providers.gradleProperty('recoveryCheckpoint').getOrElse('entrance')
-                if (!(checkpoint in ['entrance', 'generation', 'transfer', 'cleanup', 'settlement', 'reward_receipt', 'reward_intent'])) { throw new GradleException('Unsupported recoveryCheckpoint') }
+                if (!(checkpoint in ['entrance', 'generation', 'transfer', 'cleanup', 'settlement', 'reward_receipt', 'reward_intent', 'reward_unsaved'])) { throw new GradleException('Unsupported recoveryCheckpoint') }
                 property 'saodg.recoveryCheckpoint', checkpoint
             }
             mods {

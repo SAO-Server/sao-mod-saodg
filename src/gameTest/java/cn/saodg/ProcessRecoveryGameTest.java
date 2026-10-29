@@ -42,7 +42,7 @@ public final class ProcessRecoveryGameTest {
         }
         var marker = new AtomicNbtStore(directory.resolve("recovery-fixture.nbt"));
         String stage = System.getProperty("saodg.recoveryStage", "");
-        if (java.util.Set.of("reward_receipt", "reward_intent").contains(System.getProperty("saodg.recoveryCheckpoint", "")) && stage.equals("recover")) {
+        if (java.util.Set.of("reward_receipt", "reward_intent", "reward_unsaved").contains(System.getProperty("saodg.recoveryCheckpoint", "")) && stage.equals("recover")) {
             RewardClaimRecoveryFixture.verify(helper, marker, directory); return;
         }
         if ("transfer".equals(System.getProperty("saodg.recoveryCheckpoint"))) {
@@ -62,10 +62,10 @@ public final class ProcessRecoveryGameTest {
 
     public static boolean preparingSettlement() {
         return "crash".equals(System.getProperty("saodg.recoveryStage"))
-                && java.util.Set.of("settlement", "reward_receipt", "reward_intent").contains(System.getProperty("saodg.recoveryCheckpoint", ""));
+                && java.util.Set.of("settlement", "reward_receipt", "reward_intent", "reward_unsaved").contains(System.getProperty("saodg.recoveryCheckpoint", ""));
     }
     public static void haltSettlement(GameTestHelper helper, InstanceService.RuntimeRun run, ServerPlayer player) throws Exception {
-        if (java.util.Set.of("reward_receipt", "reward_intent").contains(System.getProperty("saodg.recoveryCheckpoint", ""))) {
+        if (java.util.Set.of("reward_receipt", "reward_intent", "reward_unsaved").contains(System.getProperty("saodg.recoveryCheckpoint", ""))) {
             RewardClaimRecoveryFixture.claimAndHalt(helper, run, player); return;
         }
         var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);

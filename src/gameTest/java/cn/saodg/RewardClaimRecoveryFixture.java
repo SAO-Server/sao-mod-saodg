@@ -35,7 +35,7 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.UUID;
 
-/** T05/T07: real successful run and claim, interrupted at durable intent or saved player receipt. */
+/** T05/T06/T07: real successful run and claim at explicit persistence fault boundaries. */
 final class RewardClaimRecoveryFixture {
     static void claimAndHalt(GameTestHelper helper, InstanceService.RuntimeRun run, ServerPlayer player) throws Exception {
         var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
@@ -57,6 +57,9 @@ final class RewardClaimRecoveryFixture {
         ListTag beforeInventory = player.getInventory().save(new ListTag()).copy();
         CompoundTag beforeProgress = NativeRewardTransactionPort.dungeonData(player).getCompound("progress").copy();
         runtime.checkpoint(); server.saveEverything(false, true, true);
+        if ("reward_unsaved".equals(System.getProperty("saodg.recoveryCheckpoint"))) {
+            haltUnsaved(helper, runtime, run, player, offer, choice, beforeInventory, beforeProgress, directory); return;
+        }
         var field = RewardService.class.getDeclaredField("barrier"); field.setAccessible(true);
         var original = (RewardService.Barrier) field.get(runtime.rewards());
         int[] saves = {0};
@@ -129,23 +132,97 @@ final class RewardClaimRecoveryFixture {
         } finally { field.set(runtime.rewards(), original); }
     }
 
+    private static void haltUnsaved(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player,
+                                    RewardOperation offer, String choice, ListTag beforeInventory, CompoundTag beforeProgress, Path directory) throws Exception {
+        var server = helper.getLevel().getServer(); var payload = offer.choices().get(choice);
+        check(!AssetGuard.frozen(player) && beforeInventory.size() == 1 && beforeInventory.getCompound(0).getByte("Slot") == 0,
+                "The baseline must have an unlocked ordinary inventory with its original diamond stack");
+        player.inventoryMenu.clicked(36, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        check(player.inventoryMenu.getCarried().is(Items.DIAMOND), "A normal pickup must work before the pending asset lease");
+        player.inventoryMenu.clicked(36, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        check(player.inventoryMenu.getCarried().isEmpty() && player.getInventory().save(new ListTag()).equals(beforeInventory), "The control pickup must restore the exact baseline");
+        var resolverField = RewardService.class.getDeclaredField("assetResolver"); resolverField.setAccessible(true);
+        var port = ((java.util.function.Supplier<?>) resolverField.get(runtime.rewards())).get();
+        check(port instanceof NativeRewardTransactionPort, "Only the real standalone native owner may be faulted");
+        var savesField = NativeRewardTransactionPort.class.getDeclaredField("saves"); savesField.setAccessible(true);
+        var original = (PlayerSaveBarrier) savesField.get(port); int[] swallowedSaves = {0};
+        // Emulate the public save API swallowing a lower-level write failure. Read the unchanged real file.
+        savesField.set(port, new PlayerSaveBarrier() {
+            @Override public void save(ServerPlayer target) {
+                check(target == player, "The injected failure must be scoped to the actual claiming player"); swallowedSaves[0]++;
+            }
+            @Override public CompoundTag read(UUID id) throws Exception { return original.read(id); }
+        });
+        try {
+            check(runtime.rewards().claim(player, offer.id(), choice, offer.revision()).status() == RewardService.Status.UNCONFIRMED,
+                    "A silently missing player write must not report success");
+            var inventoryAfter = player.getInventory().save(new ListTag()).copy();
+            var progressAfter = NativeRewardTransactionPort.dungeonData(player).getCompound("progress").copy();
+            var memoryReceipt = receipt(player, offer.id()).copy();
+            check(player.getInventory().countItem(SaodgRegistries.TRIAL_TOKEN.get()) == payload.items().get(0).count()
+                    && progressAfter.getLong("dungeon_xp") == beforeProgress.getLong("dungeon_xp") + payload.dungeonXp()
+                    && memoryReceipt.hasUUID("commit"), "The actual pending application must grant its fixed assets once in memory");
+            for (int i = 0; i < 10; i++) {
+                check(runtime.rewards().claim(player, offer.id(), choice, offer.revision()).status() == RewardService.Status.UNCONFIRMED
+                        && inventoryAfter.equals(player.getInventory().save(new ListTag()))
+                        && progressAfter.equals(NativeRewardTransactionPort.dungeonData(player).getCompound("progress"))
+                        && memoryReceipt.equals(receipt(player, offer.id())), "Retries before restart may only retry saving, never apply assets again");
+            }
+            check(swallowedSaves[0] == 11 && offer.id().equals(AssetGuard.owner(server, player.getUUID())) && AssetGuard.frozen(player),
+                    "Every real confirmation must attempt a save and retain the pending lease");
+            player.inventoryMenu.clicked(36, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+            check(player.inventoryMenu.getCarried().isEmpty() && inventoryAfter.equals(player.getInventory().save(new ListTag())), "The actual container mixin must block the previously working pickup while frozen");
+            check(!player.drop(true) && inventoryAfter.equals(player.getInventory().save(new ListTag())), "The actual drop hook must not transfer unconfirmed assets");
+            var disk = original.read(player.getUUID());
+            check(disk != null && disk.getUUID("UUID").equals(player.getUUID()) && disk.getList("Inventory", Tag.TAG_COMPOUND).equals(beforeInventory)
+                    && savedDungeon(disk).getCompound("progress").equals(beforeProgress)
+                    && !savedDungeon(disk).getCompound("reward_receipts").contains(offer.id().toString()), "The real player file must retain its pre-grant baseline and no receipt");
+            runtime.checkpoint(); // Save only the world-side APPLIED_UNCONFIRMED, never the pending player.
+            var diskState = journal(server); var pending = operation(diskState, offer.id());
+            check(pending.state() == RewardOperation.State.APPLIED_UNCONFIRMED && pending.selected().equals(choice) && pending.choices().equals(offer.choices()),
+                    "The durable world must retain the exact pending application and selection");
+            check(diskState.getList("outbox", Tag.TAG_COMPOUND).stream().noneMatch(value -> ((CompoundTag) value).getCompound("data").getString("operation").equals(offer.id().toString())),
+                    "A failed player save cannot create a committed fact");
+            var fixture = new CompoundTag(); fixture.putBoolean("reward_unsaved", true);
+            fixture.putUUID("run", run.record.id); fixture.putUUID("player", player.getUUID()); fixture.putUUID("operation", offer.id()); fixture.putInt("slot", run.record.slot);
+            fixture.put("operation_pending", RewardCodec.operation(pending)); fixture.put("lost_memory_receipt", memoryReceipt);
+            fixture.put("inventory_before", beforeInventory); fixture.put("progress_before", beforeProgress);
+            var expectedInventory = beforeInventory.copy(); var token = new ItemStack(SaodgRegistries.TRIAL_TOKEN.get(), payload.items().get(0).count()).save(new CompoundTag());
+            token.putByte("Slot", (byte) 1); expectedInventory.add(token); fixture.put("inventory_after", expectedInventory);
+            var expectedProgress = beforeProgress.copy(); long xp = Math.addExact(beforeProgress.getLong("dungeon_xp"), payload.dungeonXp());
+            expectedProgress.putLong("dungeon_xp", xp); expectedProgress.putInt("level", cn.saodg.domain.progression.DungeonLevel.of(xp).level()); fixture.put("progress_after", expectedProgress);
+            check(expectedInventory.equals(inventoryAfter) && expectedProgress.equals(progressAfter), "Independent fixed-payload expectations must match the actual in-memory application");
+            fixture.put("regions", run.record.save().getList("regions", Tag.TAG_COMPOUND).copy()); fixture.put("review", review(runtime, player.getUUID(), run.record.id).copy());
+            fixture.put("home", new ReturnLocation(helper.getLevel().dimension(), 1000.5, 70, 1000.5, 0, 0, GameType.CREATIVE).save());
+            var offers = new ListTag();
+            runtime.rewards().offers(player.getUUID()).stream().filter(value -> value.runId().equals(run.record.id))
+                    .sorted(Comparator.comparing(value -> value.id().toString())).forEach(value -> offers.add(RewardCodec.operation(value))); fixture.put("offers", offers);
+            new AtomicNbtStore(directory.resolve("recovery-fixture.nbt")).save(fixture);
+            Files.writeString(directory.resolve("recovery-prepared.json"), resultJson(fixture, false));
+            System.out.println("SAODG_REWARD_UNSAVED_BOUNDARY operation=" + offer.id() + " world=APPLIED_UNCONFIRMED diskReceipt=NONE swallowedSaves=" + swallowedSaves[0]);
+            System.out.println("SAODG_RECOVERY_CRASH_READY " + run.record.id); System.out.flush(); Runtime.getRuntime().halt(73);
+        } finally { savesField.set(port, original); }
+    }
+
     static void verify(GameTestHelper helper, AtomicNbtStore marker, Path directory) throws Exception {
-        var fixture = marker.load(); check(fixture != null && (fixture.getBoolean("reward_receipt") || fixture.getBoolean("reward_intent")), "The original claim-boundary fixture is required");
-        boolean intentOnly = fixture.getBoolean("reward_intent");
-        check(intentOnly == "reward_intent".equals(System.getProperty("saodg.recoveryCheckpoint")), "The restart must select the original claim checkpoint");
+        var fixture = marker.load(); check(fixture != null && (fixture.getBoolean("reward_receipt") || fixture.getBoolean("reward_intent") || fixture.getBoolean("reward_unsaved")), "The original claim-boundary fixture is required");
+        boolean unsaved = fixture.getBoolean("reward_unsaved"), needsGrant = fixture.getBoolean("reward_intent") || unsaved;
+        String checkpoint = unsaved ? "reward_unsaved" : needsGrant ? "reward_intent" : "reward_receipt";
+        check(checkpoint.equals(System.getProperty("saodg.recoveryCheckpoint")), "The restart must select the original claim checkpoint");
         var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
         UUID playerId = fixture.getUUID("player"), runId = fixture.getUUID("run"), operationId = fixture.getUUID("operation");
-        var intent = RewardCodec.operation(fixture.getCompound("operation_intent"));
+        var intent = RewardCodec.operation(fixture.getCompound(unsaved ? "operation_pending" : "operation_intent"));
         check(runtime.rewards().operation(operationId).equals(intent), "Startup without the player must retain the exact selected durable intent");
         check(review(runtime, playerId, runId).equals(fixture.getCompound("review")), "The completed run must not turn into a restart failure");
-        if (intentOnly) {
+        if (unsaved) { check(operationId.equals(AssetGuard.owner(server, playerId)), "Startup must restore the pending application lock before the player logs in"); }
+        if (needsGrant) {
             var disk = PlayerSaveBarrier.singlePlayerFiles(server).read(playerId);
             check(disk != null && disk.getUUID("UUID").equals(playerId) && disk.getList("Inventory", Tag.TAG_COMPOUND).equals(fixture.getList("inventory_before", Tag.TAG_COMPOUND))
                     && savedDungeon(disk).getCompound("progress").equals(fixture.getCompound("progress_before"))
                     && !savedDungeon(disk).getCompound("reward_receipts").contains(operationId.toString()), "Before login the original ungranted player file must remain unchanged");
         } else { assertDiskAssets(server, playerId, fixture); }
         var actor = ProcessRecoveryGameTest.login(server, playerId); var player = actor.player();
-        if (intentOnly) {
+        if (needsGrant) {
             var firstReceipt = receipt(player, operationId);
             check(firstReceipt.hasUUID("commit") && firstReceipt.getUUID("operation").equals(operationId)
                     && firstReceipt.getUUID("run").equals(runId) && firstReceipt.getUUID("player").equals(playerId)
@@ -153,6 +230,7 @@ final class RewardClaimRecoveryFixture {
                     && new NativeRewardTransactionPort(PlayerSaveBarrier.singlePlayerFiles(server)).receipt(player, runtime.rewards().operation(operationId)) == RewardTransactionPort.Receipt.MATCH,
                     "Login must apply the original intent once and create one valid fixed-payload receipt");
             fixture.put("receipt", firstReceipt.copy());
+            if (unsaved) { check(!firstReceipt.getUUID("commit").equals(fixture.getCompound("lost_memory_receipt").getUUID("commit")), "The lost unsaved commit must not masquerade as a disk-confirmed receipt"); }
         }
         CleanupJob[] cleanup = {runtime.run(runId) == null ? null : runtime.run(runId).cleanup};
         helper.onEachTick(() -> {
