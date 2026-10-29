@@ -1,0 +1,18 @@
+--- a/kubejs/server_scripts/sao_combat_income.js
++++ b/kubejs/server_scripts/sao_combat_income.js
+@@ -88,6 +88,7 @@
+ // Native SAO bosses not in the quest balance table still pay the whole party.
+ // Confirm real health loss so immune/cancelled hits do not register participants.
+ EntityEvents.hurt(function(event){
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+   try {
+     var entity=event.entity,id=saoIncomeId(entity),attacker=saoIncomeActor(event.source.actual,event.server)
+     if(saoIncomeProfiles[id] || !saoIncomeConfig.nativeBossFloors[id] || !saoIncomePlayer(attacker) || saoIncomeExcluded(entity,id))return
+@@ -109,6 +110,7 @@
+   data.putString('saoKolContributors',JSON.stringify(Object.keys(ids).slice(-64)))
+ }
+ EntityEvents.death(function(event){
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+   try {
+     var entity=event.entity,id=saoIncomeId(entity),killer=saoIncomeActor(event.source.actual,event.server)
+     if(saoIncomeProfiles[id] || saoIncomeExcluded(entity,id))return

@@ -71,11 +71,32 @@ def main() -> None:
             prepared.append((output / role / job["file"], source.read_bytes()))
         else:
             info["blockers"].append("Scaling source needs its own exact baseline; do not overwrite from another role")
+        runtime = manifest.get("pack_runtime_profiles", {}).get(role)
+        info["runtime_scripts"] = []
+        if runtime:
+            for job in runtime["sources"]:
+                path = root / job["file"]; actual = sha(path) if path.is_file() else None
+                entry = {"file": job["file"], "before": actual, "after": job["patched_sha256"], "patch": job["patch"]}
+                if actual == job["sha256"]:
+                    changed = merge(job["file"], path.read_bytes().decode("utf-8").replace("\r\n", "\n"),
+                                    (ROOT / "compat/patches" / job["patch"]).read_text(encoding="utf-8")).encode()
+                    if hashlib.sha256(changed).hexdigest() != job["patched_sha256"]:
+                        raise ValueError("Prepared runtime patch digest mismatch: " + job["file"])
+                    prepared.append((output / role / job["file"], changed)); entry["prepared"] = True
+                elif actual == job["patched_sha256"]:
+                    prepared.append((output / role / job["file"], path.read_bytes())); entry["prepared"] = True; entry["already_applied"] = True
+                else:
+                    entry["prepared"] = False
+                    info["blockers"].append("Runtime source differs; preserve manual changes: " + job["file"])
+                info["runtime_scripts"].append(entry)
+            info["runtime_limits"] = runtime["limitations"]
         if role != "development":
             prepared.append((output / role / "mods" / artifact.name, artifact.read_bytes()))
         else:
             info["note"] = "Static server source repository; mod binary is staged only for runtime roles"
-        info["blockers"].append("Wallet and existing combat guards require role-specific merge before rewards/strict admission")
+        if not runtime:
+            info["blockers"].append("Wallet and existing combat guards require role-specific merge before rewards/strict admission")
+        info["blockers"].append("Staged script behavior does not prove runtime integration; keep successful rewards disabled until pack validation")
         report["roles"][role] = info
     server_core = next(roots["server"].glob("mods/*1cab0b39*r234*.jar"))
     client_core = next(roots["client"].glob("mods/*1cab0b39*r234*.jar"))

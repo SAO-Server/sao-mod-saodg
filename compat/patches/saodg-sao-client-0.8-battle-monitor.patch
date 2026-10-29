@@ -1,0 +1,18 @@
+--- a/kubejs/server_scripts/sao_battle_monitor.js
++++ b/kubejs/server_scripts/sao_battle_monitor.js
+@@ -193,6 +193,7 @@
+   console.info('[SAO_BATTLE] '+JSON.stringify(record))
+ }
+ EntityEvents.hurt(function(event) {
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+  if(event.entity && event.entity.getForgePersistentData().contains('saoArenaRun075'))return; // Arena owns roster and whole-team rewards.
+   try {
+     var entity=event.entity
+@@ -214,6 +215,7 @@
+   } catch(err) {saoPartyError(err)}
+ })
+ EntityEvents.death(function(event) {
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+  if(event.entity && event.entity.getForgePersistentData().contains('saoArenaRun075'))return; // Arena owns roster and whole-team rewards.
+   try {
+     var entity=event.entity, id=saoFightKey(entity)

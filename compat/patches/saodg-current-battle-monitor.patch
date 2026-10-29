@@ -1,0 +1,18 @@
+--- a/kubejs/server_scripts/sao_battle_monitor.js
++++ b/kubejs/server_scripts/sao_battle_monitor.js
+@@ -162,6 +162,7 @@
+   console.info('[SAO_BATTLE] '+JSON.stringify(record))
+ }
+ EntityEvents.hurt(function(event) {
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+   try {
+     var entity=event.entity
+     if (!SAOFightBudget.bosses[String(entity.type)]) return
+@@ -180,6 +181,7 @@
+   } catch(err) {saoPartyError(err)}
+ })
+ EntityEvents.death(function(event) {
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+   try {
+     var entity=event.entity, id=saoFightKey(entity)
+     if (String(entity.type)==='minecraft:player') {

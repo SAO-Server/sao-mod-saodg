@@ -182,17 +182,20 @@
             {
                 "file": "kubejs/server_scripts/sao_assets.js",
                 "sha256": "49ba1b874d884c4f0fef23ef6228ce2eb639ade9144588325a9e4d5fd76534b1",
-                "patch": "saodg-assets-materials.patch"
+                "patch": "saodg-assets-materials.patch",
+                "patched_sha256": "939d08c2a07ed532a361d2da7142747f540bb04f1b2f549b23f88d4eeb8c176f"
             },
             {
                 "file": "kubejs/server_scripts/sao_ui_data.js",
                 "sha256": "b8cf63d1dcb328f1912f6ae9cbea28a9e489ac1ef94d8923ef92ad749a2a74ea",
-                "patch": "saodg-ui-data-materials.patch"
+                "patch": "saodg-ui-data-materials.patch",
+                "patched_sha256": "9a58f8f29cef022f97dd3ecebeab4c16ca8c9c0496c49ea586ce8ae9e07a1194"
             },
             {
                 "file": "kubejs/server_scripts/sao_commerce.js",
                 "sha256": "14bdb11723a1e1d93b68289dff9d0e7e51d833795594a64951c54bfa934037d5",
-                "patch": "saodg-commerce-materials.patch"
+                "patch": "saodg-commerce-materials.patch",
+                "patched_sha256": "c967c583a2925e61aaa92d94d18316db345ce4834c218bbdb07365a007ed143b"
             }
         ],
         "purpose": "Keep bound materials unchanged in ordinary wallet/market inventories; reject sale, trade, buyback, AH/BZ and protected escrow mutations before intent. Preserve anomalous records; no deployment or runtime certification."
@@ -213,32 +216,38 @@
                 {
                     "file": "kubejs/server_scripts/sao_wallet.js",
                     "sha256": "56aa8354328d6a87a008b7dcc1f037a7944b826b140f52b0661bcb91c8a3f04a",
-                    "patch": "saodg-wallet-sao-server-0.7.patch"
+                    "patch": "saodg-wallet-sao-server-0.7.patch",
+                    "patched_sha256": "629afcce8d68a36a7a8213430a5b213b5475348a7ae3cf212b8d8bcb0fe5856e"
                 },
                 {
                     "file": "kubejs/server_scripts/sao_battle_monitor.js",
                     "sha256": "c162b9fa83ea6c80411d1a7d4500194647f4b02cdba8215d353881ea0becafe8",
-                    "patch": "saodg-sao-server-0.7-battle-monitor.patch"
+                    "patch": "saodg-sao-server-0.7-battle-monitor.patch",
+                    "patched_sha256": "b954647abf61224227097d1892738d4b54176e5f163f9ee2f25cba72f4233dec"
                 },
                 {
                     "file": "kubejs/server_scripts/sao_boss_enrage.js",
                     "sha256": "1350ccfe45846ed1bb6bb1f726a8d8fd032ba4c60c43f238318724871f238fd4",
-                    "patch": "saodg-sao-server-0.7-boss-enrage.patch"
+                    "patch": "saodg-sao-server-0.7-boss-enrage.patch",
+                    "patched_sha256": "c7e4038cdb2e7505a9a6227c96a1f135c3a6bdb870cde9dd7198bedd68d23a3c"
                 },
                 {
                     "file": "kubejs/server_scripts/sao_combat_income.js",
                     "sha256": "5f2af2087baa37ce3fa4653b61bc87ce4b090a1e8e2a8515da2a6ab932a9d65c",
-                    "patch": "saodg-sao-server-0.7-combat-income.patch"
+                    "patch": "saodg-sao-server-0.7-combat-income.patch",
+                    "patched_sha256": "7f123843d85399ec2ff4bec70cc4b4d154c420b440a9d00e1d6af907062be6ff"
                 },
                 {
                     "file": "kubejs/server_scripts/sao_boss_armor_drops.js",
                     "sha256": "89a3b7059b6f298d8281096aea54db1b0bd918091b396a83fdba4263a29d2e06",
-                    "patch": "saodg-sao-server-0.7-boss-armor-drops.patch"
+                    "patch": "saodg-sao-server-0.7-boss-armor-drops.patch",
+                    "patched_sha256": "c8ea5095eb34687cd7610898e26a8338cb0ff490276ebd260972444a7a48305b"
                 },
                 {
                     "file": "kubejs/server_scripts/sao_quest_kill_history.js",
                     "sha256": "525a3ec8e97ba3f9c5931a51b165e8064427c4e4633dcae913049ede167a4449",
-                    "patch": "saodg-sao-server-0.7-quest-kill-history.patch"
+                    "patch": "saodg-sao-server-0.7-quest-kill-history.patch",
+                    "patched_sha256": "1668c450db848b0d17c9d6dbb15885458abd79858c08b9ce60f96b468a5433ab"
                 }
             ],
             "purpose": "Exact legacy wallet owner transaction registration, frozen asset rejection and bound-material preservation; no market-owner exemption. Exact legacy managed-entity scaling/income/drop exclusions and frozen kill-history policy; ordinary-world behavior unchanged.",
@@ -295,6 +304,160 @@
             ],
             "applied": false,
             "purpose": "Preserve the existing arena exclusion and client-local script version; suppress dungeon double scaling only."
+        }
+    },
+    "pack_runtime_profiles": {
+        "development": {
+            "sources": [
+                {
+                    "file": "kubejs/server_scripts/sao_assets.js",
+                    "sha256": "49ba1b874d884c4f0fef23ef6228ce2eb639ade9144588325a9e4d5fd76534b1",
+                    "patch": "saodg-assets-materials.patch",
+                    "patched_sha256": "939d08c2a07ed532a361d2da7142747f540bb04f1b2f549b23f88d4eeb8c176f"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_ui_data.js",
+                    "sha256": "b8cf63d1dcb328f1912f6ae9cbea28a9e489ac1ef94d8923ef92ad749a2a74ea",
+                    "patch": "saodg-ui-data-materials.patch",
+                    "patched_sha256": "9a58f8f29cef022f97dd3ecebeab4c16ca8c9c0496c49ea586ce8ae9e07a1194"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_commerce.js",
+                    "sha256": "14bdb11723a1e1d93b68289dff9d0e7e51d833795594a64951c54bfa934037d5",
+                    "patch": "saodg-commerce-materials.patch",
+                    "patched_sha256": "c967c583a2925e61aaa92d94d18316db345ce4834c218bbdb07365a007ed143b"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_wallet.js",
+                    "sha256": "55d8e8742efe141561ba6f66543e941fe02dca74d2bbaf3d8589513dfe404443",
+                    "patch": "saodg-wallet-integrated.patch",
+                    "patched_sha256": "5b69c7de4859d9a5372476b4036f587c60396bc38c4275557105a86d385b0259"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_battle_monitor.js",
+                    "sha256": "5c8e6dbf6f20468ba5faa09c7d3d451a628502fa5928f622cc161821da1de22d",
+                    "purpose": "Skip old scaling/enrage/extra income/armor on authoritative managed entities only.",
+                    "patch": "saodg-current-battle-monitor.patch",
+                    "patched_sha256": "3c12760b48087880c847c425b037a8bea87c5f8476946484dd3abde8aac2f1d8"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_boss_enrage.js",
+                    "sha256": "1350ccfe45846ed1bb6bb1f726a8d8fd032ba4c60c43f238318724871f238fd4",
+                    "purpose": "Skip old scaling/enrage/extra income/armor on authoritative managed entities only.",
+                    "patch": "saodg-current-boss-enrage.patch",
+                    "patched_sha256": "c7e4038cdb2e7505a9a6227c96a1f135c3a6bdb870cde9dd7198bedd68d23a3c"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_combat_income.js",
+                    "sha256": "fd8c703fbabd4744e6c1bd9b4c978eaa4e594aa999b4e5952c7695546d9e247e",
+                    "purpose": "Skip old scaling/enrage/extra income/armor on authoritative managed entities only.",
+                    "patch": "saodg-current-combat-income.patch",
+                    "patched_sha256": "7f123843d85399ec2ff4bec70cc4b4d154c420b440a9d00e1d6af907062be6ff"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_boss_armor_drops.js",
+                    "sha256": "89a3b7059b6f298d8281096aea54db1b0bd918091b396a83fdba4263a29d2e06",
+                    "purpose": "Skip old scaling/enrage/extra income/armor on authoritative managed entities only.",
+                    "patch": "saodg-current-boss-armor-drops.patch",
+                    "patched_sha256": "c8ea5095eb34687cd7610898e26a8338cb0ff490276ebd260972444a7a48305b"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_quest_kill_history.js",
+                    "sha256": "fd995c94f4c0a8092047617490881494540c60026a62e6b3757186cf2ebd9ab0",
+                    "purpose": "Apply the run-frozen legacy kill policy before scheduling/history credit; retain original stats migration and reward claims.",
+                    "patch": "saodg-quest-kill-history.patch",
+                    "patched_sha256": "1668c450db848b0d17c9d6dbb15885458abd79858c08b9ce60f96b468a5433ab"
+                }
+            ],
+            "limitations": [
+                "Runtime activation and marketplace persistence still require pack validation"
+            ]
+        },
+        "server": {
+            "sources": [
+                {
+                    "file": "kubejs/server_scripts/sao_wallet.js",
+                    "sha256": "56aa8354328d6a87a008b7dcc1f037a7944b826b140f52b0661bcb91c8a3f04a",
+                    "patch": "saodg-wallet-sao-server-0.7.patch",
+                    "patched_sha256": "629afcce8d68a36a7a8213430a5b213b5475348a7ae3cf212b8d8bcb0fe5856e"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_battle_monitor.js",
+                    "sha256": "c162b9fa83ea6c80411d1a7d4500194647f4b02cdba8215d353881ea0becafe8",
+                    "patch": "saodg-sao-server-0.7-battle-monitor.patch",
+                    "patched_sha256": "b954647abf61224227097d1892738d4b54176e5f163f9ee2f25cba72f4233dec"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_boss_enrage.js",
+                    "sha256": "1350ccfe45846ed1bb6bb1f726a8d8fd032ba4c60c43f238318724871f238fd4",
+                    "patch": "saodg-sao-server-0.7-boss-enrage.patch",
+                    "patched_sha256": "c7e4038cdb2e7505a9a6227c96a1f135c3a6bdb870cde9dd7198bedd68d23a3c"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_combat_income.js",
+                    "sha256": "5f2af2087baa37ce3fa4653b61bc87ce4b090a1e8e2a8515da2a6ab932a9d65c",
+                    "patch": "saodg-sao-server-0.7-combat-income.patch",
+                    "patched_sha256": "7f123843d85399ec2ff4bec70cc4b4d154c420b440a9d00e1d6af907062be6ff"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_boss_armor_drops.js",
+                    "sha256": "89a3b7059b6f298d8281096aea54db1b0bd918091b396a83fdba4263a29d2e06",
+                    "patch": "saodg-sao-server-0.7-boss-armor-drops.patch",
+                    "patched_sha256": "c8ea5095eb34687cd7610898e26a8338cb0ff490276ebd260972444a7a48305b"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_quest_kill_history.js",
+                    "sha256": "525a3ec8e97ba3f9c5931a51b165e8064427c4e4633dcae913049ede167a4449",
+                    "patch": "saodg-sao-server-0.7-quest-kill-history.patch",
+                    "patched_sha256": "1668c450db848b0d17c9d6dbb15885458abd79858c08b9ce60f96b468a5433ab"
+                }
+            ],
+            "limitations": [
+                "Legacy wallet owner profile must be explicitly selected; no market owner is assumed"
+            ]
+        },
+        "client": {
+            "sources": [
+                {
+                    "file": "kubejs/server_scripts/sao_battle_monitor.js",
+                    "sha256": "f5595ef83d23f0aa6347792fe7f29b1afc545d826fd0928cdc08a1d088270fb3",
+                    "patch": "saodg-sao-client-0.8-battle-monitor.patch",
+                    "patched_sha256": "4eaf4ee750911d17d37b4af65519f692f4f99e07c23c4a38dfb5829e8b5fce9d"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_boss_enrage.js",
+                    "sha256": "52d5b0f6abf1ca492411ca5a9710cd6b8a2ef34ca0ef3977d83da3c6bb21083f",
+                    "patch": "saodg-sao-client-0.8-boss-enrage.patch",
+                    "patched_sha256": "c8839df386de1ff17036a73b5feb8a2f366ad8fb4aab7e83605778ff9abba961"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_combat_income.js",
+                    "sha256": "6b7e0fe82e867a710859a4ff86d7cd8a8aa69229fc266183a97b1f3cd37a8f8a",
+                    "patch": "saodg-sao-client-0.8-combat-income.patch",
+                    "patched_sha256": "19a7b4fbaaf70b262f73f9bad8e69e849562a358a32cac31b86c6dc561b71aae"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_boss_armor_drops.js",
+                    "sha256": "53187972fda431268f5790b65f699a64f99a6beb0c2392b83c671d4445d5a4ab",
+                    "patch": "saodg-sao-client-0.8-boss-armor-drops.patch",
+                    "patched_sha256": "d2376ac20afe891e36f2826fb82129f8867e2df03f2dce60f1b0ae36cc86801a"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_wallet.js",
+                    "sha256": "9a1b9600f49204e94d22870fc0a7bf41ecde924c402f32a27cef560126808d28",
+                    "patch": "saodg-sao-client-0.8-wallet.patch",
+                    "patched_sha256": "82d0aa18cc563437f0299a408a9422b3cc07237e1b54e5baa85e731fd7b5c9b8"
+                },
+                {
+                    "file": "kubejs/server_scripts/sao_quest_kill_history.js",
+                    "sha256": "4255f703edca73688285d73cf7559b34435723957a8829f319e359d0eb44db5e",
+                    "patch": "saodg-sao-client-0.8-quest-kill-history.patch",
+                    "patched_sha256": "615a636bbfad1fe095e3a3e0f4d62fc578733f3bbdc905cb1ce2fe0d11f50d39"
+                }
+            ],
+            "limitations": [
+                "Client-local marketplace script is not certified; successful rewards and automatic economic activation remain disabled"
+            ]
         }
     }
 }

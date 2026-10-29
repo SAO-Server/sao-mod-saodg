@@ -1,0 +1,34 @@
+--- a/kubejs/server_scripts/sao_quest_kill_history.js
++++ b/kubejs/server_scripts/sao_quest_kill_history.js
+@@ -5,6 +5,15 @@
+ // Remember confirmed kills before quest unlock; preserve IDs and reward claims.
+ // Vanilla statistics migrate earlier player kills. Companion-only kills are saved
+ // in PlayerPersisted; team snapshots live in this world's persistent server data.
++var saoHistoryDungeonApi = null
++try { saoHistoryDungeonApi = Java.loadClass('cn.saodg.api.SaodgApi'); saoHistoryDungeonApi.countsForLegacyKills(null) }
++catch (ignored) { saoHistoryDungeonApi = null }
++function saoHistoryLegacyKillAllowed(victim) {
++  if (!saoHistoryDungeonApi || !victim) return true
++  try { return Boolean(saoHistoryDungeonApi.countsForLegacyKills(victim)) } catch (ignored) {}
++  try { return Boolean(saoHistoryDungeonApi.countsForLegacyKills(victim.getMinecraftEntity())) }
++  catch (err) { saoHistoryError(err); return false }
++}
+ var saoHistoryFile = Java.loadClass('dev.ftb.mods.ftbquests.quest.ServerQuestFile')
+ var saoHistoryTeam = Java.loadClass('dev.ftb.mods.ftbquests.quest.TeamData')
+ var saoHistoryTag = Java.loadClass('net.minecraft.nbt.CompoundTag')
+@@ -75,6 +84,7 @@
+   })
+ }
+ global.saoQuestRecordKill = function(player, victim, companion, statBefore) {
++  if (!saoHistoryLegacyKillAllowed(victim)) return
+   if (!player || player.isCreative() || player.isSpectator() || victim.isAlive() || victim.health > 0) return
+   var id = String(victim.type), data = victim.getPersistentData(), nativeData = victim.getForgePersistentData()
+   if (data.getBoolean('saoHistoryDeathCredited') || nativeData.contains('SaoPetOwner') || nativeData.contains('SaoWildMountOwner') || nativeData.contains('SaoSpiritPetOwner') || nativeData.getBoolean('SaoPetDefeated') || nativeData.getBoolean('SaoWildMountDefeated')) return
+@@ -89,6 +99,7 @@
+ EntityEvents.death(function(event) {
+   try {
+     var player = event.source.actual || event.source.immediate, victim = event.entity
++    if (!saoHistoryLegacyKillAllowed(victim)) return
+     var ragnoFallback = false
+     // Ragno discards the fatal DamageSource during its 200-tick death animation.
+     // The native last player attacker is retained by Ragno for this exact phase.

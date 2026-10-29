@@ -10,7 +10,15 @@
    var key=String(player.uuid);if(SAOWalletLocks[key])return false;
    SAOWalletLocks[key]=true;
    try {
-@@ -82,13 +85,29 @@
+@@ -72,6 +75,7 @@
+   return value;
+ }
+ function saoWalletCoin(stack) {
++  if(saoWalletDungeonMaterials().restricted(stack))return 0;
+   if(stack.isEmpty() || !stack.hasCustomHoverName())return 0;
+   var id=String(stack.id),name=String(stack.getHoverName().getString());
+   if(id==='minecraft:gold_nugget' && name==='珂尔')return 1;
+@@ -82,13 +86,29 @@
  function saoWalletPaint(player) {
    try {player.paint({sao_kol_wallet:{type:'text',text:'珂尔 '+saoWalletBalance(player),x:8,y:68,shadow:true,color:'#FFD666',visible:!saoWalletData(player).getBoolean('sao_kol_hide_hud')}});}catch(err){console.warn('[SAO wallet HUD] '+err);}
  }
@@ -40,7 +48,7 @@
    var oldBalance=saoWalletBalance(player),old=[],data=saoWalletData(player);
    if(slots)for(var i=0;i<36;i++)old.push(player.inventory.getStackInSlot(i).copy());
    try {
-@@ -110,12 +129,14 @@
+@@ -110,12 +130,14 @@
    return list;
  }
  function saoWalletBuyback(player,id){
@@ -55,7 +63,7 @@
      var balance=saoWalletBalance(player);if(balance<entry.price)throw Error('珂尔不足，不能回购');
      var slots=global.saoAssets.snapshot(player);entry.stacks.forEach(function(s){global.saoAssets.add(slots,s);});
      var data=saoWalletData(player),old=String(data.getString('sao_npc_buyback_v1'));
-@@ -127,6 +148,7 @@
+@@ -127,6 +149,7 @@
  // Kill income changes persistent account NBT immediately; disk saves and notices
  // are batched per player, rather than copying inventory and saving on every kill.
  global.saoWalletCreditCombat = function(player, amount) {
@@ -63,7 +71,7 @@
    amount=Number(amount);
    if(!isFinite(amount) || amount<=0 || Math.floor(amount)!==amount)return 0;
    var key=String(player.uuid);if(SAOWalletLocks[key])return 0;
-@@ -147,6 +169,7 @@
+@@ -147,6 +170,7 @@
    player.tell('§6战斗收益：+'+amount+' 珂尔，余额 '+saoWalletBalance(player));
  }
  function saoWalletDeposit(player, notify) {
@@ -71,7 +79,7 @@
    var key=String(player.uuid);if(SAOWalletLocks[key])return 0;
    SAOWalletLocks[key]=true;
    try {
-@@ -162,6 +185,8 @@
+@@ -162,6 +186,8 @@
    } finally {delete SAOWalletLocks[key];}
  }
  function saoWalletTransact(player, rule) {
@@ -80,7 +88,7 @@
    saoWalletMarketReady();
    ['cost','credit'].forEach(function(k){var n=Number(rule[k]);if(!isFinite(n)||n<0||Math.floor(n)!==n||n>SAOWalletLimit)throw Error('交易金额无效');});
    (rule.inputs||[]).concat(rule.outputs||[]).forEach(function(e){var n=Number(e.count);if(!isFinite(n)||n<=0||Math.floor(n)!==n||n>SAOWalletLimit)throw Error('交易物品数量无效');});
-@@ -206,6 +231,7 @@
+@@ -206,6 +232,7 @@
    } finally {delete SAOWalletLocks[key];}
  }
  function saoWalletGrant(player, amount, receiptId, claimTime) {
@@ -88,7 +96,7 @@
    saoWalletMarketReady();
    var key=String(player.uuid);if(SAOWalletLocks[key])throw Error('Wallet busy');
    SAOWalletLocks[key]=true;
-@@ -227,6 +253,7 @@
+@@ -227,6 +254,7 @@
  });});
  Object.keys(SAOWalletCatalog.trades).forEach(function(id){var rule=SAOWalletCatalog.trades[id];FTBQuestsEvents.customReward(rule.reward,function(event){saoWalletTransact(event.player,rule);});});
  function saoWalletRecover(player) {
@@ -96,7 +104,7 @@
    var file=SAOWalletQuestFile.INSTANCE,team=SAOWalletTeamData.get(player);
    if(!file || !team)return false;
    var data=saoWalletData(player),entries=[],total=0;
-@@ -361,3 +388,54 @@
+@@ -361,3 +389,54 @@
  global.saoWalletBuyback=saoWalletBuyback;
  global.saoWalletBuybackList=saoWalletReadList;
  function saoWalletMarketReady(){if(global.saoMarket&&global.saoMarket.status().recovering)throw Error('市场资产正在恢复，请稍后再交易');}

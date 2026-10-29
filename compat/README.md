@@ -1,5 +1,7 @@
 # 待安装兼容材料
 
+三端旧收益/钱包补丁已按各自版本准备：`SOURCE_MANIFEST.json.pack_runtime_profiles`含开发9份、旧服6份、客户端6份及前后散列。开发源码已在2081609实际合入，客户端/服务器本体仍未部署；最终暂存为 `build/integration/0.41.45-ready-20261030`。客户端保留竞技场、楼层与双人交易API，并补模块分号/双方资产锁；开发旧币拒绝绑定材料。`prepare_pack_rollout.py`只读核对并暂存，已应用目标按明确散列识别，不覆盖手改版本。[验证与回滚范围](../docs/validation/PACK_RUNTIME_COMPAT_2026-10-30.md)。
+
 2026-10-30开始三端接入：开发源码 `Saomodpackdevidkwhy` 已本地提交optional桥与disabled配置；服务器 `SAO-server-0.7` 和用户确认的客户端 `SAO-0.8` 使用不同精确脚本基线。客户端保留竞技场排除，独立缩放补丁见 `saodg-sao-client-0.8-mob-scaling.patch`。`tools/prepare_pack_rollout.py` 只暂存角色专用文件和清单，不安装/启动；钱包及旧收益保护仍需逐端合并。[证据、路径和部署状态](../docs/validation/VANILLA_TACTICS_AND_PACK_ROLLOUT_0.41.44_2026-10-30.md)。
 
 普通怪维度缩放另有独立补丁：`sao_souls_difficulty.js` 对受管实体先退出，避免将副本已经应用的人数生命倍率再乘维度倍率；非受管怪、可选桥未安装时保留原逻辑。两份精确源见 `SOURCE_MANIFEST.json` 的 `managed_mob_scaling`，不混入既有六文件安装事务。先执行 `python tools/verify_compat_patches.py <源目录> --profile sao-server-0.7 --mob-scaling-only` 校验；新版源使用默认 `current`。私有验收副本可用 `python tools/compat_profile_install.py --target <私有目录> --scope mob-scaling --mode apply` 单独安装，回滚仍使用该次回执。真实多人运行结果另记验收文档，语法检查不等同运行通过。

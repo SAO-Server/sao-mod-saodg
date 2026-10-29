@@ -1,0 +1,9 @@
+--- a/kubejs/server_scripts/sao_boss_armor_drops.js
++++ b/kubejs/server_scripts/sao_boss_armor_drops.js
+@@ -1,5 +1,6 @@
+ var SAOArmorDrops=JsonIO.read('kubejs/config/sao_boss_armor_drops.json');
+ EntityEvents.death(function(e){
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(e.entity)) return;
+  if(e.entity && e.entity.getForgePersistentData().contains('saoArenaRun075'))return; // Arena owns roster and whole-team rewards.
+  var entity=e.entity,rule=SAOArmorDrops[String(entity.type)];if(!rule)return;
+  var owner=global.saoCombatPlayer?global.saoCombatPlayer(e.source.actual,e.server):e.source.actual;

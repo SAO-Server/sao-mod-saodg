@@ -31,6 +31,8 @@ def main() -> None:
     source = args.pack.resolve() / relative
     original_bytes = source.read_bytes()
     original = original_bytes.decode("utf-8").replace("\r\n", "\n")
+    if "function saoWalletDungeonMaterials()" in original or "saoWalletDungeonAccessRegistration" in original:
+        raise ValueError("The source wallet already has SAODG integration; use a pristine pinned baseline, never stack generated patches")
     if not original.endswith("\n"):
         original += "\n"
     after = original
@@ -67,6 +69,8 @@ function saoWalletDungeonRule(rule) {
 """
     integrated_wallet = replace_once(after, "function saoWalletMatches(stack, input) {\n",
         material_helper + "function saoWalletMatches(stack, input) {\n  if(saoWalletDungeonMaterials().restricted(stack))return false;\n")
+    integrated_wallet = replace_once(integrated_wallet, "function saoWalletCoin(stack) {\n",
+        "function saoWalletCoin(stack) {\n  if(saoWalletDungeonMaterials().restricted(stack))return 0;\n")
     for signature in ("function saoWalletArmorTransact(player,rule) {", "function saoWalletTransact(player, rule) {"):
         integrated_wallet = replace_once(integrated_wallet, signature + "\n" + reject,
             signature + "\n" + reject + "  saoWalletDungeonRule(rule);\n")

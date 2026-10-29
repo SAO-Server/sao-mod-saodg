@@ -1,0 +1,10 @@
+--- a/kubejs/server_scripts/sao_boss_enrage.js
++++ b/kubejs/server_scripts/sao_boss_enrage.js
+@@ -34,6 +34,7 @@
+ ENRAGE_IDS.forEach(function(id) { saoEnrageLookup[id] = true })
+ 
+ EntityEvents.hurt(event => {
++  if (global.saoDungeonIsManaged && global.saoDungeonIsManaged(event.entity)) return;
+   try {
+     var entity = event.entity
+     if (!entity) return

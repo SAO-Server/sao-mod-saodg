@@ -1,0 +1,154 @@
+--- a/kubejs/server_scripts/sao_wallet.js
++++ b/kubejs/server_scripts/sao_wallet.js
+@@ -1,6 +1,8 @@
+ // priority: -20
+ // Inserted into sao_wallet.js; only edits snapshots before the existing commit.
+ function saoWalletArmorTransact(player,rule) {
++  if(global.saoDungeonAssetFrozen && global.saoDungeonAssetFrozen(player))throw Error('资产保存待确认，操作保持待处理');
++  saoWalletDungeonRule(rule);
+   var key=String(player.uuid);if(SAOWalletLocks[key])return false;
+   SAOWalletLocks[key]=true;
+   try {
+@@ -73,6 +75,7 @@
+   return value;
+ }
+ function saoWalletCoin(stack) {
++  if(saoWalletDungeonMaterials().restricted(stack))return 0;
+   if(stack.isEmpty() || !stack.hasCustomHoverName())return 0;
+   var id=String(stack.id),name=String(stack.getHoverName().getString());
+   if(id==='minecraft:gold_nugget' && name==='珂尔')return 1;
+@@ -85,12 +88,30 @@
+   var balance=saoWalletBalance(player);SAOWalletNativeData.get(player).putInt('walletKol',balance);
+   try {player.paint({sao_kol_wallet:{type:'text',text:'珂尔 '+balance,x:8,y:68,shadow:true,color:'#FFD666',visible:false}});}catch(err){console.warn('[SAO wallet display] '+err);}
+ }
++function saoWalletDungeonMaterials() {
++  var policy=global.saoDungeonMaterials;
++  if(!policy||policy.schema!==1)throw Error('saodg.material.policy_missing');
++  return policy;
++}
++function saoWalletDungeonSnapshot(player) {
++  var slots=[];
++  for(var i=0;i<36;i++)slots.push(player.inventory.getStackInSlot(i).copy());
++  return slots;
++}
++function saoWalletDungeonRule(rule) {
++  var policy=saoWalletDungeonMaterials();
++  (rule.inputs||[]).concat(rule.outputs||[]).forEach(function(item){policy.assertTradeId(item.id);});
++  policy.assertTradeId(rule.armor);
++}
+ function saoWalletMatches(stack, input) {
++  if(saoWalletDungeonMaterials().restricted(stack))return false;
+   if(stack.isEmpty() || String(stack.id)!==input.id || (input.excludeCoins && saoWalletCoin(stack)))return false;
+   if(input.gunId) {var tag=stack.getTag();return tag!==null && String(tag.getString('GunId'))===input.gunId;}
+   return true;
+ }
+ function saoWalletCommit(player, slots, balance) {
++  if(global.saoDungeonAssetFrozen && global.saoDungeonAssetFrozen(player))throw Error('资产保存待确认，操作保持待处理');
++  if(slots)saoWalletDungeonMaterials().assertPreserved(saoWalletDungeonSnapshot(player),slots);
+   var oldBalance=saoWalletBalance(player),old=[],data=saoWalletData(player);
+   if(slots)for(var i=0;i<36;i++)old.push(player.inventory.getStackInSlot(i).copy());
+   try {
+@@ -107,6 +128,7 @@
+ // Kill income changes persistent account NBT immediately; disk saves and notices
+ // are batched per player, rather than copying inventory and saving on every kill.
+ global.saoWalletCreditCombat = function(player, amount) {
++  if(global.saoDungeonAssetFrozen && global.saoDungeonAssetFrozen(player))throw Error('资产保存待确认，操作保持待处理');
+   amount=Number(amount);
+   if(!isFinite(amount) || amount<=0 || Math.floor(amount)!==amount)return 0;
+   var key=String(player.uuid);if(SAOWalletLocks[key])return 0;
+@@ -127,6 +149,7 @@
+   player.tell('§6战斗收益：+'+amount+' 珂尔，余额 '+saoWalletBalance(player));
+ }
+ function saoWalletDeposit(player, notify) {
++  if(global.saoDungeonAssetFrozen && global.saoDungeonAssetFrozen(player))throw Error('资产保存待确认，操作保持待处理');
+   var key=String(player.uuid);if(SAOWalletLocks[key])return 0;
+   SAOWalletLocks[key]=true;
+   try {
+@@ -141,6 +164,8 @@
+   } finally {delete SAOWalletLocks[key];}
+ }
+ function saoWalletTransact(player, rule) {
++  if(global.saoDungeonAssetFrozen && global.saoDungeonAssetFrozen(player))throw Error('资产保存待确认，操作保持待处理');
++  saoWalletDungeonRule(rule);
+   var stage=SAOWalletWeaponAccess.unlocked(player);
+   if(rule.floor&&stage<Number(rule.floor)){player.tell('§c队伍尚未开放第 '+rule.floor+' 层，未扣款。');return false;}
+   if(rule.outputs)for(var g=0;g<rule.outputs.length;g++){
+@@ -173,6 +198,7 @@
+   } finally {delete SAOWalletLocks[key];}
+ }
+ function saoWalletGrant(player, amount, receiptId, claimTime) {
++  if(global.saoDungeonAssetFrozen && global.saoDungeonAssetFrozen(player))throw Error('资产保存待确认，操作保持待处理');
+   var key=String(player.uuid);if(SAOWalletLocks[key])throw Error('Wallet busy');
+   SAOWalletLocks[key]=true;
+   try {
+@@ -193,6 +219,7 @@
+ });});
+ Object.keys(SAOWalletCatalog.trades).forEach(function(id){var rule=SAOWalletCatalog.trades[id];FTBQuestsEvents.customReward(rule.reward,function(event){saoWalletTransact(event.player,rule);});});
+ function saoWalletRecover(player) {
++  if(global.saoDungeonAssetFrozen && global.saoDungeonAssetFrozen(player))throw Error('资产保存待确认，操作保持待处理');
+   var file=SAOWalletQuestFile.INSTANCE,team=SAOWalletTeamData.get(player);
+   if(!file || !team)return false;
+   var data=saoWalletData(player),entries=[],total=0;
+@@ -329,9 +356,62 @@
+ 
+ // Shared wallet locks for a two-player settlement; original shop/kill-income paths use the same locks.
+ global.saoWalletTradeGuard=function(players,callback){
++ if(global.saoDungeonAssetFrozen && players.some(function(player){return global.saoDungeonAssetFrozen(player)}))throw Error('资产保存待确认，操作保持待处理');
+  var keys=players.map(function(p){return String(p.uuid)}).sort()
+  if(keys.length!==2||keys[0]===keys[1])return false
+  if(keys.some(function(key){return !!SAOWalletLocks[key]}))return false
+  keys.forEach(function(key){SAOWalletLocks[key]=true})
+  try{return callback()}finally{keys.forEach(function(key){delete SAOWalletLocks[key]})}
+ }
++
++;
++
++// SAODG wallet-owned transaction participant. Append inside the sao_wallet.js module.
++// This is a new transaction boundary: it deliberately does not use saoWalletCommit's rollback-on-save path.
++(function () {
++  if (typeof saodg === 'undefined') return;
++  var epoch = Number(saodg.generation());
++  function readBalance(root) {
++    if (root.contains('PlayerPersisted') && !root.contains('PlayerPersisted', 10)) throw Error('saodg.reward.conflict');
++    var data = root.getCompound('PlayerPersisted');
++    if (data.contains('sao_kol_balance') && !data.contains('sao_kol_balance', 3)) throw Error('saodg.reward.conflict');
++    var value = Number(data.getInt('sao_kol_balance'));
++    if (value < 0 || value > SAOWalletLimit) throw Error('saodg.reward.wallet_limit');
++    return value;
++  }
++  global.saoWalletDungeonAccessRegistration = {
++    generation: epoch,
++    busy: function (player) { return Boolean(SAOWalletLocks[String(player.uuid)]); },
++    access: {
++      id: 'sao:pack_wallet_v1',
++      maximum: function () { return SAOWalletLimit; },
++      balance: function (player) {
++        if (SAOWalletLocks[String(player.uuid)]) throw Error('saodg.reward.busy');
++        return readBalance(player.getPersistentData());
++      },
++      apply: function (player, slots, dungeon, before, after) {
++        var key = String(player.uuid);
++        if (SAOWalletLocks[key]) throw Error('saodg.reward.busy');
++        if (slots.size() !== 36 || !dungeon || !isFinite(before) || !isFinite(after) || Math.floor(after) !== after || after < 0 || after > SAOWalletLimit ||
++            readBalance(player.getPersistentData()) !== before) throw Error('saodg.reward.conflict');
++        SAOWalletLocks[key] = true;
++        try {
++          // All preflight and durable world intent are complete before this callback.
++          // No save or external event is called between these memory writes.
++          for (var i = 0; i < 36; i++) player.inventory.setStackInSlot(i, slots.get(i).copy());
++          var data = saoWalletData(player);
++          data.putInt('sao_kol_balance', after);
++          // Java coordinator writes the dungeon receipt to ForgeData, separately from this wallet.
++          player.getInventory().setChanged();
++          SAOWalletStats.transactions++;
++        } finally { delete SAOWalletLocks[key]; }
++        // Do not roll back/reissue if a later player save is uncertain; SAODG holds the asset lease.
++      },
++      save: function (player) { saoWalletSave(player); },
++      diskBalance: function (file) {
++        if (file.contains('KubeJSPersistentData') && !file.contains('KubeJSPersistentData', 10)) throw Error('saodg.reward.conflict');
++        return readBalance(file.getCompound('KubeJSPersistentData'));
++      }
++    }
++  };
++})();
