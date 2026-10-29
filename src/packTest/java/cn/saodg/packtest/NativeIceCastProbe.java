@@ -66,11 +66,16 @@ final class NativeIceCastProbe {
             casts = Class.forName("cn.blockforge.generated.mod1cab0b39.IceBowArts").getDeclaredField("CASTS"); casts.setAccessible(true);
             require(records().isEmpty(), "New actor already has a native ice cast");
             equip(); aim();
+            runtime.encounters().authorizedSkillLocation(run, player);
             if (slot > 0) { prepareFixture(nativeData); }
             int before = resource(), cost = charged ? before : ((int[]) combat.getField("COST").get(null))[slot];
             int cooldown = ((int[]) combat.getField("COOLDOWN").get(null))[slot];
+            report.put("entry_conditions", Map.of("allowed", SaoSkillHooks.cast(player), "style", combat.getMethod("style", Player.class).invoke(null, player),
+                    "mastery29", nativeData().getInt("mastery29"), "combo", nativeData().getInt("combo"), "resource", before,
+                    "windup", nativeData().getInt("windup"), "hitsLeft", nativeData().getInt("hitsLeft"), "recovery", nativeData().getInt("recovery")));
             require(before >= cost && nativeData().getInt(cooldownKey()) == 0, "Native actor is not ready for the selected skill");
             cast.invoke(null, player, slot);
+            report.put("entry_observed", Map.of("records", records().size(), "resource", resource(), "cooldown", nativeData().getInt(cooldownKey()), "expected_cost", cost, "expected_cooldown", cooldown));
             require(records().size() == 1 && resource() == before - cost && nativeData().getInt(cooldownKey()) == cooldown, "Native skill entry, cost or cooldown failed");
             require(slot != 3 || nativeData().getBoolean("iceBowEternal") == charged, "Native finisher selected the wrong charge branch");
             previous = records().get(0); center = ((SaoIceCastAccess) previous).saodg$origin();
