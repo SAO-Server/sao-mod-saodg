@@ -165,7 +165,7 @@ public final class CompanionService implements AutoCloseable {
                 && lease.binding.entity().equals(entity.getUUID()) && lease.binding.entityType().equals(type));
     }
     public UUID runId(Entity entity) {
-        if (entity == null || level() == null || !(entity.level() instanceof ServerLevel world) || world.getServer() != server) { return null; }
+        if (!currentBody(entity)) { return null; }
         for (var run : instances.runs()) {
             if (!run.record.phase.isCombatTimed()) { continue; }
             for (var lease : run.record.companions.values()) {
@@ -183,8 +183,13 @@ public final class CompanionService implements AutoCloseable {
                 .map(lease -> lease.binding.owner()).findFirst().orElse(null);
     }
     public boolean legalPosition(InstanceService.RuntimeRun run, Entity entity, int actualRoom) {
-        return run.record.companions.values().stream().anyMatch(lease -> lease.state == CompanionLease.State.ACTIVE && lease.purpose == CompanionLease.Purpose.INSTANCE
+        return currentBody(entity) && run.record.companions.values().stream().anyMatch(lease -> lease.state == CompanionLease.State.ACTIVE && lease.purpose == CompanionLease.Purpose.INSTANCE
                 && lease.binding.entity().equals(entity.getUUID()) && lease.room >= 0 && instances.encounters().canMoveBetween(run, lease.room, actualRoom));
+    }
+    /** A matching native deployment proves ownership, while the live index proves which body may act. */
+    private boolean currentBody(Entity entity) {
+        return entity != null && server.isSameThread() && !entity.isRemoved() && level() != null && entity.level() == level()
+                && level().getEntity(entity.getUUID()) == entity;
     }
     public void tick(InstanceService.RuntimeRun run) {
         if (level() == null || !instances.healthy() || server.getTickCount() % 5 != 0) { return; }
