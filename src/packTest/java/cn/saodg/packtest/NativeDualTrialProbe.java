@@ -46,7 +46,11 @@ final class NativeDualTrialProbe {
         if (done || event.phase != TickEvent.Phase.END || ++ticks < 40) { return; }
         var server = event.getServer(); var runtime = InstanceService.require(server);
         try {
-            for (var team : teams) { team.drivePlayers(server); freeze(server, team); }
+            for (var team : teams) {
+                for (var actor : team.actors) { require(server.getPlayerList().getPlayer(actor.player().getUUID()) == actor.player()
+                        && actor.channel().isOpen(), "Native embedded player disconnected during dual trial"); }
+                team.drivePlayers(server); freeze(server, team);
+            }
             if (stage == 0) { setup(server, runtime); return; }
             require(server.getTickCount() - since < (stage == 99 ? 3600 : 9000), "Dual trial timed out at stage " + stage);
             if (stage == 99) {

@@ -13,6 +13,8 @@ import cn.saodg.platform.forge.SaodgConfig;
 import cn.saodg.platform.forge.StructurePlacer;
 import com.google.gson.GsonBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundKeepAlivePacket;
+import net.minecraft.network.protocol.game.ServerboundKeepAlivePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -35,7 +37,7 @@ final class NativeTrialProbe {
     InstanceService.RuntimeRun run;
     private Class<?> teams;
     private Boolean oldKeep;
-    private int ticks, phase, phaseSince, attacker, drivenTicks;
+    private int ticks, phase, phaseSince, attacker, drivenTicks, keepAliveReplies;
     private boolean done, portalObserved;
     private Throwable failure;
 
@@ -117,11 +119,25 @@ final class NativeTrialProbe {
             var player = actor.player();
             if (server.getPlayerList().getPlayer(player.getUUID()) == player) {
                 player.getAbilities().invulnerable = true;
+                replyKeepAlive(actor);
                 if (lastPlayerTick.getOrDefault(player.getUUID(), -1) != server.getTickCount()) {
                     player.connection.tick(); drivenTicks++;
                     require(lastPlayerTick.getOrDefault(player.getUUID(), -1) == server.getTickCount(), "Missing native player tick");
                 }
+                replyKeepAlive(actor);
             }
+        }
+    }
+
+    private void replyKeepAlive(NativeOwnerProbe.Actor actor) {
+        actor.channel().runPendingTasks();
+        Object packet;
+        while ((packet = actor.channel().readOutbound()) != null) {
+            try {
+                if (packet instanceof ClientboundKeepAlivePacket keepAlive) {
+                    actor.player().connection.handleKeepAlive(new ServerboundKeepAlivePacket(keepAlive.getId())); keepAliveReplies++;
+                }
+            } finally { io.netty.util.ReferenceCountUtil.release(packet); }
         }
     }
 
@@ -279,6 +295,7 @@ final class NativeTrialProbe {
         }
         if (oldKeep != null) { server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, server); }
         report.put("embedded_connection_ticks", drivenTicks);
+        report.put("embedded_keep_alive_replies", keepAliveReplies);
     }
     private static int xp(ServerPlayer player) { return player.getPersistentData().getCompound("SaoProgress").getInt("xp"); }
     private static void require(boolean value, String message) { if (!value) { throw new IllegalStateException(message); } }
