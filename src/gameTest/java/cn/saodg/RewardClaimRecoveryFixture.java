@@ -209,7 +209,9 @@ final class RewardClaimRecoveryFixture {
 
     private static void haltDroppedResponse(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player,
                                            RewardOperation offer, String choice, ListTag beforeInventory, CompoundTag beforeProgress, Path directory) throws Exception {
-        var server = helper.getLevel().getServer(); var channel = player.connection.connection.channel;
+        var server = helper.getLevel().getServer();
+        var channelField = net.minecraft.network.Connection.class.getDeclaredField("channel"); channelField.setAccessible(true);
+        var channel = (io.netty.channel.Channel) channelField.get(player.connection.connection);
         check(channel instanceof io.netty.channel.embedded.EmbeddedChannel && !player.hasPermissions(2), "Use a real non-OP PlayerList actor with an isolated packet transport");
         var transport = (io.netty.channel.embedded.EmbeddedChannel) channel; int[] dropped = {0};
         transport.pipeline().addFirst("drop_reward_response", new io.netty.channel.ChannelOutboundHandlerAdapter() {
