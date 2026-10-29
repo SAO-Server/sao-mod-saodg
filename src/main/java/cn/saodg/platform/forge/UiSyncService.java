@@ -34,6 +34,10 @@ public final class UiSyncService {
         }
     }
     public void open(ServerPlayer player) { send(player, true, true); }
+    public void openParty(ServerPlayer player) {
+        partyOpen.add(player.getUUID()); try { send(player, true, true); } finally { partyOpen.remove(player.getUUID()); }
+    }
+    private final Set<UUID> partyOpen = new HashSet<>();
     public void openRewards(ServerPlayer player) {
         rewardOpen.add(player.getUUID()); try { send(player, true, true); } finally { rewardOpen.remove(player.getUUID()); }
     }
@@ -51,11 +55,14 @@ public final class UiSyncService {
             var run = instances.runForPlayer(player.getUUID());
             UUID context = run != null ? run.record.id : lobby != null ? lobby.id() : EMPTY;
             if (action.kind() != ClientAction.Kind.SNAPSHOT && action.kind() != ClientAction.Kind.CREATE && action.kind() != ClientAction.Kind.CLAIM
+                    && action.kind() != ClientAction.Kind.ACCEPT_INVITE && action.kind() != ClientAction.Kind.DECLINE_INVITE
                     && !action.context().equals(context)) { throw new IllegalStateException("saodg.ui.stale_context"); }
             session.notice = "";
             switch (action.kind()) {
                 case SNAPSHOT -> { send(player, true, false); return; }
-                case CREATE -> { requireOperator(player); instances.createLobby(player, action.choice()); }
+                case CREATE -> instances.createLobby(player, action.choice());
+                case ACCEPT_INVITE -> instances.acceptInvitation(player, action.context());
+                case DECLINE_INVITE -> instances.declineInvitation(player, action.context());
                 case DIFFICULTY -> {
                     if (lobby == null || lobby.revision() != action.revision()) { throw new IllegalStateException("saodg.ui.stale_context"); }
                     instances.configure(player, action.choice());
@@ -68,7 +75,7 @@ public final class UiSyncService {
                 }
                 case REMOVE_MEMBER -> instances.removeLobbyMember(player, UUID.fromString(action.choice()), action.revision());
                 case READY -> instances.confirm(player, action.revision());
-                case START -> { requireOperator(player); instances.startLobby(player, action.revision(), new java.security.SecureRandom().nextLong()); }
+                case START -> instances.startLobby(player, action.revision(), new java.security.SecureRandom().nextLong());
                 case BOSS_READY -> instances.encounters().readyBoss(player, action.revision());
                 case LEAVE -> instances.leave(player);
                 case CLAIM -> session.notice = instances.rewards().claim(player, action.context(), action.choice(), action.revision()).reason();
@@ -80,7 +87,6 @@ public final class UiSyncService {
         }
         send(player, false, false);
     }
-    private void requireOperator(ServerPlayer player) { if (!player.hasPermissions(2)) { throw new SecurityException("saodg.ui.operator_only"); } }
 
     private void send(ServerPlayer player, boolean full, boolean open) {
         if (!SaodgNetwork.remotePresent(player)) { return; }
@@ -98,7 +104,13 @@ public final class UiSyncService {
     private CompoundTag snapshot(ServerPlayer player, String notice) {
         boolean showRewards = rewardOpen.contains(player.getUUID());
         CompoundTag root = new CompoundTag(); root.putBoolean("open_rewards", showRewards); root.putString("notice", notice); root.putBoolean("operator", player.hasPermissions(2));
-        root.putBoolean("development_enabled", SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get());
+        root.putBoolean("open_party", partyOpen.contains(player.getUUID()));
+        var invitation = instances.invitationFor(player.getUUID());
+        if (invitation != null) {
+            CompoundTag view = new CompoundTag(); view.putUUID("id", invitation.id());
+            view.putString("owner", member(invitation.owner()).getString("name")); root.put("invitation", view);
+        }
+        root.putBoolean("development_enabled", SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get() && SaodgConfig.PRESET.get() == SaodgConfig.Preset.STANDALONE);
         root.putString("entry_blocker", server.getWorldData().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL ? "saodg.error.peaceful" : "");
         var lobby = instances.lobbyFor(player.getUUID());
         if (lobby != null) {
@@ -110,7 +122,7 @@ public final class UiSyncService {
             boolean progressionReady = definition != null;
             ListTag members = new ListTag();
             for (UUID id : lobby.members()) {
-                CompoundTag entry = member(id); entry.putBoolean("ready", lobby.ready().contains(id));
+                CompoundTag entry = member(id); entry.putBoolean("ready", lobby.ready().contains(id)); entry.putBoolean("owner", lobby.owner().equals(id));
                 var online = server.getPlayerList().getPlayer(id);
                 String rejection = definition == null ? "saodg.error.content" : online == null ? "saodg.integration.member_unavailable"
                         : instances.progression().rejection(online, definition, lobby.selection().difficulty());

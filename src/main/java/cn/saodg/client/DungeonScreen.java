@@ -16,7 +16,8 @@ public final class DungeonScreen extends Screen {
     private final String clientVersion = net.minecraftforge.fml.ModList.get().getModContainerById("saodg")
             .map(container -> container.getModInfo().getVersion().toString()).orElse("dev");
     private enum Tab { GUIDE, LOBBY, MAP, ROOM, REWARDS, RESULTS }
-    private Tab tab = ClientState.data().getBoolean("open_rewards") ? Tab.REWARDS : Tab.GUIDE;
+    private Tab tab = ClientState.data().getBoolean("open_rewards") ? Tab.REWARDS
+            : ClientState.data().getBoolean("open_party") || ClientState.data().contains("invitation") ? Tab.LOBBY : Tab.GUIDE;
     private UUID offer = ClientState.EMPTY;
     private String choice = "";
     private int page;
@@ -81,6 +82,7 @@ public final class DungeonScreen extends Screen {
     private String signature() {
         return tab + ":" + root().getString("entry_blocker") + ":" + root().getBoolean("development_enabled") + ":" + root().getBoolean("operator")
                 + ":" + root().getCompound("lobby") + ":" + root().getList("nearby", Tag.TAG_COMPOUND)
+                + ":" + root().getCompound("invitation")
                 + ":" + root().getList("rewards", Tag.TAG_COMPOUND) + ":" + root().getCompound("run").getString("phase")
                 + ":" + ClientState.uuid(run(), "id") + ":" + run().getBoolean("read_only")
                 + ":" + root().getInt("pending_item_returns") + ":" + root().getBoolean("item_returns_available")
@@ -117,10 +119,7 @@ public final class DungeonScreen extends Screen {
         if (guideDifficulty().isEmpty()) { return "saodg.ui.waiting_sync"; }
         if (root().contains("run") && !run().getBoolean("read_only")) { return "saodg.error.busy"; }
         if (root().contains("lobby")) { return lobby().getBoolean("owner") ? "" : "saodg.ui.owner_only"; }
-        if (!root().getBoolean("operator")) { return "saodg.ui.operator_only"; }
-        if (!root().getBoolean("development_enabled")) { return "saodg.ui.development_disabled"; }
-        if (!root().getString("entry_blocker").isEmpty()) { return root().getString("entry_blocker"); }
-        return guideDifficulty().getBoolean("unlocked") ? "" : guideDifficulty().getString("reason").isEmpty() ? "saodg.error.content" : guideDifficulty().getString("reason");
+        return "";
     }
     private int guideTop() {
         int count = Math.min(8, root().getCompound("guide").getList("difficulties", Tag.TAG_COMPOUND).size());
@@ -218,9 +217,14 @@ public final class DungeonScreen extends Screen {
                 String difficulty = new String[] {"trial", "standard", "elite"}[i];
                 var create = button("saodg.difficulty." + difficulty, x + 12 + i * (panelWidth - 24) / 3, y + 100, (panelWidth - 30) / 3,
                         () -> ClientState.action(ClientAction.Kind.CREATE, ClientState.EMPTY, 0, difficulty));
-                create.active = root().getBoolean("operator") && root().getBoolean("development_enabled")
-                        && root().getCompound("guide").getList("difficulties", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
-                        .anyMatch(value -> value.getString("id").equals(difficulty) && value.getBoolean("unlocked"));
+                create.active = root().getCompound("guide").getList("difficulties", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
+                        .anyMatch(value -> value.getString("id").equals(difficulty));
+            }
+            if (root().contains("invitation")) {
+                UUID token = ClientState.uuid(root().getCompound("invitation"), "id");
+                int w = (panelWidth - 30) / 2;
+                button("saodg.party.accept", x + 12, bottom, w, () -> ClientState.action(ClientAction.Kind.ACCEPT_INVITE, token, 0, ""));
+                button("saodg.party.decline", x + 18 + w, bottom, w, () -> ClientState.action(ClientAction.Kind.DECLINE_INVITE, token, 0, ""));
             }
             return;
         }
@@ -230,9 +234,15 @@ public final class DungeonScreen extends Screen {
                     .filter(value -> minecraft != null && minecraft.player != null && ClientState.uuid(value, "id").equals(minecraft.player.getUUID()))
                     .anyMatch(value -> value.getString("admission").isEmpty());
             var start = button("saodg.ui.start", x + 18 + actionWidth, bottom, actionWidth, () -> request(ClientAction.Kind.START));
-            start.active = lobby().getBoolean("owner") && root().getBoolean("operator") && root().getBoolean("development_enabled")
+            start.active = lobby().getBoolean("owner") && root().getBoolean("development_enabled")
                     && root().getString("entry_blocker").isEmpty() && lobby().getBoolean("content_current") && lobby().getBoolean("progression_ready") && lobby().getBoolean("all_ready");
-            if (!root().getString("entry_blocker").isEmpty()) { start.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(root().getString("entry_blocker")))); }
+            String startBlocker = !lobby().getBoolean("owner") ? "saodg.ui.owner_only"
+                    : !root().getBoolean("development_enabled") ? "saodg.ui.development_disabled"
+                    : !root().getString("entry_blocker").isEmpty() ? root().getString("entry_blocker")
+                    : !lobby().getBoolean("content_current") ? "saodg.ui.content_changed_guide"
+                    : !lobby().getBoolean("progression_ready") ? "saodg.progression.team_locked"
+                    : !lobby().getBoolean("all_ready") ? "saodg.party.waiting_ready" : "";
+            if (!startBlocker.isEmpty()) { start.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(startBlocker))); }
             if (lobby().getBoolean("owner")) {
                 ListTag members = lobby().getList("members", Tag.TAG_COMPOUND);
                 memberScroll = Math.max(0, Math.min(memberScroll, Math.max(0, members.size() - lobbyRows())));
@@ -433,7 +443,10 @@ public final class DungeonScreen extends Screen {
     private void renderLobby(GuiGraphics graphics) {
         if (!root().contains("run") && !root().contains("lobby")) {
             wrapped(graphics, Component.translatable("saodg.ui.introduction"), x + 12, y + 60, panelWidth - 24, 3, 0xDCEAF0);
-            wrapped(graphics, Component.translatable("saodg.ui.development_gate"), x + 12, y + 138, panelWidth - 24, 4, 0xEFB978); return;
+            boolean invited = root().contains("invitation");
+            wrapped(graphics, invited ? Component.translatable("saodg.party.invitation", root().getCompound("invitation").getString("owner"))
+                    : Component.translatable("saodg.party.join_help"), x + 12, y + 130, panelWidth - 24,
+                    Math.max(1, (panelHeight - 200) / 11), 0xEFB978); return;
         }
         if (root().contains("lobby")) {
             ListTag members = lobby().getList("members", Tag.TAG_COMPOUND);
@@ -445,7 +458,8 @@ public final class DungeonScreen extends Screen {
                 boolean removable = lobby().getBoolean("owner") && minecraft != null && minecraft.player != null
                         && !ClientState.uuid(member, "id").equals(minecraft.player.getUUID());
                 int textWidth = leftWidth - (removable ? 26 : 0);
-                wrapped(graphics, Component.literal(member.getString("name")), x + 12, row, textWidth, 1, 0xDCEAF0);
+                wrapped(graphics, member.getBoolean("owner") ? Component.translatable("saodg.party.leader", member.getString("name"))
+                        : Component.literal(member.getString("name")), x + 12, row, textWidth, 1, 0xDCEAF0);
                 String status = !member.getBoolean("online") ? "saodg.ui.member.offline" : !member.getString("admission").isEmpty()
                         ? "saodg.progression.locked" : member.getBoolean("ready") ? "saodg.ui.ready_yes" : "saodg.ui.ready_no";
                 wrapped(graphics, Component.translatable(status), x + 12, row + 11, textWidth, 1, member.getBoolean("ready") && member.getBoolean("online") ? 0x8BE3AF : 0xEFB978);

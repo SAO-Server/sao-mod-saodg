@@ -125,6 +125,7 @@ public final class CombatGameTest {
                     var lobby = runtime.createLobby(player, "trial");
                     if (iteration[0] == 0) {
                         portalPeer[0] = portalPeer(helper, origin.south()); runtime.invite(player, portalPeer[0].player());
+                        runtime.joinLobby(portalPeer[0].player(), player.getUUID());
                         lobby = runtime.lobbyFor(player.getUUID()); runtime.confirm(portalPeer[0].player(), lobby.revision());
                     }
                     runtime.confirm(player, lobby.revision()); portalPending[0] = false;

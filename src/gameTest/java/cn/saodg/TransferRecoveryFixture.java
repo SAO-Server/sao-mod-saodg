@@ -61,6 +61,7 @@ final class TransferRecoveryFixture {
         }
         server.saveEverything(false, true, true);
         var leader = actors.get(0).player(); runtime.createLobby(leader, "trial"); var lobby = runtime.invite(leader, actors.get(1).player());
+        lobby = runtime.joinLobby(actors.get(1).player(), leader.getUUID());
         for (var actor : actors) { runtime.confirm(actor.player(), lobby.revision()); }
         UUID runId = runtime.startLobby(leader, lobby.revision(), 88413L);
         Throwable[] callbackFailure = {null};

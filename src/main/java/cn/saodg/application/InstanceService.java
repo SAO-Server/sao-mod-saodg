@@ -61,6 +61,8 @@ public final class InstanceService {
     private final Map<UUID, CompoundTag> returns = new LinkedHashMap<>();
     private final Map<UUID, Lobby> lobbies = new HashMap<>();
     private final Map<UUID, Long> lobbyExpiry = new HashMap<>();
+    public record Invitation(UUID id, UUID lobby, UUID owner, long expiresAt) {}
+    private final Map<UUID, Invitation> invitations = new HashMap<>();
     private final Map<UUID, Long> reconnectUntil = new HashMap<>();
     private final Map<UUID, Long> pendingRespawns = new HashMap<>();
     private long ticks;
@@ -450,6 +452,7 @@ public final class InstanceService {
 
     public Lobby createLobby(ServerPlayer owner, String difficulty) {
         assertThread();
+        requireOnlineActor(owner);
         if (lobbyFor(owner.getUUID()) != null || returns.containsKey(owner.getUUID()) || playerRuns.containsKey(owner.getUUID())) {
             throw new IllegalStateException("saodg.error.busy");
         }
@@ -457,20 +460,69 @@ public final class InstanceService {
         if (definition == null || !definition.sequences().containsKey(difficulty)) { throw new IllegalArgumentException("saodg.error.content"); }
         Lobby lobby = Lobby.create(UUID.randomUUID(), owner.getUUID(), new Lobby.Selection(definition.id(), difficulty, catalog.snapshot().hash()));
         lobbies.put(lobby.id(), lobby); lobbyExpiry.put(lobby.id(), ticks + SaodgConfig.LOBBY_TIMEOUT_TICKS.get());
+        invitations.remove(owner.getUUID());
         return lobby;
     }
 
     public Lobby invite(ServerPlayer owner, ServerPlayer member) {
         assertThread();
+        requireOnlineActor(owner); requireOnlineActor(member);
         Lobby lobby = requireLobby(owner.getUUID());
         if (!lobby.owner().equals(owner.getUUID())) { throw new SecurityException("saodg.error.owner"); }
         if (lobbyFor(member.getUUID()) != null || playerRuns.containsKey(member.getUUID()) || returns.containsKey(member.getUUID())
                 || lobby.members().size() >= SaodgConfig.MAX_PLAYERS.get()) { throw new IllegalStateException("saodg.error.busy"); }
+        Invitation existing = invitationFor(member.getUUID());
+        if (existing != null && !existing.lobby().equals(lobby.id())) { throw new IllegalStateException("saodg.party.invitation_pending"); }
+        Invitation invitation = existing != null ? existing : new Invitation(UUID.randomUUID(), lobby.id(), owner.getUUID(), ticks + 2400);
+        invitations.put(member.getUUID(), invitation);
+        member.sendSystemMessage(Component.translatable("saodg.party.received", owner.getDisplayName())
+                .append(Component.translatable("saodg.party.accept_chat").withStyle(style -> style.withColor(net.minecraft.ChatFormatting.GREEN)
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/saodg accept " + invitation.id()))))
+                .append(Component.translatable("saodg.party.decline_chat").withStyle(style -> style.withColor(net.minecraft.ChatFormatting.RED)
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/saodg decline " + invitation.id())))));
+        owner.sendSystemMessage(Component.translatable("saodg.party.sent", member.getDisplayName()));
+        return lobby;
+    }
+
+    public Invitation invitationFor(UUID player) {
+        Invitation invitation = invitations.get(player);
+        if (invitation == null) { return null; }
+        Lobby lobby = lobbies.get(invitation.lobby());
+        return invitation.expiresAt() > ticks && lobby != null && lobbyExpiry.getOrDefault(lobby.id(), 0L) > ticks
+                && lobby.owner().equals(invitation.owner()) ? invitation : null;
+    }
+
+    public Lobby joinLobby(ServerPlayer member, UUID owner) {
+        Invitation invitation = invitationFor(member.getUUID());
+        if (invitation == null || !invitation.owner().equals(owner)) { throw new IllegalStateException("saodg.party.invitation_invalid"); }
+        return acceptInvitation(member, invitation.id());
+    }
+
+    public Lobby acceptInvitation(ServerPlayer member, UUID token) {
+        assertThread(); requireOnlineActor(member);
+        Invitation invitation = invitationFor(member.getUUID());
+        if (invitation == null || !invitation.id().equals(token)) { throw new IllegalStateException("saodg.party.invitation_invalid"); }
+        Lobby lobby = lobbies.get(invitation.lobby());
+        if (server.getPlayerList().getPlayer(lobby.owner()) == null || lobbyFor(member.getUUID()) != null
+                || playerRuns.containsKey(member.getUUID()) || returns.containsKey(member.getUUID())
+                || lobby.members().size() >= SaodgConfig.MAX_PLAYERS.get()) { throw new IllegalStateException("saodg.error.busy"); }
         List<UUID> next = new ArrayList<>(lobby.members()); next.add(member.getUUID());
-        Lobby changed = lobby.configure(owner.getUUID(), lobby.revision(), lobby.selection(), next);
-        lobbies.put(changed.id(), changed);
-        broadcast(changed.members(), "saodg.lobby.invited", owner.getDisplayName(), changed.revision());
+        Lobby changed = lobby.configure(lobby.owner(), lobby.revision(), lobby.selection(), next);
+        lobbies.put(changed.id(), changed); invitations.remove(member.getUUID());
+        broadcast(changed.members(), "saodg.lobby.invited", member.getDisplayName(), changed.revision());
         return changed;
+    }
+
+    public void declineInvitation(ServerPlayer member, UUID token) {
+        assertThread(); requireOnlineActor(member);
+        Invitation invitation = invitationFor(member.getUUID());
+        if (invitation == null || !invitation.id().equals(token)) { throw new IllegalStateException("saodg.party.invitation_invalid"); }
+        invitations.remove(member.getUUID());
+        member.sendSystemMessage(Component.translatable("saodg.party.declined"));
+    }
+
+    private void requireOnlineActor(ServerPlayer player) {
+        if (player.server != server || server.getPlayerList().getPlayer(player.getUUID()) != player) { throw new SecurityException("saodg.error.busy"); }
     }
 
     public Lobby removeLobbyMember(ServerPlayer owner, UUID member, long expectedRevision) {
@@ -539,6 +591,7 @@ public final class InstanceService {
 
     public UUID startLobby(ServerPlayer actor, long revision, long seed) throws IOException {
         assertThread();
+        requireOnlineActor(actor);
         if (server.getWorldData().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) { throw new IllegalStateException("saodg.error.peaceful"); }
         if (!SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get() || SaodgConfig.PRESET.get() != SaodgConfig.Preset.STANDALONE
                 || !data.healthy()) { throw new IllegalStateException("saodg.error.disabled"); }
@@ -635,6 +688,7 @@ public final class InstanceService {
     public void tick() {
         assertThread(); ticks++;
         if (stopped) { return; }
+        invitations.entrySet().removeIf(entry -> invitationFor(entry.getKey()) == null);
         cn.saodg.platform.forge.ProjectileDebits.tick(this, server);
         rewards.tick();
         if (itemReturns != null) { itemReturns.tick(); }

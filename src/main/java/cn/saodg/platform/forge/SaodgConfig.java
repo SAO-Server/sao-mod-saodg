@@ -23,7 +23,7 @@ public final class SaodgConfig {
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
         builder.push("dungeon");
-        ENABLE_DEVELOPMENT_RUNS = builder.comment("Administrator-only development worlds. Keep false until instance and pack acceptance passes.")
+        ENABLE_DEVELOPMENT_RUNS = builder.comment("Opt-in standalone development worlds; ready party leaders may start. Keep false until instance and pack acceptance passes.")
                 .define("enableDevelopmentRuns", false);
         ENABLE_DEVELOPMENT_REWARDS = builder.comment("Only newly started development runs; grants the selected development items and dungeon XP, never SAO money.")
                 .define("enableDevelopmentRewards", false);

@@ -87,6 +87,7 @@ public final class ReconnectGameTest {
                 var stack = new ItemStack(Items.DIAMOND, 3); stack.getOrCreateTag().putString("saodg_reconnect_fixture", "preserve-full-nbt");
                 member.player().getInventory().setItem(0, stack); inventory = member.player().getInventory().save(new ListTag());
                 runtime.createLobby(leader.player(), "trial"); var lobby = runtime.invite(leader.player(), member.player());
+                lobby = runtime.joinLobby(member.player(), leader.player().getUUID());
                 runtime.confirm(leader.player(), lobby.revision()); runtime.confirm(member.player(), lobby.revision());
                 run = runtime.run(runtime.startLobby(leader.player(), lobby.revision(), 88413L));
                 helper.onEachTick(() -> {

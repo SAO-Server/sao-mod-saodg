@@ -26,13 +26,20 @@ public final class SaodgCommands {
                     context.getSource().sendSuccess(() -> Component.translatable("saodg.command.intro"), false);
                     return 1;
                 })
-                .then(Commands.literal("create").requires(s -> s.hasPermission(2))
-                        .then(Commands.argument("difficulty", StringArgumentType.word()).suggests((c, b) -> {
-                            b.suggest("trial").suggest("standard").suggest("elite"); return b.buildFuture();
-                        }).executes(c -> execute(c, ctx -> {
-                            var lobby = runtime(ctx).createLobby(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "difficulty"));
-                            ctx.getSource().sendSuccess(() -> Component.translatable("saodg.lobby.created", lobby.revision()), false);
+                .then(createCommand())
+                .then(Commands.literal("party").executes(c -> execute(c, ctx -> runtime(ctx).ui().openParty(ctx.getSource().getPlayerOrException())))
+                        .then(createCommand()).then(joinCommand())
+                        .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player())
+                                .executes(c -> execute(c, ctx -> runtime(ctx).invite(ctx.getSource().getPlayerOrException(), EntityArgument.getPlayer(ctx, "player"))))))
+                        .then(Commands.literal("leave").executes(c -> execute(c, ctx -> runtime(ctx).leave(ctx.getSource().getPlayerOrException())))))
+                .then(joinCommand())
+                .then(Commands.literal("accept").then(Commands.argument("invitation", StringArgumentType.word())
+                        .executes(c -> execute(c, ctx -> {
+                            var player = ctx.getSource().getPlayerOrException();
+                            runtime(ctx).acceptInvitation(player, UUID.fromString(StringArgumentType.getString(ctx, "invitation"))); runtime(ctx).ui().openParty(player);
                         }))))
+                .then(Commands.literal("decline").then(Commands.argument("invitation", StringArgumentType.word())
+                        .executes(c -> execute(c, ctx -> runtime(ctx).declineInvitation(ctx.getSource().getPlayerOrException(), UUID.fromString(StringArgumentType.getString(ctx, "invitation")))))))
                 .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player())
                         .executes(c -> execute(c, ctx -> runtime(ctx).invite(ctx.getSource().getPlayerOrException(), EntityArgument.getPlayer(ctx, "player"))))))
                 .then(Commands.literal("difficulty").then(Commands.argument("difficulty", StringArgumentType.word())
@@ -40,7 +47,7 @@ public final class SaodgCommands {
                 .then(Commands.literal("ready").executes(c -> execute(c, ctx -> runtime(ctx).confirm(ctx.getSource().getPlayerOrException(), currentLobbyRevision(ctx))))
                         .then(Commands.argument("revision", LongArgumentType.longArg(0))
                         .executes(c -> execute(c, ctx -> runtime(ctx).confirm(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
-                .then(Commands.literal("start").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("start")
                         .executes(c -> execute(c, ctx -> runtime(ctx).startLobby(ctx.getSource().getPlayerOrException(), currentLobbyRevision(ctx), new java.security.SecureRandom().nextLong())))
                         .then(Commands.argument("revision", LongArgumentType.longArg(0))
                                 .executes(c -> start(c, new java.security.SecureRandom().nextLong()))
@@ -151,6 +158,26 @@ public final class SaodgCommands {
                                     Saodg.LOGGER.warn("SAODG administrator {} aborts {}: {}", ctx.getSource().getTextName(), id, reason);
                                     runtime(ctx).abort(id, reason);
                                 })))))));
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> createCommand() {
+        return Commands.literal("create").executes(c -> create(c, "trial"))
+                .then(Commands.argument("difficulty", StringArgumentType.word()).suggests((c, b) -> {
+                    b.suggest("trial").suggest("standard").suggest("elite"); return b.buildFuture();
+                }).executes(c -> create(c, StringArgumentType.getString(c, "difficulty"))));
+    }
+    private static int create(CommandContext<CommandSourceStack> context, String difficulty) {
+        return execute(context, ctx -> {
+            var player = ctx.getSource().getPlayerOrException(); var lobby = runtime(ctx).createLobby(player, difficulty);
+            ctx.getSource().sendSuccess(() -> Component.translatable("saodg.lobby.created", lobby.revision()), false);
+            runtime(ctx).ui().openParty(player);
+        });
+    }
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> joinCommand() {
+        return Commands.literal("join").then(Commands.argument("leader", EntityArgument.player()).executes(c -> execute(c, ctx -> {
+            var player = ctx.getSource().getPlayerOrException();
+            runtime(ctx).joinLobby(player, EntityArgument.getPlayer(ctx, "leader").getUUID()); runtime(ctx).ui().openParty(player);
+        })));
     }
 
     private static int status(CommandSourceStack source) {

@@ -99,8 +99,12 @@ public final class ConcurrentInstanceGameTest {
         InstanceService.RuntimeRun open(int offset, long seed) throws Exception {
             var leader = actors.get(offset).player(); var member = actors.get(offset + 1).player();
             runtime.createLobby(leader, "trial"); var lobby = runtime.invite(leader, member);
+            lobby = runtime.joinLobby(member, leader.getUUID());
             runtime.confirm(leader, lobby.revision()); runtime.confirm(member, lobby.revision());
-            return runtime.run(runtime.startLobby(leader, lobby.revision(), seed));
+            check(!leader.hasPermissions(2), "The two-person party leader must be a normal player");
+            int started = leader.server.getCommands().getDispatcher().execute("saodg start " + lobby.revision() + " " + seed, leader.createCommandSourceStack());
+            check(started == 1 && runtime.runForPlayer(leader.getUUID()) != null, "A fully ready non-operator leader must be able to start using the player command");
+            return runtime.runForPlayer(leader.getUUID());
         }
         void tick() throws Exception {
             var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);

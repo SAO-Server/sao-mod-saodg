@@ -4,7 +4,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import java.util.UUID;
 
 public record ClientAction(Kind kind, UUID context, long revision, long sequence, String choice) {
-    public enum Kind { SNAPSHOT, CREATE, INVITE, DIFFICULTY, READY, START, BOSS_READY, LEAVE, CLAIM, ROOM_ACTION, REMOVE_MEMBER }
+    public enum Kind { SNAPSHOT, CREATE, INVITE, DIFFICULTY, READY, START, BOSS_READY, LEAVE, CLAIM, ROOM_ACTION, REMOVE_MEMBER, ACCEPT_INVITE, DECLINE_INVITE }
     public ClientAction {
         if (kind == null || context == null || revision < 0 || sequence < 1 || choice == null || choice.length() > 64) { throw new IllegalArgumentException("invalid dungeon request"); }
     }
