@@ -34,7 +34,8 @@
         "SaoTotemAccess",
         "SaoEpicEntryMixin",
         "SaoEpicMixin",
-        "SaoExternalExperienceMixin"
+        "SaoExternalExperienceMixin",
+        "SaoMoonlightDropsMixin"
     ],
     "injectors": {
         "defaultRequire": 0

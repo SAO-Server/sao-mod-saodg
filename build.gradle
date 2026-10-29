@@ -56,7 +56,7 @@ minecraft {
         gameTestServer {
             // Keep repeatable clean-world runs separate from recovery tests and existing development worlds.
             workingDirectory project.file(providers.gradleProperty('gameTestRunDirectory').getOrElse('run/gameTestServer'))
-            property 'forge.enabledGameTestNamespaces', providers.gradleProperty('gameTestNamespaces').getOrElse("${mod_id},saodg_reward_boundary,saodg_combat,saodg_lobby,saodg_start,saodg_height,saodg_map,saodg_reconnect,saodg_return,saodg_sync,saodg_conversion,saodg_spacing,saodg_traversal,saodg_boss_arena,saodg_concurrent,saodg_spawn")
+            property 'forge.enabledGameTestNamespaces', providers.gradleProperty('gameTestNamespaces').getOrElse("${mod_id},saodg_reward_boundary,saodg_combat,saodg_lobby,saodg_start,saodg_height,saodg_map,saodg_reconnect,saodg_return,saodg_sync,saodg_conversion,saodg_native_drop,saodg_spacing,saodg_traversal,saodg_boss_arena,saodg_concurrent,saodg_spawn")
             if (providers.gradleProperty('recoveryStage').isPresent()) {
                 def stage = providers.gradleProperty('recoveryStage').get()
                 if (!(stage in ['crash', 'recover'])) { throw new GradleException('recoveryStage must be crash or recover') }

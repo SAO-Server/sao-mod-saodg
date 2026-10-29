@@ -152,6 +152,8 @@ KubeJS的 `getPersistentData()` 与Java的Forge持久数据不能未经测试就
 
 首发自定义Boss不继承原生主线Boss类型，不调用 `GuideWorld.onGuardKilled`、`BossProgress.record` 或伪造原生楼层胜利。复用原生/第三方Boss需要先验证其死亡方法本身是否发物品、改变主线或脱离实例。
 
+0.41.34 新增原生 `MoonlightCrystalDrops.onDeath` 的限定适配：r234 此方法直接插入月光结晶实体，不经过 `LivingDropsEvent`，可能令临时场地清理进入未知物品隔离。仅对运行时登记且 UUID、实体类型和实际身体匹配的副本敌人跳过此额外物品回调；不取消整个死亡事件，不改原生 XP、普通世界或仅带伪造 NBT 的实体。沿用完整类散列匹配，管理员诊断 `moonlight-drops` 区分二进制匹配与回调实际观察。新策略不删除已经存在的结晶，也不放宽未知资产清理规则；既有隔离仍须先保全并处理物品。
+
 ### 7.2 死亡事实
 
 玩家生命到零的事件可能被复活结晶或濒死机制取消；SAO源码在LOWEST优先级处理部分逻辑，因此SAODG不能假设在同优先级就能先后保证最终结果。
