@@ -96,8 +96,8 @@ final class NativeExplorationProbe {
             report.put("puzzles", puzzles);
             report.put("puzzle_required_actors", state.puzzle.requiredActors());
             report.put("puzzle_solo_mode", state.puzzle.solo());
+            report.put("puzzle_distinct_actors", state.puzzle.contributors().size());
             if (state.puzzle.type().equals("seals")) {
-                report.put("puzzle_distinct_actors", state.puzzle.contributors().size());
                 require(state.puzzle.contributors().size() >= state.puzzle.requiredActors(), "Seal completion did not use the required native members");
             }
         }
