@@ -60,6 +60,7 @@
 独立的两进程中断/重启验收可执行 `python tools/verify_process_recovery.py --java-home D:/Java/jdk-17`。
 目标整合包中的原生映射行为夹具使用单独 packTest 源集；已实际验证 `gradlew.bat packTestJar` 会生成并执行 `reobfPackTestJar`。附加 JAR 仅供已授权的私有环境，必须显式 `-Dsaodg.packAcceptance=true` 且目录匹配才创建临时角色；不要装到玩家服务器或客户端。默认 build 只编译它，不把测试模组打入主 JAR。[实际范围](validation/NATIVE_OWNER_BEHAVIOR_2026-10-28.md)。
 加 `--checkpoint settlement` 可走完实际挑战，在首领房奖励箱出现且方案保存后硬退出再恢复；实际证据与限制见[结算恢复记录](validation/SETTLEMENT_RECOVERY_2026-10-28.md)。不加参数仍验证入口中断。
+加 `--checkpoint reward_receipt` 则在实际领取的玩家文件已确认、世界确认尚未写入时硬退出；重启核对原固定选择、完整资产/回执、10 次旧请求去重和场景清理。仅显式 recovery 参数运行，未加入默认套件；[实际记录](validation/REWARD_RECEIPT_RECOVERY_2026-10-29.md)。
 该工具新建 `run/gameTestServer-recovery-*`，故意让第一个专用测试 JVM 以 73 退出，再启动同目录恢复验证；不会对运行中的客户端执行此动作。
 默认 GameTest 不包含该故障夹具，范围与实际结果见[进程恢复记录](validation/PROCESS_RECOVERY_2026-10-28.md)。
 
