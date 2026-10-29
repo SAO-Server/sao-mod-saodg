@@ -118,6 +118,16 @@ public final class InstanceEvents {
         if (run != null && runtime.isRegisteredEnemy(run, event.getEntity())) { event.setDroppedExperience(0); event.setCanceled(true); }
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void managedConversion(net.minecraftforge.event.entity.living.LivingConversionEvent.Pre event) {
+        if (!(event.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level)) { return; }
+        var runtime = InstanceService.find(level.getServer()); if (runtime == null) { return; }
+        var run = runtime.run(runtime.ownerOf(event.getEntity()));
+        if (run == null || !runtime.isRegisteredEnemy(run, event.getEntity())) { return; }
+        // Wave progress owns exact UUIDs; replacing a body is neither a kill nor a new wave.
+        // Bound native retries instead of re-emitting the conversion event every tick.
+        event.setCanceled(true); event.setConversionTimer(200);
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void companionJoin(EntityJoinLevelEvent event) {
         if (!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level) || !dungeon(level)) { return; }
         var service = InstanceService.find(level.getServer()); if (service == null) { return; }
