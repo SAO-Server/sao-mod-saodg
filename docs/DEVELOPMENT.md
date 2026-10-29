@@ -232,6 +232,8 @@ OP 2 的 `/saodg admin recoveritem <id>` 仅重试原收件人和原 payload，�
 
 ## 下一步
 
+`tools/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint transfer` 是显式两人入场中断检查：使用实际维度切换事件截住第一人入场、第二人未移动的 READY 窗口。2026-10-29 两进程已通过各自回程/库存保留及完整清理，见[记录](validation/TRANSFER_RECOVERY_2026-10-29.md)。这不是远程多人或原生钱包验收。
+
 清理阶段的独立两进程检查现可通过 `tools/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint cleanup` 执行；只运行这一项，使用全新专用世界。2026-10-29 已实际通过部分清理硬退出、重启完整清空及释放检查，范围见[记录](validation/CLEANUP_RECOVERY_2026-10-29.md)，不等同完整阶段故障矩阵。
 
 1. 继续补齐其余剑技、目标枪械及直接资产写入；职业/呼吸法、投射物隔离/归还有源码，所有新增接入材料未安装，保留原生资产所有权。
