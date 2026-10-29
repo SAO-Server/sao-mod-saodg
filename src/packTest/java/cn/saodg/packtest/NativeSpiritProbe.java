@@ -122,6 +122,7 @@ final class NativeSpiritProbe {
         if (lasting == null || ended || !lasting.isRemoved()) { return; }
         require(lasting.level().getGameTime() < lastingLease.binding.token().getLong("until") && lastingLease.nativeEndObserved,
                 "Long-lived spirit did not produce a native end before its natural deadline");
+        require(!run.record.phase.isCombatTimed(), "Long spirit ended before settlement or return");
         ended = true; report.put("long_spirit_end_observed_phase", run.record.phase.name()); report.put("long_spirit_ended_before_deadline", true);
     }
     void returned(InstanceService runtime) throws Exception {
@@ -139,6 +140,18 @@ final class NativeSpiritProbe {
         java.nio.file.Files.writeString(java.nio.file.Path.of("native-spirit-probe-" + owner.getUUID() + ".json"), new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(report), java.nio.file.StandardOpenOption.CREATE_NEW);
     }
     void restore(InstanceService runtime) {
+        // A negative control may expose deletion. Retain only the uniquely marked item created by this fixture,
+        // then let the actual original body's native callback confirm its end; never erase unknown equipment.
+        if (first != null && first.isRemoved() && firstLease != null && !firstLease.nativeEndObserved && itemProof != null) {
+            try {
+                var item = first.getMainHandItem();
+                if (item.hasTag() && item.getTag().hasUUID("saodg_spirit_fixture") && item.getTag().getUUID("saodg_spirit_fixture").equals(itemProof)
+                        && owner.getInventory().add(item.copy())) {
+                    first.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY); expire.invoke(first);
+                    report.put("fixture_item_retained_after_negative_control", true);
+                }
+            } catch (Exception error) { report.put("fixture_cleanup_error", error.toString()); }
+        }
         if (owner != null && home != null && runtime.runForPlayer(owner.getUUID()) == run) {
             owner.setPos(home); owner.setYRot(yaw); owner.setXRot(pitch); runtime.encounters().authorizedSkillLocation(run, owner);
         }
