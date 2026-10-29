@@ -157,8 +157,14 @@ final class NativeTrialProbe {
         int next = route.get(step + 1); var link = run.layout.links().stream().filter(edge -> edge.a() == current.index() && edge.b() == next || edge.b() == current.index() && edge.a() == next).findFirst().orElseThrow();
         if (runtime.encounters().isLinkLocked(run, link)) {
             var port = RoomGeometry.doorway(Layout.port(current, link.a() == current.index() ? link.portA() : link.portB()), false);
-            var marker = StructurePlacer.origin(run.record.slot, current).offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
-            click(runtime, player, marker); require(!runtime.encounters().isLinkLocked(run, link), "Main gate did not spend its clear key");
+            var origin = StructurePlacer.origin(run.record.slot, current);
+            var marker = origin.offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
+            double x = marker.getX() + .5 - port.facing().dx * 2, y = origin.getY() + port.min().y(), z = marker.getZ() + .5 - port.facing().dz * 2;
+            var level = player.server.getLevel(InstanceServiceDimension.KEY);
+            require(ReturnLocation.safe(level, x, y, z), "No safe floor before the main gate");
+            player.teleportTo(level, x, y, z, 0, 0);
+            require(runtime.encounters().roomInteraction().reachable(player, marker) && runtime.encounters().interact(player, marker), "Actual main gate interaction rejected");
+            require(!runtime.encounters().isLinkLocked(run, link), "Main gate did not spend its clear key");
         }
         for (var actor : actors) { runtime.teleportToRoom(run, actor.player(), next); }
     }
