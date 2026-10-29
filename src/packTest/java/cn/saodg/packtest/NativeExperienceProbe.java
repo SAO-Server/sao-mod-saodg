@@ -160,10 +160,12 @@ final class NativeExperienceProbe {
     }
     /** Exercise the real damage/death event chain without fabricating a confirmed death or bypassing the market owner. */
     private void actualDamage(MinecraftServer server, InstanceService runtime, SaoExperiencePort port, int before) throws Exception {
+        report.put("mode", "actual_damage_capture");
         var player = actor.player(); var snapshot = runtime.content(); var definition = snapshot.dungeons().get("saodg:ruins_01");
         var layout = new LayoutGenerator().generate(73921L, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
         var record = new RunRecord(UUID.randomUUID(), 0, List.of(player.getUUID()), layout, snapshot, definition, "trial");
         record.phase = RunPhase.EXPLORING; record.vanillaEnemies = true;
+        record.legacyKillObjectives = cn.saodg.platform.forge.SaodgConfig.ALLOW_LEGACY_KILL_OBJECTIVES.get();
         var run = new InstanceService.RuntimeRun(record, layout, snapshot);
         var registration = new RunRecord.ManagedEntity(target.getUUID(), UUID.randomUUID(), 0, "minecraft:zombie", false);
         var directory = server.getWorldPath(LevelResource.ROOT).resolve("data/saodg_test_damage_xp_" + UUID.randomUUID());
@@ -174,6 +176,15 @@ final class NativeExperienceProbe {
                 double.class, double.class, double.class, float.class, float.class); move.setAccessible(true);
         var homeWorld = player.serverLevel(); var home = player.position(); float yaw = player.getYRot(), pitch = player.getXRot();
         var inventory = player.getInventory().save(new net.minecraft.nbt.ListTag()).copy(); var dungeon = dungeonData(player);
+        var firstAttack = server.getAdvancements().getAdvancement(new net.minecraft.resources.ResourceLocation("slashblade:root"));
+        var firstGift = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(new net.minecraft.resources.ResourceLocation("slashblade:proudsoul_tiny"));
+        require(firstAttack != null && firstGift != null && !player.getAdvancements().getOrStartProgress(firstAttack).isDone()
+                && inventory.size() == 1 && inventory.getCompound(0).getByte("Slot") == 0,
+                "The pinned pack's fresh actor must start before the native one-time attack advancement, with only its original marked stack");
+        // SlashBlade's root advancement grants one tiny proud soul on the first player_hurt_entity trigger, including a later-cancelled death.
+        // Preserve that legitimate native advancement; it is neither a per-kill loot grant nor native SAO XP.
+        var expectedInventory = inventory.copy(); var gift = new ItemStack(firstGift, 1).save(new net.minecraft.nbt.CompoundTag());
+        gift.putByte("Slot", (byte) 1); expectedInventory.add(gift);
         int amount = ((Number) Class.forName("cn.blockforge.generated.mod1cab0b39.ExternalKillXp")
                 .getMethod("amount", net.minecraft.world.entity.Mob.class).invoke(null, target)).intValue();
         require(amount > 0 && amount <= 120, "Real vanilla enemy must have an eligible native amount");
@@ -208,12 +219,16 @@ final class NativeExperienceProbe {
             var blocked = journal.claim(player, request);
             require(!blocked.confirmed() && blocked.reason().equals("saodg.native_xp.death_pending") && xp() == before,
                     "A genuine callback alone cannot bypass the durable death-link requirement");
-            require(player.getInventory().save(new net.minecraft.nbt.ListTag()).equals(inventory) && dungeonData(player).equals(dungeon)
-                    && !player.getPersistentData().getCompound("SaoProgress").getBoolean("externalXpNoted"), "Actual cancelled and accepted callbacks must preserve inventory, dungeon progression and the deferred native notice");
+            require(player.getAdvancements().getOrStartProgress(firstAttack).isDone()
+                    && player.getInventory().save(new net.minecraft.nbt.ListTag()).equals(expectedInventory) && dungeonData(player).equals(dungeon)
+                    && !player.getPersistentData().getCompound("SaoProgress").getBoolean("externalXpNoted"),
+                    "Both hits must preserve the original inventory plus exactly one native first-attack gift, without dungeon XP or an immediate native notice");
             report.put("mode", "actual_damage_capture"); report.put("run", record.id.toString()); report.put("enemy", target.getUUID().toString());
             report.put("request", request.toString()); report.put("original_amount", amount); report.put("xp_before", before); report.put("xp_after", xp());
             report.put("late_cancelled_death", true); report.put("actual_death_events", observedDeaths); report.put("request_state", journal.entry(request).state.name());
-            report.put("confirmed_death_link_fabricated", false); report.put("inventory_and_dungeon_progress_preserved", true); report.put("journal", directory.toString());
+            report.put("confirmed_death_link_fabricated", false); report.put("original_inventory_preserved", true); report.put("dungeon_progress_preserved", true);
+            report.put("native_first_attack_gift", "slashblade:proudsoul_tiny"); report.put("native_first_attack_gift_count", 1);
+            report.put("legacy_kill_objectives", record.legacyKillObjectives); report.put("journal", directory.toString());
         } finally {
             observingDamage = false; field.set(runtime, previous);
             runtime.encounters().closed(record.id, record.members); entities.remove(target.getUUID(), record.id); record.managed.remove(target.getUUID());
