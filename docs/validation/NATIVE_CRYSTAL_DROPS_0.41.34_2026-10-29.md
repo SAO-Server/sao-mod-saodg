@@ -1,0 +1,37 @@
+# 原生恢复、月光结晶与 0.41.34
+
+## 上次中断的恢复已通过
+
+测试夹具提交 `831573740730`，独立导出 `.gradle/native-dual-fixture-831573740730-bce60152` 执行 `packTestJar --offline --console=plain -x downloadMCMeta` 成功，15 秒。附加包 SHA256 `8bd3bc47fd03e3a2d5d9afdba1a60f7c76d30e94e720aab97cd9a95f442ce4ed`，生产模组仍为 0.41.33 / `0167436130aa956398bae9cf14b1c375c959597c2d3342bb0ea26b255680de84`。
+
+只在已授权的私有目录 `run/pack-acceptance-20261028-081137-fd148a65` 启动 PID 24940，127.0.0.1:25579，入口与奖励磁盘开关未改。完整运行前世界、配置和旧包备份于 `validation-history/native-dual-recovery-8315737-7f16daf4`。先运行 `saodg.packNativeDualRecoveryAcceptance=true`，成功后才允许同进程的双队夹具开始。
+
+生产恢复读取旧局 `df65c463-3a47-4083-9d93-135091f73606`，原阶段 BOSS_ACTIVE、28 个登记实体、2 条回程标记。实际登录四个上轮新建测试人物，处理回程；库存/末影箱、玩家持久地牢字段（除活动局/回程标记）、钱包余额保持，人物原生 XP 分别 0、440、0、320，均无待处理经验且没有重复发放。玩家回程保存读回成功；生产清理后 `runs/lobbies/pendingReturns/tickets=0`，全部槽位 FREE。没有手改或删除旧局日志。此为一次已知场景恢复证据，不代表所有崩溃窗口或所有资产字段均通过。
+
+报告 `logs/native-dual-recovery-probe-c2bcfa55-3a48-45c4-9a43-cea2a056a891.json`，`passed=true`，SHA256 `2f890e5daf5873f87069715b9b4166de27070839b02227c44bb1531fe4d23457`。恢复阶段连接驱动 1080 次、保活回复 0 次（阶段较短），不能以此证明长时保活修复。
+
+## 新双队运行遇到未知掉落隔离
+
+同进程开始的新两局均完成 832012 次放置、215 个生成 tick、176 张票据，槽位分别 0、1。第一队通关进入清理时，`CleanupJob` 检测未知实体 `5807e079-af9f-4057-92de-000f4bfec4c6`，按原保护规则隔离第一局 `f99ebe03-0e35-4e73-822a-063b6b01c318` / 槽位 0；第二局 `ba19b52d-c38c-44bd-a024-51fcddee274d` 仍留在场内。没有最终双队报告，因此不标为双队通过。
+
+通过运行器的停止请求正常发送只读状态/metrics 和 `stop`，进程退出 0、端口关闭、JFR 正常落盘，附加包已归档。当前世界仍保留隔离局、未知物品和第二队回程状态；这次正常停服不等于这些状态已清理。
+
+- 控制台 `logs/pack-native-dual-recovery-8315737-20261029.log`，SHA256 `7bf588326994243d0106f0a8eff4f56d53dff33a0c99f8836c71d2f1e70e28bb`。
+- JFR `logs/native-dual-recovery-8315737-20261029.jfr`，SHA256 `ed00240d81aff00575db6f81c3fed062529a704689b406dcfb3894f28b224eac`；含恢复、生成及隔离等待，不用于宣称两队性能达标。
+- 保全 `logs/native-dual-recovery-8315737-preservation-20261029.json`：937 份受保护文件中 919 份保持、2 份 properties 仅时间注释变化，预先允许四个上轮测试人物的 16 份文件因恢复登录/保存更新；其余 249 份人物相关文件保持，没有意外变更。`passed=true` 明确只对应恢复报告，`dual_trial_completed=false`。
+
+停服后只读解析实例实体区块，未知对象为 `minecraft:item`，物品 `mod_1cab0b39:moonlight_crystal` ×1，位置约 (226.43,66,80.14)，没有 Owner/Thrower 或 SAODG 标记。证据 `logs/native-dual-foreign-entity-5807e079-20261029.json`，SHA256 `18f643c0526017200e14e9046fb186486ee51fdd885d9c73a870e8fe01ec7aee`。未删除、改写或猜测归属发放此物品。
+
+本轮新人物：`dg_dual_a0`/`dc0d6305-a9e1-437d-8eac-9d14d3b7fa89`、`dg_dual_a1`/`2c54cead-ee69-4ff4-8d12-648871da25d6`、`dg_dual_b0`/`e9e995cc-fd3b-4469-896f-c66c824beead`、`dg_dual_b1`/`3bd04084-0a5c-48de-9718-1d6f8c301b72`。原恢复夹具固定匹配上轮四人物/两回程标记，不能直接当作当前现场恢复工具重跑。
+
+## 0.41.34 的限定修复
+
+只读检查实际安装 r234 JAR 的 `cn.blockforge.generated.mod1cab0b39.MoonlightCrystalDrops.onDeath` 字节码：它在死亡回调内直接 `addFreshEntity(ItemEntity)`，不经过普通 `LivingDropsEvent`；原版夜间生物概率为 0.003。这解释了结晶与清理保护的冲突。完整类 SHA256 `cebc0fba735c981e420fd3b081a8e150906e03bc17c34a08910f7159a7eafbd8`，只读输出 `.gradle/moonlight-crystal-drops-javap.txt`。
+
+修复提交 `9e3ddc4e979389cfb5e690d5ba634bce1e16924b` 新增该类的精确散列匹配与可选注入：仅跳过已登记且实际身体匹配的副本敌人的额外结晶回调。死亡事件、原生 XP、普通世界与未登记实体不改，既有物品和未知资产保护保持。管理员诊断新增 `moonlight-drops`。详细政策见 [集成契约](../INTEGRATION_SPEC.md)。
+
+独立导出 `.gradle/source-release-9e3ddc4e9793-20261029-093142-0994c2e0` 打包成功，41 个结构、496 个中文键，beta 排除；未运行 JUnit。随后只运行 `runGameTestServer --offline --console=plain -x downloadAssets -x downloadMCMeta -PgameTestNamespaces=saodg_native_drop -PgameTestRunDirectory=run/gameTestServer-native-drop-04134`，1 项实际实体作用域 GameTest 通过，Gradle 41 秒正常退出：必杀/普通登记目标命中，伪造 NBT、同 UUID 非当前身体、其他世界和冻结原版替代策略不匹配均不命中；事件不被取消，也不授予死亡、经验或房间完成事实。
+
+日志 `logs/native-drop-04134-20261029.log`，SHA256 `5cd09891fb6d0f071c1cf9f957e6278fde3f1dbab71babc6dbf566223f3f6627`。此测试运行于独立 Forge，证明作用域逻辑，尚未证明实际 r234 注入生效或随机掉落被拦截；需用原生回调的确定性正反例继续验证，不能只等低概率掉落。
+
+开发包 `build/verified/0.41.34-dev-9e3ddc4e9793-20261029-093142-0994c2e0/saodg-0.41.34-dev.jar`，SHA256 `7f2fda3eace26417750cd0d62d9ef52f3d51690ea5a896cf6ed4269231727286`。未更新用户客户端、原服或私有服的运行模组；私有服仍停在 0.41.33，待先保全/处理既有隔离资产再完成双队回归。
