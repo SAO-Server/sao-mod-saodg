@@ -27,6 +27,8 @@ final class NativeExplorationProbe {
     private Set<Integer> foreignCompleted;
     private Set<String> foreignSecrets;
     private int roomIndex, entered, since, sequence, clicks, duplicates, inscriptions;
+    private int soloSealInputs;
+    private boolean sealResetChecked;
     private BlockPos duplicate;
     private Map<UUID, Integer> duplicateActions;
     private int duplicateSecrets;
@@ -66,6 +68,18 @@ final class NativeExplorationProbe {
                 click(runtime, owner, StructurePlacer.world(run.record.slot, placed, definition, definition.puzzleScene().clue())); read.add(clue); return false;
             }
             var puzzle = state.puzzle; int control;
+            if (puzzle.type().equals("seals") && !sealResetChecked) {
+                if (soloSealInputs < 3) {
+                    click(runtime, owner, StructurePlacer.world(run.record.slot, placed, definition, definition.controls().get(soloSealInputs++)));
+                    require(!puzzle.completed() && !run.record.completed.contains(placed.index()), "A single member completed cooperative seals"); return false;
+                }
+                require(puzzle.distinctActors() == 1 && puzzle.progress() == 3, "Single-member seal control did not exercise all three physical buttons");
+                owner.connection.handlePlayerCommand(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(owner, net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
+                try { click(runtime, owner, StructurePlacer.world(run.record.slot, placed, definition, definition.puzzleScene().reset())); }
+                finally { owner.connection.handlePlayerCommand(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(owner, net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.RELEASE_SHIFT_KEY)); }
+                require(puzzle.progress() == 0 && puzzle.distinctActors() == 0 && !puzzle.completed(), "Physical crouch-reset did not clear the cooperative attempt");
+                report.put("single_member_seals_rejected_and_physical_reset", true); sealResetChecked = true; return false;
+            }
             if (puzzle.type().equals("light")) {
                 control = 0; while (control < 3 && puzzle.mirrors().get(control) == (control == 2 ? 1 : 0)) { control++; }
                 require(control < 3, "Light controls already match without puzzle completion");
@@ -76,8 +90,11 @@ final class NativeExplorationProbe {
             report.put("puzzle_type", puzzle.type()); return false;
         }
         if (state != null && state.puzzle != null) {
-            report.put("puzzle_required_actors", state.puzzle.requiredActors()); report.put("puzzle_distinct_actors", state.puzzle.distinctActors());
-            if (state.puzzle.type().equals("seals")) { require(state.puzzle.distinctActors() >= state.puzzle.requiredActors(), "Seal completion did not use the required native members"); }
+            report.put("puzzle_required_actors", state.puzzle.requiredActors());
+            if (state.puzzle.type().equals("seals")) {
+                report.put("puzzle_distinct_actors", state.puzzle.distinctActors());
+                require(state.puzzle.distinctActors() >= state.puzzle.requiredActors(), "Seal completion did not use the required native members");
+            }
         }
         for (int index = 0; index < definition.secrets().size(); index++) {
             String key = placed.index() + ":" + index; if (run.record.secrets.contains(key)) { continue; }
