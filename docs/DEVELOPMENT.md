@@ -1,5 +1,7 @@
 # 开发与构建
 
+私有 packTest 的 `-Dsaodg.packNativeXpPipelineAcceptance=true` 建立一份隔离活动战斗场景，后续使用真实伤害、生产下一 tick 死亡确认/世界检查点、原生经验服务、Rhino 门禁、人物文件保存和正常退出清理。已有 0→13、重复十次不再发放证据；仅允许既有授权私有目录、入口/奖励关闭的 SAO_SERVER、无真实玩家/原有实例，不属于默认套件或完整真人副本验收。夹具已归档、测试服已停，[证据与限制](validation/NATIVE_XP_PIPELINE_2026-10-29.md)。
+
 私有 packTest 的 `-Dsaodg.packLegacyWalletFenceAcceptance=true` 验证真实 Rhino 旧钱包所有者、内存/磁盘市场回执拒绝及资产保持，仅允许既有授权私有目录、零真实玩家/实例、SAO_SERVER 且入口和奖励关闭；不能用于原服。已正常执行并停服，夹具已归档，[证据与范围](validation/LEGACY_WALLET_FENCE_NATIVE_2026-10-29.md)。
 
 私有 packTest 的 `-Dsaodg.packNativeDamageXpAcceptance=true` 补充真实 Zombie.hurt/Forge 事件链的原生经验捕获检查，含晚取消后再杀、独立固定数额、未确认拒绝领取及原生首次攻击奖励保护；只在既有已授权私有目录且无玩家/实例时运行，不能在原服使用。实际编译、执行、失败调查与范围见[记录](validation/NATIVE_DAMAGE_XP_2026-10-29.md)，没有证明生产持久死亡确认和端到端发放。
