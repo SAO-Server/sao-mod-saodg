@@ -36,12 +36,19 @@ import java.util.UUID;
 public final class ReconnectGameTest {
     @GameTest(template = "empty", batch = "reconnect", timeoutTicks = 4000)
     public static void replacementBodyRejoinsTrustedRoomButExpiredWindowReturnsHome(GameTestHelper helper) {
+        start(helper, false);
+    }
+    @GameTest(template = "empty", batch = "boss_reconnect", timeoutTicks = 4000)
+    public static void bossOfflineWindowCancelsWindupAndPausesSealTimeout(GameTestHelper helper) {
+        start(helper, true);
+    }
+    private static void start(GameTestHelper helper, boolean bossMode) {
         helper.startSequence().thenWaitUntil(() -> {
             var runtime = InstanceService.require(helper.getLevel().getServer());
             helper.assertTrue(runtime.runs().stream().allMatch(run -> runtime.slots().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED),
                     "Waiting for previous instance jobs");
         }).thenExecute(() -> {
-            try { new Fixture(helper).start(); }
+            try { new Fixture(helper, bossMode).start(); }
             catch (Exception error) { throw new GameTestAssertException("Reconnect setup: " + error); }
         });
     }
@@ -49,9 +56,11 @@ public final class ReconnectGameTest {
     private static final class Fixture {
         final GameTestHelper helper;
         final InstanceService runtime;
+        final boolean bossMode;
         final List<Actor> actors = new ArrayList<>();
         final boolean oldEnabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get();
         final boolean oldRewards = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
+        final boolean oldVanilla = SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get();
         final int oldTimeout = SaodgConfig.GENERATION_TIMEOUT_TICKS.get();
         final int oldWindow = SaodgConfig.RECONNECT_WINDOW_TICKS.get();
         final boolean oldKeep;
@@ -68,17 +77,21 @@ public final class ReconnectGameTest {
         long offlineElapsed;
         int offlineRoster;
         ListTag leaderInventory;
+        cn.saodg.application.EncounterService.BossRuntime bossState;
+        net.minecraft.world.entity.LivingEntity boss;
+        long sealOrigin;
         int keys;
         boolean closed;
-        Fixture(GameTestHelper helper) {
-            this.helper = helper; runtime = InstanceService.require(helper.getLevel().getServer());
+        Fixture(GameTestHelper helper, boolean bossMode) {
+            this.helper = helper; this.bossMode = bossMode; runtime = InstanceService.require(helper.getLevel().getServer());
             oldKeep = helper.getLevel().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY); pendingBefore = runtime.pendingReturns();
         }
         void start() throws Exception {
             var server = helper.getLevel().getServer();
             helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
             SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(true); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(false);
-            SaodgConfig.GENERATION_TIMEOUT_TICKS.set(1800); SaodgConfig.RECONNECT_WINDOW_TICKS.set(20);
+            SaodgConfig.GENERATION_TIMEOUT_TICKS.set(1800); SaodgConfig.RECONNECT_WINDOW_TICKS.set(bossMode ? 80 : 20);
+            if (bossMode) { SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(false); }
             try {
                 home = helper.absolutePos(new BlockPos(1, 1, 1));
                 helper.getLevel().setBlock(home.below(), Blocks.STONE.defaultBlockState(), 2);
@@ -102,6 +115,7 @@ public final class ReconnectGameTest {
             } catch (Exception error) { close(); throw error; }
         }
         void tick() throws Exception {
+            if (bossMode) { tickBoss(); return; }
             var server = helper.getLevel().getServer();
             if (stage < 4) { check(runtime.run(run.record.id) == run && run.record.phase != RunPhase.RETURNING && run.record.phase != RunPhase.CLEANING,
                     "The online peer must keep this actual instance alive during member reconnects"); }
@@ -208,6 +222,82 @@ public final class ReconnectGameTest {
                 default -> throw new IllegalStateException("Unexpected reconnect fixture stage");
             }
         }
+        void tickBoss() throws Exception {
+            long now = helper.getLevel().getServer().getTickCount();
+            switch (stage) {
+                case 0 -> {
+                    if (run.record.phase != RunPhase.EXPLORING) { return; }
+                    // Arrange the arena boundary directly; the separate combat fixture covers actual blood/portal progression.
+                    run.record.phase = RunPhase.BOSS_READY; run.record.keys = 1;
+                    var startBoss = runtime.encounters().getClass().getDeclaredMethod("startBoss", InstanceService.RuntimeRun.class);
+                    startBoss.setAccessible(true); startBoss.invoke(runtime.encounters(), run);
+                    bossState = runtime.encounters().rooms(run.record.id).values().stream().filter(value -> value.boss != null).findFirst().orElseThrow().boss;
+                    boss = (net.minecraft.world.entity.LivingEntity) helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY).getEntity(bossState.entity);
+                    check(boss != null && run.record.phase == RunPhase.BOSS_ACTIVE, "Production arena transfer and boss spawn must finish");
+                    leaderInventory = leader.player().getInventory().save(new ListTag()); stage++;
+                }
+                case 1 -> {
+                    if (!bossState.combat.diagnostic(now).equals("WINDUP")) { return; }
+                    offlineElapsed = run.record.elapsed; disconnectBoth(now); stage++;
+                }
+                case 2 -> {
+                    check(run.record.phase == RunPhase.BOSS_ACTIVE && !bossState.combat.diagnostic(now).equals("WINDUP")
+                                    && !bossState.combat.diagnostic(now).equals("CHARGING"),
+                            "No eligible fighters must discard the pending boss attack");
+                    if (now - disconnectedAt < 5) { return; }
+                    rejoinBoth();
+                    check(bossState.combat.readyAt() >= now + bossState.definition.firstInterval() - 1
+                                    && run.record.elapsed > offlineElapsed,
+                            "Real reconnect must retain the full fresh attack interval while the global run clock continues");
+                    boss.invulnerableTime = 0; boss.hurt(boss.level().damageSources().playerAttack(leader.player()), 100000); stage++;
+                }
+                case 3 -> {
+                    if (bossState.stages.phase() != cn.saodg.domain.encounter.SentinelStages.Phase.SEALS) { return; }
+                    // Age this bounded phase explicitly; fifteen offline ticks must not consume its final ten online ticks.
+                    bossState.phaseStarted = now - bossState.definition.intermissionTicks() + 10;
+                    sealOrigin = bossState.phaseStarted; offlineRoster = run.record.managed.size(); disconnectBoth(now); stage++;
+                }
+                case 4 -> {
+                    check(run.record.phase == RunPhase.BOSS_ACTIVE && run.record.managed.size() == offlineRoster,
+                            "Offline seal intermission must preserve the arena without adding guards");
+                    if (now - disconnectedAt < 15) { return; }
+                    check(bossState.phaseStarted - sealOrigin >= now - disconnectedAt - 1,
+                            "Seal watchdog must exclude the actual offline ticks");
+                    rejoinBoth(); disconnectedAt = now; stage++;
+                }
+                case 5 -> {
+                    check(run.record.phase == RunPhase.BOSS_ACTIVE
+                                    && bossState.stages.phase() == cn.saodg.domain.encounter.SentinelStages.Phase.SEALS,
+                            "Rejoining the seal stage must not immediately expire its remaining online window");
+                    if (now - disconnectedAt < 5) { return; }
+                    runtime.abort(run.record.id, "boss_reconnect_fixture_complete"); stage++;
+                }
+                case 6 -> {
+                    if (runtime.run(run.record.id) != null) { return; }
+                    check(runtime.pendingReturns() == pendingBefore && runtime.slots().get(run.record.slot).state() == SlotAllocator.State.FREE
+                                    && inventory.equals(member.player().getInventory().save(new ListTag()))
+                                    && leaderInventory.equals(leader.player().getInventory().save(new ListTag())),
+                            "Boss reconnect cleanup must release returns and slot while preserving both inventories");
+                    close(); helper.succeed();
+                }
+                default -> throw new IllegalStateException("Unexpected boss reconnect stage " + stage);
+            }
+        }
+        void disconnectBoth(long now) {
+            disconnect(leader); disconnect(member); disconnectedAt = now;
+        }
+        void rejoinBoth() throws Exception {
+            ServerPlayer oldLeader = leader.player(), oldMember = member.player();
+            leader = join(oldLeader.getUUID(), "rejoin_leader"); member = join(memberId, "rejoin_member");
+            for (Actor actor : List.of(leader, member)) {
+                check(run.record.id.equals(runtime.ownerOf(actor.player()))
+                                && actor.player().level().dimension().equals(InstanceServiceDimension.KEY)
+                                && runtime.encounters().roomAt(run, actor.player().blockPosition()).kind() == cn.saodg.domain.layout.Layout.Kind.BOSS,
+                        "Actual replacement bodies must rejoin the independent boss arena");
+            }
+            check(runtime.ownerOf(oldLeader) == null && runtime.ownerOf(oldMember) == null,
+                    "Disconnected boss bodies cannot regain gameplay ownership");
+        }
         Actor join(UUID id, String name) throws Exception {
             var connection = new Connection(PacketFlow.SERVERBOUND); var channel = new EmbeddedChannel(); channel.pipeline().addLast("packet_handler", connection);
             connection.channelActive(channel.pipeline().context(connection)); connection.setProtocol(ConnectionProtocol.PLAY);
@@ -222,6 +312,7 @@ public final class ReconnectGameTest {
         void close() {
             if (closed) { return; } closed = true;
             SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(oldEnabled); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(oldRewards);
+            SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(oldVanilla);
             SaodgConfig.GENERATION_TIMEOUT_TICKS.set(oldTimeout); SaodgConfig.RECONNECT_WINDOW_TICKS.set(oldWindow);
             helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, helper.getLevel().getServer());
             for (var actor : actors) {

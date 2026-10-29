@@ -159,16 +159,25 @@ public final class EncounterService {
                 discover(run, current, player, tick);
             }
         }
+        List<ServerPlayer> fighters = onlineAlive(run);
         for (var entry : new ArrayList<>(mutableRooms(run).entrySet())) {
             int roomId = entry.getKey(); RoomRuntime room = entry.getValue();
             long gap = Math.max(0, tick - room.observed); room.observed = tick;
-            boolean occupied = onlineAlive(run).stream().anyMatch(player -> { var at = roomAt(run, player.blockPosition()); return at != null && at.index() == roomId; });
-            boolean paused = run.layout.rooms().get(roomId).kind() != Layout.Kind.BOSS && (run.record.phase == RunPhase.BOSS_ACTIVE || !occupied);
+            boolean occupied = fighters.stream().anyMatch(player -> { var at = roomAt(run, player.blockPosition()); return at != null && at.index() == roomId; });
+            boolean paused = run.layout.rooms().get(roomId).kind() == Layout.Kind.BOSS ? fighters.isEmpty()
+                    : run.record.phase == RunPhase.BOSS_ACTIVE || !occupied;
             if (room.puzzle != null && room.puzzle.advance(tick)) { renderPuzzle(run, roomId, room.puzzle); diagnose(run, roomId); }
             if (room.encounter != null) {
                 inspectRequired(run, roomId, room.encounter, room, occupied && !paused && room.encounter.state() == EncounterProgress.State.ACTIVE);
             }
-            if (paused) { room.started += gap; room.nextWave += gap; continue; }
+            if (paused) {
+                room.started += gap; room.nextWave += gap;
+                if (room.boss != null) {
+                    room.boss.phaseStarted += gap;
+                    resetBossCombat(room.boss, tick);
+                }
+                continue;
+            }
             if (room.encounter != null && room.encounter.state() == EncounterProgress.State.ACTIVE) {
                 var placed = run.layout.rooms().get(roomId); var definition = run.snapshot.rooms().get(placed.definitionId());
                 long timeout = placed.kind() == Layout.Kind.BOSS ? run.record.limitTicks
@@ -782,14 +791,18 @@ public final class EncounterService {
         instances.teleportToRoom(run, player, room); lastRoom.put(new MemberKey(run.record.id, player.getUUID()), room);
     }
 
+    private void resetBossCombat(BossRuntime state, long tick) {
+        state.combat.reset(tick, state.stages.phase() == SentinelStages.Phase.FIRST ? state.definition.firstInterval()
+                : state.stages.phase() == SentinelStages.Phase.FINAL ? state.definition.finalInterval() : state.definition.secondInterval());
+    }
+
     private void bossTick(InstanceService.RuntimeRun run, int index, RoomRuntime room) throws IOException {
         BossRuntime state = room.boss;
         Entity found = level().getEntity(state.entity);
         if (!(found instanceof DungeonEnemy boss) || !boss.isAlive()) { return; }
         long tick = server.getTickCount();
         if (onlineAlive(run).isEmpty()) {
-            state.combat.reset(tick, state.stages.phase() == SentinelStages.Phase.FIRST ? state.definition.firstInterval()
-                    : state.stages.phase() == SentinelStages.Phase.FINAL ? state.definition.finalInterval() : state.definition.secondInterval()); return;
+            resetBossCombat(state, tick); return;
         }
         if (state.stages.observeHealth(boss.getHealth(), boss.getMaxHealth())) {
             state.phaseStarted = tick; state.combat.reset(tick, state.stages.phase() == SentinelStages.Phase.FINAL ? state.definition.finalInterval() : state.definition.secondInterval());
