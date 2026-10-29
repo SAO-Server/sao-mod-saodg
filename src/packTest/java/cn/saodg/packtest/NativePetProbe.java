@@ -39,6 +39,12 @@ final class NativePetProbe {
     private net.minecraft.world.phys.Vec3 home;
     private int stage, since, actionsBefore;
     private boolean closed;
+    private final boolean ai = Boolean.getBoolean("saodg.packNativePetAiAcceptance");
+    private record TargetFixture(LivingEntity entity, double maximum, float health) {}
+    private final java.util.List<TargetFixture> aiTargets = new java.util.ArrayList<>();
+    private net.minecraft.world.phys.Vec3 aiStart;
+    private boolean pathObserved;
+    private double maximumMovement;
 
     boolean tick(InstanceService service, NativeTrialProbe own, NativeTrialProbe other) throws Exception {
         if (closed) { return true; }
@@ -87,6 +93,19 @@ final class NativePetProbe {
             pet.setPos(foreign.position().add(0, 0, 1)); pet.doHurtTarget(foreign);
             require(!SaodgApi.canHarm(pet, foreign) && foreign.saveWithoutId(new CompoundTag()).equals(before), "Colocated native pet melee modified another instance");
             pet.setPos(petHome); report.put("colocated_foreign_native_melee_rejected", true);
+            if (ai) {
+                for (var managed : run.record.managed.values()) {
+                    var entity = player.serverLevel().getEntity(managed.id());
+                    if (entity instanceof LivingEntity living && living.isAlive()) {
+                        aiTargets.add(new TargetFixture(living, living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getBaseValue(), living.getHealth()));
+                        living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(512); living.setHealth(512);
+                    }
+                }
+                actionsBefore = run.record.actions.getOrDefault(player.getUUID(), 0);
+                aiStart = pet.position(); pet.setTarget(null); pet.setNoAi(false);
+                report.put("fixture_target_health", 512); report.put("native_ai_enabled_without_forced_target_or_navigation", true);
+                stage = 10; return false;
+            }
             pet.setPos(target.position().add(0, 0, 1));
             require(SaodgApi.canHarm(pet, target), "Legitimate native pet lost own-room attack permission");
             float health = target.getHealth(); target.invulnerableTime = 0;
@@ -94,7 +113,25 @@ final class NativePetProbe {
             require(pet.doHurtTarget(target) && target.isAlive() && target.getHealth() < health, "Actual native pet melee did not damage its own target");
             report.put("native_melee_health_loss", health - target.getHealth()); stage = 1; return false;
         }
-        require(player.server.getTickCount() - since < 160, "Native pet flow did not finish");
+        require(player.server.getTickCount() - since < (ai ? 500 : 160), "Native pet flow did not finish at stage " + stage);
+        if (stage == 10) {
+            require(!pet.isNoAi() && runtime.ownerOf(pet) != null, "Native AI body lost its active deployment");
+            pathObserved |= pet.getNavigation().getPath() != null;
+            maximumMovement = Math.max(maximumMovement, pet.position().distanceToSqr(aiStart));
+            var chosen = pet.getTarget();
+            if (chosen != null && run.record.managed.containsKey(chosen.getUUID())) { report.put("native_ai_selected_managed_target", chosen.getUUID().toString()); }
+            var hit = aiTargets.stream().map(TargetFixture::entity).filter(entity -> entity.isAlive() && entity.getHealth() < 512).findFirst();
+            if (hit.isEmpty() || !pathObserved || maximumMovement <= 1 || run.record.actions.getOrDefault(player.getUUID(), 0) <= actionsBefore) { return false; }
+            target = hit.get();
+            require(SaodgApi.canHarm(pet, target), "AI damaged target without current own-instance permission");
+            report.put("native_ai_actual_health_loss", 512 - target.getHealth()); report.put("native_ai_path_observed", true);
+            report.put("native_ai_maximum_movement_squared", maximumMovement); report.put("ai_damage_contribution_bound_to_owner", true);
+            target.setHealth(1); target.invulnerableTime = 0; stage = 11; return false;
+        }
+        if (stage == 11) {
+            if (target.isAlive()) { return false; }
+            report.put("native_ai_lethal_attack_without_manual_damage_call", true); stage = 2;
+        }
         if (stage == 1) {
             if (run.record.actions.getOrDefault(player.getUUID(), 0) <= actionsBefore) { return false; }
             report.put("melee_contribution_bound_to_owner", true);
@@ -117,7 +154,8 @@ final class NativePetProbe {
         var owners = expected.getCompound("Owners").copy(); owners.remove(player.getUUID().toString());
         require(owners.equals(beforeOwners), "Other native pet owners' records changed");
         report.put("native_storage_disk_confirmation_and_other_owners_preserved", true);
-        report.put("scope", "native_registered_pet_summon_melee_owner_credit_and_storage_not_wild_capture_ai_or_all_pet_skills");
+        report.put("scope", ai ? "native_pet_goal_targeting_path_and_damage_controlled_high_health_then_one_health_target_not_wild_capture_or_all_pet_skills"
+                : "native_registered_pet_summon_melee_owner_credit_and_storage_not_wild_capture_ai_or_all_pet_skills");
         java.nio.file.Files.writeString(java.nio.file.Path.of("native-pet-probe-" + player.getUUID() + ".json"), new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(report), java.nio.file.StandardOpenOption.CREATE_NEW);
         close(); return true;
     }
@@ -125,6 +163,12 @@ final class NativePetProbe {
     void close() {
         if (closed) { return; } closed = true;
         if (player == null) { return; }
+        for (var fixture : aiTargets) {
+            if (fixture.entity().isAlive()) {
+                fixture.entity().getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(fixture.maximum());
+                fixture.entity().setHealth(fixture.health());
+            }
+        }
         player.setPos(home); runtime.encounters().authorizedSkillLocation(run, player);
     }
     private static LivingEntity target(NativeTrialProbe team) {
