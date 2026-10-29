@@ -93,6 +93,9 @@ final class NativePetProbe {
             pet.setPos(foreign.position().add(0, 0, 1)); pet.doHurtTarget(foreign);
             require(!SaodgApi.canHarm(pet, foreign) && foreign.saveWithoutId(new CompoundTag()).equals(before), "Colocated native pet melee modified another instance");
             pet.setPos(petHome); report.put("colocated_foreign_native_melee_rejected", true);
+            if (Boolean.getBoolean("saodg.packNativePetFollowAcceptance")) {
+                report.put("native_follow", NativePetFollowProbe.verify(runtime, run, player, pet, other));
+            }
             if (ai) {
                 for (var managed : run.record.managed.values()) {
                     var entity = player.serverLevel().getEntity(managed.id());
