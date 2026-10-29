@@ -52,6 +52,7 @@ final class NativePetProbe {
             pets = nativeLedger.getMethod("pets", UUID.class);
             require(((ListTag) pets.invoke(ledger, player.getUUID())).isEmpty(), "Fixture requires a new actor with no existing pet assets");
             beforeOwners = ((SavedData) ledger).save(new CompoundTag()).getCompound("Owners").copy();
+            beforeOwners.remove(player.getUUID().toString());
             @SuppressWarnings("unchecked") var types = (Map<String, RegistryObject<EntityType<?>>>) Class.forName("cn.blockforge.generated.mod1cab0b39.GeneratedMod").getField("PET_TYPES").get(null);
             var type = types.entrySet().stream().sorted(Map.Entry.comparingByKey()).findFirst().orElseThrow().getValue().get();
             var seed = (Mob) type.create(player.serverLevel()); require(seed != null && nativePet.isInstance(seed), "Registered native pet factory unavailable");
