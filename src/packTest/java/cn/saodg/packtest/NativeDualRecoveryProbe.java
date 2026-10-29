@@ -36,6 +36,10 @@ final class NativeDualRecoveryProbe {
             "dg_dual_b0", UUID.fromString("e9e995cc-fd3b-4469-896f-c66c824beead"),
             "dg_dual_b1", UUID.fromString("3bd04084-0a5c-48de-9718-1d6f8c301b72"));
     private static final UUID RETAINED_INTERRUPTED_RUN = UUID.fromString("8046219f-5eda-451f-9f58-9e3a6b28828d");
+    private static final UUID ICE_MATRIX_INTERRUPTED_RUN = UUID.fromString("6c0141d4-ef48-4da0-af42-224a6e95eac7");
+    private static final Map<String, UUID> ICE_MATRIX_ACTORS = Map.of(
+            "dg_dual_b0", UUID.fromString("90ed83f8-a486-4cdd-999b-81373e58c957"),
+            "dg_dual_b1", UUID.fromString("dca96d21-3574-4c1f-86dc-190755076b37"));
     private static final Map<String, UUID> RETAINED_ACTORS = Map.of(
             "dg_dual_a0", UUID.fromString("00ea8004-d175-41db-a041-25ca7da3224c"),
             "dg_dual_a1", UUID.fromString("309deb7f-4362-437d-b38c-0519cdb3899b"),
@@ -58,7 +62,7 @@ final class NativeDualRecoveryProbe {
 
     static UUID retainedRunId() {
         String scenario = System.getProperty("saodg.packNativeDualRecoveryScenario", "interrupted_b4b93a3");
-        return scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874") ? CRYSTAL_QUARANTINE : null;
+        return scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874") || scenario.equals("ice_matrix_interrupted_19ec8b6") ? CRYSTAL_QUARANTINE : null;
     }
 
     private void verifyQuarantine(InstanceService runtime) {
@@ -79,10 +83,11 @@ final class NativeDualRecoveryProbe {
                         && !SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && !SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get()
                         && SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER, "Recovery requires an empty private server and unchanged gates");
                 String scenario = System.getProperty("saodg.packNativeDualRecoveryScenario", "interrupted_b4b93a3");
-                require(scenario.equals("interrupted_b4b93a3") || scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874"), "Unknown recovery scenario");
-                boolean retainedInterrupted = scenario.equals("retained_interrupted_0dd2874");
-                UUID interrupted = retainedInterrupted ? RETAINED_INTERRUPTED_RUN : retainedRunId() == null ? INTERRUPTED_RUN : CRYSTAL_RUN;
-                var actors = retainedInterrupted ? RETAINED_ACTORS : retainedRunId() == null ? ACTORS : CRYSTAL_ACTORS;
+                boolean iceMatrix = scenario.equals("ice_matrix_interrupted_19ec8b6");
+                require(scenario.equals("interrupted_b4b93a3") || scenario.equals("crystal_quarantine_04134") || scenario.equals("retained_interrupted_0dd2874") || iceMatrix, "Unknown recovery scenario");
+                boolean retainedInterrupted = scenario.equals("retained_interrupted_0dd2874") || iceMatrix;
+                UUID interrupted = iceMatrix ? ICE_MATRIX_INTERRUPTED_RUN : retainedInterrupted ? RETAINED_INTERRUPTED_RUN : retainedRunId() == null ? INTERRUPTED_RUN : CRYSTAL_RUN;
+                var actors = iceMatrix ? ICE_MATRIX_ACTORS : retainedInterrupted ? RETAINED_ACTORS : retainedRunId() == null ? ACTORS : CRYSTAL_ACTORS;
                 require(runtime.runs().stream().allMatch(run -> run.record.id.equals(interrupted) || run.record.id.equals(retainedRunId())), "Only the selected interrupted run and fixed protected quarantine may exist");
                 if (retainedRunId() != null) {
                     var retained = runtime.run(CRYSTAL_QUARANTINE);

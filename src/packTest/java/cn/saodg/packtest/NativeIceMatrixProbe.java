@@ -26,7 +26,11 @@ final class NativeIceMatrixProbe {
         if (index == probes.length) { return true; }
         var probe = probes[index];
         if (cases.size() == index) { cases.add(probe.report); }
-        if (probe.tick(runtime, own, other)) { index++; report.put("completed_cases", index); }
+        if (probe.tick(runtime, own, other)) {
+            index++; report.put("completed_cases", index);
+            var file = java.nio.file.Path.of("native-ice-matrix-case-" + own.actors.get(0).player().getUUID() + "-" + index + ".json");
+            java.nio.file.Files.writeString(file, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(probe.report), java.nio.file.StandardOpenOption.CREATE_NEW);
+        }
         return index == probes.length;
     }
 
