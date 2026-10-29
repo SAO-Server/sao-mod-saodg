@@ -281,7 +281,7 @@ public final class ConcurrentInstanceGameTest {
                 if (previous != null) {
                     var lastAction = previous.getClass().getDeclaredField("lastAction"); lastAction.setAccessible(true);
                     var request = previous.getClass().getDeclaredField("request"); request.setAccessible(true);
-                    check(player.server.getTickCount() - lastAction.getInt(previous) >= 4 && sequence > request.getLong(previous),
+                    check(player.server.getTickCount() - lastAction.getLong(previous) >= 4 && sequence > request.getLong(previous),
                             "A stale-context probe must pass rate and sequence guards so it exercises context validation");
                 }
                 new ClientAction(ClientAction.Kind.LEAVE, context, revision, sequence, "").encode(bytes);
