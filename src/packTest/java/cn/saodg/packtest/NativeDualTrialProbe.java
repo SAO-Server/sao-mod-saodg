@@ -41,6 +41,7 @@ final class NativeDualTrialProbe {
     private Map<UUID, CompoundTag> retainedRuns = Map.of();
     private NativeBowFlightProbe bowProbe;
     private NativeIceCastProbe iceCastProbe;
+    private NativeIceMatrixProbe iceMatrixProbe;
     private boolean damageChecked;
 
     NativeDualTrialProbe() {
@@ -93,7 +94,11 @@ final class NativeDualTrialProbe {
                     }
                     damageChecked = true;
                 }
-                if (Boolean.getBoolean("saodg.packNativeIceCastAcceptance")) {
+                if (Boolean.getBoolean("saodg.packNativeIceMatrixAcceptance")) {
+                    if (iceMatrixProbe == null) { iceMatrixProbe = new NativeIceMatrixProbe(); }
+                    if (!iceMatrixProbe.tick(runtime, first, second)) { return; }
+                    report.put("native_ice_matrix", iceMatrixProbe.report);
+                } else if (Boolean.getBoolean("saodg.packNativeIceCastAcceptance")) {
                     if (iceCastProbe == null) { iceCastProbe = new NativeIceCastProbe(); }
                     if (!iceCastProbe.tick(runtime, first, second)) { return; }
                     report.put("native_ice_cast", iceCastProbe.report);
@@ -155,6 +160,7 @@ final class NativeDualTrialProbe {
             }
         } catch (Throwable error) {
             if (iceCastProbe != null) { iceCastProbe.close(); report.put("native_ice_cast", iceCastProbe.report); }
+            if (iceMatrixProbe != null) { iceMatrixProbe.close(); report.put("native_ice_matrix", iceMatrixProbe.report); }
             if (bowProbe != null) { bowProbe.close(); report.put("native_bow_flight", bowProbe.report); }
             if (failure == null) {
                 failure = error; report.put("error", error.toString());

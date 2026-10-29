@@ -13,6 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -29,6 +30,11 @@ import java.util.Map;
 /** Native Combat.cast resource/cooldown entry and the unaccelerated IceBowArts timeline. */
 final class NativeIceCastProbe {
     final Map<String, Object> report = new LinkedHashMap<>();
+    private final int slot;
+    private final boolean charged;
+    private final List<Integer> hitAges = new java.util.ArrayList<>();
+    private CompoundTag fixtureData, fixtureBefore;
+    private double originalMaxHealth;
     private ServerPlayer player;
     private InstanceService runtime;
     private InstanceService.RuntimeRun run;
@@ -37,33 +43,43 @@ final class NativeIceCastProbe {
     private Field casts;
     private Object previous;
     private Vec3 home, center;
-    private float yaw, pitch, health;
+    private float yaw, pitch, health, originalHealth;
     private int selected, displaced = -1, since, stage, lastAge, replacements;
-    private boolean hit, closed;
+    private boolean hit, closed, targetAdjusted;
+
+    NativeIceCastProbe() { this(0, false); }
+    NativeIceCastProbe(int slot, boolean charged) {
+        if (slot < 0 || slot > 3 || charged && slot != 3) { throw new IllegalArgumentException("Invalid native ice case"); }
+        this.slot = slot; this.charged = charged;
+        report.put("slot", slot); report.put("charged", charged);
+    }
 
     boolean tick(InstanceService runtime, NativeTrialProbe own, NativeTrialProbe other) throws Exception {
+        if (closed) { return true; }
         if (stage == 0) {
             this.runtime = runtime; run = own.run;
             player = own.actors.get(0).player(); target = target(own); home = player.position();
-            yaw = player.getYRot(); pitch = player.getXRot(); selected = player.getInventory().selected; health = target.getHealth();
+            yaw = player.getYRot(); pitch = player.getXRot(); selected = player.getInventory().selected; health = target.getHealth(); originalHealth = health;
             var combat = Class.forName("cn.blockforge.generated.mod1cab0b39.Combat");
             var nativeData = Class.forName("cn.blockforge.generated.mod1cab0b39.PlayerData");
             cast = combat.getMethod("cast", ServerPlayer.class, int.class); resource = nativeData.getMethod("resource", Player.class); data = nativeData.getMethod("get", Player.class);
             casts = Class.forName("cn.blockforge.generated.mod1cab0b39.IceBowArts").getDeclaredField("CASTS"); casts.setAccessible(true);
             require(records().isEmpty(), "New actor already has a native ice cast");
             equip(); aim();
-            int before = resource(), cost = ((int[]) combat.getField("COST").get(null))[0];
-            int cooldown = ((int[]) combat.getField("COOLDOWN").get(null))[0];
-            require(before >= cost && nativeData().getInt("cd29_0") == 0, "New native actor is not ready for an ordinary skill");
-            cast.invoke(null, player, 0);
-            require(records().size() == 1 && resource() == before - cost && nativeData().getInt("cd29_0") == cooldown, "Native skill entry, cost or cooldown failed");
+            if (slot > 0) { prepareFixture(nativeData); }
+            int before = resource(), cost = charged ? before : ((int[]) combat.getField("COST").get(null))[slot];
+            int cooldown = ((int[]) combat.getField("COOLDOWN").get(null))[slot];
+            require(before >= cost && nativeData().getInt(cooldownKey()) == 0, "Native actor is not ready for the selected skill");
+            cast.invoke(null, player, slot);
+            require(records().size() == 1 && resource() == before - cost && nativeData().getInt(cooldownKey()) == cooldown, "Native skill entry, cost or cooldown failed");
+            require(slot != 3 || nativeData().getBoolean("iceBowEternal") == charged, "Native finisher selected the wrong charge branch");
             previous = records().get(0); center = ((SaoIceCastAccess) previous).saodg$origin();
             age = previous.getClass().getMethod("age"); age.setAccessible(true);
             require(SaoIceBowHooks.castAllowed(player, previous) && center.distanceToSqr(target.position()) < 9, "Native aim has no valid original field near the target");
             report.put("native_combat_entry_cost_and_cooldown", true); report.put("resource_cost", cost); report.put("cooldown", cooldown);
-            cast.invoke(null, player, 0);
+            cast.invoke(null, player, slot);
             require(records().size() == 1 && records().get(0) == previous && resource() == before - cost, "Cooldown retry consumed resources or created a second cast");
-            report.put("cooldown_rejects_duplicate_cast_without_spending", true);
+            report.put("duplicate_cast_rejected_without_spending", true);
             var foreign = target(other); var foreignBefore = foreign.saveWithoutId(new CompoundTag());
             SaoIceBowHooks.area(player, previous, foreign.position(), 3.5, 14F, 60);
             require(foreign.saveWithoutId(new CompoundTag()).equals(foreignBefore), "A cast accepted a different instance's center");
@@ -75,7 +91,12 @@ final class NativeIceCastProbe {
             report.put("caster_moved_to_other_room_without_direct_target_permission", room);
             since = player.server.getTickCount(); stage = 1; return false;
         }
-        require(player.server.getTickCount() - since < 160, "Native ice skill timeline failed to finish");
+        require(player.server.getTickCount() - since < 460, "Native ice skill timeline or cooldown failed to finish");
+        if (stage == 2) {
+            if (nativeData().getInt(cooldownKey()) > 0) { return false; }
+            report.put("timeline_and_cooldown_finish", true);
+            close(); return true;
+        }
         var current = records();
         if (!current.isEmpty()) {
             require(current.size() == 1, "Unexpected concurrent native ice casts"); var next = current.get(0);
@@ -83,22 +104,47 @@ final class NativeIceCastProbe {
             require(currentAge > lastAge && next != previous && !SaoIceBowHooks.castAllowed(player, previous)
                     && SaoIceBowHooks.castAllowed(player, next) && ((SaoIceCastAccess) next).saodg$origin().equals(center), "Native replacement lost its birth provenance or retained the previous record");
             previous = next; lastAge = currentAge; replacements++;
-            if (!hit && target.getHealth() < health) {
-                require(currentAge == 22 && target.isAlive() && !SaodgApi.canHarm(player, target)
-                        && target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && target.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getAmplifier() == 2
+            if (target.getHealth() < health) {
+                require((slot == 1 ? currentAge >= 20 && currentAge <= 70 && currentAge % 10 == 0 : hit ? charged && currentAge > 56 && (currentAge - 56) % 8 == 0 : currentAge == (slot == 3 ? 56 : 22))
+                        && target.isAlive() && !SaodgApi.canHarm(player, target)
+                        && target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && target.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getAmplifier() >= (slot == 3 && !hit ? 6 : 2)
                         && SkillAreaPolicy.permission(player, target) == null, "Native end-of-attack burst did not use its original field or leaked its scope");
-                hit = true; report.put("native_final_burst_age", currentAge); report.put("actual_health_loss", health - target.getHealth());
+                hitAges.add(currentAge); health = target.getHealth(); hit = true;
+                report.put("native_damage_ages", hitAges); report.put("actual_health_loss", (slot == 0 ? originalHealth : 512F) - health);
                 report.put("original_field_hits_after_caster_moves", true);
+            }
+            if ((slot == 2 && currentAge == 22) || (slot == 3 && currentAge == 56)) {
+                require(SaoSkillHooks.boundEffect(target, "ice_frost") && target.getPersistentData().getUUID("IceFrostOwner").equals(player.getUUID()), "Native cage or dragon did not bind frost to its caster");
+                if (slot == 3) {
+                    require(SaoSkillHooks.boundEffect(target, "ice_freeze") && target.getPersistentData().getLong("IceFrozenUntil") == player.serverLevel().getGameTime() + (charged ? 70 : 40), "Native dragon freeze duration or instance binding changed");
+                }
+                report.put("native_frost_and_freeze_binding", true);
             }
             return false;
         }
-        require(hit && replacements >= 30 && nativeData().getInt("cd29_0") == 0 && !SaoIceBowHooks.castAllowed(player, previous), "Timeline, cooldown decrement or retired record cleanup failed");
+        require(hit && replacements >= 30 && !SaoIceBowHooks.castAllowed(player, previous), "Timeline or retired record cleanup failed");
+        require(slot != 1 || hitAges.stream().anyMatch(value -> value != 30), "Only the shared final burst hit; native rain damage remains unverified");
+        require(!charged || hitAges.stream().anyMatch(value -> value > 56), "Charged finisher sustained damage remains unverified");
         var before = target.saveWithoutId(new CompoundTag());
         SaoIceBowHooks.area(player, previous, center, 3.5, 14F, 60);
         require(target.saveWithoutId(new CompoundTag()).equals(before) && SkillAreaPolicy.permission(player, target) == null, "Retired cast regained damage permission or left an area scope");
-        report.put("record_replacements", replacements); report.put("timeline_and_cooldown_finish", true); report.put("retired_cast_rejected_and_scope_unwound", true);
-        report.put("scope", "native_combat_cast_entry_and_real_player_ticks_with_controlled_room_teleport_not_remote_input_or_all_four_skills");
-        close(); return true;
+        report.put("record_replacements", replacements); report.put("retired_cast_rejected_and_scope_unwound", true);
+        report.put("scope", "native_combat_cast_entry_real_player_ticks_controlled_teleport_and_fixture_inputs_not_remote_input");
+        stage = 2; return false;
+    }
+
+    private String cooldownKey() { return "cd29_" + slot; }
+    private void prepareFixture(Class<?> nativeData) throws Exception {
+        // New isolated actors only: seed unlock/resource inputs; never fabricate Casts, ages, damage or cooldowns.
+        fixtureData = nativeData(); fixtureBefore = fixtureData.copy();
+        int maximum = (int) nativeData.getMethod("maxResource", Player.class).invoke(null, player);
+        String resourceKey = (String) nativeData.getMethod("activeResource", Player.class).invoke(null, player);
+        require(resourceKey.equals("stamina") && maximum > 41, "Unexpected native resource contract");
+        fixtureData.putInt("mastery29", 36); fixtureData.putInt("combo", 3); fixtureData.putInt(resourceKey, charged ? maximum : maximum - 1);
+        originalMaxHealth = target.getAttribute(Attributes.MAX_HEALTH).getBaseValue(); originalHealth = target.getHealth();
+        targetAdjusted = true;
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(512); target.setHealth(512); health = target.getHealth();
+        report.put("fixture_inputs", Map.of("mastery29", 36, "combo", 3, "stamina", charged ? maximum : maximum - 1, "target_health", 512));
     }
 
     private int distantRoom(InstanceService runtime, NativeTrialProbe team) {
@@ -141,6 +187,12 @@ final class NativeIceCastProbe {
     void close() {
         if (closed) { return; } closed = true;
         if (player == null) { return; }
+        if (fixtureBefore != null) {
+            for (String key : List.of("mastery29", "combo", "stamina")) {
+                if (fixtureBefore.contains(key)) { fixtureData.put(key, fixtureBefore.get(key).copy()); } else { fixtureData.remove(key); }
+            }
+            if (targetAdjusted && target != null && target.isAlive()) { target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(originalMaxHealth); target.setHealth(originalHealth); }
+        }
         if (displaced >= 0) {
             var bow = player.getInventory().getItem(selected); var original = player.getInventory().getItem(displaced);
             player.getInventory().setItem(selected, original); player.getInventory().setItem(displaced, bow);
