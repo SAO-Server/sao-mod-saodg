@@ -16,6 +16,8 @@
         "BoundMaterialSlotMixin",
         "ProjectileOwnerMixin",
         "CompanionTeleportMixin",
+        "TacticalMeleeMixin",
+        "TacticalHealthMixin",
         "ArrowPickupAccess",
         "PlayerSaveAccess",
         "BowDebitMixin",

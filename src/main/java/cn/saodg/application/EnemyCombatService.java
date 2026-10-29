@@ -13,6 +13,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -33,12 +35,14 @@ public final class EnemyCombatService {
         final int room;
         final EnemyBehavior behavior;
         final EnemyAttackCycle cycle;
-        DungeonEnemy entity;
+        Zombie entity;
         Attack attack;
         boolean ownsPause;
-        Controller(UUID run, int room, DungeonEnemy entity, EnemyBehavior behavior, long now) {
+        long damageSequence;
+        float observedHealth;
+        Controller(UUID run, int room, Zombie entity, EnemyBehavior behavior, long now) {
             this.run = run; this.room = room; this.entity = entity; this.behavior = behavior;
-            cycle = new EnemyAttackCycle(behavior, now + 20);
+            cycle = new EnemyAttackCycle(behavior, now + 20); observedHealth = entity.getHealth();
         }
     }
     private final MinecraftServer server;
@@ -48,15 +52,32 @@ public final class EnemyCombatService {
     public EnemyCombatService(MinecraftServer server, InstanceService instances, EncounterService encounters) {
         this.server = server; this.instances = instances; this.encounters = encounters;
     }
-    public void register(InstanceService.RuntimeRun run, int room, DungeonEnemy entity, EnemyBehavior behavior) throws IOException {
+    public void register(InstanceService.RuntimeRun run, int room, Zombie entity, EnemyBehavior behavior) throws IOException {
         if (controllers.size() >= 512 || controllers.containsKey(entity.getUUID()) || !instances.isRegisteredEnemy(run, entity)) {
             throw new IOException("invalid tactical enemy registration/capacity");
         }
         entity.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(behavior.movementSpeed());
-        entity.combatPresentation(behavior.role().ordinal(), 0);
+        presentation(entity, behavior, 0);
         entity.setCustomName(Component.translatable("entity.saodg.ruins_enemy." + behavior.role().name().toLowerCase(java.util.Locale.ROOT)));
         entity.setCustomNameVisible(true);
         controllers.put(entity.getUUID(), new Controller(run.record.id, room, entity, behavior, server.getTickCount()));
+    }
+    /** Only the indexed controller body loses vanilla melee; copied tags never opt a mob in. */
+    public boolean suppressesNativeMelee(Entity entity) {
+        if (entity == null || !server.isSameThread()) { return false; }
+        var controller = controllers.get(entity.getUUID());
+        var run = controller == null ? null : instances.run(controller.run);
+        return run != null && controller.entity == entity && instances.isRegisteredEnemy(run, entity);
+    }
+    /** Called after the actual health setter, including heal-after-damage within one tick. */
+    public void observeHealth(Entity entity) {
+        if (!suppressesNativeMelee(entity)) { return; }
+        var controller = controllers.get(entity.getUUID()); float health = controller.entity.getHealth();
+        if (health < controller.observedHealth) { controller.damageSequence++; }
+        controller.observedHealth = health;
+    }
+    private static void presentation(Zombie entity, EnemyBehavior behavior, int state) {
+        if (entity instanceof DungeonEnemy custom) { custom.combatPresentation(behavior.role().ordinal(), state); }
     }
     public void close(UUID run) {
         controllers.entrySet().removeIf(entry -> {
@@ -77,11 +98,11 @@ public final class EnemyCombatService {
         if (run.record.confirmedEnemyDeaths.contains(c.entity.getUUID()) || actual != null && !actual.isAlive()) {
             pause(c); controllers.remove(c.entity.getUUID()); return;
         }
-        if (!(actual instanceof DungeonEnemy enemy) || !instances.isRegisteredEnemy(run, enemy)) { cancel(c, now, 2); return; }
+        if (!(actual instanceof Zombie enemy) || !instances.isRegisteredEnemy(run, enemy)) { cancel(c, now, 2); return; }
         if (enemy != c.entity) {
             // The run journal owns this UUID/type. Loading a new body never resumes an old telegraph or hit.
-            c.entity = enemy; c.attack = null; c.cycle.cancel(now); resume(c);
-            enemy.combatPresentation(c.behavior.role().ordinal(), 2);
+            c.entity = enemy; c.observedHealth = enemy.getHealth(); c.attack = null; c.cycle.cancel(now); resume(c);
+            presentation(enemy, c.behavior, 2);
         }
         if (!valid(run, c) || enemy.isNoAi() && !c.ownsPause || SaoStatusHooks.holdsNpcActions(enemy)) {
             cancel(c, now, 3); return;
@@ -91,15 +112,15 @@ public final class EnemyCombatService {
             if (enemy.position().distanceToSqr(attack.source()) > .5625) { cancel(c, now, 3); return; }
             pause(c); face(enemy, attack.facing());
             if (now % 4 == 0) { warning(run, c, attack, false); }
-            var outcome = c.cycle.advance(now, enemy.damageSequence() != attack.damageSequence() || enemy.getHealth() < attack.health());
+            var outcome = c.cycle.advance(now, c.damageSequence != attack.damageSequence() || enemy.getHealth() < attack.health());
             if (outcome != EnemyAttackCycle.Outcome.NONE) {
-                c.attack = null; enemy.combatPresentation(c.behavior.role().ordinal(), outcome == EnemyAttackCycle.Outcome.INTERRUPTED ? 3 : 2);
+                c.attack = null; presentation(enemy, c.behavior, outcome == EnemyAttackCycle.Outcome.INTERRUPTED ? 3 : 2);
                 if (outcome == EnemyAttackCycle.Outcome.IMPACT) { impact(run, c, attack); }
             }
             return;
         }
         if (!c.cycle.ready(now)) { pause(c); return; }
-        resume(c); enemy.combatPresentation(c.behavior.role().ordinal(), 0);
+        resume(c); presentation(enemy, c.behavior, 0);
         if (controllers.values().stream().filter(other -> other.cycle.windingUp()).count() >= 12
                 || controllers.values().stream().filter(other -> other.run.equals(c.run) && other.cycle.windingUp()).count() >= 6) { return; }
         var targets = targets(run, c).stream().filter(player -> player.distanceToSqr(enemy) <= c.behavior.engageRange() * c.behavior.engageRange())
@@ -109,9 +130,9 @@ public final class EnemyCombatService {
         if (facing.lengthSqr() < .5) { facing = new Vec3(0, 0, 1); }
         Vec3 center = c.behavior.role() == EnemyBehavior.Role.CHANNELER ? target.position() : enemy.position();
         if (!segment(run, c.room, enemy.position(), center) || !line(enemy, enemy.getEyePosition(), center.add(0, .5, 0))) { return; }
-        Attack attack = new Attack(enemy.position(), center, facing, enemy.damageSequence(), enemy.getHealth());
+        Attack attack = new Attack(enemy.position(), center, facing, c.damageSequence, enemy.getHealth());
         if (!c.cycle.begin(now)) { return; }
-        c.attack = attack; pause(c); face(enemy, facing); enemy.combatPresentation(c.behavior.role().ordinal(), 1);
+        c.attack = attack; pause(c); face(enemy, facing); presentation(enemy, c.behavior, 1);
         if (!warning(run, c, attack, true)) { cancel(c, now, 2); }
     }
     private boolean valid(InstanceService.RuntimeRun run, Controller c) {
@@ -150,7 +171,7 @@ public final class EnemyCombatService {
         }
         return true;
     }
-    private boolean line(DungeonEnemy enemy, Vec3 from, Vec3 to) {
+    private boolean line(Zombie enemy, Vec3 from, Vec3 to) {
         return enemy.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, enemy)).getType() == HitResult.Type.MISS;
     }
     private boolean warning(InstanceService.RuntimeRun run, Controller c, Attack attack, boolean started) {
@@ -185,7 +206,7 @@ public final class EnemyCombatService {
         }
         return points;
     }
-    private static void face(DungeonEnemy enemy, Vec3 facing) {
+    private static void face(Zombie enemy, Vec3 facing) {
         float yaw = (float) (Math.toDegrees(Math.atan2(facing.z, facing.x)) - 90); enemy.setYRot(yaw); enemy.setYBodyRot(yaw); enemy.setYHeadRot(yaw);
     }
     private static void pause(Controller c) {
@@ -194,6 +215,6 @@ public final class EnemyCombatService {
     }
     private static void resume(Controller c) { if (c.ownsPause) { c.entity.setNoAi(false); c.ownsPause = false; } }
     private static void cancel(Controller c, long now, int state) {
-        c.attack = null; c.cycle.cancel(now); pause(c); c.entity.combatPresentation(c.behavior.role().ordinal(), state);
+        c.attack = null; c.cycle.cancel(now); pause(c); presentation(c.entity, c.behavior, state);
     }
 }

@@ -41,6 +41,7 @@ public final class EncounterService {
     private final MinecraftServer server;
     private final InstanceService instances;
     private final EnemyCombatService enemyCombat;
+    public EnemyCombatService enemyCombat() { return enemyCombat; }
     private final SentinelCombatService sentinelCombat;
     private final RoomInteractionService roomInteraction;
     private final SecretService secrets;
@@ -263,7 +264,7 @@ public final class EncounterService {
         for (var enemy : prepared) {
             if (!instances.addRegisteredEnemy(run, enemy)) { throw new IOException("managed entity insertion failed"); }
             int index = prepared.indexOf(enemy);
-            if (!boss && enemy instanceof DungeonEnemy tactical && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, tactical, waveDefinition.behaviors().get(index % waveDefinition.behaviors().size())); }
+            if (!boss && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, enemy, waveDefinition.behaviors().get(index % waveDefinition.behaviors().size())); }
             if (run.record.managed.get(enemy.getUUID()).required()) { enemy.setCustomName(Component.literal("★ ").append(enemy.getDisplayName().copy()).withStyle(net.minecraft.ChatFormatting.GOLD)); enemy.setCustomNameVisible(true); }
             else { enemy.setCustomNameVisible(false); }
         }
