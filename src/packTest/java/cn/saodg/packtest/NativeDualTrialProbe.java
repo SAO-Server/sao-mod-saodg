@@ -445,6 +445,13 @@ final class NativeDualTrialProbe {
             require(runtime.rewards().offers(actor.player().getUUID()).stream().noneMatch(offer -> offer.runId().equals(team.run.record.id)), "Disabled rewards unexpectedly enabled");
         }
         team.report.put("boss_and_own_history_only", true); team.report.put("success_rewards_disabled", true);
+        if (Boolean.getBoolean("saodg.packNativeTacticalAcceptance")) {
+            var minibosses = team.run.record.managed.values().stream().filter(cn.saodg.infrastructure.persistence.RunRecord.ManagedEntity::miniboss).toList();
+            require(!minibosses.isEmpty() && minibosses.stream().allMatch(entity -> entity.required() && !entity.boss()
+                    && team.run.record.confirmedEnemyDeaths.contains(entity.id()) && team.run.record.nativeExperienceLinks.containsKey(entity.id())),
+                    "Actual generated miniboss deaths must be required, confirmed and linked to native XP");
+            team.report.put("minibosses_confirmed", minibosses.stream().map(entity -> entity.id().toString()).toList());
+        }
     }
 
     private static void leave(InstanceService runtime, NativeTrialProbe team) throws Exception {
