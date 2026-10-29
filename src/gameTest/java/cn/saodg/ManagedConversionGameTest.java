@@ -37,6 +37,7 @@ public final class ManagedConversionGameTest {
             runs.put(record.id, run);
             for (int i = 0; i < 4; i++) {
                 var actorLevel = i == 3 ? helper.getLevel() : level;
+                actorLevel.getChunk(32, 32);
                 var zombie = EntityType.ZOMBIE.create(actorLevel); actors.add(zombie);
                 zombie.moveTo(512 + i * 3, 70, 512, 0, 0); zombie.setNoGravity(true);
                 // Seed only the last native conversion tick; Zombie.tick performs the real replacement attempt.
