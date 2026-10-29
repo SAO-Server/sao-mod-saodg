@@ -78,6 +78,9 @@ class LayoutTest {
             assertTrue(layout.rooms().get(route.rooms().get(route.rooms().size() - 1)).origin().z() <= 1);
             assertEquals(1, route.rooms().stream().filter(index -> layout.rooms().get(index).kind() == Layout.Kind.SAFE).count());
             assertTrue(route.rooms().stream().anyMatch(index -> layout.rooms().get(index).shape().cells().size() > 1), "Merged rooms must participate in the actual main route");
+            int minimumLarge = Math.min(4, sequence.size() / 4);
+            assertTrue(layout.rooms().stream().filter(room -> room.shape().cells().size() > 1).count() >= minimumLarge,
+                    "Main and side routes must contain at least " + minimumLarge + " merged rooms, seed=" + seed);
             int blood = route.rooms().get(route.rooms().size() - 1);
             assertEquals(2, layout.links().stream().filter(link -> link.a() == blood || link.b() == blood).count());
             int firstBranch = route.rooms().size();

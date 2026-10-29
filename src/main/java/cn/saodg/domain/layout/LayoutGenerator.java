@@ -24,6 +24,11 @@ public final class LayoutGenerator {
         }
         // Input order is canonicalized so resource discovery order never affects a seed.
         List<Template> canonical = pool.stream().sorted(java.util.Comparator.comparing(Template::id)).toList();
+        Set<Layout.Kind> largeKinds = new HashSet<>();
+        canonical.stream().filter(t -> t.shape().cells().size() > 1 && t.kind() != Layout.Kind.BOSS && t.kind() != Layout.Kind.ENTRANCE)
+                .forEach(t -> largeKinds.add(t.kind()));
+        int largeTarget = Math.min(Math.min(4, Math.max(2, sequence.size() / 4)), (int) sequence.stream().filter(largeKinds::contains).count());
+        int mainLargeTarget = Math.max(1, (largeTarget + 1) / 2);
         for (int attempt = 0; attempt < 32; attempt++) {
             Random random = new Random(seed ^ (0x9E3779B97F4A7C15L * attempt));
             var plan = MainRoutePlan.create(sequence, random); if (plan == null) { continue; }
@@ -36,12 +41,14 @@ public final class LayoutGenerator {
             for (Layout.Kind kind : plan.order()) {
                 boolean mainRoom = rooms.size() < plan.cells().size();
                 boolean mainLargeUsed = rooms.stream().limit(plan.cells().size()).anyMatch(room -> room.shape().cells().size() > 1);
+                long mainLargeCount = rooms.stream().limit(plan.cells().size()).filter(room -> room.shape().cells().size() > 1).count();
+                long largeCount = rooms.stream().filter(room -> room.shape().cells().size() > 1).count();
                 List<Candidate> candidates = new ArrayList<>();
                 List<Template> available = new ArrayList<>(canonical.stream().filter(t -> t.kind() == kind).toList());
                 if (rooms.isEmpty() && !available.isEmpty()) { available = new ArrayList<>(List.of(available.get(0))); }
                 else { Collections.shuffle(available, random); }
                 for (Template template : available) {
-                    if ((kind == Layout.Kind.BOSS || mainRoom && (rooms.isEmpty() || mainLargeUsed)) && template.shape().cells().size() != 1) { continue; }
+                    if ((kind == Layout.Kind.BOSS || mainRoom && (rooms.isEmpty() || mainLargeCount >= mainLargeTarget)) && template.shape().cells().size() != 1) { continue; }
                     if (mainRoom && template.shape().cells().size() > 4) { continue; }
                     for (int rotation : template.rotations()) {
                         if (rooms.isEmpty() && rotation != template.rotations().stream().min(Integer::compare).orElseThrow()) { continue; }
@@ -99,7 +106,7 @@ public final class LayoutGenerator {
                 if (mainRoom) {
                     candidates.removeIf(c -> !c.shape.cells().stream().anyMatch(cell -> cell.add(c.origin).equals(plan.cells().get(rooms.size()))));
                     candidates.removeIf(c -> plan.cells().stream().skip(rooms.size() + 1).anyMatch(anchor -> c.shape.cells().stream().anyMatch(cell -> cell.add(c.origin).equals(anchor))));
-                    if (!mainLargeUsed && !rooms.isEmpty() && candidates.stream().anyMatch(c -> c.shape.cells().size() > 1)) {
+                    if (mainLargeCount < mainLargeTarget && !rooms.isEmpty() && candidates.stream().anyMatch(c -> c.shape.cells().size() > 1)) {
                         candidates.removeIf(c -> c.shape.cells().size() == 1);
                     }
                 }
@@ -107,6 +114,9 @@ public final class LayoutGenerator {
                 else if (!candidates.isEmpty()) {
                     if (rooms.size() == plan.cells().size()) { candidates.removeIf(c -> c.link.a() != 1 && c.link.a() != 2); }
                     if (candidates.isEmpty()) { failed = true; break; }
+                    if (largeCount < largeTarget && candidates.stream().anyMatch(c -> c.shape.cells().size() > 1)) {
+                        candidates.removeIf(c -> c.shape.cells().size() == 1);
+                    }
                     int depth = candidates.stream().mapToInt(c -> branchDepth.getOrDefault(c.link.a(), 0)).min().orElseThrow();
                     candidates.removeIf(c -> branchDepth.getOrDefault(c.link.a(), 0) != depth);
                     long load = candidates.stream().mapToLong(c -> links.stream().filter(link -> link.a() == c.link.a() || link.b() == c.link.a()).count()).min().orElseThrow();
@@ -129,7 +139,7 @@ public final class LayoutGenerator {
                     usedPorts.add(c.link.b() + ":" + c.link.portB());
                 }
             }
-            if (!failed) {
+            if (!failed && rooms.stream().filter(room -> room.shape().cells().size() > 1).count() >= largeTarget) {
                 Layout layout = new Layout(seed, hash, rooms, links);
                 layout.validate(6);
                 return layout;

@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.*;
 
-/** Per-player projections: undiscovered rooms, puzzle answers and reward RNG never leave the server. */
+/** Per-player projections: only a one-step unexplored outline; puzzle answers and reward RNG stay on the server. */
 public final class UiSyncService {
     private static final UUID EMPTY = new UUID(0, 0);
     private final MinecraftServer server;
@@ -130,28 +130,34 @@ public final class UiSyncService {
                 root.put("nearby", nearby);
             }
         }
-        var run = instances.runForPlayer(player.getUUID());
+        var run = instances.viewingRunForPlayer(player.getUUID());
         if (run != null && run.layout != null) {
+            boolean readOnly = run.record.eliminated.contains(player.getUUID());
             CompoundTag view = new CompoundTag(); view.putUUID("id", run.record.id); view.putString("phase", run.record.phase.name()); view.putLong("revision", run.record.revision);
+            view.putBoolean("read_only", readOnly);
             view.putLong("elapsed", run.record.elapsed); view.putLong("limit", run.record.limitTicks); view.putInt("keys", run.record.keys);
             if (run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) { view.putLong("settlement_remaining", Math.max(0, run.rewardUntil - server.getTickCount())); }
             view.putInt("route_keys", run.record.routePolicy == 1 ? run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors) : 0);
             view.putInt("completed", run.record.completed.size()); view.putInt("total", run.layout.rooms().size());
             view.putInt("secrets", run.record.secrets.size()); view.putInt("deaths", run.record.deaths);
             view.put("participation", instances.participation(player.getUUID()));
-            var current = instances.encounters().roomAt(run, player.blockPosition()); view.putInt("current_room", current == null ? -1 : current.index());
-            boolean bossArena = current != null && current.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && current.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN);
+            var current = !readOnly && player.level().dimension().equals(InstanceServiceDimension.KEY) ? instances.encounters().roomAt(run, player.blockPosition()) : null;
+            view.putInt("current_room", current == null ? -1 : current.index());
+            boolean bossArena = readOnly ? run.record.phase == cn.saodg.domain.run.RunPhase.BOSS_ACTIVE || run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING
+                    : current != null && current.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && current.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN);
             view.putBoolean("boss_arena", bossArena);
-            view.put("room_objective", instances.encounters().roomInteraction().view(player));
-            if (run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) {
+            if (!readOnly) { view.put("room_objective", instances.encounters().roomInteraction().view(player)); }
+            if (!readOnly && run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) {
                 CompoundTag objective = new CompoundTag(); objective.putString("objective", "saodg.objective.settlement"); view.put("room_objective", objective);
             }
             ListTag rooms = new ListTag();
+            var visibleRooms = cn.saodg.domain.layout.MapVisibility.visible(run.layout, run.record.discovered);
             for (var placed : run.layout.rooms()) {
-                if (!run.record.discovered.contains(placed.index())) { continue; }
+                if (!visibleRooms.contains(placed.index())) { continue; }
                 if (bossArena != (placed.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && placed.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN))) { continue; }
-                CompoundTag room = new CompoundTag(); room.putInt("id", placed.index()); room.putString("kind", placed.kind().name());
-                room.putBoolean("completed", run.record.completed.contains(placed.index()));
+                boolean discovered = run.record.discovered.contains(placed.index());
+                CompoundTag room = new CompoundTag(); room.putInt("id", placed.index()); room.putString("kind", discovered ? placed.kind().name() : "UNKNOWN");
+                room.putBoolean("discovered", discovered); room.putBoolean("completed", discovered && run.record.completed.contains(placed.index()));
                 ListTag cells = new ListTag();
                 for (var cell : placed.occupied().stream().sorted(Comparator.comparingInt(cn.saodg.domain.layout.Cell::x).thenComparingInt(cn.saodg.domain.layout.Cell::z)).toList()) {
                     CompoundTag c = new CompoundTag(); c.putInt("x", bossArena ? 2 : cell.x()); c.putInt("z", bossArena ? 2 : cell.z()); cells.add(c);
@@ -162,13 +168,15 @@ public final class UiSyncService {
             ListTag links = new ListTag();
             for (var link : run.layout.links()) {
                 if (link.portal() || bossArena) { continue; }
-                if (!run.record.discovered.contains(link.a()) || !run.record.discovered.contains(link.b())) { continue; }
+                if (!visibleRooms.contains(link.a()) || !visibleRooms.contains(link.b())
+                        || !run.record.discovered.contains(link.a()) && !run.record.discovered.contains(link.b())) { continue; }
                 CompoundTag edge = new CompoundTag(); edge.putInt("a", link.a()); edge.putInt("b", link.b());
+                boolean known = run.record.discovered.contains(link.a()) && run.record.discovered.contains(link.b()); edge.putBoolean("known", known);
                 var placed = run.layout.rooms().get(link.a()); var port = cn.saodg.domain.layout.Layout.port(placed, link.portA());
                 edge.putInt("x", placed.origin().x() * 48 + (port.min().x() + port.max().x()) / 2);
                 edge.putInt("z", placed.origin().z() * 48 + (port.min().z() + port.max().z()) / 2);
                 edge.putBoolean("east_west", port.facing() == cn.saodg.domain.layout.Facing.EAST || port.facing() == cn.saodg.domain.layout.Facing.WEST);
-                edge.putBoolean("locked", instances.encounters().isLinkLocked(run, link)); links.add(edge);
+                edge.putBoolean("locked", known && instances.encounters().isLinkLocked(run, link)); links.add(edge);
             }
             view.put("links", links);
             ListTag team = new ListTag();
@@ -177,11 +185,17 @@ public final class UiSyncService {
                 entry.putString("name", run.record.displayNames.getOrDefault(id, entry.getString("name")));
                 if (run.record.memberProfiles.containsKey(id)) { entry.putString("entry_role", run.record.memberProfiles.get(id).getString("role_name")); }
                 entry.putBoolean("eliminated", run.record.eliminated.contains(id));
-                if (online != null && online.level() == player.level()) {
+                entry.putBoolean("self", id.equals(player.getUUID()));
+                if (online != null && !run.record.eliminated.contains(id) && instances.runForPlayer(id) == run
+                        && online.level().dimension().equals(InstanceServiceDimension.KEY)) {
                     var room = instances.encounters().roomAt(run, online.blockPosition()); entry.putInt("room", room == null ? -1 : room.index());
                     if (room != null && run.record.discovered.contains(room.index()) && bossArena == (room.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && room.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN))) {
                         entry.putInt("cell_x", bossArena ? 2 : Math.floorDiv(online.blockPosition().getX() - run.record.slot * 1024, 48));
                         entry.putInt("cell_z", bossArena ? 2 : Math.floorDiv(online.blockPosition().getZ(), 48));
+                        double mapX = online.getX() - run.record.slot * 1024, mapZ = online.getZ();
+                        if (bossArena) { mapX += (2 - room.origin().x()) * 48; mapZ += (2 - room.origin().z()) * 48; }
+                        entry.putFloat("map_x", Math.round(mapX * 4) / 4f); entry.putFloat("map_z", Math.round(mapZ * 4) / 4f);
+                        entry.putFloat("yaw", net.minecraft.util.Mth.wrapDegrees(online.getYRot()));
                     }
                 }
                 team.add(entry);

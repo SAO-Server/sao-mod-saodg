@@ -9,7 +9,7 @@ import net.minecraftforge.client.gui.overlay.ForgeGui;
 public final class DungeonOverlay {
     public static void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int width, int height) {
         var minecraft = Minecraft.getInstance(); var run = ClientState.data().getCompound("run");
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen || run.isEmpty() || !ClientOptions.HUD.get()) { return; }
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen || run.isEmpty() || run.getBoolean("read_only") || !ClientOptions.HUD.get()) { return; }
         double scale = ClientOptions.SCALE.get(); int blockWidth = 190;
         int blockHeight = ClientOptions.MINIMAP.get() ? 208 : 124;
         int x = (int) ((width / scale - blockWidth - 8) * ClientOptions.X.get()) + 4;

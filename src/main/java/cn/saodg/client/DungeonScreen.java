@@ -82,6 +82,7 @@ public final class DungeonScreen extends Screen {
         return tab + ":" + root().getString("entry_blocker") + ":" + root().getBoolean("development_enabled") + ":" + root().getBoolean("operator")
                 + ":" + root().getCompound("lobby") + ":" + root().getList("nearby", Tag.TAG_COMPOUND)
                 + ":" + root().getList("rewards", Tag.TAG_COMPOUND) + ":" + root().getCompound("run").getString("phase")
+                + ":" + ClientState.uuid(run(), "id") + ":" + run().getBoolean("read_only")
                 + ":" + root().getInt("pending_item_returns") + ":" + root().getBoolean("item_returns_available")
                 + ":" + root().getCompound("profile") + ":" + root().getCompound("guide")
                 + ":" + root().getInt("pending_native_xp") + ":" + root().getBoolean("native_xp_available") + ":" + room();
@@ -114,7 +115,7 @@ public final class DungeonScreen extends Screen {
     }
     private String guideBlocker() {
         if (guideDifficulty().isEmpty()) { return "saodg.ui.waiting_sync"; }
-        if (root().contains("run")) { return "saodg.error.busy"; }
+        if (root().contains("run") && !run().getBoolean("read_only")) { return "saodg.error.busy"; }
         if (root().contains("lobby")) { return lobby().getBoolean("owner") ? "" : "saodg.ui.owner_only"; }
         if (!root().getBoolean("operator")) { return "saodg.ui.operator_only"; }
         if (!root().getBoolean("development_enabled")) { return "saodg.ui.development_disabled"; }
@@ -203,6 +204,7 @@ public final class DungeonScreen extends Screen {
     private int invitePages() { return Math.max(1, (root().getList("nearby", Tag.TAG_COMPOUND).size() + lobbyRows() - 1) / lobbyRows()); }
     private int lobbyMaximum() { int configured = root().getCompound("guide").getInt("server_maximum_players"); return configured > 0 ? configured : 4; }
     private void lobbyButtons() {
+        if (run().getBoolean("read_only")) { return; }
         int bottom = y + panelHeight - 50;
         int actionWidth = Math.max(40, (panelWidth - 36) / 3);
         if (!root().contains("run") && !root().contains("lobby")) {
@@ -299,7 +301,7 @@ public final class DungeonScreen extends Screen {
     }
     private void renderRoomContent(GuiGraphics graphics) {
         var room = room();
-        if (room.isEmpty()) { wrapped(graphics, Component.translatable("saodg.ui.room_unavailable"), x + 12, y + 65, panelWidth - 24, 3, 0xDCEAF0); return; }
+        if (room.isEmpty()) { wrapped(graphics, Component.translatable(run().getBoolean("read_only") ? "saodg.ui.spectating" : "saodg.ui.room_unavailable"), x + 12, y + 65, panelWidth - 24, 3, 0xDCEAF0); return; }
         graphics.drawString(font, Component.translatable("saodg.ui.room_heading", room.getInt("id") + 1, Component.translatable("saodg.room.kind." + room.getString("kind").toLowerCase(Locale.ROOT))), x + 12, y + 60, 0x8DD9F2);
         wrapped(graphics, objective(room), x + 12, y + 80, panelWidth - 24, 2, 0xDCEAF0);
         graphics.drawString(font, Component.translatable("saodg.ui.room_secrets", room.getInt("secrets_found"), room.getInt("secrets_total")), x + 12, y + 102, 0xEED490);
@@ -458,8 +460,8 @@ public final class DungeonScreen extends Screen {
         } else {
             graphics.drawString(font, Component.translatable("saodg.ui.phase." + run().getString("phase").toLowerCase(Locale.ROOT)), x + 12, y + 65, 0x8DD9F2);
             graphics.drawString(font, Component.translatable("saodg.ui.progress", run().getInt("completed"), run().getInt("total"), ClientState.time(run().getLong("elapsed"))), x + 12, y + 88, 0xDCEAF0);
-            wrapped(graphics, Component.translatable("saodg.ui.boss_warning"), x + 12, y + 120, panelWidth - 24, 3, 0xEFB978);
-            drawParticipation(graphics, run().getCompound("participation"), x + 12, y + 170, panelWidth - 24);
+            wrapped(graphics, Component.translatable(run().getBoolean("read_only") ? "saodg.ui.spectating" : "saodg.ui.boss_warning"), x + 12, y + 120, panelWidth - 24, 3, 0xEFB978);
+            if (!run().getBoolean("read_only")) { drawParticipation(graphics, run().getCompound("participation"), x + 12, y + 170, panelWidth - 24); }
         }
     }
     private void renderMapTab(GuiGraphics graphics) {
@@ -476,7 +478,7 @@ public final class DungeonScreen extends Screen {
             wrapped(graphics, Component.translatable("saodg.ui.member", member.getString("name"), Component.translatable("saodg.ui.member." + status)), tx, ty + 45 + i * 25,
                     panelWidth - (tx - x) - 12, 2, member.getBoolean("eliminated") ? 0xC28D8D : 0xDCEAF0);
         }
-        wrapped(graphics, Component.translatable(run().getBoolean("boss_arena") ? "saodg.ui.map_boss_arena" : "saodg.ui.map_visibility"), x + 12, y + panelHeight - 72, panelWidth - 24, 2, 0x93ACBD);
+        wrapped(graphics, Component.translatable(run().getBoolean("read_only") ? "saodg.ui.spectating" : run().getBoolean("boss_arena") ? "saodg.ui.map_boss_arena" : "saodg.ui.map_visibility"), x + 12, y + panelHeight - 72, panelWidth - 24, 2, 0x93ACBD);
     }
     public static void drawMap(GuiGraphics graphics, CompoundTag run, int x, int y, int size) {
         graphics.fill(x - 2, y - 2, x + size * 6 + 2, y + size * 6 + 2, 0xAA050A10);
@@ -484,6 +486,7 @@ public final class DungeonScreen extends Screen {
         for (Tag value : run.getList("rooms", Tag.TAG_COMPOUND)) {
             CompoundTag room = (CompoundTag) value;
             int color = room.getBoolean("completed") ? 0xFF4C9C72 : switch (room.getString("kind")) {
+                case "UNKNOWN" -> 0xFF242C35;
                 case "BOSS" -> 0xFFC14C55; case "PUZZLE" -> 0xFF8865B4; case "SAFE", "ENTRANCE" -> 0xFF508EAE;
                 case "OUTPOST", "ELITE" -> 0xFFB48D48; default -> 0xFF63727D;
             };
@@ -497,6 +500,9 @@ public final class DungeonScreen extends Screen {
                 var shape = cn.saodg.client.map.RoomMapGeometry.of(cells, size);
                 roomShapes.put(room.getInt("id"), shape);
                 for (var rect : shape.fills()) { graphics.fill(x + rect.x0(), y + rect.y0(), x + rect.x1(), y + rect.y1(), color); }
+                if (room.getString("kind").equals("UNKNOWN")) {
+                    for (var rect : shape.borders()) { graphics.fill(x + rect.x0(), y + rect.y0(), x + rect.x1(), y + rect.y1(), 0xFF65717C); }
+                }
                 if (room.getInt("id") == run.getInt("current_room")) {
                     for (var rect : shape.borders()) { graphics.fill(x + rect.x0(), y + rect.y0(), x + rect.x1(), y + rect.y1(), 0xFFF2E6AF); }
                 }
@@ -506,7 +512,7 @@ public final class DungeonScreen extends Screen {
             var mapFont = net.minecraft.client.Minecraft.getInstance().font;
             for (Tag value : run.getList("rooms", Tag.TAG_COMPOUND)) {
                 var room = (CompoundTag) value; var shape = roomShapes.get(room.getInt("id")); if (shape == null) { continue; }
-                var cell = shape.label(); String label = Integer.toString(room.getInt("id") + 1);
+                var cell = shape.label(); String label = room.getString("kind").equals("UNKNOWN") ? "?" : Integer.toString(room.getInt("id") + 1);
                 graphics.drawString(mapFont, label, x + cell.x() * size + (size - mapFont.width(label)) / 2, y + cell.z() * size + (size - 8) / 2, 0xFFFFFF);
             }
         }
@@ -514,7 +520,7 @@ public final class DungeonScreen extends Screen {
             CompoundTag link = (CompoundTag) value;
             int px = x + (int) ((link.getInt("x") + .5) * size / 48.0), pz = y + (int) ((link.getInt("z") + .5) * size / 48.0);
             if (px < x || pz < y || px > x + 6 * size || pz > y + 6 * size) { continue; }
-            int color = link.getBoolean("locked") ? 0xFFE39F64 : 0xFFC8DAE4;
+            int color = !link.getBoolean("known") ? 0xFF65717C : link.getBoolean("locked") ? 0xFFE39F64 : 0xFFC8DAE4;
             if (link.getBoolean("east_west")) { graphics.fill(px - 1, pz - 2, px + 2, pz + 3, color); }
             else { graphics.fill(px - 2, pz - 1, px + 3, pz + 2, color); }
         }
@@ -523,8 +529,18 @@ public final class DungeonScreen extends Screen {
             if (!member.getBoolean("online") || member.getBoolean("eliminated") || !member.contains("cell_x")) { continue; }
             int cx = member.getInt("cell_x"), cz = member.getInt("cell_z");
             if (cx < 0 || cz < 0 || cx > 5 || cz > 5) { continue; }
-            int px = x + cx * size + size / 2, pz = y + cz * size + size / 2;
-            graphics.fill(px - 1, pz - 1, px + 2, pz + 2, 0xFFA0E9F0);
+            double mapX = member.contains("map_x") ? member.getFloat("map_x") : cx * 48 + 24;
+            double mapZ = member.contains("map_z") ? member.getFloat("map_z") : cz * 48 + 24;
+            if (!Double.isFinite(mapX) || !Double.isFinite(mapZ) || mapX < 0 || mapZ < 0 || mapX >= 288 || mapZ >= 288) { continue; }
+            int px = x + (int) (mapX * size / 48), pz = y + (int) (mapZ * size / 48);
+            int color = member.getBoolean("self") ? 0xFFFFE28B : 0xFFA0E9F0;
+            graphics.fill(px - 1, pz - 1, px + 2, pz + 2, 0xFF111820);
+            graphics.fill(px, pz, px + 1, pz + 1, color);
+            double yaw = Math.toRadians(member.getFloat("yaw"));
+            for (int step = 1; step <= 3; step++) {
+                int dx = (int) Math.round(-Math.sin(yaw) * step), dz = (int) Math.round(Math.cos(yaw) * step);
+                graphics.fill(px + dx, pz + dz, px + dx + 1, pz + dz + 1, color);
+            }
         }
     }
     private void renderRewards(GuiGraphics graphics, int mouseX, int mouseY) {

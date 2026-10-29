@@ -337,6 +337,19 @@ public final class InstanceService {
     }
     public RuntimeRun run(UUID id) { return runs.get(id); }
     public RuntimeRun runForPlayer(UUID player) { return runs.get(playerRuns.get(player)); }
+    /** UI access only. A returned, confirmed casualty never regains gameplay membership through this lookup. */
+    public RuntimeRun viewingRunForPlayer(UUID player) {
+        RuntimeRun active = runForPlayer(player);
+        if (active != null) { return active; }
+        if (lobbyFor(player) != null) { return null; }
+        RuntimeRun watching = null;
+        for (RuntimeRun run : runs.values()) {
+            if (run.layout != null && (run.record.phase.isCombatTimed() || run.record.phase == RunPhase.SETTLING)
+                    && run.record.members.contains(player) && run.record.eliminated.contains(player)
+                    && run.record.confirmedPlayerDeaths.contains(player)) { watching = run; }
+        }
+        return watching;
+    }
     public List<CompoundTag> prototypeResults() {
         return data.state().getList("prototype_results", Tag.TAG_COMPOUND).stream().map(value -> ((CompoundTag) value).copy()).toList();
     }
