@@ -21,8 +21,23 @@ import java.util.UUID;
 @GameTestHolder("saodg_conversion")
 @PrefixGameTestTemplate(false)
 public final class ManagedConversionGameTest {
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", timeoutTicks = 1200)
     public static void nativeConversionPreservesManagedWaveIdentityWithoutChangingOrdinaryZombies(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
+        boolean dungeonForced = level.getForcedChunks().contains(net.minecraft.world.level.ChunkPos.asLong(32, 32));
+        boolean ordinaryForced = helper.getLevel().getForcedChunks().contains(net.minecraft.world.level.ChunkPos.asLong(32, 32));
+        level.setChunkForced(32, 32, true); helper.getLevel().setChunkForced(32, 32, true);
+        level.getChunk(32, 32); helper.getLevel().getChunk(32, 32);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(32, 32))
+                        && helper.getLevel().areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(32, 32)), "Waiting for fixture entity chunk IO"))
+                .thenExecute(() -> {
+                    try { conversionCheck(helper); }
+                    catch (Exception error) { throw new net.minecraft.gametest.framework.GameTestAssertException("Conversion probe: " + error); }
+                    finally { level.setChunkForced(32, 32, dungeonForced); helper.getLevel().setChunkForced(32, 32, ordinaryForced); }
+                }).thenSucceed();
+    }
+
+    private static void conversionCheck(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
         var level = server.getLevel(InstanceServiceDimension.KEY); var snapshot = runtime.content();
         var definition = snapshot.dungeons().get("saodg:ruins_01");
@@ -37,7 +52,6 @@ public final class ManagedConversionGameTest {
             runs.put(record.id, run);
             for (int i = 0; i < 4; i++) {
                 var actorLevel = i == 3 ? helper.getLevel() : level;
-                actorLevel.getChunk(32, 32);
                 var zombie = EntityType.ZOMBIE.create(actorLevel); actors.add(zombie);
                 zombie.moveTo(512 + i * 3, 70, 512, 0, 0); zombie.setNoGravity(true);
                 // Seed only the last native conversion tick; Zombie.tick performs the real replacement attempt.
@@ -47,12 +61,13 @@ public final class ManagedConversionGameTest {
                     var forged = new CompoundTag(); forged.putUUID("run_id", record.id); forged.putBoolean("starred", true); zombie.getPersistentData().put("saodg", forged);
                 }
                 helper.assertTrue(actorLevel.addFreshEntity(zombie) && zombie.isUnderWaterConverting(), "Fixture must install a real native conversion countdown");
+                helper.assertTrue(actorLevel.getEntity(zombie.getUUID()) == zombie, "Fixture actors must be visible through the authoritative live entity index");
             }
             var bounds = actors.get(0).getBoundingBox().inflate(12);
             // Unregistered actors carry forged instance NBT, in both the dungeon and the ordinary world.
             for (var zombie : actors) { zombie.tick(); }
             created.addAll(level.getEntitiesOfClass(net.minecraft.world.entity.monster.Drowned.class, bounds));
-            helper.assertTrue(created.size() == 1 && actors.get(2).isRemoved(), "Unregistered dungeon zombie must still undergo real native conversion despite forged run NBT");
+            helper.assertTrue(created.size() == 1 && actors.get(2).isRemoved(), "Unregistered dungeon conversion: drowned=" + created.size() + ", oldRemoved=" + actors.get(2).isRemoved());
             created.addAll(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Drowned.class, bounds));
             helper.assertTrue(created.size() == 2 && actors.get(3).isRemoved(), "Ordinary world zombie must still undergo real native conversion despite forged run NBT");
             for (int i = 0; i < 2; i++) {
@@ -72,7 +87,6 @@ public final class ManagedConversionGameTest {
             actors.forEach(net.minecraft.world.entity.Entity::discard); created.forEach(net.minecraft.world.entity.Entity::discard);
             Map<UUID, UUID> entities = map(runtime, "entityRuns"); record.managed.keySet().forEach(entities::remove); runs.remove(record.id);
         }
-        helper.succeed();
     }
 
     @SuppressWarnings("unchecked")
