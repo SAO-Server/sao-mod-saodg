@@ -494,5 +494,7 @@
     "saodg.party.invitation": "收到 %s 的队伍邀请。点击下方接受加入，或拒绝。邀请最多保留 120 秒，队伍关闭后失效。",
     "saodg.party.join_help": "创建：/saodg party create；加入：先收到队长邀请，再用 /saodg join <队长>，或点击聊天中的接受邀请。",
     "saodg.party.waiting_ready": "等待所有成员点击准备；人员或难度变化后需要重新准备。",
-    "saodg.party.leader": "%s · 队长"
+    "saodg.party.leader": "%s · 队长",
+    "saodg.ui.map_members": "队友（%s 人）",
+    "saodg.ui.map_members_scroll": "队友 %s–%s/%s · 滚轮查看"
 }

@@ -37,6 +37,8 @@ public final class DungeonScreen extends Screen {
     private int invitePage, memberScroll;
     private UUID resultId = ClientState.EMPTY;
     private int resultScroll;
+    private UUID mapRunContext = ClientState.EMPTY;
+    private int mapMemberScroll;
 
     public DungeonScreen() { super(Component.translatable("saodg.ui.title")); }
     @Override protected void init() {
@@ -72,6 +74,8 @@ public final class DungeonScreen extends Screen {
         return new CompoundTag();
     }
     private void rebuild() {
+        UUID nextMapRun = ClientState.uuid(run(), "id");
+        if (!mapRunContext.equals(nextMapRun)) { mapRunContext = nextMapRun; mapMemberScroll = 0; }
         String nextLeaveContext = leaveContext();
         if (!leaveContext.equals(nextLeaveContext)) { confirmLeave = false; leaveContext = nextLeaveContext; }
         UUID nextLobby = ClientState.uuid(lobby(), "id");
@@ -196,6 +200,14 @@ public final class DungeonScreen extends Screen {
         if (lines.size() > visible) { graphics.drawString(font, Component.translatable("saodg.guide.scroll", guideScroll + 1, lines.size()), x + 12, y + panelHeight - 65, 0x93ACBD); }
     }
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+        if (tab == Tab.MAP && !run().isEmpty() && amount != 0) {
+            var layout = new MapPanelLayout(panelWidth, panelHeight);
+            if (mouseX >= x + layout.memberX() && mouseX < x + panelWidth - 12
+                    && mouseY >= y + 103 && mouseY < y + layout.memberBottom()) {
+                mapMemberScroll = layout.clampScroll(mapMemberScroll + (amount > 0 ? -1 : 1), run().getList("team", Tag.TAG_COMPOUND).size());
+                return true;
+            }
+        }
         if (tab == Tab.RESULTS && mouseX >= x + 12 && mouseX < x + panelWidth - 12 && mouseY >= y + 74 && mouseY < resultBottom()) {
             resultScroll = Math.max(0, resultScroll + (amount > 0 ? -3 : amount < 0 ? 3 : 0)); return true;
         }
@@ -452,7 +464,7 @@ public final class DungeonScreen extends Screen {
             case RESULTS -> renderResults(graphics);
         }
         String notice = root().getString("notice");
-        if (!notice.isEmpty() && tab != Tab.GUIDE) { wrapped(graphics, Component.translatable(notice), x + 10, y + panelHeight - 78, panelWidth - 20, 2, 0xFFD18A); }
+        if (!notice.isEmpty() && tab != Tab.GUIDE && (tab != Tab.MAP || !root().contains("run"))) { wrapped(graphics, Component.translatable(notice), x + 10, y + panelHeight - 78, panelWidth - 20, 2, 0xFFD18A); }
         super.render(graphics, mouseX, mouseY, partialTick);
     }
     private void renderLobby(GuiGraphics graphics) {
@@ -501,20 +513,31 @@ public final class DungeonScreen extends Screen {
     }
     private void renderMapTab(GuiGraphics graphics) {
         if (!root().contains("run")) { graphics.drawString(font, Component.translatable("saodg.ui.no_run"), x + 12, y + 65, 0xDCEAF0); return; }
-        int cell = Math.max(10, Math.min(32, (panelWidth - 160) / 6)); drawMap(graphics, run(), x + 16, y + 65, cell);
-        int tx = x + cell * 6 + 30, ty = y + 65;
-        graphics.drawString(font, ClientState.time(run().getLong("elapsed")) + " / " + ClientState.time(run().getLong("limit")), tx, ty, 0xDCEAF0);
-        graphics.drawString(font, Component.translatable("saodg.ui.route_keys_secrets", run().getInt("route_keys"), run().getInt("keys"), run().getInt("secrets")), tx, ty + 18, 0xF4D483);
+        var layout = new MapPanelLayout(panelWidth, panelHeight);
+        drawMap(graphics, run(), x + 16, y + layout.mapTop(), layout.cellSize());
+        int tx = x + layout.memberX(), ty = y + layout.mapTop();
+        graphics.drawString(font, font.plainSubstrByWidth(ClientState.time(run().getLong("elapsed")) + " / " + ClientState.time(run().getLong("limit")), layout.memberWidth()), tx, ty, 0xDCEAF0);
+        wrapped(graphics, Component.translatable("saodg.ui.route_keys_secrets", run().getInt("route_keys"), run().getInt("keys"), run().getInt("secrets")), tx, ty + 18, layout.memberWidth(), 2, 0xF4D483);
         ListTag team = run().getList("team", Tag.TAG_COMPOUND);
-        for (int i = 0; i < team.size(); i++) {
-            CompoundTag member = team.getCompound(i);
+        mapMemberScroll = layout.clampScroll(mapMemberScroll, team.size());
+        Component heading = team.size() > layout.memberRows()
+                ? Component.translatable("saodg.ui.map_members_scroll", mapMemberScroll + 1, Math.min(team.size(), mapMemberScroll + layout.memberRows()), team.size())
+                : Component.translatable("saodg.ui.map_members", team.size());
+        graphics.drawString(font, font.plainSubstrByWidth(heading.getString(), layout.memberWidth()), tx, y + 105, 0x93ACBD);
+        graphics.enableScissor(tx, y + layout.memberTop(), tx + layout.memberWidth(), y + layout.memberBottom());
+        for (int row = 0; row < layout.memberRows() && row + mapMemberScroll < team.size(); row++) {
+            CompoundTag member = team.getCompound(row + mapMemberScroll);
             var state = PartyMemberView.read(member);
             var status = Component.translatable("saodg.ui.member." + state.status());
             if (state.healthKnown()) { status.append(" " + state.healthText()); }
-            wrapped(graphics, Component.translatable("saodg.ui.member", member.getString("name"), status), tx, ty + 45 + i * 25,
-                    panelWidth - (tx - x) - 12, 2, state.color());
+            wrapped(graphics, Component.translatable("saodg.ui.member", member.getString("name"), status), tx, y + layout.memberTop() + row * 25,
+                    layout.memberWidth(), 2, state.color());
         }
-        wrapped(graphics, Component.translatable(run().getBoolean("read_only") ? "saodg.ui.spectating" : run().getBoolean("boss_arena") ? "saodg.ui.map_boss_arena" : "saodg.ui.map_visibility"), x + 12, y + panelHeight - 72, panelWidth - 24, 2, 0x93ACBD);
+        graphics.disableScissor();
+        String notice = root().getString("notice");
+        String legend = !notice.isEmpty() ? notice : run().getBoolean("read_only") ? "saodg.ui.spectating"
+                : run().getBoolean("boss_arena") ? "saodg.ui.map_boss_arena" : "saodg.ui.map_visibility";
+        wrapped(graphics, Component.translatable(legend), x + 12, y + layout.legendTop(), panelWidth - 24, 2, notice.isEmpty() ? 0x93ACBD : 0xFFD18A);
     }
     public static void drawMap(GuiGraphics graphics, CompoundTag run, int x, int y, int size) {
         graphics.fill(x - 2, y - 2, x + size * 6 + 2, y + size * 6 + 2, 0xAA050A10);
