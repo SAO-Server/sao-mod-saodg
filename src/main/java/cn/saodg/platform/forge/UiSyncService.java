@@ -66,6 +66,7 @@ public final class UiSyncService {
                     if (invited == null) { throw new IllegalStateException("saodg.error.busy"); }
                     instances.invite(player, invited);
                 }
+                case REMOVE_MEMBER -> instances.removeLobbyMember(player, UUID.fromString(action.choice()), action.revision());
                 case READY -> instances.confirm(player, action.revision());
                 case START -> { requireOperator(player); instances.startLobby(player, action.revision(), new java.security.SecureRandom().nextLong()); }
                 case BOSS_READY -> instances.encounters().readyBoss(player, action.revision());

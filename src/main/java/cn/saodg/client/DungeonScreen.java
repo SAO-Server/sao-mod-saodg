@@ -181,6 +181,7 @@ public final class DungeonScreen extends Screen {
             int direction = amount > 0 ? -1 : amount < 0 ? 1 : 0;
             if (mouseX < x + panelWidth / 2) {
                 memberScroll = Math.max(0, Math.min(Math.max(0, lobby().getList("members", Tag.TAG_COMPOUND).size() - lobbyRows()), memberScroll + direction));
+                rebuild();
             } else if (lobby().getBoolean("owner")) {
                 invitePage = Math.max(0, Math.min(invitePages() - 1, invitePage + direction)); rebuild();
             }
@@ -225,6 +226,15 @@ public final class DungeonScreen extends Screen {
                     && root().getString("entry_blocker").isEmpty() && lobby().getBoolean("content_current") && lobby().getBoolean("progression_ready") && lobby().getBoolean("all_ready");
             if (!root().getString("entry_blocker").isEmpty()) { start.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(root().getString("entry_blocker")))); }
             if (lobby().getBoolean("owner")) {
+                ListTag members = lobby().getList("members", Tag.TAG_COMPOUND);
+                memberScroll = Math.max(0, Math.min(memberScroll, Math.max(0, members.size() - lobbyRows())));
+                for (int i = 0; i < lobbyRows() && memberScroll + i < members.size(); i++) {
+                    CompoundTag target = members.getCompound(memberScroll + i); UUID targetId = ClientState.uuid(target, "id");
+                    if (minecraft != null && minecraft.player != null && targetId.equals(minecraft.player.getUUID())) { continue; }
+                    var remove = button("saodg.ui.remove_member_short", x + panelWidth / 2 - 36, y + 100 + i * 23, 22,
+                            () -> ClientState.action(ClientAction.Kind.REMOVE_MEMBER, ClientState.uuid(lobby(), "id"), lobby().getLong("revision"), targetId.toString()));
+                    remove.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("saodg.ui.remove_member", target.getString("name"))));
+                }
                 for (int i = 0; i < 3; i++) {
                     String difficulty = new String[] {"trial", "standard", "elite"}[i];
                     button("saodg.difficulty." + difficulty, x + 12 + i * 80, y + 60, 76,
@@ -424,10 +434,13 @@ public final class DungeonScreen extends Screen {
             memberScroll = Math.max(0, Math.min(memberScroll, Math.max(0, members.size() - lobbyRows())));
             for (int i = 0; i < lobbyRows() && memberScroll + i < members.size(); i++) {
                 CompoundTag member = members.getCompound(memberScroll + i); int row = y + 100 + i * 23;
-                wrapped(graphics, Component.literal(member.getString("name")), x + 12, row, leftWidth, 1, 0xDCEAF0);
+                boolean removable = lobby().getBoolean("owner") && minecraft != null && minecraft.player != null
+                        && !ClientState.uuid(member, "id").equals(minecraft.player.getUUID());
+                int textWidth = leftWidth - (removable ? 26 : 0);
+                wrapped(graphics, Component.literal(member.getString("name")), x + 12, row, textWidth, 1, 0xDCEAF0);
                 String status = !member.getBoolean("online") ? "saodg.ui.member.offline" : !member.getString("admission").isEmpty()
                         ? "saodg.progression.locked" : member.getBoolean("ready") ? "saodg.ui.ready_yes" : "saodg.ui.ready_no";
-                wrapped(graphics, Component.translatable(status), x + 12, row + 11, leftWidth, 1, member.getBoolean("ready") && member.getBoolean("online") ? 0x8BE3AF : 0xEFB978);
+                wrapped(graphics, Component.translatable(status), x + 12, row + 11, textWidth, 1, member.getBoolean("ready") && member.getBoolean("online") ? 0x8BE3AF : 0xEFB978);
             }
             if (members.size() > lobbyRows()) {
                 wrapped(graphics, Component.translatable("saodg.ui.roster_scroll", memberScroll + 1, Math.min(memberScroll + lobbyRows(), members.size()), members.size()),

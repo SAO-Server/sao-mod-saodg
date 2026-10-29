@@ -460,6 +460,23 @@ public final class InstanceService {
         return changed;
     }
 
+    public Lobby removeLobbyMember(ServerPlayer owner, UUID member, long expectedRevision) {
+        assertThread();
+        if (owner.server != server || server.getPlayerList().getPlayer(owner.getUUID()) != owner) { throw new SecurityException("saodg.error.owner"); }
+        Lobby lobby = requireLobby(owner.getUUID());
+        if (!lobby.owner().equals(owner.getUUID())) { throw new SecurityException("saodg.error.owner"); }
+        if (lobby.revision() != expectedRevision) { throw new IllegalStateException("saodg.ui.stale_context"); }
+        if (owner.getUUID().equals(member)) { throw new IllegalStateException("saodg.lobby.remove_owner"); }
+        if (!lobby.members().contains(member)) { throw new IllegalStateException("saodg.lobby.member_missing"); }
+        List<UUID> members = new ArrayList<>(lobby.members()); members.remove(member);
+        Lobby changed = lobby.configure(owner.getUUID(), expectedRevision, lobby.selection(), members);
+        lobbies.put(changed.id(), changed);
+        broadcast(changed.members(), "saodg.lobby.changed", changed.revision());
+        var removed = server.getPlayerList().getPlayer(member);
+        if (removed != null) { removed.sendSystemMessage(Component.translatable("saodg.lobby.removed")); }
+        return changed;
+    }
+
     public Lobby configure(ServerPlayer actor, String difficulty) {
         Lobby lobby = requireLobby(actor.getUUID());
         var definition = catalog.snapshot().dungeons().get(lobby.selection().dungeonId());

@@ -1,10 +1,12 @@
 # 开发与构建
 
+0.41.11 源码新增房主移出本次大厅成员（含离线成员），名单变化清空准备状态，不改 SAO 社交队伍；成员行“移出”按钮仅房主可见。新意图使用协议 16，客户端/服务端须同时更新；运行中的 0.41.10 测试窗口保持原版本。此轮在独立源码导出目录验证，不覆盖当前客户端类路径。
+
 0.41.9 源码新增 `/saodg admin metrics`，记录有界调度耗时及分位数。[统计范围和比较方式](PERFORMANCE_MEASUREMENT.md)。两项统计单测通过，未进行真实负载采样或部署。
 
 需要汇总已提交修复供人工测试、且本轮不重复单测时，可用 `python tools/build_verified_release.py --java-home D:/Java/jdk-17 --package-only`。仍从干净 Git 导出编译/reobf 并核对结构、语言、版本、Mixin/refmap 和测试夹具排除；报告明确写 validation_scope=packaging_only、junit_passed=null、JUnit/运行时测试未执行。默认不加此参数仍执行原完整 build/JUnit，不得把仅打包报告当发布验收。
 
-领奖执行边界可单独运行 `runGameTestServer -PgameTestNamespaces=saodg_reward_boundary -PgameTestRunDirectory=run/自定新目录`；该命名空间最近一次 4 项通过，[范围](validation/VANILLA_NATIVE_XP_2026-10-29.md)。战斗集成夹具独立为 saodg_combat，使用相同命令将命名空间替换为 saodg_combat 即可单独验证。未指定命名空间时默认包含 saodg、saodg_reward_boundary 和 saodg_combat，不因分组漏掉原战斗夹具。
+领奖执行边界可单独运行 `runGameTestServer -PgameTestNamespaces=saodg_reward_boundary -PgameTestRunDirectory=run/自定新目录`；该命名空间最近一次 4 项通过，[范围](validation/VANILLA_NATIVE_XP_2026-10-29.md)。战斗集成夹具为 saodg_combat，大厅名单/新意图夹具为 saodg_lobby，替换命名空间即可定向验证。未指定命名空间时默认包含 saodg、saodg_reward_boundary、saodg_combat 和 saodg_lobby。
 
 0.41.8 新增 OP 2 级只读命令 `/saodg admin member <在线玩家>`，控制台也可指定玩家：显示 SAO 资料查询值/失败状态、社交队伍在线及未解析人数、当前实例阶段/淘汰状态/冻结名单人数。它不替目标办理入场或改动成员身份。`admin status` 中的固定阻断项现在明确标为“待完成正式验收”，避免与已绑定接口的健康诊断混淆。仅 `compileJava processResources` 验证通过（`logs/member-diagnostic-compile-20261028.log`），未做客户端或运行时命令复测、未部署。
 
