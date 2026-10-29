@@ -31,7 +31,8 @@ public final class LayeredRoomGameTest {
         var dungeon = content.dungeons().get("saodg:ruins_01"); int selected = 0;
         for (long seed = 0; seed < 32; seed++) {
             var layout = new LayoutGenerator().generate(seed, content.hash(), dungeon.sequences().get("trial"), content.pool(dungeon));
-            selected += (int) layout.rooms().stream().filter(room -> room.definitionId().startsWith("saodg:refined/")).count();
+            int count = (int) layout.rooms().stream().filter(room -> room.definitionId().startsWith("saodg:refined/")).count();
+            helper.assertTrue(count > 0, "Sample seed " + seed + " must use a refined room"); selected += count;
         }
         helper.assertTrue(selected >= 32, "Refined rooms must actually appear across the sample layouts");
         helper.assertTrue(!SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get(), "Custom enemy attacks/particle telegraphs are temporarily disabled by default");

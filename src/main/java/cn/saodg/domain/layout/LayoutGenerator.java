@@ -31,6 +31,10 @@ public final class LayoutGenerator {
         }
         // Input order is canonicalized so resource discovery order never affects a seed.
         List<Template> canonical = pool.stream().sorted(java.util.Comparator.comparing(Template::id)).toList();
+        boolean hasPreferred = canonical.stream().anyMatch(template -> template.priority() > 0);
+        var priorities = new java.util.HashMap<String, Integer>();
+        canonical.forEach(template -> priorities.put(template.id(), template.priority()));
+        Layout best = null; int bestPriority = -1;
         Set<Layout.Kind> largeKinds = new HashSet<>();
         canonical.stream().filter(t -> t.shape().cells().size() > 1 && t.kind() != Layout.Kind.BOSS && t.kind() != Layout.Kind.ENTRANCE)
                 .forEach(t -> largeKinds.add(t.kind()));
@@ -116,6 +120,12 @@ public final class LayoutGenerator {
                     if (mainLargeCount < mainLargeTarget && !rooms.isEmpty() && candidates.stream().anyMatch(c -> c.shape.cells().size() > 1)) {
                         candidates.removeIf(c -> c.shape.cells().size() == 1);
                     }
+                    // The first branch must attach near the entrance. Two-port refined halls can
+                    // consume both main-route ports, so reserve an actual spare junction first.
+                    if (hasPreferred && rooms.size() == 2 && plan.order().size() > plan.cells().size() + 1
+                            && rooms.get(1).ports().size() < 3 && candidates.stream().anyMatch(c -> c.ports.size() >= 3)) {
+                        candidates.removeIf(c -> c.ports.size() < 3);
+                    }
                 }
                 else if (kind == Layout.Kind.BOSS) { candidates.removeIf(c -> !c.origin.equals(Layout.BOSS_ARENA_ORIGIN)); }
                 else if (!candidates.isEmpty()) {
@@ -153,9 +163,12 @@ public final class LayoutGenerator {
             if (!failed && rooms.stream().filter(room -> room.shape().cells().size() > 1).count() >= largeTarget) {
                 Layout layout = new Layout(seed, hash, rooms, links);
                 layout.validate(6);
-                return layout;
+                if (!hasPreferred) { return layout; }
+                int score = rooms.stream().mapToInt(room -> priorities.getOrDefault(room.definitionId(), 0)).sum();
+                if (score > bestPriority) { best = layout; bestPriority = score; }
             }
         }
+        if (best != null) { return best; }
         if (pool.stream().anyMatch(template -> template.priority() > 0)) {
             if (prefer) { return generate(seed, hash, sequence, pool, false); }
             var fallback = pool.stream().filter(template -> template.priority() == 0).toList();
