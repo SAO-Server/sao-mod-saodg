@@ -1,5 +1,7 @@
 # 遗留ACTIVE宠物部署的即时恢复锁：0.41.39
 
+后续已取得[真实活动宠物两进程恢复证据](NATIVE_PET_RESTART_0.41.39_2026-10-29.md)。下文“未运行整合服”保留本次定向GameTest时的范围，不代表后续两进程实验未执行。
+
 ## 问题与修复
 
 启动时InstanceService把非清理阶段的遗留副本转为RETURNING，创建运行对象后调用CompanionService.restorePending，再保存恢复状态；CLEANING局保持清理阶段。宠物租约仍可能是原先ACTIVE，实体和区块此时尚未加载/核对。
