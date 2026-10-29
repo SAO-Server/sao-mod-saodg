@@ -144,31 +144,40 @@ final class NativeTrialProbe {
     }
 
     void prepareTeam(MinecraftServer server, InstanceService runtime, String prefix, long seed) throws Exception {
+        prepareTeam(server, runtime, prefix, seed, 2);
+    }
+    void prepareTeam(MinecraftServer server, InstanceService runtime, String prefix, long seed, int size) throws Exception {
+        require(size >= 1 && size <= 4, "Unsupported private party size");
         teams = Class.forName("com.sao.saomenu.party.SAOTeamManager");
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < size; i++) {
             var actor = NativeOwnerProbe.prepareActor(server, prefix + i); actors.add(actor);
             server.getPlayerList().placeNewPlayer(actor.connection(), actor.player());
             initialXp.put(actor.player().getUUID(), xp(actor.player()));
             require(runtime.profiles().downed(actor.player().getUUID()).known() && !runtime.profiles().downed(actor.player().getUUID()).value(), "Native profile unavailable");
         }
-        var owner = actors.get(0).player(); var guest = actors.get(1).player();
-        require(ReturnLocation.safe(server.overworld(), owner.getX(), owner.getY(), owner.getZ())
-                && ReturnLocation.safe(server.overworld(), guest.getX(), guest.getY(), guest.getZ()), "Native login must provide safe original return points");
-        teams.getMethod("handleInvite", MinecraftServer.class, ServerPlayer.class, String.class).invoke(null, server, owner, guest.getGameProfile().getName());
-        teams.getMethod("handleInviteResponse", MinecraftServer.class, ServerPlayer.class, boolean.class).invoke(null, server, guest, true);
+        var owner = actors.get(0).player();
+        require(actors.stream().allMatch(actor -> ReturnLocation.safe(server.overworld(), actor.player().getX(), actor.player().getY(), actor.player().getZ())), "Native login must provide safe original return points");
+        for (int index = 1; index < size; index++) {
+            var guest = actors.get(index).player();
+            teams.getMethod("handleInvite", MinecraftServer.class, ServerPlayer.class, String.class).invoke(null, server, owner, guest.getGameProfile().getName());
+            teams.getMethod("handleInviteResponse", MinecraftServer.class, ServerPlayer.class, boolean.class).invoke(null, server, guest, true);
+        }
         var party = runtime.profiles().party(owner.getUUID());
-        require(party.known() && new HashSet<>(party.value().onlineMembers()).equals(Set.of(owner.getUUID(), guest.getUUID())), "Native social party mismatch");
+        require(party.known() && new HashSet<>(party.value().onlineMembers()).equals(actors.stream().map(actor -> actor.player().getUUID()).collect(java.util.stream.Collectors.toSet())), "Native social party mismatch");
+        report.put("party_size", size);
         report.put("native_party", party.value()); report.put("actors", actors.stream().map(actor -> actor.player().getUUID().toString()).toList());
         // Permit only this synchronous test admission. Restore before any server tick or external connection.
         // Do not save the Forge spec, enable success rewards, bypass asset checks or seed a runtime record.
         SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(true);
         try {
-            var lobby = runtime.createLobby(owner, "trial"); runtime.invite(owner, guest); runtime.joinLobby(guest, owner.getUUID());
-            lobby = runtime.lobbyFor(owner.getUUID()); runtime.confirm(owner, lobby.revision()); runtime.confirm(guest, lobby.revision());
+            var lobby = runtime.createLobby(owner, "trial");
+            for (int index = 1; index < size; index++) { var guest = actors.get(index).player(); runtime.invite(owner, guest); runtime.joinLobby(guest, owner.getUUID()); }
+            lobby = runtime.lobbyFor(owner.getUUID());
+            for (var actor : actors) { runtime.confirm(actor.player(), lobby.revision()); }
             run = runtime.run(runtime.startLobby(owner, lobby.revision(), seed));
         } finally { SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(false); }
-        require(run != null && !run.record.rewardsEnabled && run.record.members.size() == 2, "Two-member admission failed");
-        report.put("run", run.record.id.toString()); report.put("scope", "native_two_member_generated_main_route_high_damage_teleport_driver_not_remote_client_or_balance");
+        require(run != null && !run.record.rewardsEnabled && run.record.members.size() == size, "Native party admission size mismatch");
+        report.put("run", run.record.id.toString()); report.put("scope", "native_generated_party_main_route_high_damage_teleport_driver_not_remote_client_or_balance");
         phase = 1; phaseSince = server.getTickCount();
     }
 
@@ -224,7 +233,7 @@ final class NativeTrialProbe {
         if (state.boss.stages.phase() == SentinelStages.Phase.SEALS) {
             var definition = run.snapshot.rooms().get(room.definitionId());
             for (int seal = 0; seal < 2; seal++) { if (!state.boss.stages.seals().contains(seal)) {
-                click(runtime, actors.get(seal).player(), StructurePlacer.world(run.record.slot, room, definition, definition.bossSeals().get(seal))); return;
+                click(runtime, actors.get(seal % actors.size()).player(), StructurePlacer.world(run.record.slot, room, definition, definition.bossSeals().get(seal))); return;
             } }
         } else {
             var entity = actors.get(0).player().server.getLevel(InstanceServiceDimension.KEY).getEntity(state.boss.entity);

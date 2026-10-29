@@ -47,6 +47,9 @@ final class NativeDualTrialProbe {
     private NativeExplorationProbe explorationProbe;
     private NativeExplorationProbe secondExplorationProbe;
     private long firstExplorationSeed, secondExplorationSeed;
+    private int firstPartySize = 2, secondPartySize = 2;
+    private final Set<UUID> scalingBodies = new HashSet<>();
+    private int scalingChecks;
     private boolean damageChecked;
 
     NativeDualTrialProbe() {
@@ -62,6 +65,7 @@ final class NativeDualTrialProbe {
                 for (var actor : team.actors) { require(server.getPlayerList().getPlayer(actor.player().getUUID()) == actor.player()
                         && actor.channel().isOpen(), "Native embedded player disconnected during dual trial"); }
                 team.drivePlayers(server); freeze(server, team);
+                if (Boolean.getBoolean("saodg.packNativePartySizeMatrixAcceptance") && team.run != null) { observeScaling(server, team); }
             }
             if (spiritProbe != null) { spiritProbe.observe(runtime); }
             if (stage == 0) { setup(server, runtime); return; }
@@ -78,7 +82,7 @@ final class NativeDualTrialProbe {
                 if (first.run.record.phase == RunPhase.GENERATING || first.run.record.phase == RunPhase.READY) { return; }
                 entered(runtime, first);
                 var second = new NativeTrialProbe(false); teams.add(second);
-                second.prepareTeam(server, runtime, "dg_dual_b", secondExplorationSeed);
+                second.prepareTeam(server, runtime, "dg_dual_b", secondExplorationSeed, secondPartySize);
                 require(first.run.record.slot != second.run.record.slot && !first.run.record.id.equals(second.run.record.id), "Distinct native parties require distinct instances");
                 stage = 2; return;
             }
@@ -86,7 +90,7 @@ final class NativeDualTrialProbe {
             if (stage == 2) {
                 if (second.run.record.phase == RunPhase.GENERATING || second.run.record.phase == RunPhase.READY) { return; }
                 entered(runtime, first); entered(runtime, second);
-                require(runtime.runs().size() == 2 + retainedRuns.size() && runtime.pendingReturns() == 4, "Both trials and all four return markers must coexist with the protected baseline");
+                require(runtime.runs().size() == 2 + retainedRuns.size() && runtime.pendingReturns() == firstPartySize + secondPartySize, "Both trials and their member return markers must coexist with the protected baseline");
                 // Enter the first combat room using the same production helper as the single-team driver.
                 for (var team : teams) { for (var actor : team.actors) { runtime.teleportToRoom(team.run, actor.player(), firstKeySource(team)); } }
                 report.put("four_members_two_generated_instances", true); stage = 3; return;
@@ -161,7 +165,7 @@ final class NativeDualTrialProbe {
                 if (runtime.run(first.run.record.id) != null) { return; }
                 first.verifyReturned(server, runtime);
                 if (spiritProbe != null) { spiritProbe.returned(runtime); }
-                require(runtime.pendingReturns() == 2, "Only the second party's return markers must remain");
+                require(runtime.pendingReturns() == secondPartySize, "Only the second party's return markers must remain");
                 for (UUID id : first.run.record.managed.keySet()) { require(level.getEntity(id) == null, "First cleanup left a managed enemy"); }
                 report.put("first_cleanup_preserves_active_second_party", true); stage = 6;
             } else if (stage == 6) {
@@ -225,12 +229,17 @@ final class NativeDualTrialProbe {
         report.put("retained_baseline_runs", retainedRuns.keySet());
         oldKeep = server.overworld().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
         server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
+        boolean sizes = Boolean.getBoolean("saodg.packNativePartySizeMatrixAcceptance");
+        if (sizes) {
+            require(Boolean.getBoolean("saodg.packNativeExplorationMatrixAcceptance"), "Party size matrix requires full exploration");
+            firstPartySize = 1; secondPartySize = 3; report.put("party_size_matrix", Map.of("first", firstPartySize, "second", secondPartySize));
+        }
         if (Boolean.getBoolean("saodg.packNativeExplorationMatrixAcceptance")) {
             require(Boolean.getBoolean("saodg.packNativeExplorationAcceptance"), "Exploration matrix requires the full exploration driver");
-            firstExplorationSeed = seedForPuzzle(runtime, "runes"); secondExplorationSeed = seedForPuzzle(runtime, "seals");
-            report.put("exploration_seed_matrix", Map.of("runes", firstExplorationSeed, "seals", secondExplorationSeed));
+            firstExplorationSeed = seedForPuzzle(runtime, sizes ? "seals" : "runes"); secondExplorationSeed = seedForPuzzle(runtime, "seals");
+            report.put("exploration_seed_matrix", Map.of(sizes ? "seals_solo" : "runes", firstExplorationSeed, sizes ? "seals_three" : "seals", secondExplorationSeed));
         }
-        var first = new NativeTrialProbe(false); teams.add(first); first.prepareTeam(server, runtime, "dg_dual_a", firstExplorationSeed);
+        var first = new NativeTrialProbe(false); teams.add(first); first.prepareTeam(server, runtime, "dg_dual_a", firstExplorationSeed, firstPartySize);
         report.put("scope", "four_native_embedded_players_two_generated_main_routes_high_damage_teleport_not_remote_clients_or_balance");
         stage = 1; since = server.getTickCount();
     }
@@ -252,6 +261,24 @@ final class NativeDualTrialProbe {
     private static void freeze(MinecraftServer server, NativeTrialProbe team) {
         if (team.run == null) { return; }
         for (UUID id : team.run.record.managed.keySet()) { if (server.getLevel(InstanceServiceDimension.KEY).getEntity(id) instanceof Mob mob) { mob.setNoAi(true); } }
+    }
+    private void observeScaling(MinecraftServer server, NativeTrialProbe team) {
+        var run = team.run; double factor = 1 + .55 * (run.record.members.size() - 1);
+        for (var managed : run.record.managed.values()) {
+            var entity = server.getLevel(InstanceServiceDimension.KEY).getEntity(managed.id());
+            if (!(entity instanceof LivingEntity living) || !living.isAlive()) { continue; }
+            double base = 20;
+            if (managed.boss()) {
+                var placed = run.layout.rooms().get(managed.room()); var room = run.snapshot.rooms().get(placed.definitionId());
+                base = run.snapshot.bosses().get(room.boss()).health();
+            }
+            double expected = base * factor;
+            require(Math.abs(living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getBaseValue() - expected) < .01
+                    && Math.abs(living.getMaxHealth() - expected) < .01, "Native enemy party health scaling changed or was applied more than once");
+            scalingBodies.add(living.getUUID()); scalingChecks++;
+        }
+        team.report.put("party_health_multiplier", factor); team.report.put("ordinary_native_enemy_max_health", 20 * factor);
+        report.put("scaling_bodies_observed", scalingBodies.size()); report.put("scaling_checks", scalingChecks);
     }
 
     private static List<LivingEntity> required(MinecraftServer server, NativeTrialProbe team) {

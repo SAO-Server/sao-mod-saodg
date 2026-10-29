@@ -50,7 +50,7 @@ final class NativeExplorationProbe {
         var placed = rooms.get(roomIndex); var definition = run.snapshot.rooms().get(placed.definitionId());
         if (tick - entered < 10 || !run.record.discovered.contains(placed.index())) { return false; }
         if (duplicate != null) {
-            click(runtime, team.actors.get(1).player(), duplicate);
+            click(runtime, team.actors.get(Math.min(1, team.actors.size() - 1)).player(), duplicate);
             require(run.record.secrets.size() == duplicateSecrets && run.record.actions.equals(duplicateActions), "Duplicate secret packet changed count or participation");
             duplicate = null; duplicates++; return false;
         }
@@ -68,7 +68,7 @@ final class NativeExplorationProbe {
                 click(runtime, owner, StructurePlacer.world(run.record.slot, placed, definition, definition.puzzleScene().clue())); read.add(clue); return false;
             }
             var puzzle = state.puzzle; int control;
-            if (puzzle.type().equals("seals") && !sealResetChecked) {
+            if (puzzle.type().equals("seals") && !puzzle.solo() && !sealResetChecked) {
                 if (soloSealInputs < 3) {
                     click(runtime, owner, StructurePlacer.world(run.record.slot, placed, definition, definition.controls().get(soloSealInputs++)));
                     require(!puzzle.completed() && !run.record.completed.contains(placed.index()), "A single member completed cooperative seals"); return false;
@@ -91,9 +91,10 @@ final class NativeExplorationProbe {
         }
         if (state != null && state.puzzle != null) {
             report.put("puzzle_required_actors", state.puzzle.requiredActors());
+            report.put("puzzle_solo_mode", state.puzzle.solo());
             if (state.puzzle.type().equals("seals")) {
-                report.put("puzzle_distinct_actors", state.puzzle.distinctActors());
-                require(state.puzzle.distinctActors() >= state.puzzle.requiredActors(), "Seal completion did not use the required native members");
+                report.put("puzzle_distinct_actors", state.puzzle.contributors().size());
+                require(state.puzzle.contributors().size() >= state.puzzle.requiredActors(), "Seal completion did not use the required native members");
             }
         }
         for (int index = 0; index < definition.secrets().size(); index++) {
@@ -101,7 +102,7 @@ final class NativeExplorationProbe {
             int selected = index; var scene = definition.secretScenes().stream().filter(value -> value.index() == selected).findFirst().orElse(null);
             var at = StructurePlacer.world(run.record.slot, placed, definition, definition.secrets().get(index));
             if (scene != null && scene.kind() == SecretProgress.Kind.INSCRIPTION && !lockedChecked.contains(key)) {
-                int before = run.record.secrets.size(); var actions = Map.copyOf(run.record.actions); click(runtime, team.actors.get(1).player(), at);
+                int before = run.record.secrets.size(); var actions = Map.copyOf(run.record.actions); click(runtime, team.actors.get(Math.min(1, team.actors.size() - 1)).player(), at);
                 require(run.record.secrets.size() == before && run.record.actions.equals(actions), "Inscription cache was claimed without reading its clue");
                 lockedChecked.add(key); return false;
             }
@@ -110,7 +111,7 @@ final class NativeExplorationProbe {
                 require(run.record.actions.equals(actions), "Clue-only reading granted participation"); read.add(key); return false;
             }
             int before = run.record.secrets.size(), oldReader = run.record.actions.getOrDefault(owner.getUUID(), 0);
-            var finder = team.actors.get(1).player(); int oldFinder = run.record.actions.getOrDefault(finder.getUUID(), 0); click(runtime, finder, at);
+            var finder = team.actors.get(Math.min(1, team.actors.size() - 1)).player(); int oldFinder = run.record.actions.getOrDefault(finder.getUUID(), 0); click(runtime, finder, at);
             require(run.record.secrets.contains(key) && run.record.secrets.size() == before + 1 && run.record.actions.getOrDefault(finder.getUUID(), 0) == oldFinder + 1, "Physical secret claim did not produce one shared fact and finder action");
             if (scene != null && scene.kind() == SecretProgress.Kind.INSCRIPTION) {
                 require(run.record.actions.getOrDefault(owner.getUUID(), 0) == oldReader + 1, "Shared inscription decoder did not receive its one contribution"); inscriptions++;
@@ -122,7 +123,8 @@ final class NativeExplorationProbe {
         int total = rooms.stream().mapToInt(room -> run.snapshot.rooms().get(room.definitionId()).secrets().size()).sum();
         require(run.record.secrets.size() == total && duplicates == total && inscriptions > 0, "Full secrets, duplicate controls or inscription sharing missing");
         report.put("all_exploration_rooms_completed", rooms.size()); report.put("all_secrets", total); report.put("duplicate_packets_unchanged", duplicates);
-        report.put("shared_inscription_decoders", inscriptions); report.put("physical_use_item_on_packets", clicks); report.put("foreign_progress_unchanged", true);
+        report.put("inscription_decoders", inscriptions); report.put("shared_inscription_decoders", team.actors.size() > 1 ? inscriptions : 0);
+        report.put("physical_use_item_on_packets", clicks); report.put("foreign_progress_unchanged", true);
         var blood = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow(); enter(runtime, team, blood);
         done = true; return true;
     }
