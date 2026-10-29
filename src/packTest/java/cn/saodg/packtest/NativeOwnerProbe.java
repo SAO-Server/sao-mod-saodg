@@ -49,6 +49,7 @@ public final class NativeOwnerProbe {
         new NativeExperienceRestartProbe();
         new NativeRescueProbe();
         new NativeTrialProbe();
+        new NativeDualRecoveryProbe();
         new NativeDualTrialProbe();
     }
     private void started(ServerStartedEvent event) {

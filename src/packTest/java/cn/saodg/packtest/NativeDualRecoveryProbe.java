@@ -1,0 +1,120 @@
+package cn.saodg.packtest;
+
+import cn.saodg.application.InstanceService;
+import cn.saodg.domain.instance.SlotAllocator;
+import cn.saodg.infrastructure.persistence.PlayerSaveBarrier;
+import cn.saodg.platform.forge.InstanceServiceDimension;
+import cn.saodg.platform.forge.ReturnLocation;
+import cn.saodg.platform.forge.SaodgConfig;
+import com.google.gson.GsonBuilder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import org.slf4j.LoggerFactory;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.*;
+
+/** Re-login only the four known disposable actors from the interrupted b4b93a3 trial. */
+final class NativeDualRecoveryProbe {
+    private static final Map<String, UUID> ACTORS = Map.of(
+            "dg_dual_a0", UUID.fromString("d9fa0e7c-1db4-4198-8aaa-bacc7d625ddf"),
+            "dg_dual_a1", UUID.fromString("de52aae3-623e-45e9-94dd-d677716b4fa6"),
+            "dg_dual_b0", UUID.fromString("e2ece7fa-ab6d-4694-8bd9-e0fd5b24a2d0"),
+            "dg_dual_b1", UUID.fromString("a1f0d0c9-e0f5-4aea-b25f-8dc3c821eeb5"));
+    private static final UUID INTERRUPTED_RUN = UUID.fromString("df65c463-3a47-4083-9d93-135091f73606");
+    private static Boolean completed;
+    private final Map<String, Object> report = new LinkedHashMap<>();
+    private final Map<UUID, CompoundTag> before = new HashMap<>();
+    private final Map<UUID, Integer> pendingXp = new HashMap<>();
+    private NativeTrialProbe connections;
+    private int ticks, since;
+    private boolean done;
+
+    NativeDualRecoveryProbe() {
+        if (Boolean.getBoolean("saodg.packNativeDualRecoveryAcceptance")) { MinecraftForge.EVENT_BUS.addListener(this::tick); }
+    }
+
+    static boolean ready() { return Boolean.TRUE.equals(completed); }
+
+    private void tick(TickEvent.ServerTickEvent event) {
+        if (done || event.phase != TickEvent.Phase.END || ++ticks < 40) { return; }
+        var server = event.getServer(); var runtime = InstanceService.require(server);
+        try {
+            if (connections == null) {
+                require(Path.of("").toAbsolutePath().getFileName().toString().equals("pack-acceptance-20261028-081137-fd148a65"), "Private directory mismatch");
+                require(server.getPlayerList().getPlayerCount() == 0 && runtime.healthy() && runtime.nativeExperienceAvailable()
+                        && !SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get() && !SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get()
+                        && !SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get() && !SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get()
+                        && SaodgConfig.PRESET.get() == SaodgConfig.Preset.SAO_SERVER, "Recovery requires an empty private server and unchanged gates");
+                require(runtime.runs().stream().allMatch(run -> run.record.id.equals(INTERRUPTED_RUN)), "Only the known interrupted test run may be recovered");
+                require(runtime.pendingReturns() == 2, "Expected exactly the interrupted second party's two offline return markers");
+                report.put("initial_status", runtime.status()); report.put("actors", ACTORS);
+                connections = new NativeTrialProbe(false); var saves = PlayerSaveBarrier.nativeFiles(server);
+                for (var entry : ACTORS.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
+                    var baseline = saves.read(entry.getValue());
+                    require(baseline != null && baseline.hasUUID("UUID") && baseline.getUUID("UUID").equals(entry.getValue()), "Known disposable actor file missing or mismatched");
+                    before.put(entry.getValue(), baseline.copy()); pendingXp.put(entry.getValue(), runtime.nativeExperience().pending(entry.getValue()));
+                    var actor = NativeOwnerProbe.prepareActor(server, entry.getValue(), entry.getKey()); connections.actors.add(actor);
+                    var own = baseline.getCompound("ForgeData").getCompound("PlayerPersisted").getCompound("saodg");
+                    var expected = own.contains("return_location", Tag.TAG_COMPOUND) ? ReturnLocation.load(own.getCompound("return_location")).safeDestination(server) : null;
+                    server.getPlayerList().placeNewPlayer(actor.connection(), actor.player());
+                    require(actor.player().level() == server.overworld() && runtime.runForPlayer(entry.getValue()) == null, "Production login did not restore known actor to the outside world");
+                    if (expected != null) { require(actor.player().level().dimension().equals(expected.dimension())
+                            && actor.player().position().distanceToSqr(expected.x(), expected.y(), expected.z()) < .01
+                            && actor.player().gameMode.getGameModeForPlayer() == expected.gameMode(), "Production return did not restore the saved destination and mode"); }
+                    require(!actor.player().level().dimension().equals(InstanceServiceDimension.KEY), "Recovered actor remained inside an instance");
+                }
+                require(runtime.pendingReturns() == 0, "Actual logins must clear both persisted return markers");
+                report.put("actual_logins_and_returns", true); since = server.getTickCount(); return;
+            }
+            require(server.getTickCount() - since < 2400, "Production restart cleanup timed out");
+            connections.drivePlayers(server);
+            for (var actor : connections.actors) { require(server.getPlayerList().getPlayer(actor.player().getUUID()) == actor.player(), "Recovery actor disconnected"); }
+            if (!runtime.runs().isEmpty() || runtime.slots().values().stream().anyMatch(lease -> lease.state() != SlotAllocator.State.FREE)) { return; }
+            var saves = PlayerSaveBarrier.nativeFiles(server); var amounts = new LinkedHashMap<String, Object>();
+            for (var actor : connections.actors) {
+                var player = actor.player(); var baseline = before.get(player.getUUID()); saves.save(player); var after = saves.read(player.getUUID());
+                require(after != null && player.level() == server.overworld() && runtime.runForPlayer(player.getUUID()) == null
+                        && after.getString("Dimension").equals("minecraft:overworld"), "Recovered return was not saved to the actual player file");
+                require(player.getInventory().save(new ListTag()).equals(baseline.getList("Inventory", Tag.TAG_COMPOUND))
+                        && after.getList("Inventory", Tag.TAG_COMPOUND).equals(baseline.getList("Inventory", Tag.TAG_COMPOUND))
+                        && after.getList("EnderItems", Tag.TAG_COMPOUND).equals(baseline.getList("EnderItems", Tag.TAG_COMPOUND))
+                        && growth(after).equals(growth(baseline)) && wallet(after) == wallet(baseline), "Production recovery changed inventory, ender inventory, dungeon growth or wallet");
+                int oldXp = xp(baseline), newXp = xp(after);
+                require(pendingXp.get(player.getUUID()) != 0 || oldXp == newXp, "Confirmed XP changed across recovery");
+                require(runtime.nativeExperience().pending(player.getUUID()) == 0, "Native XP remains pending after recovery");
+                amounts.put(player.getUUID().toString(), Map.of("before", oldXp, "after", newXp, "pending_before", pendingXp.get(player.getUUID())));
+            }
+            require(runtime.pendingReturns() == 0, "Offline return markers reappeared after cleanup");
+            report.put("native_xp", amounts); report.put("assets_and_growth_preserved", true);
+            report.put("production_restart_cleanup_complete", true); report.put("final_status", runtime.status()); finish(server, true);
+        } catch (Throwable error) {
+            report.put("error", error.toString()); LoggerFactory.getLogger("SAODG-Native-Dual-Recovery").error("SAODG_NATIVE_DUAL_RECOVERY_FAILED", error); finish(server, false);
+        }
+    }
+
+    private void finish(MinecraftServer server, boolean passed) {
+        if (done) { return; } done = true;
+        if (connections != null) { connections.closeActors(server); report.put("connection", connections.report); }
+        completed = passed && (connections == null || !connections.report.containsKey("cleanup_error")); report.put("passed", completed);
+        try {
+            var file = Path.of("native-dual-recovery-probe-" + UUID.randomUUID() + ".json");
+            Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(report), StandardOpenOption.CREATE_NEW);
+            LoggerFactory.getLogger("SAODG-Native-Dual-Recovery").info("SAODG_NATIVE_DUAL_RECOVERY_RESULT {} {}", file, report);
+        } catch (Exception error) { completed = false; LoggerFactory.getLogger("SAODG-Native-Dual-Recovery").error("Private recovery report write failed", error); }
+    }
+
+    private static int xp(CompoundTag player) { return player.getCompound("ForgeData").getCompound("SaoProgress").getInt("xp"); }
+    private static int wallet(CompoundTag player) { return player.getCompound("KubeJSPersistentData").getCompound("PlayerPersisted").getInt("sao_kol_balance"); }
+    private static CompoundTag growth(CompoundTag player) {
+        var own = player.getCompound("ForgeData").getCompound("PlayerPersisted").getCompound("saodg").copy();
+        own.remove("active_run"); own.remove("return_location"); return own;
+    }
+    private static void require(boolean value, String message) { if (!value) { throw new IllegalStateException(message); } }
+}

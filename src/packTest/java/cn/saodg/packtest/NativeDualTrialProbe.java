@@ -44,6 +44,7 @@ final class NativeDualTrialProbe {
 
     private void tick(TickEvent.ServerTickEvent event) {
         if (done || event.phase != TickEvent.Phase.END || ++ticks < 40) { return; }
+        if (Boolean.getBoolean("saodg.packNativeDualRecoveryAcceptance") && !NativeDualRecoveryProbe.ready()) { return; }
         var server = event.getServer(); var runtime = InstanceService.require(server);
         try {
             for (var team : teams) {
