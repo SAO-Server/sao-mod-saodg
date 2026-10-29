@@ -89,7 +89,7 @@
    var file=SAOWalletQuestFile.INSTANCE,team=SAOWalletTeamData.get(player);
    if(!file || !team)return false;
    var data=saoWalletData(player),entries=[],total=0;
-@@ -326,3 +353,54 @@
+@@ -326,3 +353,55 @@
  global.saoWalletData=saoWalletData;
  global.saoWalletPaint=saoWalletPaint;
  global.saoWalletShop=saoWalletShop;
@@ -110,6 +110,7 @@
 +  }
 +  global.saoWalletDungeonAccessRegistration = {
 +    generation: epoch,
++    legacyProfile: 'sao-server-0.7',
 +    busy: function (player) { return Boolean(SAOWalletLocks[String(player.uuid)]); },
 +    access: {
 +      id: 'sao:pack_wallet_v1',

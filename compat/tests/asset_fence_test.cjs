@@ -1,4 +1,4 @@
-// Authored, not executed. Owner-query logic with fake reads; no real disk durability or Rhino/Forge proof.
+// Owner-query logic with fake reads; no real disk durability or Rhino/Forge proof.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -62,4 +62,22 @@ isolated.global.saoMarket = {}; assert.equal(isolated.global.saoDungeonExternalA
 delete isolated.global.saoMarket; isolated.global.saoWalletTransact = () => {};
 assert.equal(isolated.global.saoDungeonExternalAssetsRegistration.status({}), 'UNKNOWN');
 assert.throws(() => registration('inferred-auto'));
+const legacy = registration('legacy_wallet');
+const legacyQuery = () => legacy.global.saoDungeonExternalAssetsRegistration.status({});
+assert.equal(legacyQuery(), 'UNKNOWN');
+legacy.global.saoWalletTransact = () => {};
+legacy.global.saoWalletDungeonAccessRegistration = { generation: 1, legacyProfile: 'sao-server-0.7', access: { id: 'sao:pack_wallet_v1' }, busy() { return false; } };
+assert.equal(legacyQuery(), 'UNKNOWN'); // An older runtime without history/directory evidence is insufficient.
+legacy.saodg.legacyWalletOnlyScope = () => true; assert.equal(legacyQuery(), 'CLEAR');
+legacy.saodg.legacyWalletOnlyScope = () => 'true'; assert.equal(legacyQuery(), 'UNKNOWN');
+legacy.saodg.legacyWalletOnlyScope = () => false; assert.equal(legacyQuery(), 'UNKNOWN');
+legacy.saodg.legacyWalletOnlyScope = () => { throw Error('unreadable history'); }; assert.equal(legacyQuery(), 'UNKNOWN');
+legacy.saodg.legacyWalletOnlyScope = () => true;
+legacy.global.saoWalletDungeonAccessRegistration.busy = () => true; assert.equal(legacyQuery(), 'BUSY');
+legacy.global.saoWalletDungeonAccessRegistration.busy = () => 'false'; assert.equal(legacyQuery(), 'UNKNOWN');
+legacy.global.saoWalletDungeonAccessRegistration.busy = () => false;
+delete legacy.global.saoWalletDungeonAccessRegistration.legacyProfile; assert.equal(legacyQuery(), 'UNKNOWN');
+legacy.global.saoWalletDungeonAccessRegistration.legacyProfile = 'sao-server-0.7';
+legacy.global.saoMarket = {}; assert.equal(legacyQuery(), 'UNKNOWN'); delete legacy.global.saoMarket;
+assert.equal(legacyQuery(), 'CLEAR'); legacy.epoch++; assert.equal(legacyQuery(), 'UNKNOWN');
 process.stdout.write('SAODG asset fence logic fixtures passed; actual source merge, file I/O, Rhino and transaction failures remain separate.\n');

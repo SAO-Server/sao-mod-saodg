@@ -33,6 +33,14 @@ public final class ScriptBridge {
     public void externalAssets(ExternalAssetFence fence) {
         synchronized (state) { current(); state.externalAssets = java.util.Objects.requireNonNull(fence); state.externalAssetsExpected = true; }
     }
+    /** A wallet-only declaration still cannot hide known market code, journals or this player's retained receipts. */
+    public boolean legacyWalletOnlyScope(Object value) {
+        current(); var entity = entity(value);
+        return entity instanceof net.minecraft.server.level.ServerPlayer player && player.server == server
+                && server.getPlayerList().getPlayer(player.getUUID()) == player
+                && LegacyWalletAssetScope.available(net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get())
+                && !ExternalAssetHistory.required(player);
+    }
     public void wallet(RewardTransactionPort port) {
         current();
         if (port == null || port.id() == null || !port.id().matches("[a-z0-9_.-]+:[a-z0-9_/.-]+") || port.id().equals("saodg:native")) {

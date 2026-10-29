@@ -17,6 +17,12 @@ for (const name of ['saoWalletArmorTransact', 'saoWalletCommit', 'saoWalletCredi
 }
 assert.equal(world.global.saoWalletDungeonAccessRegistration.generation, 7);
 assert.equal(world.global.saoWalletDungeonAccessRegistration.access.id, 'sao:pack_wallet_v1');
+assert.equal(world.global.saoWalletDungeonAccessRegistration.legacyProfile, 'sao-server-0.7');
+assert.equal(world.global.saoWalletDungeonAccessRegistration.busy(player), false);
+world.SAOWalletLocks[String(player.uuid)] = true;
+assert.equal(world.global.saoWalletDungeonAccessRegistration.busy(player), true);
+delete world.SAOWalletLocks[String(player.uuid)];
+assert.equal(world.global.saoWalletDungeonAccessRegistration.busy(player), false);
 frozen = false;
 assert.throws(() => world.saoWalletCoin({}), /policy_missing/);
 assert.throws(() => world.saoWalletTransact(player, {}), /policy_missing/);
