@@ -81,7 +81,7 @@ final class NativeRescueProbe {
             if (phase >= 10) { tickEdges(server, runtime); return; }
             if (phase == 0) { setup(server, runtime); phase = 1; return; }
             if (phase == 1) {
-                if (++waited < 10) { return; }
+                if (++waited < (edges ? 65 : 10)) { return; }
                 if (edges) { beginEdges(server, runtime); } else { begin(server, runtime); phase = 2; }
                 return;
             }
@@ -254,7 +254,9 @@ final class NativeRescueProbe {
         require(((net.minecraftforge.common.ForgeConfigSpec.BooleanValue) Class.forName("cn.blockforge.generated.mod1cab0b39.SaoConfig").getField("CRYSTALS").get(null)).get(), "Native crystals must be enabled for this case");
         var item = (net.minecraft.world.item.Item) Class.forName("cn.blockforge.generated.mod1cab0b39.GeneratedMod").getMethod("item", String.class).invoke(null, "revival_crystal");
         victim.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(item));
-        victim.invulnerableTime = 0; victim.hurt(victim.damageSources().generic(), 100000);
+        victim.invulnerableTime = 0; boolean accepted = victim.hurt(victim.damageSources().generic(), 100000);
+        report.put("crystal_native_state", Map.of("hurt_returned", accepted, "health", victim.getHealth(), "alive", victim.isAlive(),
+                "downed", downed(victim), "remaining_items", victim.getOffhandItem().getCount()));
         require(victim.isAlive() && victim.getHealth() == 10 && !downed(victim) && victim.getOffhandItem().isEmpty(), "Actual lethal damage must consume one native revival crystal, restore 10 health and avoid downed state");
         report.put("native_crystal_consumed", 1); report.put("crystal_health", victim.getHealth());
         began = server.getTickCount(); phase = 10;
