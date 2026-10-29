@@ -1,5 +1,7 @@
 # 开发与构建
 
+私有 packTest 的 `-Dsaodg.packNativeDamageXpAcceptance=true` 补充真实 Zombie.hurt/Forge 事件链的原生经验捕获检查，含晚取消后再杀、独立固定数额、未确认拒绝领取及原生首次攻击奖励保护；只在既有已授权私有目录且无玩家/实例时运行，不能在原服使用。实际编译、执行、失败调查与范围见[记录](validation/NATIVE_DAMAGE_XP_2026-10-29.md)，没有证明生产持久死亡确认和端到端发放。
+
 `python tools/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint reward_response` 显式检查 T08：真实非 OP 领奖命令及成功消息丢弃、立即注销/关闭通道，再硬退出并以同 UUID 重登；检查原资产/回执、十次去重、待领奖服务端投影和完整清理。独立 EmbeddedChannel 传输不等同真实远程网络，[实际结果](validation/REWARD_RESPONSE_RECOVERY_2026-10-29.md)。不进入默认套件，不需重打模组。
 
 `python tools/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint reward_unsaved` 显式运行原生免费奖励 T06 两进程夹具：真实内存应用、公共保存静默未写入、实际文件回读拒绝确认，重复保存及容器转出保护，再持久保存世界待确认状态并硬退出；新进程检查原人物重登补发、去重和完整清理。仅新建专用实验世界，不进入默认套件，实际结果及首次启动中断见[记录](validation/REWARD_UNSAVED_RECOVERY_2026-10-29.md)。
