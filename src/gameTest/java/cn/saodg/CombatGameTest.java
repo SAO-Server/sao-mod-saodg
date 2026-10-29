@@ -77,6 +77,8 @@ public final class CombatGameTest {
         player.teleportTo(helper.getLevel(), origin.getX() + .5, origin.getY(), origin.getZ() + .5, 0, 0); player.setGameMode(GameType.CREATIVE);
         boolean previousEnabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get();
         boolean previousRewards = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
+        boolean previousMaterials = SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get();
+        if (endurance) { SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.set(true); }
         var keep = helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY); boolean previousKeep = keep.get();
         var mobLoot = helper.getLevel().getGameRules().getRule(GameRules.RULE_DOMOBLOOT); boolean previousLoot = mobLoot.get(); mobLoot.set(true, server);
         keep.set(true, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(true);
@@ -144,11 +146,13 @@ public final class CombatGameTest {
                         var rewardChoice = baseOffer.choices().keySet().iterator().next();
                         helper.assertTrue(expectedInventory[0].equals(player.getInventory().save(new net.minecraft.nbt.ListTag())),
                                 "Combat and return must preserve inventory before the explicit claim");
-                        int fragmentsBefore = player.getInventory().countItem(cn.saodg.platform.forge.SaodgRegistries.RUINS_FRAGMENT.get());
+                        var rewardItem = lastRun[0].record.rewardProfile.equals("saodg:ruins_materials_dev")
+                                ? cn.saodg.platform.forge.SaodgRegistries.RUINS_FRAGMENT.get() : cn.saodg.platform.forge.SaodgRegistries.TRIAL_TOKEN.get();
+                        int itemsBefore = player.getInventory().countItem(rewardItem);
                         var applied = runtime.rewards().claim(player, baseOffer.id(), rewardChoice, baseOffer.revision());
                         helper.assertTrue(applied.status() == cn.saodg.application.RewardService.Status.APPLIED, "A completed personal reward must actually be claimable outside the dungeon");
-                        helper.assertTrue(player.getInventory().countItem(cn.saodg.platform.forge.SaodgRegistries.RUINS_FRAGMENT.get()) == fragmentsBefore + 1,
-                                "The trial base claim must actually add exactly one fragment");
+                        helper.assertTrue(player.getInventory().countItem(rewardItem) == itemsBefore + 1,
+                                "The trial base claim must actually add exactly one declared base item");
                         var inventoryAfter = player.getInventory().save(new net.minecraft.nbt.ListTag()).copy();
                         var operationAfter = runtime.rewards().operation(baseOffer.id());
                         var repeat = runtime.rewards().claim(player, baseOffer.id(), rewardChoice, operationAfter.revision());
@@ -196,7 +200,8 @@ public final class CombatGameTest {
                         MinecraftForge.EVENT_BUS.unregister(canceler); server.getPlayerList().remove(returned); channel.finishAndReleaseAll();
                         keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled);
                         mobLoot.set(previousLoot, server);
-                        SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards); helper.succeed();
+                        SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards);
+                        SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.set(previousMaterials); helper.succeed();
                     } else { active[0] = null; }
                     return;
                 }
@@ -497,6 +502,7 @@ public final class CombatGameTest {
                 keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled); MinecraftForge.EVENT_BUS.unregister(canceler);
                 mobLoot.set(previousLoot, server);
                 SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards);
+                SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.set(previousMaterials);
                 throw new GameTestAssertException("Combat integration iteration " + iteration[0] + " failed: " + error);
             }
         });
