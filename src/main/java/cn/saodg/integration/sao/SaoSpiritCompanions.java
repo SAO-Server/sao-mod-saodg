@@ -120,7 +120,14 @@ public final class SaoSpiritCompanions implements CompanionPort {
     @Override public boolean matches(Binding binding, Entity entity) { ready(); return identity(binding, entity); }
     @Override public boolean allowNativeEnd(Entity entity) {
         if (mount == null || !mount.isInstance(entity)) { return true; }
-        var binding = available() ? known(entity) : Optional.<Binding>empty(); if (binding.isEmpty()) { return true; }
+        var binding = available() ? known(entity) : Optional.<Binding>empty();
+        if (binding.isEmpty()) {
+            // Missing provenance does not turn a real dungeon body into disposable content.
+            Birth observed = births.get(entity.getUUID());
+            if (observed != null && observed.entity().get() == entity) { return false; }
+            var dungeon = level();
+            return dungeon == null || entity.level() != dungeon || dungeon.getEntity(entity.getUUID()) != entity;
+        }
         if (!emptyAssets(entity) || !binding.get().token().getString("caps").equals(caps(entity))) { return false; }
         endings.put(entity.getUUID(), new Birth(new WeakReference<>(entity), binding.get())); return true;
     }
