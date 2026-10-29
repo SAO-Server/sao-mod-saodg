@@ -33,7 +33,7 @@ final class NativeIceCastProbe {
     private InstanceService runtime;
     private InstanceService.RuntimeRun run;
     private LivingEntity target;
-    private Method cast, resource, data;
+    private Method cast, resource, data, age;
     private Field casts;
     private Object previous;
     private Vec3 home, center;
@@ -58,6 +58,7 @@ final class NativeIceCastProbe {
             cast.invoke(null, player, 0);
             require(records().size() == 1 && resource() == before - cost && nativeData().getInt("cd29_0") == cooldown, "Native skill entry, cost or cooldown failed");
             previous = records().get(0); center = ((SaoIceCastAccess) previous).saodg$origin();
+            age = previous.getClass().getMethod("age"); age.setAccessible(true);
             require(SaoIceBowHooks.castAllowed(player, previous) && center.distanceToSqr(target.position()) < 9, "Native aim has no valid original field near the target");
             report.put("native_combat_entry_cost_and_cooldown", true); report.put("resource_cost", cost); report.put("cooldown", cooldown);
             cast.invoke(null, player, 0);
@@ -78,15 +79,15 @@ final class NativeIceCastProbe {
         var current = records();
         if (!current.isEmpty()) {
             require(current.size() == 1, "Unexpected concurrent native ice casts"); var next = current.get(0);
-            int age = (int) next.getClass().getMethod("age").invoke(next);
-            require(age > lastAge && next != previous && !SaoIceBowHooks.castAllowed(player, previous)
+            int currentAge = (int) age.invoke(next);
+            require(currentAge > lastAge && next != previous && !SaoIceBowHooks.castAllowed(player, previous)
                     && SaoIceBowHooks.castAllowed(player, next) && ((SaoIceCastAccess) next).saodg$origin().equals(center), "Native replacement lost its birth provenance or retained the previous record");
-            previous = next; lastAge = age; replacements++;
+            previous = next; lastAge = currentAge; replacements++;
             if (!hit && target.getHealth() < health) {
-                require(age == 22 && target.isAlive() && !SaodgApi.canHarm(player, target)
+                require(currentAge == 22 && target.isAlive() && !SaodgApi.canHarm(player, target)
                         && target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && target.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getAmplifier() == 2
                         && SkillAreaPolicy.permission(player, target) == null, "Native end-of-attack burst did not use its original field or leaked its scope");
-                hit = true; report.put("native_final_burst_age", age); report.put("actual_health_loss", health - target.getHealth());
+                hit = true; report.put("native_final_burst_age", currentAge); report.put("actual_health_loss", health - target.getHealth());
                 report.put("original_field_hits_after_caster_moves", true);
             }
             return false;
