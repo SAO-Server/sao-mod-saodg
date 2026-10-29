@@ -39,6 +39,8 @@ final class NativeDualTrialProbe {
     private Set<Integer> heldOpened;
     private Map<Integer, SlotAllocator.Lease> initialSlots;
     private Map<UUID, CompoundTag> retainedRuns = Map.of();
+    private NativeBowFlightProbe bowProbe;
+    private boolean damageChecked;
 
     NativeDualTrialProbe() {
         if (Boolean.getBoolean("saodg.packNativeDualTrialAcceptance")) { MinecraftForge.EVENT_BUS.addListener(this::tick); }
@@ -83,9 +85,17 @@ final class NativeDualTrialProbe {
             }
             if (stage == 3) {
                 if (required(server, first).isEmpty() || required(server, second).isEmpty()) { return; }
-                probeDamage(runtime, first, second); probeDamage(runtime, second, first);
-                if (Boolean.getBoolean("saodg.packNativeIceTargetsAcceptance")) {
-                    report.put("native_ice_targets", NativeIceTargetProbe.verify(runtime, first, second));
+                if (!damageChecked) {
+                    probeDamage(runtime, first, second); probeDamage(runtime, second, first);
+                    if (Boolean.getBoolean("saodg.packNativeIceTargetsAcceptance")) {
+                        report.put("native_ice_targets", NativeIceTargetProbe.verify(runtime, first, second));
+                    }
+                    damageChecked = true;
+                }
+                if (Boolean.getBoolean("saodg.packNativeBowFlightAcceptance")) {
+                    if (bowProbe == null) { bowProbe = new NativeBowFlightProbe(); }
+                    if (!bowProbe.tick(runtime, first, second)) { return; }
+                    report.put("native_bow_flight", bowProbe.report);
                 }
                 report.put("bidirectional_colocated_foreign_damage_rejected", true); stage = 4;
             }
@@ -138,6 +148,7 @@ final class NativeDualTrialProbe {
                 report.put("both_returns_xp_and_final_history_isolated", true); finish(server, runtime);
             }
         } catch (Throwable error) {
+            if (bowProbe != null) { bowProbe.close(); report.put("native_bow_flight", bowProbe.report); }
             if (failure == null) {
                 failure = error; report.put("error", error.toString());
                 LoggerFactory.getLogger("SAODG-Native-Dual-Trial").error("SAODG_NATIVE_DUAL_TRIAL_FAILED", error);

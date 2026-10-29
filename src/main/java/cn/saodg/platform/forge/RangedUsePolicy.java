@@ -8,7 +8,8 @@ import net.minecraft.world.item.Items;
 
 /** Match the concrete projectile types whose lifecycle is implemented; checking ammunition never consumes it. */
 public final class RangedUsePolicy {
-    public static boolean ranged(ItemStack item) { return item.is(Items.BOW) || item.is(Items.CROSSBOW) || item.is(Items.TRIDENT) || cn.saodg.integration.tacz.TaczHooks.gun(item); }
+    public static boolean ranged(ItemStack item) { return item.is(Items.BOW) || item.is(Items.CROSSBOW) || item.is(Items.TRIDENT)
+            || cn.saodg.integration.sao.SaoRangedItems.bow(item) || cn.saodg.integration.tacz.TaczHooks.gun(item); }
     private static boolean arrow(ItemStack item) { return item.is(Items.ARROW) || item.is(Items.TIPPED_ARROW) || item.is(Items.SPECTRAL_ARROW); }
     public static boolean ammunition(Player player, ItemStack weapon) {
         if (cn.saodg.integration.tacz.TaczHooks.gun(weapon)) { return true; } // TACZ validates and consumes its own magazine/inventory ammunition.
