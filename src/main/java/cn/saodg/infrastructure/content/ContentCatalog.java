@@ -449,18 +449,30 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                 requireKeys(wave, Set.of("entity", "count", "health", "attack", "prepare_ticks", "timeout_ticks", "behaviors"));
             } else if (json.get("schema_version").getAsInt() == 3) {
                 requireKeys(wave, Set.of("entity", "count", "starred_count", "health", "attack", "prepare_ticks", "timeout_ticks", "behaviors"));
+            } else if (json.get("schema_version").getAsInt() == 4) {
+                requireKeys(wave, wave.has("miniboss")
+                        ? Set.of("entity", "count", "starred_count", "health", "attack", "prepare_ticks", "timeout_ticks", "behaviors", "miniboss")
+                        : Set.of("entity", "count", "starred_count", "health", "attack", "prepare_ticks", "timeout_ticks", "behaviors"));
             }
             List<EnemyBehavior> behaviors = new ArrayList<>();
             if (wave.has("behaviors")) { for (var behavior : wave.getAsJsonArray("behaviors")) { behaviors.add(parseBehavior(behavior.getAsJsonObject())); } }
+            EncounterDefinition.Miniboss miniboss = null;
+            if (wave.has("miniboss")) {
+                var mini = wave.getAsJsonObject("miniboss"); requireKeys(mini, Set.of("index", "name", "health", "attack"));
+                miniboss = new EncounterDefinition.Miniboss(integer(mini, "index", -1), mini.get("name").getAsString(), mini.get("health").getAsDouble(), mini.get("attack").getAsDouble());
+            }
             waves.add(new EncounterDefinition.Wave(wave.get("entity").getAsString(), integer(wave, "count", -1), wave.get("health").getAsDouble(),
                     wave.get("attack").getAsDouble(), integer(wave, "prepare_ticks", -1), integer(wave, "timeout_ticks", -1), behaviors,
-                    json.get("schema_version").getAsInt() == 3 ? integer(wave, "starred_count", -1) : integer(wave, "count", -1)));
+                    json.get("schema_version").getAsInt() >= 3 ? integer(wave, "starred_count", -1) : integer(wave, "count", -1), miniboss));
         }
         return new EncounterDefinition(json.get("content_version").getAsString(), waves);
     }
     private static void encounterSchema(JsonObject json) {
         int version = integer(json, "schema_version", -1);
-        if (version != 1 && version != 2 && version != 3) { throw new IllegalArgumentException("unsupported encounter schema"); }
+        if (version < 1 || version > 4) { throw new IllegalArgumentException("unsupported encounter schema"); }
+        if (version < 4) { for (var value : json.getAsJsonArray("waves")) {
+            if (value.getAsJsonObject().has("miniboss")) { throw new IllegalArgumentException("miniboss requires encounter schema 4"); }
+        } }
         if (version < 3) { for (var value : json.getAsJsonArray("waves")) {
             if (value.getAsJsonObject().has("starred_count")) { throw new IllegalArgumentException("starred_count requires encounter schema 3"); }
         } }

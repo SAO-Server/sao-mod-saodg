@@ -243,19 +243,19 @@ public final class EncounterService {
             if (!ReturnLocation.safe(level(), enemy.getX(), enemy.getY(), enemy.getZ()) || !level().noCollision(enemy)) {
                 throw new IOException("unsafe enemy spawn: " + spawn);
             }
-            double scaled = (boss ? bossDefinition.health() : run.record.vanillaEnemies ? 20 : waveDefinition.health()) * (1 + .55 * (run.record.members.size() - 1));
+            double scaled = (boss ? bossDefinition.health() : waveDefinition.baseHealth(i, run.record.vanillaEnemies)) * (1 + .55 * (run.record.members.size() - 1));
             Objects.requireNonNull(enemy.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(scaled);
-            Objects.requireNonNull(enemy.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(boss ? bossDefinition.attack() : run.record.vanillaEnemies ? 3 : waveDefinition.attack());
+            Objects.requireNonNull(enemy.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(boss ? bossDefinition.attack() : waveDefinition.baseAttack(i, run.record.vanillaEnemies));
             enemy.setHealth((float) scaled); enemy.setBaby(false); enemy.setNoAi(boss);
             enemy.setPersistenceRequired(); enemy.setCanPickUpLoot(false); enemy.setCanBreakDoors(false);
             var reinforcement = enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SPAWN_REINFORCEMENTS_CHANCE);
             if (reinforcement != null) { reinforcement.setBaseValue(0); }
             String type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(enemy.getType()).toString();
             boolean required = boss || i < waveDefinition.starredCount();
-            RunRecord.ManagedEntity registration = new RunRecord.ManagedEntity(enemy.getUUID(), progress.id(), roomId, type, boss, required);
+            RunRecord.ManagedEntity registration = new RunRecord.ManagedEntity(enemy.getUUID(), progress.id(), roomId, type, boss, required, !boss && waveDefinition.isMiniboss(i));
             instances.registerEnemy(run, registration);
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
-            tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : "required_enemy");
+            tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : registration.miniboss() ? "miniboss" : required ? "required_enemy" : "ordinary_enemy");
             tag.putString("reward_policy", "managed_completion"); tag.putBoolean("starred", required); tag.putString("role", boss ? "boss" : required ? "required_enemy" : "normal_enemy"); enemy.getPersistentData().put("saodg", tag);
             prepared.add(enemy);
         }
@@ -265,6 +265,10 @@ public final class EncounterService {
             if (!instances.addRegisteredEnemy(run, enemy)) { throw new IOException("managed entity insertion failed"); }
             int index = prepared.indexOf(enemy);
             if (!boss && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, enemy, waveDefinition.behaviors().get(index % waveDefinition.behaviors().size())); }
+            if (!boss && waveDefinition.isMiniboss(index)) {
+                enemy.setCustomName(Component.translatable(waveDefinition.miniboss().name()));
+                broadcast(run, "saodg.encounter.miniboss", roomId + 1, Component.translatable(waveDefinition.miniboss().name()));
+            }
             if (run.record.managed.get(enemy.getUUID()).required()) { enemy.setCustomName(Component.literal("★ ").append(enemy.getDisplayName().copy()).withStyle(net.minecraft.ChatFormatting.GOLD)); enemy.setCustomNameVisible(true); }
             else { enemy.setCustomNameVisible(false); }
         }

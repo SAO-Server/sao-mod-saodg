@@ -1,6 +1,6 @@
 {
-    "schema_version": 3,
-    "content_version": "ruins-encounters-4",
+    "schema_version": 4,
+    "content_version": "ruins-miniboss-1",
     "waves": [
         {
             "entity": "saodg:ruins_enemy",
@@ -59,7 +59,13 @@
                     "interruptible": true
                 }
             ],
-            "starred_count": 2
+            "starred_count": 2,
+            "miniboss": {
+                "index": 0,
+                "name": "entity.saodg.miniboss.ruin_warden",
+                "health": 90,
+                "attack": 5
+            }
         }
     ]
 }

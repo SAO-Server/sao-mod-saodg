@@ -496,5 +496,8 @@
     "saodg.party.waiting_ready": "等待所有成员点击准备；人员或难度变化后需要重新准备。",
     "saodg.party.leader": "%s · 队长",
     "saodg.ui.map_members": "队友（%s 人）",
-    "saodg.ui.map_members_scroll": "队友 %s–%s/%s · 滚轮查看"
+    "saodg.ui.map_members_scroll": "队友 %s–%s/%s · 滚轮查看",
+    "entity.saodg.miniboss.ruin_champion": "遗迹冠军",
+    "entity.saodg.miniboss.ruin_warden": "回廊守卫长",
+    "saodg.encounter.miniboss": "房间 %s：星标小首领「%s」已出现，击败后才能完成本轮。"
 }
