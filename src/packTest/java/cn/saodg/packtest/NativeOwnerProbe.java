@@ -45,6 +45,7 @@ public final class NativeOwnerProbe {
         new BindingAssetProbe();
         new LegacyWalletFenceProbe();
         new NativeExperienceProbe();
+        new NativeExperiencePipelineProbe();
     }
     private void started(ServerStartedEvent event) {
         if (!Boolean.getBoolean("saodg.packAcceptance")) { return; }
