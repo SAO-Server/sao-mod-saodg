@@ -19,6 +19,7 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.BooleanValue DEVELOPMENT_MATERIAL_REWARDS;
     public static final ForgeConfigSpec.BooleanValue DEVELOPMENT_VANILLA_ENEMIES;
     public static final ForgeConfigSpec.BooleanValue CUSTOM_ENCOUNTER_SKILLS;
+    public static final ForgeConfigSpec.BooleanValue NATIVE_ENCOUNTER_MOBS;
     public static final ForgeConfigSpec.BooleanValue ALLOW_LEGACY_KILL_OBJECTIVES;
     public static final ForgeConfigSpec.BooleanValue REQUIRE_EXTERNAL_ASSET_FENCE_WITH_KUBEJS;
     public static final ForgeConfigSpec.BooleanValue RETURN_HUB_ENABLED;
@@ -42,6 +43,8 @@ public final class SaodgConfig {
                 .define("developmentVanillaEnemies", true);
         CUSTOM_ENCOUNTER_SKILLS = builder.comment("Enable SAODG's scripted enemy/boss attacks and particle telegraphs. Temporarily disabled by default for native AI/performance testing; keys, waves and boss stages remain.")
                 .define("customEncounterSkills", false);
+        NATIVE_ENCOUNTER_MOBS = builder.comment("Use the pinned SAO/Cataclysm native roster when both mods are installed. New runs freeze this choice. Standalone environments retain the fallback roster.")
+                .define("nativeEncounterMobs", true);
         ALLOW_LEGACY_KILL_OBJECTIVES = builder.comment("Snapshot for new runs: count managed dungeon enemies in vanilla kill score/statistics, legacy FTB KillTask and pack kill history. Does not disable native SAO kill XP.")
                 .define("allowLegacyKillObjectives", false);
         BLOCK_BUDGET = builder.defineInRange("blockChangesPerTick", 2048, 128, 8192);

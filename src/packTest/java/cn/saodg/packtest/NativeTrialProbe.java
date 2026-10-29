@@ -249,6 +249,13 @@ final class NativeTrialProbe {
     void hurt(InstanceService runtime, LivingEntity target) {
         var player = actors.get(attacker++ % actors.size()).player();
         if (!runtime.canAct(player.getUUID())) { return; }
+        if (run.record.nativeEntities) {
+            double yaw = Math.toRadians(target.getYRot());
+            var behind = target.position().add(Math.sin(yaw) * 2.5, 0, -Math.cos(yaw) * 2.5);
+            if (ReturnLocation.safe(player.serverLevel(), behind.x, behind.y, behind.z)) {
+                player.setPos(behind); runtime.encounters().authorizedSkillLocation(run, player);
+            }
+        }
         target.invulnerableTime = 0; target.hurt(target.damageSources().playerAttack(player), 100000);
     }
 

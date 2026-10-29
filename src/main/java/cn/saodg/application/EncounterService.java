@@ -26,6 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -71,12 +72,17 @@ public final class EncounterService {
         public final UUID entity;
         public final SentinelStages stages;
         public final BossDefinition definition;
+        public final boolean nativeBoss;
         private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.saodg.ruin_sentinel"),
                 BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.NOTCHED_10);
         public EncounterProgress adds;
         public long phaseStarted;
         public final SentinelCombatService.State combat;
         private BossRuntime(UUID entity, long tick, BossDefinition definition) {
+            this(entity, tick, definition, false);
+        }
+        private BossRuntime(UUID entity, long tick, BossDefinition definition, boolean nativeBoss) {
+            this.nativeBoss = nativeBoss;
             this.entity = entity; this.definition = definition; stages = new SentinelStages(definition.firstThreshold(), definition.finalThreshold());
             combat = new SentinelCombatService.State(tick, definition); phaseStarted = tick;
         }
@@ -115,9 +121,9 @@ public final class EncounterService {
                 if (state == null) { continue; }
                 Entity found = level().getEntity(state.entity);
                 if (run == null || !instances.healthy() || run.record.phase != RunPhase.BOSS_ACTIVE
-                        || !(found instanceof DungeonEnemy boss) || !boss.isAlive()) { state.bar.removeAllPlayers(); continue; }
-                boss.sentinelPresentation(state.stages.phase().ordinal(), state.combat.presentation(server.getTickCount(), state.stages.phase()));
-                state.bar.setName(Component.translatable("saodg.boss.bar", Component.translatable("entity.saodg.ruin_sentinel"),
+                        || !(found instanceof LivingEntity boss) || !boss.isAlive()) { state.bar.removeAllPlayers(); continue; }
+                if (boss instanceof DungeonEnemy sentinel) { sentinel.sentinelPresentation(state.stages.phase().ordinal(), state.combat.presentation(server.getTickCount(), state.stages.phase())); }
+                state.bar.setName(state.nativeBoss ? Component.translatable("saodg.boss.native_bar", boss.getDisplayName()) : Component.translatable("saodg.boss.bar", Component.translatable("entity.saodg.ruin_sentinel"),
                         Component.translatable("saodg.boss.phase." + state.stages.phase().name().toLowerCase(Locale.ROOT))));
                 state.bar.setProgress(Math.max(0, Math.min(1, boss.getHealth() / boss.getMaxHealth())));
                 state.bar.setColor(switch (state.stages.phase()) {
@@ -233,22 +239,25 @@ public final class EncounterService {
         if (count < 1 || count > 16 || aliveRegistered(run) + count > 64 || globalAlive() + count > 160) {
             throw new IOException("managed enemy budget or encounter definition invalid");
         }
-        List<net.minecraft.world.entity.monster.Zombie> prepared = new ArrayList<>();
+        List<Mob> prepared = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            net.minecraft.world.entity.monster.Zombie enemy = boss ? SaodgRegistries.SENTINEL.get().create(level())
+            Mob enemy = run.record.nativeEntities ? cn.saodg.integration.NativeEncounterEntities.create(level(), boss ? cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS
+                    : cn.saodg.domain.encounter.NativeEncounterIds.select(roomId, progress.wave(), i, waveDefinition.isMiniboss(i))) : boss ? SaodgRegistries.SENTINEL.get().create(level())
                     : run.record.vanillaEnemies ? net.minecraft.world.entity.EntityType.ZOMBIE.create(level()) : SaodgRegistries.ENEMY.get().create(level());
             if (enemy == null) { throw new IOException("enemy factory failed"); }
             Point marker = boss ? definition.spawns().get(0) : definition.spawns().get(i % definition.spawns().size());
             BlockPos spawn = StructurePlacer.world(run.record.slot, placed, definition, marker);
             enemy.moveTo(spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 180, 0);
+            if (run.record.nativeEntities) { enemy.finalizeSpawn(level(), level().getCurrentDifficultyAt(spawn), net.minecraft.world.entity.MobSpawnType.EVENT, null, null); }
             if (!ReturnLocation.safe(level(), enemy.getX(), enemy.getY(), enemy.getZ()) || !level().noCollision(enemy)) {
                 throw new IOException("unsafe enemy spawn: " + spawn);
             }
-            double scaled = (boss ? bossDefinition.health() : waveDefinition.baseHealth(i, run.record.vanillaEnemies)) * (1 + .55 * (run.record.members.size() - 1));
+            double scaled = (boss ? bossDefinition.health() : waveDefinition.baseHealth(i, !run.record.nativeEntities && run.record.vanillaEnemies)) * (1 + .55 * (run.record.members.size() - 1));
             Objects.requireNonNull(enemy.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(scaled);
-            Objects.requireNonNull(enemy.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(boss ? bossDefinition.attack() : waveDefinition.baseAttack(i, run.record.vanillaEnemies));
-            enemy.setHealth((float) scaled); enemy.setBaby(false); enemy.setNoAi(boss && cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get());
-            enemy.setPersistenceRequired(); enemy.setCanPickUpLoot(false); enemy.setCanBreakDoors(false);
+            Objects.requireNonNull(enemy.getAttribute(Attributes.ATTACK_DAMAGE)).setBaseValue(boss ? bossDefinition.attack() : waveDefinition.baseAttack(i, !run.record.nativeEntities && run.record.vanillaEnemies));
+            enemy.setHealth((float) scaled); enemy.setNoAi(boss && !run.record.nativeEntities && cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get());
+            if (enemy instanceof net.minecraft.world.entity.monster.Zombie zombie) { zombie.setBaby(false); zombie.setCanBreakDoors(false); }
+            enemy.setPersistenceRequired(); enemy.setCanPickUpLoot(false);
             var reinforcement = enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SPAWN_REINFORCEMENTS_CHANCE);
             if (reinforcement != null) { reinforcement.setBaseValue(0); }
             String type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(enemy.getType()).toString();
@@ -256,6 +265,7 @@ public final class EncounterService {
             RunRecord.ManagedEntity registration = new RunRecord.ManagedEntity(enemy.getUUID(), progress.id(), roomId, type, boss, required, !boss && waveDefinition.isMiniboss(i));
             instances.registerEnemy(run, registration);
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
+            tag.putInt("spawn_wave", progress.wave());
             tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : registration.miniboss() ? "miniboss" : required ? "required_enemy" : "ordinary_enemy");
             tag.putString("reward_policy", "managed_completion"); tag.putBoolean("starred", required); tag.putString("role", boss ? "boss" : required ? "required_enemy" : "normal_enemy"); enemy.getPersistentData().put("saodg", tag);
             prepared.add(enemy);
@@ -265,10 +275,10 @@ public final class EncounterService {
         for (var enemy : prepared) {
             if (!instances.addRegisteredEnemy(run, enemy)) { throw new IOException("managed entity insertion failed"); }
             int index = prepared.indexOf(enemy);
-            if (!boss && cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get() && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, enemy, waveDefinition.behaviors().get(index % waveDefinition.behaviors().size())); }
+            if (!boss && !run.record.nativeEntities && enemy instanceof net.minecraft.world.entity.monster.Zombie zombie && cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get() && !waveDefinition.behaviors().isEmpty()) { enemyCombat.register(run, roomId, zombie, waveDefinition.behaviors().get(index % waveDefinition.behaviors().size())); }
             if (!boss && waveDefinition.isMiniboss(index)) {
-                enemy.setCustomName(Component.translatable(waveDefinition.miniboss().name()));
-                broadcast(run, "saodg.encounter.miniboss", roomId + 1, Component.translatable(waveDefinition.miniboss().name()));
+                enemy.setCustomName(run.record.nativeEntities ? Component.translatable("saodg.miniboss.native_name", enemy.getDisplayName()) : Component.translatable(waveDefinition.miniboss().name()));
+                broadcast(run, "saodg.encounter.miniboss", roomId + 1, enemy.getDisplayName());
             }
             if (run.record.managed.get(enemy.getUUID()).required()) { enemy.setCustomName(Component.literal("★ ").append(enemy.getDisplayName().copy()).withStyle(net.minecraft.ChatFormatting.GOLD)); enemy.setCustomNameVisible(true); }
             else { enemy.setCustomNameVisible(false); }
@@ -379,7 +389,7 @@ public final class EncounterService {
             EncounterProgress progress = room.encounter;
             if (room.boss != null) {
                 if (registration.boss()) {
-                    if (!room.boss.stages.finalDeath()) { instances.abort(run.record.id, "boss_early_death"); continue; }
+                    if (!room.boss.nativeBoss && !room.boss.stages.finalDeath()) { instances.abort(run.record.id, "boss_early_death"); continue; }
                 } else { progress = room.boss.adds; }
             }
             boolean accepted = registration.required() ? progress != null && progress.confirmDeath(registration.encounterId(), entity.getUUID(), false, true)
@@ -416,7 +426,7 @@ public final class EncounterService {
         var registration = run.record.managed.get(event.getEntity().getUUID());
         if (registration != null && registration.boss()) {
             RoomRuntime room = mutableRooms(run).get(registration.room());
-            if (room != null && room.boss != null) {
+            if (room != null && room.boss != null && !room.boss.nativeBoss) {
                 event.setAmount(room.boss.stages.permittedDamage(event.getEntity().getHealth(), event.getEntity().getMaxHealth(), event.getAmount()));
             }
         }
@@ -776,9 +786,9 @@ public final class EncounterService {
             EncounterProgress encounter = new EncounterProgress(UUID.randomUUID(), 1);
             RoomRuntime room = new RoomRuntime(encounter, null, server.getTickCount()); mutableRooms(run).put(boss.index(), room);
             spawnWave(run, boss.index(), encounter, true);
-            room.boss = new BossRuntime(encounter.required().iterator().next(), server.getTickCount(), run.snapshot.bosses().get(run.snapshot.rooms().get(boss.definitionId()).boss()));
+            room.boss = new BossRuntime(encounter.required().iterator().next(), server.getTickCount(), run.snapshot.bosses().get(run.snapshot.rooms().get(boss.definitionId()).boss()), run.record.nativeEntities);
             run.record.discovered.add(boss.index()); diagnose(run, boss.index()); instances.checkpoint();
-            broadcast(run, "saodg.boss.started");
+            broadcast(run, run.record.nativeEntities ? "saodg.boss.native_started" : "saodg.boss.started");
         } catch (Exception error) {
             try { instances.abort(run.record.id, "boss_party_transfer_failed"); } catch (Exception secondary) { error.addSuppressed(secondary); }
             throw new IOException("saodg.portal.failed", error);
@@ -805,6 +815,10 @@ public final class EncounterService {
     private void bossTick(InstanceService.RuntimeRun run, int index, RoomRuntime room) throws IOException {
         BossRuntime state = room.boss;
         Entity found = level().getEntity(state.entity);
+        if (state.nativeBoss) {
+            if (found instanceof Mob nativeBoss && nativeBoss.isAlive()) { nativeBoss.setNoAi(onlineAlive(run).isEmpty()); }
+            return;
+        }
         if (!(found instanceof DungeonEnemy boss) || !boss.isAlive()) { return; }
         long tick = server.getTickCount();
         if (onlineAlive(run).isEmpty()) {

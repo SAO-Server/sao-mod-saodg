@@ -499,5 +499,10 @@
     "saodg.ui.map_members_scroll": "队友 %s–%s/%s · 滚轮查看",
     "entity.saodg.miniboss.ruin_champion": "遗迹冠军",
     "entity.saodg.miniboss.ruin_warden": "回廊守卫长",
-    "saodg.encounter.miniboss": "房间 %s：星标小首领「%s」已出现，击败后才能完成本轮。"
+    "saodg.encounter.miniboss": "房间 %s：星标小首领「%s」已出现，击败后才能完成本轮。",
+    "saodg.native_mobs.unavailable": "SAO／灾变原生怪物配置与当前模组版本不匹配，未创建实例。请核对已安装版本，或由管理员关闭 nativeEncounterMobs 使用后备怪物。",
+    "saodg.miniboss.native_name": "小首领·%s",
+    "saodg.boss.native_bar": "最终首领 · %s",
+    "saodg.boss.native_started": "原生最终首领已苏醒！按其原生机制战斗；本场不使用遗迹守门者的封印阶段。",
+    "saodg.boss.phase.native": "原生首领战"
 }

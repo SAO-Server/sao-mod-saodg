@@ -1,0 +1,68 @@
+package cn.saodg.integration;
+
+import cn.saodg.domain.encounter.NativeEncounterIds;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** Optional pack adapters. Only audited registry IDs and exact runtime classes participate. */
+public final class NativeEncounterEntities {
+    private static final String SAO = "cn.blockforge.generated.mod1cab0b39.SaoMonster";
+    private static final String CATA = "com.github.L_Ender.cataclysm.entity.InternalAnimationMonster.";
+    private static final String MISSILE = "com.github.L_Ender.cataclysm.entity.projectile.Wither_Homing_Missile_Entity";
+    private static final Map<String, String> HASHES = Map.of(
+            SAO, "5b0356fc643c342560027431d94b32385ad18ba633bfd89a982beace18ee63cb",
+            CATA + "Draugar.Draugr_Entity", "23089b548ed8fe17958aee7dd114b6cef8adb6f89ce93627e4258e521d017193",
+            CATA + "Draugar.Royal_Draugr_Entity", "e115232bef60780bc38204ed165eed1e9de0d5f80f414f7cc5aa83ade47fc233",
+            CATA + "The_Prowler_Entity", "c69f4d87d778a8a18168c0c1430277ce1edd0400c48628648e4b33d4431b79a1",
+            MISSILE, "3623354335731ab30680d436de53edc083626920f48211ae23eaf3a6b42bdf1e");
+    private static final Map<String, Boolean> VERIFIED = new ConcurrentHashMap<>();
+    public static boolean packPresent() {
+        return net.minecraftforge.fml.ModList.get().isLoaded("mod_1cab0b39") && net.minecraftforge.fml.ModList.get().isLoaded("cataclysm");
+    }
+    private static String expectedClass(String id) {
+        if (id.startsWith("mod_1cab0b39:") && NativeEncounterIds.approved(id)) { return SAO; }
+        return switch (id) {
+            case "cataclysm:draugr" -> CATA + "Draugar.Draugr_Entity";
+            case "cataclysm:royal_draugr" -> CATA + "Draugar.Royal_Draugr_Entity";
+            case "cataclysm:the_prowler" -> CATA + "The_Prowler_Entity";
+            default -> "";
+        };
+    }
+    private static boolean verified(String name) {
+        if (!HASHES.containsKey(name)) { return false; }
+        return VERIFIED.computeIfAbsent(name, key -> {
+            try (var input = NativeEncounterEntities.class.getClassLoader().getResourceAsStream(key.replace('.', '/') + ".class")) {
+                return input != null && HASHES.get(key).equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(input.readNBytes(2 * 1024 * 1024 + 1))));
+            } catch (Exception unavailable) { return false; }
+        });
+    }
+    public static boolean available() {
+        return packPresent() && java.util.stream.Stream.concat(NativeEncounterIds.ORDINARY.stream(), NativeEncounterIds.MINIBOSSES.stream())
+                .allMatch(NativeEncounterEntities::registered) && registered(NativeEncounterIds.FINAL_BOSS) && verified(MISSILE);
+    }
+    private static boolean registered(String id) {
+        return ForgeRegistries.ENTITY_TYPES.containsKey(new ResourceLocation(id)) && verified(expectedClass(id));
+    }
+    public static boolean matches(Entity entity) {
+        if (!(entity instanceof Mob)) { return false; }
+        String id = String.valueOf(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()));
+        String expected = expectedClass(id);
+        return !expected.isEmpty() && entity.getClass().getName().equals(expected) && verified(expected);
+    }
+    public static Mob create(ServerLevel world, String id) {
+        if (!registered(id)) { throw new IllegalStateException("saodg.native_mobs.unavailable"); }
+        var type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(id)); var entity = type.create(world);
+        if (!matches(entity)) { if (entity != null) { entity.discard(); } throw new IllegalStateException("saodg.native_mobs.unavailable"); }
+        return (Mob) entity;
+    }
+    public static boolean missile(Entity entity) { return entity != null && entity.getClass().getName().equals(MISSILE) && verified(MISSILE); }
+    private NativeEncounterEntities() {}
+}

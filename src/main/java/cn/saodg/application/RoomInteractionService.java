@@ -92,7 +92,7 @@ public final class RoomInteractionService {
             objective = puzzle.completed() ? "saodg.objective.completed" : "saodg.objective.puzzle";
         }
         if (room != null && room.boss != null) {
-            objective = "saodg.objective.boss"; tag.putString("boss_phase", room.boss.stages.phase().name());
+            objective = "saodg.objective.boss"; tag.putString("boss_phase", room.boss.nativeBoss ? "NATIVE" : room.boss.stages.phase().name());
             tag.putInt("boss_seals", room.boss.stages.seals().size());
             tag.putInt("guards", room.boss.adds == null ? 0 : Math.max(0, room.boss.adds.required().size() - room.boss.adds.confirmed().size()));
         }

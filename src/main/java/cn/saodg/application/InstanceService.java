@@ -361,6 +361,7 @@ public final class InstanceService {
     public boolean isRegisteredEnemy(RuntimeRun run, Entity entity) {
         var registration = run.record.managed.get(entity.getUUID());
         boolean supported = entity instanceof cn.saodg.platform.forge.entity.DungeonEnemy
+                || run.record.nativeEntities && cn.saodg.integration.NativeEncounterEntities.matches(entity)
                 || run.record.vanillaEnemies && entity.getClass() == net.minecraft.world.entity.monster.Zombie.class
                 && entity.getType() == net.minecraft.world.entity.EntityType.ZOMBIE && entity.level() instanceof ServerLevel world && world.getEntity(entity.getUUID()) == entity;
         return supported && registration != null && entity.level() instanceof ServerLevel actualWorld && actualWorld.getEntity(entity.getUUID()) == entity
@@ -369,6 +370,7 @@ public final class InstanceService {
     public void registerEnemy(RuntimeRun run, RunRecord.ManagedEntity registration) {
         assertThread();
         if (runs.get(run.record.id) != run || !run.record.phase.isCombatTimed() || run.record.managed.size() >= 512
+                || cn.saodg.domain.encounter.NativeEncounterIds.approved(registration.entityType()) && !run.record.nativeEntities
                 || registration.entityType().equals("minecraft:zombie") && !run.record.vanillaEnemies
                 || entityRuns.containsKey(registration.id()) || run.record.members.contains(registration.id())) {
             throw new IllegalStateException("invalid managed entity registration");
@@ -386,6 +388,7 @@ public final class InstanceService {
         var registration = run.record.managed.get(entity.getUUID());
         var world = server.getLevel(InstanceServiceDimension.KEY);
         boolean supported = entity instanceof cn.saodg.platform.forge.entity.DungeonEnemy
+                || run.record.nativeEntities && cn.saodg.integration.NativeEncounterEntities.matches(entity)
                 || run.record.vanillaEnemies && entity.getClass() == net.minecraft.world.entity.monster.Zombie.class
                 && entity.getType() == net.minecraft.world.entity.EntityType.ZOMBIE;
         if (runs.get(run.record.id) != run || !run.record.phase.isCombatTimed() || !supported || entity.isRemoved()
@@ -679,11 +682,14 @@ public final class InstanceService {
         String rewardProfile = materials ? definition.developmentMaterialRewardProfile() : definition.rewardProfile();
         if (rewardProfile.isEmpty() || !snapshot.rewards().containsKey(rewardProfile)) { throw new IllegalStateException("saodg.reward.material_profile_missing"); }
         if (materials && !rewards.boundMaterialPortReady(rewardPort)) { throw new IllegalStateException("saodg.reward.binding_port_unavailable"); }
+        boolean nativeEntities = SaodgConfig.NATIVE_ENCOUNTER_MOBS.get() && cn.saodg.integration.NativeEncounterEntities.packPresent();
+        if (nativeEntities && !cn.saodg.integration.NativeEncounterEntities.available()) { throw new IllegalStateException("saodg.native_mobs.unavailable"); }
         UUID runId = UUID.randomUUID();
         var lease = allocator.reserve(runId, SaodgConfig.MAX_CONCURRENT_RUNS.get());
         RunRecord record = new RunRecord(runId, lease.slot(), roster.members(), layout, snapshot, definition, roster.selection().difficulty());
         record.rewardsEnabled = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
         record.vanillaEnemies = SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get();
+        record.nativeEntities = nativeEntities;
         record.legacyKillObjectives = SaodgConfig.ALLOW_LEGACY_KILL_OBJECTIVES.get();
         record.nativeExperienceReserved = nativeXpReserve;
         record.rewardPort = rewardPort;

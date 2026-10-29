@@ -38,7 +38,7 @@ public final class ProjectileService {
     private ServerLevel level() { return server.getLevel(InstanceServiceDimension.KEY); }
     private static boolean known(Projectile projectile) {
         return projectile.getClass() == Arrow.class || projectile.getClass() == SpectralArrow.class || projectile.getClass() == ThrownTrident.class || projectile.getClass() == Snowball.class
-                || cn.saodg.integration.tacz.TaczHooks.known(projectile);
+                || cn.saodg.integration.tacz.TaczHooks.known(projectile) || cn.saodg.integration.NativeEncounterEntities.missile(projectile);
     }
     private static String type(Entity entity) { return String.valueOf(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())); }
     public static String capabilityHash(Entity entity) { return caps(entity); }
@@ -56,7 +56,7 @@ public final class ProjectileService {
     }
     private static boolean disposable(Projectile projectile) {
         if (!known(projectile) || !emptyInventory(projectile) || projectile instanceof ThrownTrident) { return false; }
-        return projectile instanceof AbstractArrow arrow ? arrow.pickup != AbstractArrow.Pickup.ALLOWED : projectile.getClass() == Snowball.class || cn.saodg.integration.tacz.TaczHooks.known(projectile);
+        return projectile instanceof AbstractArrow arrow ? arrow.pickup != AbstractArrow.Pickup.ALLOWED : projectile.getClass() == Snowball.class || cn.saodg.integration.tacz.TaczHooks.known(projectile) || cn.saodg.integration.NativeEncounterEntities.missile(projectile);
     }
     private InstanceService.RuntimeRun run(UUID projectile) {
         return instances.runs().stream().filter(candidate -> candidate.record.projectiles.containsKey(projectile)).findFirst().orElse(null);

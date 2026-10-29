@@ -18,6 +18,7 @@
         "CompanionTeleportMixin",
         "TacticalMeleeMixin",
         "TacticalHealthMixin",
+        "DungeonScreenShakeMixin",
         "ArrowPickupAccess",
         "PlayerSaveAccess",
         "BowDebitMixin",

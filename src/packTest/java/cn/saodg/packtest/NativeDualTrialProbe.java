@@ -325,6 +325,10 @@ final class NativeDualTrialProbe {
     }
 
     private static void entered(InstanceService runtime, NativeTrialProbe team) {
+        if (Boolean.getBoolean("saodg.packNativeRosterAcceptance")) {
+            require(team.run.record.nativeEntities && !SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get(), "Native roster must be active with custom skills disabled");
+            team.report.put("native_roster_active_custom_skills_disabled", true);
+        }
         require(team.run.record.phase == RunPhase.EXPLORING && team.run.placer.remaining() == 0 && team.run.placer.ticketCount() > 0, "Native generation/entry incomplete");
         for (var actor : team.actors) { require(runtime.runForPlayer(actor.player().getUUID()) == team.run
                 && actor.player().level().dimension().equals(InstanceServiceDimension.KEY), "Native member in wrong instance"); }
@@ -355,6 +359,12 @@ final class NativeDualTrialProbe {
             if (managed.boss()) {
                 var placed = run.layout.rooms().get(managed.room()); var room = run.snapshot.rooms().get(placed.definitionId());
                 base = run.snapshot.bosses().get(room.boss()).health();
+            } else if (run.record.nativeEntities) {
+                var placed = run.layout.rooms().get(managed.room()); var definition = run.snapshot.rooms().get(placed.definitionId());
+                var tag = living.getPersistentData().getCompound("saodg");
+                require(tag.contains("spawn_wave", net.minecraft.nbt.Tag.TAG_INT), "Native generated body must record its spawn wave");
+                var wave = run.snapshot.encounters().get(definition.encounter()).waves().get(tag.getInt("spawn_wave"));
+                base = managed.miniboss() ? wave.miniboss().health() : wave.health();
             } else if (managed.miniboss()) {
                 var placed = run.layout.rooms().get(managed.room()); var definition = run.snapshot.rooms().get(placed.definitionId());
                 var progress = InstanceService.require(server).encounters().rooms(run.record.id).get(managed.room()).encounter;
@@ -445,12 +455,19 @@ final class NativeDualTrialProbe {
             require(runtime.rewards().offers(actor.player().getUUID()).stream().noneMatch(offer -> offer.runId().equals(team.run.record.id)), "Disabled rewards unexpectedly enabled");
         }
         team.report.put("boss_and_own_history_only", true); team.report.put("success_rewards_disabled", true);
-        if (Boolean.getBoolean("saodg.packNativeTacticalAcceptance")) {
+        if (Boolean.getBoolean("saodg.packNativeTacticalAcceptance") || Boolean.getBoolean("saodg.packNativeRosterAcceptance")) {
             var minibosses = team.run.record.managed.values().stream().filter(cn.saodg.infrastructure.persistence.RunRecord.ManagedEntity::miniboss).toList();
             require(!minibosses.isEmpty() && minibosses.stream().allMatch(entity -> entity.required() && !entity.boss()
                     && team.run.record.confirmedEnemyDeaths.contains(entity.id()) && team.run.record.nativeExperienceLinks.containsKey(entity.id())),
                     "Actual generated miniboss deaths must be required, confirmed and linked to native XP");
             team.report.put("minibosses_confirmed", minibosses.stream().map(entity -> entity.id().toString()).toList());
+        }
+        if (Boolean.getBoolean("saodg.packNativeRosterAcceptance")) {
+            var types = team.run.record.managed.values().stream().map(cn.saodg.infrastructure.persistence.RunRecord.ManagedEntity::entityType).collect(java.util.stream.Collectors.toSet());
+            require(types.stream().anyMatch(type -> type.startsWith("mod_1cab0b39:")) && types.stream().anyMatch(type -> type.startsWith("cataclysm:")), "Actual spawns must include both native mods");
+            require(team.run.record.managed.values().stream().filter(cn.saodg.infrastructure.persistence.RunRecord.ManagedEntity::boss)
+                    .allMatch(entity -> entity.entityType().equals(cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS)), "Final boss must use the actual native Prowler body");
+            team.report.put("native_types_observed", types);
         }
     }
 
