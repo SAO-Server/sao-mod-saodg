@@ -51,7 +51,10 @@ public final class CompanionService implements AutoCloseable {
     private ServerLevel level() { return server.getLevel(InstanceServiceDimension.KEY); }
     public void restorePending(InstanceService.RuntimeRun run) {
         for (var lease : run.record.companions.values()) {
-            if (lease.state != CompanionLease.State.RETURN_INTENT && lease.state != CompanionLease.State.CONFLICT) { continue; }
+            // Restart recovery changes the run phase before entities/chunks have been reconciled.
+            boolean recoveringActive = lease.state == CompanionLease.State.ACTIVE
+                    && (run.record.phase == cn.saodg.domain.run.RunPhase.RETURNING || run.record.phase == cn.saodg.domain.run.RunPhase.CLEANING);
+            if (lease.state != CompanionLease.State.RETURN_INTENT && lease.state != CompanionLease.State.CONFLICT && !recoveringActive) { continue; }
             UUID owner = AssetGuard.owner(server, lease.binding.owner());
             if (AssetGuard.writing(server, lease.binding.owner())) { continue; }
             if (owner == null || owner.equals(run.record.id)) { AssetGuard.lock(server, lease.binding.owner(), run.record.id); }
