@@ -539,3 +539,15 @@ schema 1/2 保留原直接秘密，新字段不能混入旧 schema；活动局�
 不把私有日志回读当作真实进程崩溃恢复；客户端视觉、混合旧存档/强制中断、多客户端及目标整合包仍待验证，正式预设保持阻断。
 
 独立 packTest JAR 调用自有实体继承的 Minecraft 方法时，应使用已映射的原版静态接收类型，或另行验证完整继承重混淆配置；不可只以开发环境编译成功为依据。实际案例与原生注册结果见[发布时序验证](validation/SPAWN_PUBLICATION_2026-10-28.md)。
+
+## 可选完整副本耐久夹具
+
+`saodg_endurance` 不在默认命名空间中。使用全新的独立源码导出和 `gameTestServer-endurance-*` 运行目录，执行：
+
+```powershell
+.\gradlew.bat runGameTestServer -x downloadAssets -PgameTestNamespaces=saodg_endurance -PgameTestRunDirectory=run/gameTestServer-endurance-<unique-id> --offline --console=plain
+```
+
+该夹具复用实局战斗驱动，先用三种谜题的种子，再补足 50 个不同种子的完整试炼通关；每局在场外实际领取基础材料、重复领取检查去重，最后各执行一次必要敌人消失中止和确认死亡失败。每次生产清理后检查原背包/钱包、回程、FREE 槽位、放置/清理票据计数、登记敌人与成员/实体/重连索引、房间运行状态，并逐局记录日志。未领取的个人宝箱和成功历史属于有意持久化数据，不作为运行状态泄漏删除。
+
+这是独立 Forge 服务端的受控 PlayerList 人物检查，不等同于目标整合包、真实双队联机、脚本闭包或基线性能验收。当前源码增加夹具，运行结果另见验证记录；不据此修改正式入场门禁。只改测试源集，不需要重启当前开发客户端。

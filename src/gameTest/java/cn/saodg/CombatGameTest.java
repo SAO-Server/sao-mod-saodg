@@ -50,12 +50,16 @@ public final class CombatGameTest {
                         .allMatch(r -> InstanceService.require(helper.getLevel().getServer()).slots().get(r.record.slot).state() == cn.saodg.domain.instance.SlotAllocator.State.QUARANTINED),
                 "Waiting for retained recovery/cleanup jobs"))
                 .thenExecute(() -> {
-                    try { combatCycle(helper); }
+                    try { combatCycle(helper, 3, false); }
                     catch (Exception error) { throw new GameTestAssertException("Combat fixture setup failed: " + error); }
                 });
     }
 
-    private static void combatCycle(GameTestHelper helper) throws Exception {
+    static void endurance(GameTestHelper helper) throws Exception {
+        combatCycle(helper, 50, true);
+    }
+
+    private static void combatCycle(GameTestHelper helper, int successfulRuns, boolean endurance) throws Exception {
         var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
         var level = server.getLevel(InstanceServiceDimension.KEY);
         var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
@@ -87,7 +91,11 @@ public final class CombatGameTest {
             puzzleSeeds.putIfAbsent(snapshot.rooms().get(puzzle.definitionId()).puzzle(), seed);
         }
         helper.assertTrue(puzzleSeeds.size() == 3, "All three puzzle definitions need reproducible test seeds");
-        var seeds = new ArrayList<>(puzzleSeeds.values()); seeds.add(seeds.get(0)); seeds.add(seeds.get(0));
+        var seeds = new ArrayList<>(puzzleSeeds.values());
+        for (long seed = 0; seeds.size() < successfulRuns; seed++) {
+            if (!seeds.contains(seed)) { seeds.add(seed); }
+        }
+        seeds.add(seeds.get(0)); seeds.add(seeds.get(0));
         int[] iteration = {0}; UUID[] active = {null}; boolean[] canceledChecked = {false}; boolean[] disappearance = {false};
         InstanceService.RuntimeRun[] lastRun = {null};
         long[] settlementObserved = {-1};
@@ -110,7 +118,7 @@ public final class CombatGameTest {
             if (server.getTickCount() % 5 != 0 && (chargeProbe[0] == null || chargeProbe[0].done())) { return; }
             try {
                 if (active[0] == null) {
-                    SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(iteration[0] == 2 || settlementRecovery);
+                    SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set((endurance && iteration[0] < successfulRuns) || iteration[0] == 2 || settlementRecovery);
                     var lobby = runtime.createLobby(player, "trial");
                     if (iteration[0] == 0) {
                         portalPeer[0] = portalPeer(helper, origin.south()); runtime.invite(player, portalPeer[0].player());
@@ -129,13 +137,18 @@ public final class CombatGameTest {
                     revisitStage[0] = 0; revisitChecked[0] = true;
                 }
                 if (run == null) {
-                    if (iteration[0] == 2) {
+                    if ((endurance && iteration[0] < successfulRuns) || iteration[0] == 2) {
                         var retained = runtime.rewards().offers(player.getUUID()).stream().filter(value -> value.runId().equals(active[0])).toList();
                         helper.assertTrue(retained.size() == 2 && player.level() == helper.getLevel(), "Both personal fixed offers must survive leaving the reward chest scene");
                         var baseOffer = retained.stream().filter(value -> value.kind() == cn.saodg.domain.reward.RewardOperation.Kind.BASE).findFirst().orElseThrow();
                         var rewardChoice = baseOffer.choices().keySet().iterator().next();
+                        helper.assertTrue(expectedInventory[0].equals(player.getInventory().save(new net.minecraft.nbt.ListTag())),
+                                "Combat and return must preserve inventory before the explicit claim");
+                        int fragmentsBefore = player.getInventory().countItem(cn.saodg.platform.forge.SaodgRegistries.RUINS_FRAGMENT.get());
                         var applied = runtime.rewards().claim(player, baseOffer.id(), rewardChoice, baseOffer.revision());
                         helper.assertTrue(applied.status() == cn.saodg.application.RewardService.Status.APPLIED, "A completed personal reward must actually be claimable outside the dungeon");
+                        helper.assertTrue(player.getInventory().countItem(cn.saodg.platform.forge.SaodgRegistries.RUINS_FRAGMENT.get()) == fragmentsBefore + 1,
+                                "The trial base claim must actually add exactly one fragment");
                         var inventoryAfter = player.getInventory().save(new net.minecraft.nbt.ListTag()).copy();
                         var operationAfter = runtime.rewards().operation(baseOffer.id());
                         var repeat = runtime.rewards().claim(player, baseOffer.id(), rewardChoice, operationAfter.revision());
@@ -157,9 +170,21 @@ public final class CombatGameTest {
                     helper.assertTrue(returned.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG).getLong("sao_kol_balance") == 123456L,
                             "Dungeon combat must not modify the existing wallet");
                     helper.assertTrue(expectedInventory[0].equals(returned.getInventory().save(new net.minecraft.nbt.ListTag())), "Only the explicit personal claim may change inventory; later runs and death must preserve those granted items");
+                    helper.assertTrue(runtime.slots().get(lastRun[0].record.slot).state() == cn.saodg.domain.instance.SlotAllocator.State.FREE
+                                    && runtime.runForPlayer(player.getUUID()) == null && runtime.lobbyFor(player.getUUID()) == null
+                                    && runtime.encounters().rooms(active[0]).isEmpty(),
+                            "A completed cleanup must release its slot, member index, lobby and encounter rooms");
+                    for (UUID entity : lastRun[0].record.managed.keySet()) {
+                        helper.assertTrue(level.getEntity(entity) == null, "No registered enemy may survive cleanup");
+                    }
+                    if (endurance) {
+                        verifyEnduranceIndexes(helper, runtime, lastRun[0]);
+                        Saodg.LOGGER.info("SAODG endurance cycle {}/{}: run={}, seed={}, results={}, pendingReturns={}, slot=FREE, jobTickets=0",
+                                iteration[0] + 1, seeds.size(), active[0], seeds.get(iteration[0]), runtime.prototypeResults().size(), runtime.pendingReturns());
+                    }
                     if (++iteration[0] == seeds.size()) {
                         helper.assertTrue(canceledChecked[0] && disappearance[0] && deathInjected[0] && respawned[0] != null && provenanceChecked[0], "All death/provenance fault paths must execute");
-                        helper.assertTrue(runtime.prototypeResults().size() == initialResults + 3, "Three successes and two non-success runs must produce exactly three prototype results");
+                        helper.assertTrue(runtime.prototypeResults().size() == initialResults + successfulRuns, "Only successful runs may produce prototype results");
                         helper.assertTrue(chargeProbe[0] != null && chargeProbe[0].done(), "The real sentinel charge probe must execute before success");
                         helper.assertTrue(routeChecked[0] && bloodEarlyChecked[0], "Blocked main gates, open side branches and early blood completion must execute");
                         helper.assertTrue(safeExitChecked[0], "The real safe-room entrance must be free while its forward exit owns the key gate");
@@ -196,19 +221,19 @@ public final class CombatGameTest {
                     settlementObserved[0] = -1; return;
                 }
                 if (run.record.phase == RunPhase.RETURNING || run.record.phase == RunPhase.CLEANING) {
-                    if (iteration[0] < 3) {
+                    if (iteration[0] < successfulRuns) {
                         helper.assertTrue(run.record.reason.isEmpty(), "Combat unexpectedly aborted: " + run.record.reason);
                         var result = runtime.prototypeResults().stream().filter(r -> r.getUUID("id").equals(run.record.id)).findFirst().orElseThrow();
-                        helper.assertTrue(result.getInt("score") == 300 && result.getString("reward_status").equals(iteration[0] == 2 ? "OFFERS_PREPARED" : "NOT_IMPLEMENTED"),
+                        helper.assertTrue(result.getInt("score") == 300 && result.getString("reward_status").equals((endurance || iteration[0] == 2) ? "OFFERS_PREPARED" : "NOT_IMPLEMENTED"),
                                 "All objectives must score 300 and disclose whether only offers were prepared");
-                        if (iteration[0] == 2) {
+                        if ((endurance && iteration[0] < successfulRuns) || iteration[0] == 2) {
                             var prepared = runtime.rewards().offers(player.getUUID()).stream().filter(o -> o.runId().equals(run.record.id)).toList();
                             helper.assertTrue(prepared.size() == 2 && prepared.stream().allMatch(o -> o.state() == cn.saodg.domain.reward.RewardOperation.State.OFFERED),
                                     "A newly opted-in completed run must persist one base and one chest offer without auto-paying assets");
                         }
                         int results = runtime.prototypeResults().size(); runtime.completePrototype(run, runtime.encounters().score(run));
                         helper.assertTrue(runtime.prototypeResults().size() == results, "Duplicate completion must not duplicate the result");
-                    } else if (iteration[0] == 3) {
+                    } else if (iteration[0] == successfulRuns) {
                         helper.assertTrue(run.record.reason.startsWith("required_enemy_missing:"), "Discard must abort diagnostically");
                         helper.assertTrue(run.record.completed.size() < run.layout.rooms().size(), "Discard must not complete the room or boss");
                         verifyReview(helper, runtime, run, player, "ABORTED");
@@ -225,7 +250,7 @@ public final class CombatGameTest {
                     return;
                 }
                 if (!run.record.phase.isCombatTimed()) { return; }
-                if (iteration[0] == 4 && !deathInjected[0]) {
+                if (iteration[0] == successfulRuns + 1 && !deathInjected[0]) {
                     player.hurt(level.damageSources().generic(), 100000); deathInjected[0] = true; return;
                 }
                 if (run.record.phase == RunPhase.BOSS_ACTIVE) {
@@ -344,16 +369,16 @@ public final class CombatGameTest {
                         }
                     }
                     var required = roomState.encounter.required().stream().filter(id -> !run.record.confirmedEnemyDeaths.contains(id)).findFirst();
-                    if (required.isPresent() && !(iteration[0] == 3 && disappearance[0])) {
+                    if (required.isPresent() && !(iteration[0] == successfulRuns && disappearance[0])) {
                         var actualEnemy = level.getEntity(required.get());
                         helper.assertTrue(run.record.vanillaEnemies && actualEnemy != null && actualEnemy.getType() == net.minecraft.world.entity.EntityType.ZOMBIE,
                                 "Ordinary/elite/blood waves must use actual vanilla zombie entities in temporary testing mode");
                         helper.assertTrue(actualEnemy.hasCustomName() && actualEnemy.getCustomName().getString().startsWith("★"), "Required enemies must visibly carry their star marker");
                     }
-                    if (iteration[0] == 3 && !disappearance[0] && required.isPresent()) {
+                    if (iteration[0] == successfulRuns && !disappearance[0] && required.isPresent()) {
                         level.getEntity(required.get()).discard(); disappearance[0] = true; return;
                     }
-                    if (disappearance[0] && iteration[0] == 3) { return; }
+                    if (disappearance[0] && iteration[0] == successfulRuns) { return; }
                     if (iteration[0] == 0 && !canceler.canceled && required.isPresent()) {
                         var registered = (LivingEntity) level.getEntity(required.get());
                         var impostor = cn.saodg.platform.forge.SaodgRegistries.ENEMY.get().create(level);
@@ -475,6 +500,19 @@ public final class CombatGameTest {
                 throw new GameTestAssertException("Combat integration iteration " + iteration[0] + " failed: " + error);
             }
         });
+    }
+
+    private static void verifyEnduranceIndexes(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun closed) throws Exception {
+        for (String name : List.of("playerRuns", "entityRuns")) {
+            var field = InstanceService.class.getDeclaredField(name); field.setAccessible(true);
+            var index = (Map<?, ?>) field.get(runtime);
+            helper.assertTrue(!index.containsValue(closed.record.id), "Closed run retained in " + name);
+        }
+        for (String name : List.of("reconnectUntil", "pendingRespawns")) {
+            var field = InstanceService.class.getDeclaredField(name); field.setAccessible(true);
+            var index = (Map<?, ?>) field.get(runtime);
+            helper.assertTrue(closed.record.members.stream().noneMatch(index::containsKey), "Closed member retained in " + name);
+        }
     }
 
     private record PortalPeer(ServerPlayer player, io.netty.channel.embedded.EmbeddedChannel channel) {}
