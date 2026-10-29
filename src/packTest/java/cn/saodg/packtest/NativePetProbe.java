@@ -120,7 +120,7 @@ final class NativePetProbe {
             maximumMovement = Math.max(maximumMovement, pet.position().distanceToSqr(aiStart));
             var chosen = pet.getTarget();
             if (chosen != null && run.record.managed.containsKey(chosen.getUUID())) { report.put("native_ai_selected_managed_target", chosen.getUUID().toString()); }
-            var hit = aiTargets.stream().map(TargetFixture::entity).filter(entity -> entity.isAlive() && entity.getHealth() < 512).findFirst();
+            var hit = aiTargets.stream().map(TargetFixture::entity).filter(entity -> entity == chosen && entity.isAlive() && entity.getHealth() < 512).findFirst();
             if (hit.isEmpty() || !pathObserved || maximumMovement <= 1 || run.record.actions.getOrDefault(player.getUUID(), 0) <= actionsBefore) { return false; }
             target = hit.get();
             require(SaodgApi.canHarm(pet, target), "AI damaged target without current own-instance permission");
