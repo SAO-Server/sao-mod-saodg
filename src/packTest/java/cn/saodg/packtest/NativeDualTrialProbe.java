@@ -51,6 +51,8 @@ final class NativeDualTrialProbe {
     private boolean fourTwoCase;
     private boolean difficultyMatrix;
     private String firstDifficulty = "trial", secondDifficulty = "trial";
+    private Boolean arrivalEntryPrevious;
+    private int scopedArrivalTicks;
     private final Set<UUID> scalingBodies = new HashSet<>();
     private int scalingChecks;
     private int insertionIdentityChecks;
@@ -59,11 +61,32 @@ final class NativeDualTrialProbe {
     NativeDualTrialProbe() {
         if (Boolean.getBoolean("saodg.packNativeDualTrialAcceptance")) {
             MinecraftForge.EVENT_BUS.addListener(this::tick);
+            if (Boolean.getBoolean("saodg.packNativeDifficultyMatrixAcceptance")) {
+                MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, false,
+                        TickEvent.ServerTickEvent.class, this::beginArrivalScope);
+                MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false,
+                        TickEvent.ServerTickEvent.class, this::endArrivalScope);
+            }
             if (Boolean.getBoolean("saodg.packNativePartySizeMatrixAcceptance")) {
                 MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGH, false,
                         net.minecraftforge.event.entity.EntityJoinLevelEvent.class, this::inspectInsertion);
             }
         }
+    }
+
+    private void beginArrivalScope(TickEvent.ServerTickEvent event) {
+        // The production generator enters immediately on its final placement tick.
+        // Only bracket that synchronous END event; never leave admission open between ticks or save the spec.
+        if (done || event.phase != TickEvent.Phase.END || teams.stream().noneMatch(team -> team.run != null
+                && team.run.record.phase == RunPhase.GENERATING)) { return; }
+        arrivalEntryPrevious = SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get();
+        SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(true);
+        report.put("arrival_entry_scoped_end_ticks", ++scopedArrivalTicks);
+    }
+
+    private void endArrivalScope(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || arrivalEntryPrevious == null) { return; }
+        SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(arrivalEntryPrevious); arrivalEntryPrevious = null;
     }
 
     private void inspectInsertion(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {

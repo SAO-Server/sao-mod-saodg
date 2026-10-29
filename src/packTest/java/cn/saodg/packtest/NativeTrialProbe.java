@@ -171,6 +171,7 @@ final class NativeTrialProbe {
         report.put("native_party", party.value()); report.put("actors", actors.stream().map(actor -> actor.player().getUUID().toString()).toList());
         // Permit only this synchronous test admission. Restore before any server tick or external connection.
         // Do not save the Forge spec, enable success rewards, bypass asset checks or seed a runtime record.
+        boolean previousEntry = SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get();
         SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(true);
         try {
             var lobby = runtime.createLobby(owner, difficulty);
@@ -178,7 +179,7 @@ final class NativeTrialProbe {
             lobby = runtime.lobbyFor(owner.getUUID());
             for (var actor : actors) { runtime.confirm(actor.player(), lobby.revision()); }
             run = runtime.run(runtime.startLobby(owner, lobby.revision(), seed));
-        } finally { SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(false); }
+        } finally { SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(previousEntry); }
         require(run != null && !run.record.rewardsEnabled && run.record.members.size() == size, "Native party admission size mismatch");
         report.put("difficulty", difficulty);
         report.put("run", run.record.id.toString()); report.put("scope", "native_generated_party_main_route_high_damage_teleport_driver_not_remote_client_or_balance");
