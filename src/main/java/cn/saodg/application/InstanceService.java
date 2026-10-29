@@ -775,7 +775,7 @@ public final class InstanceService {
                     if (run.record.phase.isCombatTimed()) {
                         if (run.record.elapsed >= run.record.limitTicks) { fail(run.record.id, "hard_timeout"); }
                         else if (!hasReturnableMember(run)) {
-                            if (run.record.members.stream().allMatch(id -> server.getPlayerList().getPlayer(id) == null)) { abort(run.record.id, "reconnect_window_expired"); }
+                            if (allRemainingMembersOffline(run)) { abort(run.record.id, "reconnect_window_expired"); }
                             else { fail(run.record.id, "party_defeated"); }
                         }
                     }
@@ -1032,6 +1032,11 @@ public final class InstanceService {
         run.record.phase = RunPhase.RETURNING; run.record.reason = "cleanup_retry:" + reason; run.record.revision++; checkpoint();
         companions.retry(run);
         Saodg.LOGGER.warn("SAODG administrator {} requests cleanup reinspection of {}: {}", actor, runId, reason);
+    }
+
+    private boolean allRemainingMembersOffline(RuntimeRun run) {
+        List<UUID> remaining = run.record.members.stream().filter(id -> !run.record.eliminated.contains(id)).toList();
+        return !remaining.isEmpty() && remaining.stream().allMatch(id -> server.getPlayerList().getPlayer(id) == null);
     }
 
     private boolean hasReturnableMember(RuntimeRun run) {

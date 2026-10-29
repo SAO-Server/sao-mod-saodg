@@ -65,6 +65,9 @@ public final class ReconnectGameTest {
         int stage, room;
         long disconnectedAt, revision;
         long downedWatchdog, uncertainWatchdog;
+        long offlineElapsed;
+        int offlineRoster;
+        ListTag leaderInventory;
         int keys;
         boolean closed;
         Fixture(GameTestHelper helper) {
@@ -100,7 +103,7 @@ public final class ReconnectGameTest {
         }
         void tick() throws Exception {
             var server = helper.getLevel().getServer();
-            if (stage < 5) { check(runtime.run(run.record.id) == run && run.record.phase != RunPhase.RETURNING && run.record.phase != RunPhase.CLEANING,
+            if (stage < 4) { check(runtime.run(run.record.id) == run && run.record.phase != RunPhase.RETURNING && run.record.phase != RunPhase.CLEANING,
                     "The online peer must keep this actual instance alive during member reconnects"); }
             switch (stage) {
                 case 0 -> {
@@ -155,10 +158,49 @@ public final class ReconnectGameTest {
                     disconnect(member); member = join(memberId, "rejoin_member");
                     check(member.player().level() == helper.getLevel() && runtime.runForPlayer(memberId) == null && run.record.eliminated.contains(memberId),
                             "A second new body cannot regain expired membership");
-                    runtime.abort(run.record.id, "reconnect_fixture_complete"); stage = 5;
+                    leaderInventory = leader.player().getInventory().save(new ListTag());
+                    offlineRoster = run.record.managed.size(); offlineElapsed = run.record.elapsed;
+                    disconnect(leader); disconnectedAt = server.getTickCount(); stage = 4;
+                }
+                case 4 -> {
+                    check(run.record.phase == RunPhase.EXPLORING && run.record.managed.size() == offlineRoster,
+                            "No eligible online members must preserve the reconnect window without spawning another roster");
+                    if (server.getTickCount() - disconnectedAt < 5) { return; }
+                    check(run.record.elapsed > offlineElapsed && server.getPlayerList().getPlayer(memberId) == member.player(),
+                            "The run clock continues while the eliminated member stays online outside the dungeon");
+                    UUID leaderId = leader.player().getUUID(); ServerPlayer oldLeader = leader.player();
+                    leader = join(leaderId, "rejoin_leader");
+                    check(run.record.id.equals(runtime.ownerOf(leader.player())) && runtime.ownerOf(oldLeader) == null
+                                    && leader.player().level().dimension().equals(InstanceServiceDimension.KEY)
+                                    && leaderInventory.equals(leader.player().getInventory().save(new ListTag())),
+                            "Last eligible member can actually reconnect inside the window without authorizing the old body");
+                    disconnect(leader); disconnectedAt = server.getTickCount(); stage = 6;
+                }
+                case 6 -> {
+                    long offline = server.getTickCount() - disconnectedAt;
+                    if (offline < 20) {
+                        check(run.record.phase == RunPhase.EXPLORING && run.record.managed.size() == offlineRoster,
+                                "The remaining member's fresh reconnect window stays open with enemy generation paused");
+                        return;
+                    }
+                    if (run.record.phase.isCombatTimed()) {
+                        check(offline <= 22, "The expired all-eligible-offline instance must terminate promptly"); return;
+                    }
+                    check(run.record.reason.equals("reconnect_window_expired"),
+                            "An eliminated online member cannot turn the remaining party's disconnect expiry into defeat");
+                    stage = 5;
                 }
                 case 5 -> {
                     if (runtime.run(run.record.id) != null) { return; }
+                    check(runtime.pendingReturns() == pendingBefore + 1 && runtime.slots().get(run.record.slot).state() == SlotAllocator.State.FREE,
+                            "All-offline cleanup releases the slot while retaining the offline member's durable return");
+                    leader = join(leader.player().getUUID(), "rejoin_leader");
+                    check(leader.player().level() == helper.getLevel()
+                                    && leader.player().position().distanceToSqr(home.getX() + .5, home.getY(), home.getZ() + .5) < .01
+                                    && leader.player().gameMode.getGameModeForPlayer() == GameType.CREATIVE
+                                    && runtime.runForPlayer(leader.player().getUUID()) == null
+                                    && leaderInventory.equals(leader.player().getInventory().save(new ListTag())),
+                            "Post-cleanup login must use the saved home and original mode/assets without reviving old membership");
                     check(runtime.pendingReturns() == pendingBefore && runtime.slots().get(run.record.slot).state() == SlotAllocator.State.FREE,
                             "Normal abort/cleanup releases both return state and the real slot");
                     close(); helper.succeed();
