@@ -51,6 +51,7 @@ final class NativeSpiritProbe {
                 require(runtime.ownerOf(clone) == null && runtime.ownerOf(first).equals(run.record.id), "Only actual indexed spirit may acquire combat authority");
                 expire.invoke(clone);
                 report.put("copied_body_marked_real_lease_ended", firstLease.nativeEndObserved);
+                report.put("original_body_alive_after_copied_end", !first.isRemoved() && first.isAlive());
                 require(!firstLease.nativeEndObserved && !first.isRemoved(), "Copied spirit body forged native end confirmation for the live original");
             } finally { clone.discard(); }
             report.put("copied_body_cannot_confirm_original_end", true);
@@ -86,7 +87,7 @@ final class NativeSpiritProbe {
 
     void observe(InstanceService runtime) {
         if (lasting == null || ended || !lasting.isRemoved()) { return; }
-        require(owner.serverLevel().getGameTime() < lastingLease.binding.token().getLong("until") && lastingLease.nativeEndObserved,
+        require(lasting.level().getGameTime() < lastingLease.binding.token().getLong("until") && lastingLease.nativeEndObserved,
                 "Long-lived spirit did not produce a native end before its natural deadline");
         ended = true; report.put("long_spirit_end_observed_phase", run.record.phase.name()); report.put("long_spirit_ended_before_deadline", true);
     }
