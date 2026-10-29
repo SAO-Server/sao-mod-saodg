@@ -5,6 +5,7 @@ import cn.saodg.application.InstanceService;
 import cn.saodg.bootstrap.Saodg;
 import cn.saodg.domain.instance.SlotAllocator;
 import cn.saodg.domain.layout.Layout;
+import cn.saodg.domain.layout.RoomGeometry;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.infrastructure.persistence.AtomicNbtStore;
 import cn.saodg.platform.forge.InstanceServiceDimension;
@@ -12,6 +13,7 @@ import cn.saodg.platform.forge.ReturnLocation;
 import cn.saodg.platform.forge.SaodgConfig;
 import cn.saodg.platform.forge.StructurePlacer;
 import cn.saodg.platform.forge.UiSyncService;
+import cn.saodg.platform.forge.network.ClientAction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -39,7 +41,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-@GameTestHolder(Saodg.MOD_ID)
+@GameTestHolder("saodg_concurrent")
 @PrefixGameTestTemplate(false)
 public final class ConcurrentInstanceGameTest {
     @GameTest(template = "empty", batch = "concurrent_instances", timeoutTicks = 8000)
@@ -138,6 +140,7 @@ public final class ConcurrentInstanceGameTest {
                     if (!first.record.completed.contains(first.bloodRoute.rooms().get(1))) { return; }
                     check(first.bloodRoute.keys(first.record.completed, first.record.openedRouteDoors) == 1
                             && second.bloodRoute.keys(second.record.completed, second.record.openedRouteDoors) == 0, "Clear keys must belong only to their own route");
+                    openOwnCenteredDoor(first, second);
                     secondTarget = required(second).get(0);
                     runtime.leave(actors.get(0).player()); runtime.leave(actors.get(1).player());
                     check(runtime.pendingReturns() == pendingBefore + 2, "Returning one party must retain the other party's markers");
@@ -152,6 +155,8 @@ public final class ConcurrentInstanceGameTest {
                     check(level.getEntity(staleArrow.getUUID()) == null && SaodgApi.runId(staleArrow) == null && SaodgApi.runId(staleEnemy) == null,
                             "Old objects must lose combat authority when their run closes");
                     check(!second.record.completed.contains(secondRoom) && required(second).size() == 1, "The second party must keep its one remaining star while cleanup runs");
+                    check(level.getBlockState(door(second, firstGate(second))).is(Blocks.COAL_BLOCK),
+                            "Cleaning the first slot must preserve the other active party's centered coal door");
                     SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(false);
                     replacement = open(0, 88415);
                     check(replacement.record.slot == first.record.slot && !replacement.record.id.equals(first.record.id) && !replacement.record.vanillaEnemies && second.record.vanillaEnemies,
@@ -166,6 +171,9 @@ public final class ConcurrentInstanceGameTest {
                 case 5 -> {
                     if (replacement.record.managed.size() < 4) { return; }
                     freeze(replacement); var target = required(replacement).get(0);
+                    rejectContext(actors.get(0).player(), first.record.id, first.record.revision, 2);
+                    check(runtime.runForPlayer(actors.get(0).player().getUUID()) == replacement && replacement.record.phase == RunPhase.EXPLORING,
+                            "An encoded leave request from the closed run cannot leave the new run that reused its slot");
                     check(SaodgApi.runId(staleEnemy) == null && !SaodgApi.canHarm(staleEnemy, target) && !runtime.projectiles().canHit(staleArrow, target),
                             "Old run objects must not be reauthorized by slot reuse");
                     var forged = (LivingEntity) target.getType().create(level); forged.setUUID(target.getUUID()); forged.setPos(target.position());
@@ -215,6 +223,16 @@ public final class ConcurrentInstanceGameTest {
             approach(player, secret);
             check(runtime.encounters().roomInteraction().reachable(player, secret) && !runtime.encounters().interact(player, secret), "A foreign actual player must not use a nearby visible secret");
             check(to.record.secrets.isEmpty(), "Foreign interaction cannot reveal or award another party's secret");
+            int gate = firstGate(to); BlockPos door = door(to, gate);
+            check(level.getBlockState(door).is(Blocks.COAL_BLOCK), "The foreign key door must actually occupy its centered gap plane");
+            approach(player, door);
+            var opened = Set.copyOf(to.record.openedRouteDoors); long revision = to.record.revision;
+            check(runtime.encounters().roomInteraction().reachable(player, door) && !runtime.encounters().interact(player, door)
+                            && to.record.openedRouteDoors.equals(opened) && to.record.revision == revision && level.getBlockState(door).is(Blocks.COAL_BLOCK),
+                    "A physically reachable other-party door cannot consume a key, open blocks or change its journal revision");
+            rejectContext(player, to.record.id, to.record.revision, 1);
+            check(runtime.runForPlayer(player.getUUID()) == from && runtime.run(to.record.id) == to,
+                    "A serialized foreign-context leave intent cannot remove either party");
             player.setPos(home);
             shot.setPos(foreignEnemy.position());
             unchanged(foreignEnemy, () -> foreignEnemy.hurt(level.damageSources().arrow(shot, player), 3), "A valid own projectile moved into another instance cannot damage its enemy");
@@ -223,6 +241,56 @@ public final class ConcurrentInstanceGameTest {
             unchanged(other, () -> other.hurt(level.damageSources().mobAttack(ownEnemy), 3), "A moved foreign monster cannot damage the other party"); ownEnemy.setPos(monsterHome);
             float health = ownEnemy.getHealth(); ownEnemy.invulnerableTime = 0; ownEnemy.hurt(level.damageSources().playerAttack(player), 1);
             check(ownEnemy.getHealth() < health, "A real legal hit must still lower health, proving rejection did not disable all combat");
+        }
+        int firstGate(InstanceService.RuntimeRun run) {
+            int source = run.bloodRoute.rooms().get(1);
+            return run.bloodRoute.keySources().entrySet().stream().filter(entry -> entry.getValue() == source).mapToInt(java.util.Map.Entry::getKey).findFirst().orElseThrow();
+        }
+        BlockPos door(InstanceService.RuntimeRun run, int gate) {
+            var link = run.layout.links().get(gate); int source = run.bloodRoute.keySources().get(gate); var room = run.layout.rooms().get(source);
+            var port = RoomGeometry.doorway(Layout.port(room, link.a() == source ? link.portA() : link.portB()), false);
+            return StructurePlacer.origin(run.record.slot, room).offset((port.min().x() + port.max().x()) / 2, port.min().y(), (port.min().z() + port.max().z()) / 2);
+        }
+        void openOwnCenteredDoor(InstanceService.RuntimeRun run, InstanceService.RuntimeRun other) throws Exception {
+            int gate = firstGate(run); var link = run.layout.links().get(gate); int source = run.bloodRoute.keySources().get(gate);
+            check(link.a() == source || link.b() == source, "The first trial key door must border its cleared source room");
+            var room = run.layout.rooms().get(source); var port = RoomGeometry.doorway(Layout.port(room, link.a() == source ? link.portA() : link.portB()), false);
+            BlockPos marker = door(run, gate); var player = actors.get(0).player();
+            player.setPos(Vec3.atBottomCenterOf(marker).add(-port.facing().dx * 1.75, 0, -port.facing().dz * 1.75));
+            check(ReturnLocation.safe(player.server.getLevel(InstanceServiceDimension.KEY), player.getX(), player.getY(), player.getZ())
+                            && runtime.encounters().legalPosition(run, player) && runtime.encounters().roomInteraction().reachable(player, marker),
+                    "The valid key click must come from a safe legal point inside its discovered source room");
+            var otherOpened = Set.copyOf(other.record.openedRouteDoors); long otherRevision = other.record.revision;
+            check(runtime.encounters().interact(player, marker) && run.record.openedRouteDoors.contains(gate)
+                            && player.level().getBlockState(marker).isAir() && run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors) == 0,
+                    "An earned key must actually open its own centered coal door and consume exactly one route token");
+            long revision = run.record.revision;
+            runtime.encounters().interact(player, marker);
+            check(run.record.revision == revision
+                            && run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors) == 0,
+                    "A repeated same-tick door click cannot consume a second key or advance the revision");
+            check(other.record.openedRouteDoors.equals(otherOpened) && other.record.revision == otherRevision
+                            && player.level().getBlockState(door(other, firstGate(other))).is(Blocks.COAL_BLOCK),
+                    "Opening one party's door must preserve the other party's actual coal door and route journal");
+        }
+        void rejectContext(ServerPlayer player, UUID context, long revision, long sequence) throws Exception {
+            var bytes = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                var field = UiSyncService.class.getDeclaredField("sessions"); field.setAccessible(true);
+                var previous = ((java.util.Map<?, ?>) field.get(runtime.ui())).get(player.getUUID());
+                if (previous != null) {
+                    var lastAction = previous.getClass().getDeclaredField("lastAction"); lastAction.setAccessible(true);
+                    var request = previous.getClass().getDeclaredField("request"); request.setAccessible(true);
+                    check(player.server.getTickCount() - lastAction.getInt(previous) >= 4 && sequence > request.getLong(previous),
+                            "A stale-context probe must pass rate and sequence guards so it exercises context validation");
+                }
+                new ClientAction(ClientAction.Kind.LEAVE, context, revision, sequence, "").encode(bytes);
+                runtime.ui().action(player, ClientAction.decode(bytes));
+                check(!bytes.isReadable(), "The complete serialized intent must be consumed by its real decoder");
+                var session = ((java.util.Map<?, ?>) field.get(runtime.ui())).get(player.getUUID());
+                var notice = session.getClass().getDeclaredField("notice"); notice.setAccessible(true);
+                check("saodg.ui.stale_context".equals(notice.get(session)), "The actual intent handler must explicitly reject the foreign/closed context, rather than merely skip a throttled request");
+            } finally { bytes.release(); }
         }
         void approach(ServerPlayer player, BlockPos marker) {
             var level = player.server.getLevel(InstanceServiceDimension.KEY);
