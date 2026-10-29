@@ -24,7 +24,7 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import java.util.*;
 
 /** Actual template placement and Forge collision/line-of-sight, in a private fixture area. */
-@GameTestHolder(Saodg.MOD_ID)
+@GameTestHolder("saodg_traversal")
 @PrefixGameTestTemplate(false)
 public final class RoomTraversalGameTest {
     private record Case(DungeonContent.Room definition, int rotation) {}
@@ -60,7 +60,7 @@ public final class RoomTraversalGameTest {
                         level.setBlock(at, net.minecraft.world.level.block.Blocks.AMETHYST_BLOCK.defaultBlockState(), 2);
                     }
                     inspect(helper, level, slot, placed[0], definition);
-                    var regions = placed[0].occupied().stream().map(cell -> new RunRecord.Region(0, cell, definition.height())).toList();
+                    var regions = placed[0].occupied().stream().map(cell -> new RunRecord.Region(0, cell, definition.height(), false, cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE)).toList();
                     cleanup[0] = new CleanupJob(level, identity[0], slot, regions, entity -> false); return;
                 }
                 if (!cleanup[0].tick(8192)) { return; }
@@ -83,7 +83,7 @@ public final class RoomTraversalGameTest {
             for (var facing : cn.saodg.domain.layout.Facing.values()) {
                 var next = current.offset(facing.dx, 0, facing.dz);
                 var base = StructurePlacer.origin(slot, room);
-                var cell = new Cell(Math.floorDiv(next.getX() - base.getX(), 48), Math.floorDiv(next.getZ() - base.getZ(), 48));
+                var cell = new Cell(Math.floorDiv(next.getX() - base.getX(), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE), Math.floorDiv(next.getZ() - base.getZ(), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE));
                 if (!room.shape().cells().contains(cell) || reached.contains(next) || !standable(level, next)) { continue; }
                 reached.add(next); queue.add(next);
             }
@@ -93,7 +93,8 @@ public final class RoomTraversalGameTest {
             helper.assertTrue(reached.contains(at), "Every registered spawn must be reachable on the room floor: " + spawn);
         }
         var base = StructurePlacer.origin(slot, room);
-        for (var port : room.ports()) {
+        for (var templatePort : room.ports()) {
+            var port = cn.saodg.domain.layout.RoomGeometry.port(templatePort);
             var inner = base.offset((port.min().x() + port.max().x()) / 2 - port.facing().dx,
                     port.min().y(), (port.min().z() + port.max().z()) / 2 - port.facing().dz);
             helper.assertTrue(reached.contains(inner), "Arrival must reach the interior threshold of every declared exit: " + port.id());
