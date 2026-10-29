@@ -90,7 +90,21 @@ final class NativeDualRecoveryProbe {
                             && runtime.slots().get(0).state() == SlotAllocator.State.QUARANTINED, "Known quarantine must already exist and remain protected");
                     quarantineBefore = retained.record.save();
                 }
-                require(runtime.pendingReturns() == 2, "Expected exactly the interrupted second party's two offline return markers");
+                int expectedReturns = 2;
+                if (retainedInterrupted) {
+                    expectedReturns = 0; var diskSaves = PlayerSaveBarrier.nativeFiles(server);
+                    for (UUID id : actors.values()) {
+                        var disk = diskSaves.read(id); require(disk != null, "Known actor file missing before recovery");
+                        var own = disk.getCompound("ForgeData").getCompound("PlayerPersisted").getCompound("saodg");
+                        if (own.hasUUID("active_run")) {
+                            require(own.getUUID("active_run").equals(interrupted) && own.contains("return_location", Tag.TAG_COMPOUND), "Unexpected actor return ownership");
+                            expectedReturns++;
+                        } else { require(!own.contains("return_location"), "Return location without active run"); }
+                    }
+                    require(expectedReturns == 0 || expectedReturns == 2, "Selected fixture expects zero or both second-party returns");
+                }
+                require(runtime.pendingReturns() == expectedReturns, "World return markers do not match the selected actors' saved state");
+                report.put("initial_pending_returns", expectedReturns);
                 report.put("scenario", scenario); report.put("initial_status", runtime.status()); report.put("actors", actors);
                 connections = new NativeTrialProbe(false); var saves = PlayerSaveBarrier.nativeFiles(server);
                 for (var entry : actors.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
