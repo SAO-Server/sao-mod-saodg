@@ -39,9 +39,9 @@ final class NativeAiProbe {
         require(team.run.record.nativeEntities && !SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get(), "Native AI requires native bodies and custom skills disabled");
         int now = team.actors.get(0).player().server.getTickCount();
         if (enemies.isEmpty()) {
-            for (String type : List.of("mod_1cab0b39:green_goblin", "cataclysm:draugr")) {
-                var selected = team.run.record.managed.values().stream().filter(entry -> entry.required() && !entry.boss()
-                        && !entry.miniboss() && entry.entityType().equals(type))
+            for (String type : List.of("mod_1cab0b39:", "cataclysm:draugr")) {
+                var selected = team.run.record.managed.values().stream().filter(entry -> !entry.boss()
+                        && !entry.miniboss() && (type.endsWith(":") ? entry.entityType().startsWith(type) : entry.entityType().equals(type)))
                         .map(entry -> team.actors.get(0).player().serverLevel().getEntity(entry.id()))
                         .filter(entity -> entity instanceof Mob && entity.isAlive() && NativeEncounterEntities.matches(entity))
                         .map(entity -> (Mob) entity).findFirst().orElseThrow(() -> new IllegalStateException("No generated native AI candidate: " + type));
