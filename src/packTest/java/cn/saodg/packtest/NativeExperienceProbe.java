@@ -37,10 +37,21 @@ final class NativeExperienceProbe {
     private ServerLevel world;
     private Zombie target;
     private NativeOwnerProbe.Actor actor;
+    private LivingDeathEvent observedDeath;
+    private boolean observingDamage, cancelDeath;
+    private int observedDeaths;
     private final Map<String, Object> report = new LinkedHashMap<>();
-    NativeExperienceProbe() { MinecraftForge.EVENT_BUS.addListener(this::tick); }
+    NativeExperienceProbe() {
+        MinecraftForge.EVENT_BUS.addListener(this::tick);
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, true, LivingDeathEvent.class, this::observeDeath);
+    }
+    private void observeDeath(LivingDeathEvent event) {
+        if (!observingDamage || event.getEntity() != target) { return; }
+        observedDeath = event; observedDeaths++;
+        if (cancelDeath) { event.setCanceled(true); }
+    }
     private void tick(TickEvent.ServerTickEvent event) {
-        if (done || event.phase != TickEvent.Phase.END || !Boolean.getBoolean("saodg.packNativeXpAcceptance") || ++ticks < 40) { return; }
+        if (done || event.phase != TickEvent.Phase.END || !(Boolean.getBoolean("saodg.packNativeXpAcceptance") || Boolean.getBoolean("saodg.packNativeDamageXpAcceptance")) || ++ticks < 40) { return; }
         var server = event.getServer();
         try {
             require(Path.of("").toAbsolutePath().getFileName().toString().equals("pack-acceptance-20261028-081137-fd148a65"), "Private directory mismatch");
@@ -71,6 +82,9 @@ final class NativeExperienceProbe {
         original.getOrCreateTag().putString("saodg_probe_marker", "native-xp-preserved"); player.getInventory().setItem(0, original.copy());
         var initialDungeon = player.getPersistentData().getCompound("PlayerPersisted").getCompound("saodg").copy();
         int before = xp();
+        if (Boolean.getBoolean("saodg.packNativeDamageXpAcceptance")) {
+            actualDamage(server, runtime, port, before); return;
+        }
         var snapshot = runtime.content(); var definition = snapshot.dungeons().get("saodg:ruins_01");
         var layout = new LayoutGenerator().generate(73921L, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
         var record = new RunRecord(UUID.randomUUID(), 0, List.of(player.getUUID()), layout, snapshot, definition, "trial");
@@ -135,6 +149,69 @@ final class NativeExperienceProbe {
         } finally { AssetGuard.unlock(server, player.getUUID(), entry.id); }
         require(server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "saodg admin metrics") == 1, "Native metrics command must execute");
         report.put("metrics_command", true);
+    }
+    /** Exercise the real damage/death event chain without fabricating a confirmed death or bypassing the market owner. */
+    private void actualDamage(MinecraftServer server, InstanceService runtime, SaoExperiencePort port, int before) throws Exception {
+        var player = actor.player(); var snapshot = runtime.content(); var definition = snapshot.dungeons().get("saodg:ruins_01");
+        var layout = new LayoutGenerator().generate(73921L, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
+        var record = new RunRecord(UUID.randomUUID(), 0, List.of(player.getUUID()), layout, snapshot, definition, "trial");
+        record.phase = RunPhase.EXPLORING; record.vanillaEnemies = true;
+        var run = new InstanceService.RuntimeRun(record, layout, snapshot);
+        var registration = new RunRecord.ManagedEntity(target.getUUID(), UUID.randomUUID(), 0, "minecraft:zombie", false);
+        var directory = server.getWorldPath(LevelResource.ROOT).resolve("data/saodg_test_damage_xp_" + UUID.randomUUID());
+        var journal = new NativeExperienceService(server, port, () -> true, entry -> entry.run.equals(record.id), entry -> false, (id, recipient) -> true, directory);
+        var field = InstanceService.class.getDeclaredField("nativeExperience"); field.setAccessible(true); var previous = field.get(runtime);
+        Map<UUID, InstanceService.RuntimeRun> runs = map(runtime, "runs"); Map<UUID, UUID> entities = map(runtime, "entityRuns"), members = map(runtime, "playerRuns");
+        var move = InstanceService.class.getDeclaredMethod("controlledTeleport", net.minecraft.server.level.ServerPlayer.class, ServerLevel.class,
+                double.class, double.class, double.class, float.class, float.class); move.setAccessible(true);
+        var homeWorld = player.serverLevel(); var home = player.position(); float yaw = player.getYRot(), pitch = player.getXRot();
+        var inventory = player.getInventory().save(new net.minecraft.nbt.ListTag()).copy(); var dungeon = dungeonData(player);
+        int amount = ((Number) Class.forName("cn.blockforge.generated.mod1cab0b39.ExternalKillXp")
+                .getMethod("amount", net.minecraft.world.entity.Mob.class).invoke(null, target)).intValue();
+        require(amount > 0 && amount <= 120, "Real vanilla enemy must have an eligible native amount");
+        var origin = cn.saodg.platform.forge.StructurePlacer.origin(record.slot, layout.rooms().get(0));
+        // No structures or blocks are placed. Both real entities exist in the same legal entrance footprint only during these synchronous calls.
+        world.getChunk(new net.minecraft.core.BlockPos(origin.getX() + 24, 70, origin.getZ() + 24));
+        runs.put(record.id, run); members.put(player.getUUID(), record.id);
+        try {
+            runtime.registerEnemy(run, registration); runtime.encounters().entered(run); field.set(runtime, journal);
+            move.invoke(runtime, player, world, origin.getX() + 23.5, 70.0, origin.getZ() + 24.5, 0f, 0f);
+            target.setPos(origin.getX() + 24.5, 70, origin.getZ() + 24.5); target.setHealth(target.getMaxHealth());
+            require(runtime.canAct(player.getUUID()) && runtime.encounters().canDamage(player, target), "Real damage must be authorized through the normal member and room policies");
+            observingDamage = true; cancelDeath = true;
+            target.invulnerableTime = 0; target.hurt(world.damageSources().playerAttack(player), 10000);
+            require(observedDeaths == 1 && observedDeath != null && observedDeath.isCanceled() && !target.isRemoved(), "The real lethal hit must reach the late-cancelled Forge death event");
+            require(journal.pending(player.getUUID()) == 0 && xp() == before && record.nativeExperienceLinks.isEmpty(),
+                    "A late-cancelled event must not immediately grant XP or produce a death link");
+            target.setHealth(target.getMaxHealth()); target.invulnerableTime = 0; cancelDeath = false; observedDeath = null;
+            target.hurt(world.damageSources().playerAttack(player), 10000);
+            require(observedDeaths == 2 && observedDeath != null && !observedDeath.isCanceled() && target.isDeadOrDying() && target.getHealth() <= 0,
+                    "A second actual lethal hit must produce a distinct uncancelled death event");
+            UUID request = journal.seal(run, registration, observedDeath, player.getUUID(), record.id);
+            require(request != null && journal.entry(request).state == NativeExperienceRecord.State.WAITING_DEATH
+                    && journal.entry(request).amount == amount && journal.entry(request).enemy.equals(target.getUUID())
+                    && journal.entry(request).player.equals(player.getUUID()) && xp() == before, "The real transformed native listener must capture the exact recipient and amount without an immediate grant");
+            var blocked = journal.claim(player, request);
+            require(!blocked.confirmed() && blocked.reason().equals("saodg.native_xp.death_pending") && xp() == before,
+                    "A genuine callback alone cannot bypass the durable death-link requirement");
+            require(player.getInventory().save(new net.minecraft.nbt.ListTag()).equals(inventory) && dungeonData(player).equals(dungeon)
+                    && !player.getPersistentData().getCompound("SaoProgress").getBoolean("externalXpNoted"), "Actual cancelled and accepted callbacks must preserve inventory, dungeon progression and the deferred native notice");
+            report.put("mode", "actual_damage_capture"); report.put("run", record.id.toString()); report.put("enemy", target.getUUID().toString());
+            report.put("request", request.toString()); report.put("original_amount", amount); report.put("xp_before", before); report.put("xp_after", xp());
+            report.put("late_cancelled_death", true); report.put("actual_death_events", observedDeaths); report.put("request_state", journal.entry(request).state.name());
+            report.put("confirmed_death_link_fabricated", false); report.put("inventory_and_dungeon_progress_preserved", true); report.put("journal", directory.toString());
+        } finally {
+            observingDamage = false; field.set(runtime, previous);
+            runtime.encounters().closed(record.id, record.members); entities.remove(target.getUUID(), record.id); record.managed.remove(target.getUUID());
+            members.remove(player.getUUID(), record.id); runs.remove(record.id, run);
+            move.invoke(runtime, player, homeWorld, home.x, home.y, home.z, yaw, pitch);
+        }
+        require(runtime.runs().isEmpty() && runtime.ownerOf(target) == null && runtime.runForPlayer(player.getUUID()) == null,
+                "Temporary native damage registration must be entirely removed before the real runtime tick");
+        report.put("temporary_registration_removed", true);
+    }
+    private static net.minecraft.nbt.CompoundTag dungeonData(net.minecraft.server.level.ServerPlayer player) {
+        return player.getPersistentData().getCompound("PlayerPersisted").getCompound("saodg").copy();
     }
     private int xp() { return actor.player().getPersistentData().getCompound("SaoProgress").getInt("xp"); }
     @SuppressWarnings("unchecked") private static <T> Map<UUID, T> map(InstanceService service, String name) throws Exception {
