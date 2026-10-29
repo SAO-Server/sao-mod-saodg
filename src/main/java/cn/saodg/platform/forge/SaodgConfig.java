@@ -20,6 +20,11 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.BooleanValue DEVELOPMENT_VANILLA_ENEMIES;
     public static final ForgeConfigSpec.BooleanValue ALLOW_LEGACY_KILL_OBJECTIVES;
     public static final ForgeConfigSpec.BooleanValue REQUIRE_EXTERNAL_ASSET_FENCE_WITH_KUBEJS;
+    public static final ForgeConfigSpec.BooleanValue RETURN_HUB_ENABLED;
+    public static final ForgeConfigSpec.ConfigValue<String> RETURN_HUB_DIMENSION;
+    public static final ForgeConfigSpec.DoubleValue RETURN_HUB_X;
+    public static final ForgeConfigSpec.DoubleValue RETURN_HUB_Y;
+    public static final ForgeConfigSpec.DoubleValue RETURN_HUB_Z;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
@@ -44,6 +49,14 @@ public final class SaodgConfig {
         LOBBY_TIMEOUT_TICKS = builder.defineInRange("lobbyTimeoutTicks", 2400, 20, 72000);
         GENERATION_TIMEOUT_TICKS = builder.defineInRange("generationTimeoutTicks", 600, 20, 72000);
         RECONNECT_WINDOW_TICKS = builder.defineInRange("reconnectWindowTicks", 2400, 20, 72000);
+        builder.pop();
+        builder.push("safeReturn");
+        RETURN_HUB_ENABLED = builder.comment("If the original return point is unsafe or unavailable, try this public hub before overworld spawn. Never builds a platform or permits the dungeon dimension.")
+                .define("hubEnabled", false);
+        RETURN_HUB_DIMENSION = builder.define("hubDimension", "minecraft:overworld");
+        RETURN_HUB_X = builder.defineInRange("hubX", 0.5, -29999900.0, 29999900.0);
+        RETURN_HUB_Y = builder.defineInRange("hubY", 64.0, -2048.0, 2048.0);
+        RETURN_HUB_Z = builder.defineInRange("hubZ", 0.5, -29999900.0, 29999900.0);
         builder.pop();
         builder.push("integration");
         REQUIRE_EXTERNAL_ASSET_FENCE_WITH_KUBEJS = builder.comment("Require an explicit current-epoch external asset owner check when KubeJS is installed. Pure standalone without KubeJS is unaffected; SAO_SERVER always requires it. Once registered, reload cannot silently remove this constraint.")

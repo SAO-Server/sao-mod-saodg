@@ -49,6 +49,18 @@ public record ReturnLocation(ResourceKey<Level> dimension, double x, double y, d
     public ReturnLocation safeDestination(MinecraftServer server) throws IOException {
         ServerLevel original = server.getLevel(dimension);
         if (original != null && !dimension.equals(InstanceServiceDimension.KEY) && safe(original, x, y, z)) { return this; }
+        if (SaodgConfig.RETURN_HUB_ENABLED.get()) {
+            ResourceLocation hubId = ResourceLocation.tryParse(SaodgConfig.RETURN_HUB_DIMENSION.get());
+            double hubX = SaodgConfig.RETURN_HUB_X.get(), hubY = SaodgConfig.RETURN_HUB_Y.get(), hubZ = SaodgConfig.RETURN_HUB_Z.get();
+            if (hubId != null && !hubId.equals(InstanceServiceDimension.KEY.location())
+                    && Double.isFinite(hubX) && Double.isFinite(hubY) && Double.isFinite(hubZ)) {
+                ResourceKey<Level> hubKey = ResourceKey.create(Registries.DIMENSION, hubId);
+                ServerLevel hub = server.getLevel(hubKey);
+                if (hub != null && safe(hub, hubX, hubY, hubZ)) {
+                    return new ReturnLocation(hubKey, hubX, hubY, hubZ, yaw, pitch, gameMode);
+                }
+            }
+        }
         ServerLevel overworld = server.overworld();
         BlockPos spawn = overworld.getSharedSpawnPos();
         // Bounded fallback search, never overwrites a player's existing world.
