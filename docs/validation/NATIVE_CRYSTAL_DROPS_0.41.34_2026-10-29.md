@@ -51,4 +51,4 @@
 - 保全 `logs/native-crystal-13e8ae6-preservation-20261029.json`：953 份受保护文件中 950 份字节保持、2 份 properties 仅注释变化，另 1 份为预先允许替换的旧运行包；281 份原有人物文件保持，无意外变更，配置语义保持。
 - 测试附加包已移至备份目录 `fixture-native-crystal.jar`，SHA256 `3daace16ad774da686ba57e7ee5a705db13149b3d468b8c37d4a8008c1a7993f`。私有服当前已安装 0.41.34 且停服，用户客户端/原服保持。
 
-后续仍需保全处理原隔离资产、完成第二队回程和完整双队回归。双队夹具现补充隔离快速失败：只中止非隔离局并等待其生产清理，保留隔离局及资产，在失败报告记录遗留局/槽位/回程数；不自动重试隔离清理或释放槽位。该夹具调整尚待编译与实际隔离路径复验。
+后续仍需保全处理原隔离资产、完成第二队回程和完整双队回归。双队夹具提交 `55bd7ccf9f4f` 补充隔离快速失败：只中止非隔离局并等待其生产清理，保留隔离局及资产，在失败报告记录遗留局/槽位/回程数；不自动重试隔离清理或释放槽位。独立导出 `.gradle/native-dual-fixture-55bd7ccf9f4f-d59d3aa7` 的 `packTestJar --offline --console=plain -x downloadMCMeta` 编译/重混淆成功，15 秒，未重跑 JUnit、GameTest 或原生服。日志 `logs/native-dual-quarantine-fixture-20261029.log`，SHA256 `419581483290f0183d48263982a5976c1aaedfd348ff9d8574d4a7fc10baa169`；附加包 SHA256 `56811ca4b06bb7daf6f7bdc91258cbeac950740311e01d30757badf0ee65da80`。实际隔离路径仍待复验，未部署此夹具。
