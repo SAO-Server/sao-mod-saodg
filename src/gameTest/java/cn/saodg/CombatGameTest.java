@@ -77,6 +77,9 @@ public final class CombatGameTest {
         helper.getLevel().setBlock(origin, Blocks.AIR.defaultBlockState(), 2); helper.getLevel().setBlock(origin.above(), Blocks.AIR.defaultBlockState(), 2);
         player.teleportTo(helper.getLevel(), origin.getX() + .5, origin.getY(), origin.getZ() + .5, 0, 0); player.setGameMode(GameType.CREATIVE);
         boolean previousEnabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get();
+        int previousGenerationTimeout = SaodgConfig.GENERATION_TIMEOUT_TICKS.get();
+        // This fixture checks gameplay, not wall-clock/entity-IO latency under accelerated GameTest ticks.
+        SaodgConfig.GENERATION_TIMEOUT_TICKS.set(Math.max(1800, previousGenerationTimeout));
         boolean previousRewards = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
         boolean previousMaterials = SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.get();
         if (endurance) { SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.set(true); }
@@ -201,6 +204,7 @@ public final class CombatGameTest {
                         helper.assertTrue(reconnectCheckpointChecked[0], "Exploration reconnection must restore a server-confirmed room checkpoint");
                         MinecraftForge.EVENT_BUS.unregister(canceler); server.getPlayerList().remove(returned); channel.finishAndReleaseAll();
                         keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled);
+                        SaodgConfig.GENERATION_TIMEOUT_TICKS.set(previousGenerationTimeout);
                         mobLoot.set(previousLoot, server);
                         SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards);
                         SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.set(previousMaterials); helper.succeed();
@@ -516,6 +520,7 @@ public final class CombatGameTest {
                 }
             } catch (Exception error) {
                 keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled); MinecraftForge.EVENT_BUS.unregister(canceler);
+                SaodgConfig.GENERATION_TIMEOUT_TICKS.set(previousGenerationTimeout);
                 mobLoot.set(previousLoot, server);
                 SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards);
                 SaodgConfig.DEVELOPMENT_MATERIAL_REWARDS.set(previousMaterials);
