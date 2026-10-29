@@ -21,6 +21,7 @@ import java.util.UUID;
 
 /** Release two production-generated bodies and observe their own AI causing real damage. */
 final class NativeAiProbe {
+    private final boolean boss;
     final Map<String, Object> report = new LinkedHashMap<>();
     private final List<Map<String, Object>> attacks = new ArrayList<>();
     private final List<Mob> enemies = new ArrayList<>();
@@ -32,6 +33,9 @@ final class NativeAiProbe {
     private boolean savedInvulnerable, savedAbilityInvulnerable, damageObserved, done;
     private int since, damageTick;
 
+    NativeAiProbe() { this(false); }
+    NativeAiProbe(boolean boss) { this.boss = boss; }
+
     boolean controls(UUID id) { return !done && enemy != null && enemy.getUUID().equals(id); }
 
     boolean tick(InstanceService runtime, NativeTrialProbe team) {
@@ -39,8 +43,9 @@ final class NativeAiProbe {
         require(team.run.record.nativeEntities && !SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get(), "Native AI requires native bodies and custom skills disabled");
         int now = team.actors.get(0).player().server.getTickCount();
         if (enemies.isEmpty()) {
-            for (String type : List.of("mod_1cab0b39:", "cataclysm:draugr")) {
-                var selected = team.run.record.managed.values().stream().filter(entry -> !entry.boss()
+            var types = boss ? List.of(cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS) : List.of("mod_1cab0b39:", "cataclysm:draugr");
+            for (String type : types) {
+                var selected = team.run.record.managed.values().stream().filter(entry -> entry.boss() == boss
                         && !entry.miniboss() && (type.endsWith(":") ? entry.entityType().startsWith(type) : entry.entityType().equals(type)))
                         .map(entry -> team.actors.get(0).player().serverLevel().getEntity(entry.id()))
                         .filter(entity -> entity instanceof Mob && entity.isAlive() && NativeEncounterEntities.matches(entity))
@@ -48,6 +53,7 @@ final class NativeAiProbe {
                 enemies.add(selected);
             }
             report.put("attacks", attacks);
+            report.put("role", boss ? "final_boss" : "ordinary");
             MinecraftForge.EVENT_BUS.register(this);
         }
         if (enemy == null) {
