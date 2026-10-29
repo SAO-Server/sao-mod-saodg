@@ -15,6 +15,7 @@
         "BoundMaterialMerchantMixin",
         "BoundMaterialSlotMixin",
         "ProjectileOwnerMixin",
+        "CompanionTeleportMixin",
         "ArrowPickupAccess",
         "PlayerSaveAccess",
         "BowDebitMixin",
