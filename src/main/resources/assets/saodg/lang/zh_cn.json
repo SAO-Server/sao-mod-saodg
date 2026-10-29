@@ -57,6 +57,7 @@
     "saodg.secret.found": "%s 找到了秘密，团队已发现 %s 处。",
     "saodg.boss.ready": "血房完成，首领传送门已开启！任一成员进入即将本局在线未淘汰队员一起传送，探索随之结束。需要继续寻找秘密或解谜时，请暂勿进入。",
     "saodg.boss.portal_only": "请走进血房的紫色传送门开启首领战。进入即传送全队并结束探索，准备命令不会启动转场。",
+    "saodg.focus.boss_portal": "踏入即全队转场，结束探索",
     "block.saodg.blood_portal": "血房首领传送门",
     "saodg.portal.failed": "传送未完成，本局已保留恢复记录，请联系管理员。",
     "saodg.portal.party_busy": "队员资产尚未确认，请稍后再进入首领传送门。",

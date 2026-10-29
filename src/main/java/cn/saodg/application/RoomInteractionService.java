@@ -101,6 +101,7 @@ public final class RoomInteractionService {
         tag.putString("objective", objective); tag.put("focus", focus(player, scope)); return tag;
     }
     private CompoundTag focus(ServerPlayer player, Scope scope) {
+        var portal = portalFocus(player, scope); if (!portal.isEmpty()) { return portal; }
         CompoundTag tag = new CompoundTag(); var hit = player.level().clip(new ClipContext(player.getEyePosition(), player.getEyePosition().add(player.getViewVector(1).scale(6)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         if (hit.getType() != HitResult.Type.BLOCK) { return tag; } BlockPos target = hit.getBlockPos();
         int door = encounters.routeDoor(scope.run(), scope.placed().index(), target);
@@ -120,6 +121,14 @@ public final class RoomInteractionService {
                 }
             }
         }
+        return tag;
+    }
+    private CompoundTag portalFocus(ServerPlayer player, Scope scope) {
+        var tag = new CompoundTag();
+        if (scope.run().record.phase != RunPhase.BOSS_READY || scope.placed().kind() != Layout.Kind.OUTPOST) { return tag; }
+        // OUTLINE sees the non-colliding portal but still stops at the first opaque obstruction.
+        var hit = player.level().clip(new ClipContext(player.getEyePosition(), player.getEyePosition().add(player.getViewVector(1).scale(6)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        if (hit.getType() == HitResult.Type.BLOCK && encounters.isBossPortal(scope.run(), hit.getBlockPos())) { tag.putString("label", "saodg.focus.boss_portal"); }
         return tag;
     }
     public void action(ServerPlayer player, UUID runId, long runRevision, String choice) throws IOException {
@@ -173,6 +182,14 @@ public final class RoomInteractionService {
             if (now % 5 == 0) { ((ServerLevel) player.level()).sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true, point.door().getX() + .5, point.door().getY(), point.door().getZ() + .5, 3, .25, .6, .25, 0); }
         }
         if (now % 5 != 0 || run.record.phase == cn.saodg.domain.run.RunPhase.BOSS_ACTIVE) { return; }
+        if (now % 20 == 0 && run.record.phase == RunPhase.BOSS_READY) {
+            for (UUID id : run.record.members) {
+                var viewer = server.getPlayerList().getPlayer(id); var scope = viewer == null ? null : scope(viewer);
+                if (scope != null && instances.canAct(id) && !portalFocus(viewer, scope).isEmpty()) {
+                    viewer.displayClientMessage(Component.translatable("saodg.focus.boss_portal"), true);
+                }
+            }
+        }
         for (var entry : encounters.rooms(run.record.id).entrySet()) {
             var puzzle = entry.getValue().puzzle; if (puzzle == null || !puzzle.type().equals("light")) { continue; }
             var placed = run.layout.rooms().get(entry.getKey()); var definition = run.snapshot.rooms().get(placed.definitionId()); if (definition.puzzleScene() == null) { continue; }

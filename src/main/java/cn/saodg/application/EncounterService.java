@@ -727,20 +727,23 @@ public final class EncounterService {
                 || !instances.canAct(player.getUUID()) || !player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(position))
                 || player.level() != level() || !level().getBlockState(position).is(SaodgRegistries.BLOOD_PORTAL.get())) { return false; }
         var run = instances.runForPlayer(player.getUUID());
-        if (run == null || run.layout == null || run.record.phase != RunPhase.BOSS_READY || run.record.eliminated.contains(player.getUUID())) { return false; }
+        if (run == null || run.record.eliminated.contains(player.getUUID()) || !run.record.members.contains(player.getUUID()) || !isBossPortal(run, position)) { return false; }
+        startBoss(run); return true;
+    }
+    /** Shared physical identity for the entry trigger and its non-mutating warning projection. */
+    public boolean isBossPortal(InstanceService.RuntimeRun run, BlockPos position) {
+        if (run.layout == null || run.record.phase != RunPhase.BOSS_READY || !level().getBlockState(position).is(SaodgRegistries.BLOOD_PORTAL.get())) { return false; }
         var blood = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
-        if (!run.record.completed.contains(blood.index()) || !run.record.members.contains(player.getUUID())) { return false; }
-        boolean ownedPortal = false;
+        if (!run.record.completed.contains(blood.index())) { return false; }
         for (var link : run.layout.links()) {
             if (!link.bossLock() || link.a() != blood.index() && link.b() != blood.index()) { continue; }
             var port = RoomGeometry.port(Layout.port(blood, link.a() == blood.index() ? link.portA() : link.portB())); var origin = StructurePlacer.origin(run.record.slot, blood);
             if (link.portal()) { origin = origin.offset(-port.facing().dx, 0, -port.facing().dz); }
             if (roomAt(run, position) != null && roomAt(run, position).index() == blood.index()
                     && cn.saodg.platform.forge.DoorwayBlocks.portalCell(port, origin, position)
-                    && (port.facing().dx == 0 ? position.getZ() == origin.getZ() + port.min().z() : position.getX() == origin.getX() + port.min().x())) { ownedPortal = true; }
+                    && (port.facing().dx == 0 ? position.getZ() == origin.getZ() + port.min().z() : position.getX() == origin.getX() + port.min().x())) { return true; }
         }
-        if (!ownedPortal) { return false; }
-        startBoss(run); return true;
+        return false;
     }
     private void startBoss(InstanceService.RuntimeRun run) throws IOException {
         if (run.record.phase != RunPhase.BOSS_READY || !instances.healthy()) { throw new IllegalStateException("saodg.error.boss_state"); }

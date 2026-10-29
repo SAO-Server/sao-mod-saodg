@@ -488,6 +488,17 @@ public final class CombatGameTest {
                             "A copied member UUID without the actual online player object cannot trigger the party portal");
                     activatedPortal[0] = portal;
                     player.teleportTo(level, portal.getX() + .5 - port.facing().dx * 2, portal.getY(), portal.getZ() + .5 - port.facing().dz * 2, 0, 0);
+                    player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, net.minecraft.world.phys.Vec3.atCenterOf(portal.above()));
+                    helper.assertTrue(runtime.encounters().roomInteraction().view(player).getCompound("focus").getString("label").equals("saodg.focus.boss_portal"),
+                            "Aiming at the real non-colliding portal must warn before entering it");
+                    var obstruction = portal.offset(-port.facing().dx, 1, -port.facing().dz); var previousBlock = level.getBlockState(obstruction);
+                    try {
+                        level.setBlock(obstruction, Blocks.STONE_BRICKS.defaultBlockState(), 2);
+                        helper.assertTrue(!runtime.encounters().roomInteraction().view(player).getCompound("focus").getString("label").equals("saodg.focus.boss_portal"),
+                                "Portal warnings must not see through a solid intervening wall");
+                    } finally { level.setBlock(obstruction, previousBlock, 2); }
+                    helper.assertTrue(run.record.phase == RunPhase.BOSS_READY && run.record.revision == portalRevision && run.record.keys == 1,
+                            "Looking at the portal must not consume the key or start the party transfer");
                     player.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(port.facing().dx * 2, 0, port.facing().dz * 2));
                     portalPending[0] = true; portalSince[0] = server.getTickCount();
                 } else if (target.get().index() != current.index()) {
