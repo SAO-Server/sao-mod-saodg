@@ -114,6 +114,8 @@ final class NativePetRestartProbe {
             ledger = nativeLedger.getMethod("get", MinecraftServer.class).invoke(null, server); pets = nativeLedger.getMethod("pets", UUID.class);
             var system = Class.forName("cn.blockforge.generated.mod1cab0b39.PetSystem");
             var saves = PlayerSaveBarrier.nativeFiles(server); connections = new NativeTrialProbe(false);
+            var teams = NativeTrialProbe.class.getDeclaredField("teams"); teams.setAccessible(true);
+            teams.set(connections, Class.forName("com.sao.saomenu.party.SAOTeamManager"));
             var names = checkpoint.getCompound("names"); var savedPlayers = checkpoint.getCompound("players");
             for (String key : savedPlayers.getAllKeys().stream().sorted().toList()) {
                 UUID uuid = UUID.fromString(key); var before = saves.read(uuid);
@@ -129,7 +131,7 @@ final class NativePetRestartProbe {
                 }
             }
             report.put("actual_old_actor_logins_and_outside_returns", true); since = server.getTickCount(); initialized = true;
-        } catch (Throwable error) { report.put("error", error.toString()); finish(server, false); }
+        } catch (Throwable error) { org.slf4j.LoggerFactory.getLogger("SAODG-Native-Pet-Restart").error("Native restart initialization failed", error); report.put("error", error.toString()); finish(server, false); }
     }
 
     private void tick(TickEvent.ServerTickEvent event) {
@@ -164,7 +166,7 @@ final class NativePetRestartProbe {
             for (var actor : connections.actors) { saves.save(actor.player()); require(assets(saves.read(actor.player().getUUID())).equals(assets(baselines.getCompound(actor.player().getUUID().toString()))), "Recovery changed actor inventory, wallet, XP or dungeon growth"); }
             report.put("actual_actor_files_and_native_roster_confirmed", true); report.put("scope", "flushed_active_native_pet_two_process_recovery_and_superseded_lease_not_random_io_crashes_or_all_pet_types");
             report.put("final_status", runtime.status()); finish(server, true);
-        } catch (Throwable error) { report.put("error", error.toString()); finish(server, false); }
+        } catch (Throwable error) { org.slf4j.LoggerFactory.getLogger("SAODG-Native-Pet-Restart").error("Native restart recovery failed", error); report.put("error", error.toString()); finish(server, false); }
     }
     private void finish(MinecraftServer server, boolean passed) {
         if (done) { return; } done = true;
