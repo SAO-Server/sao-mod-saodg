@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "source_repository": "Saomodpackdevidkwhy",
+  "source_commit": "3c9ac40e1da4279850c20ed1753fc6ce4687d0fa",
+  "source_file": "kubejs/server_scripts/sao_ui_core.js",
+  "source_clean": true,
+  "modifications": "none; exact byte copy of the existing project UI provider",
+  "sha256": "cf30717f3a3e674d2469dbef7a963b7b21087f4d5f72967b7013f06d5a2953a7",
+  "dependency": "kubejs/server_scripts/sao_npc.js",
+  "dependency_sha256": "3b73447ea4faaa866527d0f775c788020bf717a6089707c64c62fb210ff54693"
+}
