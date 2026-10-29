@@ -34,6 +34,8 @@ import java.util.*;
 final class NativeExperienceProbe {
     private int ticks, phase, wait;
     private boolean done, addedTicket;
+    private net.minecraft.core.BlockPos spawnPosition = new net.minecraft.core.BlockPos(50, 70, 50);
+    private net.minecraft.world.level.ChunkPos ticket = new net.minecraft.world.level.ChunkPos(3, 3);
     private ServerLevel world;
     private Zombie target;
     private NativeOwnerProbe.Actor actor;
@@ -58,14 +60,20 @@ final class NativeExperienceProbe {
             require(server.getPlayerList().getPlayerCount() == 0 && InstanceService.require(server).runs().isEmpty(), "No real players or runs may be active");
             if (phase == 0) {
                 world = Objects.requireNonNull(server.getLevel(InstanceServiceDimension.KEY));
-                addedTicket = !world.getForcedChunks().contains(net.minecraft.world.level.ChunkPos.asLong(3, 3));
-                if (addedTicket) { world.setChunkForced(3, 3, true); }
-                world.getChunk(3, 3); phase = 1; return;
+                if (Boolean.getBoolean("saodg.packNativeDamageXpAcceptance")) {
+                    var snapshot = InstanceService.require(server).content(); var definition = snapshot.dungeons().get("saodg:ruins_01");
+                    var layout = new LayoutGenerator().generate(73921L, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
+                    spawnPosition = cn.saodg.platform.forge.StructurePlacer.origin(0, layout.rooms().get(0)).offset(24, 6, 24);
+                    ticket = new net.minecraft.world.level.ChunkPos(spawnPosition);
+                }
+                addedTicket = !world.getForcedChunks().contains(ticket.toLong());
+                if (addedTicket) { world.setChunkForced(ticket.x, ticket.z, true); }
+                world.getChunk(ticket.x, ticket.z); phase = 1; return;
             }
             if (phase == 1) {
                 if (++wait < 5) { return; } wait = 0;
                 target = Objects.requireNonNull(EntityType.ZOMBIE.create(world));
-                target.setNoAi(true); target.setNoGravity(true); target.setPos(50, 70, 50);
+                target.setNoAi(true); target.setNoGravity(true); target.setPos(spawnPosition.getX() + .5, spawnPosition.getY(), spawnPosition.getZ() + .5);
                 require(world.addFreshEntity(target), "Native zombie insertion failed"); phase = 2; return;
             }
             if (world.getEntity(target.getUUID()) != target) { require(++wait < 20, "Native zombie was not published"); return; }
@@ -171,12 +179,13 @@ final class NativeExperienceProbe {
         require(amount > 0 && amount <= 120, "Real vanilla enemy must have an eligible native amount");
         var origin = cn.saodg.platform.forge.StructurePlacer.origin(record.slot, layout.rooms().get(0));
         // No structures or blocks are placed. Both real entities exist in the same legal entrance footprint only during these synchronous calls.
-        world.getChunk(new net.minecraft.core.BlockPos(origin.getX() + 24, 70, origin.getZ() + 24));
+        require(target.blockPosition().equals(spawnPosition) && world.getEntity(target.getUUID()) == target,
+                "The native enemy must already be published at its final legal position, never moved after the publication wait");
         runs.put(record.id, run); members.put(player.getUUID(), record.id);
         try {
             runtime.registerEnemy(run, registration); runtime.encounters().entered(run); field.set(runtime, journal);
             move.invoke(runtime, player, world, origin.getX() + 23.5, 70.0, origin.getZ() + 24.5, 0f, 0f);
-            target.setPos(origin.getX() + 24.5, 70, origin.getZ() + 24.5); target.setHealth(target.getMaxHealth());
+            target.setHealth(target.getMaxHealth());
             report.put("damage_authorization", Map.of("can_act", runtime.canAct(player.getUUID()), "can_damage", runtime.encounters().canDamage(player, target),
                     "downed", runtime.profiles().downed(player.getUUID()).toString(), "player_owner", String.valueOf(runtime.ownerOf(player)),
                     "enemy_owner", String.valueOf(runtime.ownerOf(target)), "player_legal", runtime.encounters().legalPosition(run, player),
@@ -227,7 +236,7 @@ final class NativeExperienceProbe {
         if (error != null) { report.put("error", error.toString()); log.error("SAODG_NATIVE_XP_FAILED", error); }
         try { if (target != null) { target.discard(); } }
         catch (Throwable failure) { report.put("passed", false); report.put("entity_cleanup_error", failure.toString()); }
-        try { if (addedTicket && world != null) { world.setChunkForced(3, 3, false); } }
+        try { if (addedTicket && world != null) { world.setChunkForced(ticket.x, ticket.z, false); } }
         catch (Throwable failure) { report.put("passed", false); report.put("ticket_cleanup_error", failure.toString()); }
         if (actor != null) {
             try { if (server.getPlayerList().getPlayer(actor.player().getUUID()) == actor.player()) { server.getPlayerList().remove(actor.player()); } }
