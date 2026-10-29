@@ -120,6 +120,10 @@ public final class CombatGameTest {
         boolean[] reconnectCheckpointChecked = {false}, spacingChecked = {false};
         int initialResults = runtime.prototypeResults().size();
         int originalPendingReturns = runtime.pendingReturns();
+        long measurementStarted = System.nanoTime();
+        Saodg.LOGGER.info("SAODG trial measurement START: successfulCycles={}, faultCycles=2, endurance={}, connectedPlayers={}, acceleratedGameTest=true",
+                successfulRuns, endurance, server.getPlayerList().getPlayerCount());
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "saodg admin metrics");
         helper.onEachTick(() -> {
             if (server.getTickCount() % 5 != 0 && (chargeProbe[0] == null || chargeProbe[0].done())) { return; }
             try {
@@ -202,6 +206,9 @@ public final class CombatGameTest {
                         helper.assertTrue(optionalDeathChecked[0] && optionalClearChecked[0], "Ordinary enemy death and star-only completion must both execute");
                         helper.assertTrue(revisitChecked[0], "The fixed room roster must also be checked after a real exit and return");
                         helper.assertTrue(reconnectCheckpointChecked[0], "Exploration reconnection must restore a server-confirmed room checkpoint");
+                        Saodg.LOGGER.info("SAODG trial measurement COMPLETE: successfulCycles={}, faultCycles=2, wallSeconds={}, runs={}, pendingReturns={}, acceleratedGameTest=true",
+                                successfulRuns, (System.nanoTime() - measurementStarted) / 1_000_000_000.0, runtime.runs().size(), runtime.pendingReturns());
+                        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "saodg admin metrics");
                         MinecraftForge.EVENT_BUS.unregister(canceler); server.getPlayerList().remove(returned); channel.finishAndReleaseAll();
                         keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled);
                         SaodgConfig.GENERATION_TIMEOUT_TICKS.set(previousGenerationTimeout);
