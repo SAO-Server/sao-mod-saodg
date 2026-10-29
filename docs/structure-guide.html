@@ -12,7 +12,7 @@
 <main>
 <header><b>SAODG / 建筑指南</b><span>Minecraft Java 1.20.1</span></header>
 <h1>搭一间房，留好门，保存。</h1>
-<p>先做一间普通战斗房就行。刷怪、开门和随机拼接以后由模组处理。</p>
+<p>先做一间普通战斗房。配好模板与房间定义后，模组负责刷怪、开门和随机拼接。适用于当前 0.41.26。</p>
 
 <section>
 <h2><span>01</span>按这个尺寸建</h2>
@@ -31,7 +31,7 @@
 <text x="45" y="126" text-anchor="end" fill="#9b6d34" font-size="12">门</text>
 <text x="285" y="126" fill="#9b6d34" font-size="12">门</text>
 </svg>
-<b>房间：48 × 48 格</b><p>导出高度先统一用 24 格。</p>
+<b>房间：48 × 48 格</b><p>初次建议高 24 格；支持高 8～48 格。</p>
 </div>
 <div class="drawing">
 <svg viewBox="0 0 330 240" role="img" aria-label="门洞正面，六格宽五格高，地板下面保持完整">
@@ -47,7 +47,7 @@
 <b>门洞：6 格宽 × 5 格高</b><p>门开在墙正中；厚墙后面也要打通。</p>
 </div>
 </div>
-<div class="note"><p><strong>门之间的空隙不用补。</strong>按48格紧邻摆放，两房边墙直接对接。只留门洞，连接、封墙和钥匙门由后续模组处理。</p></div>
+<div class="note"><p><strong>连接缝由引擎生成。</strong>每片模板宽 48 格，世界中相邻原点间隔 49 格，中间留一格连接。主线煤炭门生成在中间，未使用出口封石砖；支路及同一多格房内部无钥匙门。不要把外部连接缝存进模板。</p></div>
 </div>
 </section>
 
@@ -73,12 +73,28 @@
 <p class="small">这个例子保存范围是 <code>0 64 0</code> 到 <code>47 87 47</code>。东西门横向为 <code>Z=21…26</code>；南北门则为 <code>X=21…26</code>。</p>
 <p class="small">文件在制作存档的：</p>
 <pre>generated/saodg/structures/ruins/combat_01.nbt</pre>
-<p><strong>最后提交 .nbt</strong>，附上房间类型、想在哪里刷怪、哪里是秘密即可</p>
+<p><strong>保存 .nbt，并配套房间 JSON。</strong>记录门口、落点、刷怪及秘密坐标；完整定义示例见<a href="ROOM_BUILDING_GUIDE.md">文字指南第8节</a>。</p>
 </div>
 </section>
 
 <section>
-<h2><span>03</span>大房以后再做，也能接</h2>
+<h2><span>03</span>用 door_y 对齐不同门高</h2>
+<div class="card">
+<p>地下室、洞穴或多层房可以把门开在不同的局部高度。每个逻辑房间用一个 <code>door_y</code>，所有外门共用它；房间内部的高低差自行设计通路。</p>
+<table aria-label="门高对齐示例"><tbody>
+<tr><td>默认模板</td><td>门洞局部 Y2～6 → 基底世界 Y64</td></tr>
+<tr><td>高 32 格，door_y=10</td><td>门洞局部 Y10～14 → 基底世界 Y56</td></tr>
+<tr><td>两种模板的外部门洞</td><td>共同对齐世界 Y66～70</td></tr>
+</tbody></table>
+<pre>"schema_version": 4,
+"door_y": 10,
+"size": [48, 32, 48]</pre>
+<p class="small">这是定义片段。门口 min.y=10、max.y=14，脚下地板 Y9；门高范围为 2～height-6。到达点、刷怪及机关写原始局部坐标，不预先减门高。引擎整体平移，不自动补内部楼梯。完整可填写示例见文字指南。</p>
+</div>
+</section>
+
+<section>
+<h2><span>04</span>多格房这样分片</h2>
 <div class="card">
 <div class="shapes">
 <div class="shape"><svg viewBox="0 0 76 65" aria-label="单格房"><rect x="24" y="20" width="27" height="27" rx="3" fill="#8aab82"/></svg><span>单格</span></div>
@@ -87,11 +103,28 @@
 <div class="shape"><svg viewBox="0 0 76 65" aria-label="L形房"><path d="M13 9H63V34H38V59H13Z" fill="#8aab82"/><path d="M38 9V34H13" fill="none" stroke="#f7f7ee" stroke-dasharray="3 3"/></svg><span>L 形</span></div>
 <div class="shape"><svg viewBox="0 0 76 65" aria-label="T形房"><path d="M7 12H70V33H49V54H28V33H7Z" fill="#8aab82"/></svg><span>T 形</span></div>
 </div>
-<p>每格仍是48×48。多格可以连成一个大厅，<strong>内部不用加隔墙</strong>。导出时每格单独保存，L形只存三片，缺角不存。</p>
-<p class="small">第一间先不要放真实怪物、掉落物或刷怪笼。用建筑把房间做好，刷怪和奖励以后接。</p>
+<p>每片仍是48×48。多格可以连成一个大厅，<strong>内部不用加隔墙</strong>。导出时按作者的 48 格网格分片，偏移仍为 0、48、96；引擎在世界展开为 49 格间距并连通接缝。L形只存三片，缺角不存；同房所有分片共用高度和 door_y。</p>
+<p class="small">不要在模板里保存真实怪物、掉落物或刷怪笼。敌人由服务端按定义生成，普通房固定一批，精英房和血房分轮。</p>
 </div>
 </section>
-<footer>这是制作指导，自动拼接功能尚未实现。需要更多细节时查看 <a href="ROOM_BUILDING_GUIDE.md">完整文字指南</a>。本页可离线打开，也可用浏览器打印。</footer>
+<section>
+<h2><span>05</span>接入，再预览四种朝向</h2>
+<div class="card">
+<ol class="steps">
+<li>将模板放入 <code>data/saodg/structures/...</code>，定义放入 <code>data/saodg/rooms/...</code>。</li>
+<li>把房间 ID 加入地牢定义的 <code>layout.room_pool</code>。仅放文件不会自动加入目录。</li>
+<li>在独立制作世界执行 <code>/reload</code>，用 OP 2 权限检查：</li>
+</ol>
+<pre>/saodg admin validate
+/saodg admin preview saodg:custom/combat_high 0
+/saodg admin previews
+/saodg admin previewvisit &lt;预览UUID&gt;
+/saodg leave
+/saodg admin previewclear &lt;预览UUID&gt; checked</pre>
+<p class="small">示例房间需先自行制作并接入。preview 返回 UUID；状态 READY 后才能进入，且不能已有大厅或活动局。leave 返回原位置与模式，previewclear 排队清理。一次最多两个预览，清理后再依次检查 90、180、270 度；validate 不代替实际通行检查。</p>
+</div>
+</section>
+<footer>模板加载、随机拼接、旋转与预览已实现；新建筑仍需逐房验证。更多字段和完整 JSON 见 <a href="ROOM_BUILDING_GUIDE.md">完整文字指南</a>。本页可离线打开，也可用浏览器打印。</footer>
 </main>
 </body>
 </html>
