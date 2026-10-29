@@ -69,7 +69,7 @@ final class NativeRescueProbe {
                 }
                 if (phase == 3) {
                     require(downed(victim) && data.getInt("rescue") == 0, "Releasing crouch must reset native rescue progress");
-                    require(!runs.get(0).record.actionProofs.getOrDefault(helper.getUUID(), Set.of()).contains("rescue:" + victim.getUUID()), "Interrupted rescue must not grant participation");
+                    require(!hasProof(runs.get(0).record, helper.getUUID(), "rescue:" + victim.getUUID()), "Interrupted rescue must not grant participation");
                     report.put("interruption_tick", server.getTickCount()); helper.setShiftKeyDown(true); resumed = server.getTickCount(); phase = 4; return;
                 }
                 if (phase == 4) {
@@ -82,7 +82,7 @@ final class NativeRescueProbe {
                 }
                 if (server.getTickCount() <= restored + 1) { return; }
                 var proof = "rescue:" + victim.getUUID(); var run = runs.get(0);
-                require(run.record.actionProofs.getOrDefault(helper.getUUID(), Set.of()).contains(proof)
+                require(hasProof(run.record, helper.getUUID(), proof)
                         && run.record.actions.getOrDefault(helper.getUUID(), 0) == 1, "Production next-tick confirmation must record exactly one rescue action");
                 int count = run.record.actions.get(helper.getUUID());
                 for (int i = 0; i < 10; i++) { runtime.encounters().candidateRescue(helper, victim); }
@@ -203,6 +203,13 @@ final class NativeRescueProbe {
     private boolean downed(ServerPlayer player) throws Exception { return Boolean.TRUE.equals(social.getMethod("downed", Player.class).invoke(null, player)); }
     private int coins(ServerPlayer player) throws Exception { return (Integer) social.getMethod("coins", Player.class).invoke(null, player); }
     private int xp(ServerPlayer player) { return player.getPersistentData().getCompound("SaoProgress").getInt("xp"); }
+    private boolean hasProof(RunRecord record, UUID actor, String proof) {
+        for (var value : record.save().getList("members", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            var member = (CompoundTag) value;
+            if (member.getUUID("id").equals(actor)) { return member.getList("action_proofs", net.minecraft.nbt.Tag.TAG_STRING).stream().anyMatch(tag -> tag.getAsString().equals(proof)); }
+        }
+        return false;
+    }
     private void move(InstanceService runtime, ServerPlayer player, double x, double y, double z) throws Exception {
         var method = InstanceService.class.getDeclaredMethod("controlledTeleport", ServerPlayer.class, ServerLevel.class, double.class, double.class, double.class, float.class, float.class); method.setAccessible(true);
         method.invoke(runtime, player, world, x, y, z, 0f, 0f);
