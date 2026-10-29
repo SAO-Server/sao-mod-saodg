@@ -1,5 +1,7 @@
 # 开发与构建
 
+私有 packTest 的 `-Dsaodg.packLegacyWalletFenceAcceptance=true` 验证真实 Rhino 旧钱包所有者、内存/磁盘市场回执拒绝及资产保持，仅允许既有授权私有目录、零真实玩家/实例、SAO_SERVER 且入口和奖励关闭；不能用于原服。已正常执行并停服，夹具已归档，[证据与范围](validation/LEGACY_WALLET_FENCE_NATIVE_2026-10-29.md)。
+
 私有 packTest 的 `-Dsaodg.packNativeDamageXpAcceptance=true` 补充真实 Zombie.hurt/Forge 事件链的原生经验捕获检查，含晚取消后再杀、独立固定数额、未确认拒绝领取及原生首次攻击奖励保护；只在既有已授权私有目录且无玩家/实例时运行，不能在原服使用。实际编译、执行、失败调查与范围见[记录](validation/NATIVE_DAMAGE_XP_2026-10-29.md)，没有证明生产持久死亡确认和端到端发放。
 
 `python tools/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint reward_response` 显式检查 T08：真实非 OP 领奖命令及成功消息丢弃、立即注销/关闭通道，再硬退出并以同 UUID 重登；检查原资产/回执、十次去重、待领奖服务端投影和完整清理。独立 EmbeddedChannel 传输不等同真实远程网络，[实际结果](validation/REWARD_RESPONSE_RECOVERY_2026-10-29.md)。不进入默认套件，不需重打模组。
