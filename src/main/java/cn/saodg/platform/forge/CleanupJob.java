@@ -17,6 +17,7 @@ import java.util.function.Predicate;
 /** Inspect the entire manifest before erasing; unknown assets always stop cleanup. */
 public final class CleanupJob implements AutoCloseable {
     private static final TicketType<UUID> TICKET = TicketType.create("saodg_cleanup", UUID::compareTo);
+    private static final long SLICE_NANOS = 3_000_000L;
     private final ServerLevel level;
     private final UUID id;
     private final int slot;
@@ -37,9 +38,14 @@ public final class CleanupJob implements AutoCloseable {
 
     public boolean tick(int budget) {
         if (!level.getServer().isSameThread()) { throw new IllegalStateException("cleanup must run on the server thread"); }
+        long started = System.nanoTime();
+        int inspected = 0;
         int scans = budget * 8;
         int changes = 0;
         while (scans-- > 0 && changes < budget && regionIndex < regions.size()) {
+            // Yield only between positions; retain both passes and exact cursors. Chunk loading and
+            // individual Forge callbacks may exceed this cooperative slice, so it is not a hard deadline.
+            if ((inspected++ & 63) == 0 && inspected > 1 && System.nanoTime() - started >= SLICE_NANOS) { return false; }
             RunRecord.Region region = regions.get(regionIndex);
             int size = region.stride();
             int x = slot * 1024 + region.cell().x() * size, z = region.cell().z() * size;
