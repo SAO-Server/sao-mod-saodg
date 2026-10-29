@@ -99,7 +99,7 @@ final class NativeIceCastProbe {
     private int distantRoom(InstanceService runtime, NativeTrialProbe team) {
         var original = player.position();
         try {
-            for (var room : team.run.layout.rooms().stream().sorted(java.util.Comparator.comparingInt(room -> room.kind() == Layout.Kind.SAFE || room.kind() == Layout.Kind.START ? 0 : 1)).toList()) {
+            for (var room : team.run.layout.rooms().stream().sorted(java.util.Comparator.comparingInt(room -> room.kind() == Layout.Kind.SAFE || room.kind() == Layout.Kind.ENTRANCE ? 0 : 1)).toList()) {
                 if (room.kind() == Layout.Kind.BOSS) { continue; }
                 var definition = team.run.snapshot.rooms().get(room.definitionId()); var block = StructurePlacer.world(team.run.record.slot, room, definition, definition.arrival());
                 var point = new Vec3(block.getX() + .5, block.getY(), block.getZ() + .5);
