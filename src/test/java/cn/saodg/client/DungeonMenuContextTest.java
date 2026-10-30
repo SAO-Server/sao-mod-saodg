@@ -10,6 +10,23 @@ import static cn.saodg.client.DungeonMenuContext.Tab.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DungeonMenuContextTest {
+    @Test void entryAndReturnFollowActivityWithoutTakingOverRewardsOrReports() {
+        UUID empty = new UUID(0, 0), id = UUID.randomUUID();
+        var root = new CompoundTag(); root.put("run", run(id, "GENERATING"));
+        assertEquals(ROOM, DungeonMenuContext.followActivity(LOBBY, empty, root));
+        root.getCompound("run").putBoolean("read_only", true);
+        assertEquals(MAP, DungeonMenuContext.followActivity(LOBBY, empty, root));
+        assertEquals(MAP, DungeonMenuContext.followActivity(MAP, id, root));
+        root.remove("run");
+        assertEquals(GUIDE, DungeonMenuContext.followActivity(ROOM, id, root));
+        assertEquals(GUIDE, DungeonMenuContext.followActivity(MAP, id, root));
+        root.put("lobby", new CompoundTag());
+        assertEquals(LOBBY, DungeonMenuContext.followActivity(ROOM, id, root));
+        for (var tab : new cn.saodg.client.DungeonMenuContext.Tab[]{REWARDS, RESULTS, GUIDE}) {
+            assertEquals(tab, DungeonMenuContext.followActivity(tab, id, root));
+        }
+    }
+
     @Test void menuFollowsThePlayersCurrentActivity() {
         var root = new CompoundTag(); assertEquals(GUIDE, DungeonMenuContext.initialTab(root));
         root.put("lobby", new CompoundTag()); assertEquals(LOBBY, DungeonMenuContext.initialTab(root));
