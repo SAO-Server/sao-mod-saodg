@@ -13,3 +13,5 @@
 产物 `build/verified/0.41.57-dev-84ce4ee5b857-sao-notices-20261030/saodg-0.41.57-dev.jar`，SHA-256 `e11878f6a58f543d59d1605b3c219e5b5928343b479ab19c3fcb3e42e8180026`。75 份正式 NBT 保持，未包含测试夹具。构建日志 `logs/sao-notice-style-build-20261030.log`。两端更新目录 `build/integration/sao-notices-0.41.57-84ce4ee-20261030` 已准备；客户端正在运行先前刚更新的 0.41.56，等待保存关闭后替换。
 
 用户确认保存关闭后已更新两端，实际 JAR 散列与上述产物一致。服务端回执 `.saodg-backups/ed80eaeaf7414640ab205a997fc75abd/receipt.json`，客户端回执 `.saodg-backups/79e7298dd58d4f5a95f8eaca82991d19/receipt.json`。195 份配置、世界元数据、玩家与副本日志文件在更新前后散列一致；证明 `logs/sao-notices-installation-20261030.json`。已用既有脚本启动客户端，实际游玩视觉反馈仍待确认。
+
+实际验收更新：用户在 0.41.57 测试后明确反馈“提示清楚，没有多余刷屏”，本轮提示风格与通知降噪已获玩家确认。日志另记录本局 `81df7de5-39c8-458a-812e-24db2b22eceb` 成功入场，生成耗时 230 tick。此次反馈未单独确认 `/saodg exp` 的等待原因显示或全部菜单页面，不把它外推为这些项目及多人交互的全面通过。
