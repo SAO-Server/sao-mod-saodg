@@ -2,10 +2,27 @@ package cn.saodg.client;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import java.util.UUID;
 
 /** Presentation decisions use only the player's server projection; they never create rewards or actions. */
 public final class DungeonMenuContext {
+    private static final UUID EMPTY = new UUID(0, 0);
     public enum Tab { GUIDE, LOBBY, MAP, ROOM, REWARDS, RESULTS }
+
+    /** Follow entry/return only on activity pages; never steal a reward or report being read. */
+    public static Tab followActivity(Tab current, UUID previousRun, CompoundTag root) {
+        var run = root.getCompound("run");
+        var nextRun = run.hasUUID("id") ? run.getUUID("id") : EMPTY;
+        if (previousRun.equals(nextRun)) { return current; }
+        if (!nextRun.equals(EMPTY) && current == Tab.LOBBY) {
+            return run.getBoolean("read_only") ? Tab.MAP : Tab.ROOM;
+        }
+        if (!previousRun.equals(EMPTY) && nextRun.equals(EMPTY)
+                && (current == Tab.ROOM || current == Tab.MAP)) {
+            return root.contains("lobby") ? Tab.LOBBY : Tab.GUIDE;
+        }
+        return current;
+    }
 
     public static Tab initialTab(CompoundTag root) {
         if (root.getBoolean("focus_current_run") && root.getCompound("run").getString("phase").equals("SETTLING")

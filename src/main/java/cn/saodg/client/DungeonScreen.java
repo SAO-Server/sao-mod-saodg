@@ -127,7 +127,7 @@ public final class DungeonScreen extends Screen {
     @Override public void tick() {
         UUID next = ClientState.uuid(run(), "id");
         if (!next.equals(observedRun)) {
-            if (!next.equals(ClientState.EMPTY) && tab == Tab.LOBBY) { tab = Tab.ROOM; }
+            tab = DungeonMenuContext.followActivity(tab, observedRun, root());
             observedRun = next;
         }
         if (!signature().equals(widgetSignature)) { rebuild(); }
