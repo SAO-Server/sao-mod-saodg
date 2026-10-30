@@ -64,8 +64,7 @@ public final class SaodgCommands {
                 .then(Commands.literal("rewards").executes(c -> execute(c, ctx -> showRewards(ctx.getSource()))))
                 .then(Commands.literal("progression").executes(c -> execute(c, ctx -> showProgression(ctx.getSource()))))
                 .then(Commands.literal("history").executes(c -> execute(c, ctx -> showHistory(ctx.getSource()))))
-                .then(Commands.literal("experience").executes(c -> execute(c, ctx -> showNativeExperience(ctx.getSource(), false)))
-                        .then(Commands.literal("retry").executes(c -> execute(c, ctx -> showNativeExperience(ctx.getSource(), true)))))
+                .then(experienceCommand("experience")).then(experienceCommand("exp"))
                 .then(Commands.literal("itemreturns").executes(c -> execute(c, ctx -> showItemReturns(ctx.getSource(), false)))
                         .then(Commands.literal("retry").executes(c -> execute(c, ctx -> showItemReturns(ctx.getSource(), true)))))
                 .then(Commands.literal("claim").then(Commands.argument("operation", StringArgumentType.word())
@@ -291,18 +290,35 @@ public final class SaodgCommands {
             }
         }
     }
-    private static void showNativeExperience(CommandSourceStack source, boolean retry) throws Exception {
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> experienceCommand(String name) {
+        return Commands.literal(name).executes(c -> execute(c, ctx -> showNativeExperience(ctx.getSource(), false, false)))
+                .then(Commands.literal("retry").executes(c -> execute(c, ctx -> showNativeExperience(ctx.getSource(), true, false))))
+                .then(Commands.literal("details").executes(c -> execute(c, ctx -> showNativeExperience(ctx.getSource(), false, true))));
+    }
+    private static void showNativeExperience(CommandSourceStack source, boolean retry, boolean details) throws Exception {
         var player = source.getPlayerOrException(); var service = InstanceService.require(source.getServer()).nativeExperience();
         if (service == null || !service.healthy()) { throw new IllegalStateException("saodg.native_xp.unavailable"); }
         if (retry) { service.reconcile(player); }
-        if (service.receiptConflict(player.getUUID())) { throw new IllegalStateException("saodg.native_xp.conflict"); }
-        if (!service.ownerAvailable() || service.pendingEntries(player.getUUID()).stream().anyMatch(entry -> !entry.owner.equals(service.owner()))) {
-            source.sendFailure(Component.translatable("saodg.native_xp.owner_unavailable"));
-        }
+        source.sendSuccess(() -> Component.translatable("saodg.native_xp.explanation"), false);
         source.sendSuccess(() -> Component.translatable("saodg.native_xp.pending_count", service.pending(player.getUUID())), false);
-        for (var entry : service.pendingEntries(player.getUUID()).stream().limit(10).toList()) {
-            source.sendSuccess(() -> Component.translatable("saodg.native_xp.entry", entry.id.toString(), entry.name, entry.amount,
-                    Component.translatable("saodg.native_xp.state." + entry.state.name().toLowerCase(java.util.Locale.ROOT))), false);
+        String reason = service.pendingReason(player);
+        source.sendSuccess(() -> Component.translatable(reason), false);
+        if (service.pending(player.getUUID()) > 0) {
+            source.sendSuccess(() -> Component.translatable("saodg.native_xp.auto_help"), false);
+            if (reason.equals("saodg.native_xp.automatic")) {
+                source.sendSuccess(() -> Component.translatable("saodg.native_xp.check_now").withStyle(style -> style
+                        .withColor(net.minecraft.ChatFormatting.AQUA)
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/saodg exp retry"))), false);
+            }
+            if (!details) { source.sendSuccess(() -> Component.translatable("saodg.native_xp.details_help").withStyle(style -> style
+                    .withColor(net.minecraft.ChatFormatting.GRAY)
+                    .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/saodg exp details"))), false); }
+        }
+        if (details) {
+            for (var entry : service.pendingEntries(player.getUUID()).stream().limit(10).toList()) {
+                source.sendSuccess(() -> Component.translatable("saodg.native_xp.entry", entry.id.toString(), entry.name, entry.amount,
+                        Component.translatable("saodg.native_xp.state." + entry.state.name().toLowerCase(java.util.Locale.ROOT))), false);
+            }
         }
     }
     private static void showItemReturns(CommandSourceStack source, boolean retry) throws Exception {

@@ -122,7 +122,7 @@ public final class DungeonScreen extends Screen {
                 + ":" + ClientState.uuid(run(), "id") + ":" + run().getLong("revision") + ":" + run().getBoolean("read_only")
                 + ":" + root().getInt("pending_item_returns") + ":" + root().getBoolean("item_returns_available")
                 + ":" + root().getCompound("profile") + ":" + root().getCompound("guide")
-                + ":" + root().getInt("pending_native_xp") + ":" + root().getBoolean("native_xp_available") + ":" + room();
+                + ":" + root().getInt("pending_native_xp") + ":" + root().getBoolean("native_xp_available") + ":" + root().getString("native_xp_status") + ":" + room();
     }
     @Override public void tick() {
         UUID next = ClientState.uuid(run(), "id");
@@ -466,9 +466,11 @@ public final class DungeonScreen extends Screen {
             if (minecraft != null && minecraft.player != null) { minecraft.player.connection.sendCommand("saodg itemreturns retry"); }
         }); returns.active = root().getInt("pending_item_returns") > 0 && root().getBoolean("item_returns_available");
         if (root().getInt("pending_native_xp") > 0) {
-            var retry = button("saodg.ui.native_xp_retry", right, y + layout.utilityY(), layout.detailWidth(), () -> {
-                if (minecraft != null && minecraft.player != null) { minecraft.player.connection.sendCommand("saodg experience retry"); }
-            }); retry.active = root().getBoolean("native_xp_available");
+            var status = button("saodg.ui.native_xp_status", right, y + layout.utilityY(), layout.detailWidth(), () -> {
+                if (minecraft != null && minecraft.player != null) { minecraft.player.connection.sendCommand("saodg exp"); onClose(); }
+            });
+            String reason = root().getString("native_xp_status");
+            status.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(reason.isEmpty() ? "saodg.native_xp.unavailable" : reason)));
         }
         if (run().getString("phase").equals("SETTLING")) {
             mutationButton(confirmLeave ? "saodg.ui.confirm_leave" : "saodg.ui.leave", left, y + layout.actionY(), listWidth, this::requestLeave);
@@ -698,7 +700,14 @@ public final class DungeonScreen extends Screen {
     private void renderRewards(GuiGraphics graphics, int mouseX, int mouseY) {
         var layout = rewardLayout(); int right = x + layout.detailX();
         CompoundTag selected = selectedOffer();
-        if (selected.isEmpty()) { wrapped(graphics, Component.translatable(run().getString("phase").equals("SETTLING") ? "saodg.ui.reward_empty_run" : "saodg.reward.none"), x + 12, y + 62, panelWidth - 24, 3, 0xDCEAF0); return; }
+        if (selected.isEmpty()) {
+            wrapped(graphics, Component.translatable(run().getString("phase").equals("SETTLING") ? "saodg.ui.reward_empty_run" : "saodg.reward.none"), x + 12, y + 62, panelWidth - 24, 3, 0xDCEAF0);
+            if (root().getInt("pending_native_xp") > 0) {
+                wrapped(graphics, Component.translatable("saodg.native_xp.pending_count", root().getInt("pending_native_xp")), right, y + 102, layout.detailWidth(), 2, 0x8DD9F2);
+                wrapped(graphics, Component.translatable(root().getString("native_xp_status")), right, y + 130, layout.detailWidth(), Math.max(1, (layout.utilityY() - 140) / 11), 0xFFD18A);
+            }
+            return;
+        }
         graphics.drawString(font, Component.translatable("saodg.reward.state." + selected.getString("state").toLowerCase(Locale.ROOT)), right, y + 64, 0xA6D6E7);
         graphics.drawString(font, font.plainSubstrByWidth(Component.translatable("saodg.reward.choice." + choice).getString(), layout.detailWidth()), right, y + 79, 0xF4D483);
         CompoundTag payload = chosenPayload(); if (payload.isEmpty()) { return; }

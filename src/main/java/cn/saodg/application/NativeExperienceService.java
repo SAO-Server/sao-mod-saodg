@@ -46,6 +46,7 @@ public final class NativeExperienceService {
     private final Map<UUID, Map<LivingDeathEvent, Capture>> captures = new HashMap<>();
     private final Set<UUID> durableReady = new HashSet<>(), recovered = new HashSet<>(), inFlight = new HashSet<>(), receiptConflicts = new HashSet<>();
     private final Map<UUID, Long> retryAfter = new HashMap<>();
+    private final Map<UUID, String> lastFailure = new HashMap<>();
     private boolean healthy = true;
     private int pending;
     private long applicationTick = -1;
@@ -123,6 +124,27 @@ public final class NativeExperienceService {
     public boolean hasCapacity(int reserve) { return healthy && reserve >= 0 && entries.size() + reserve <= 100000 && pending + reserve <= 8192; }
     public int pending(UUID player) { return Math.max(receiptConflicts.contains(player) ? 1 : 0, pendingByPlayer.getOrDefault(player, 0)); }
     public NativeExperienceRecord entry(UUID id) { return entries.get(id); }
+    /** Read-only explanation: querying status never attempts an XP or player-data write. */
+    public String pendingReason(ServerPlayer player) {
+        assertThread();
+        if (!healthy || !worldHealthy.getAsBoolean()) { return "saodg.native_xp.unavailable"; }
+        if (receiptConflicts.contains(player.getUUID())) { return "saodg.native_xp.conflict"; }
+        var pending = pendingEntries(player.getUUID());
+        if (pending.isEmpty()) { return "saodg.native_xp.none"; }
+        if (!assets.available() || pending.stream().anyMatch(entry -> !assets.id().equals(entry.owner))) { return "saodg.native_xp.owner_unavailable"; }
+        if (player.isSpectator()) { return "saodg.native_xp.spectator_wait"; }
+        if (!player.isAlive() || player.hasDisconnected()) { return "saodg.native_xp.player_pending"; }
+        var lock = AssetGuard.owner(server, player.getUUID());
+        var entry = pending.stream().filter(value -> value.id.equals(lock)).findFirst().orElse(pending.get(0));
+        if (entry.state == NativeExperienceRecord.State.CONFLICT) { return "saodg.native_xp.conflict"; }
+        if (entry.state == NativeExperienceRecord.State.WAITING_DEATH || !durableReady.contains(entry.id)) { return "saodg.native_xp.death_pending"; }
+        if (lock != null && !lock.equals(entry.id) || AssetGuard.writing(player)) { return "saodg.native_xp.asset_wait"; }
+        if (!deliveryAllowed.test(entry.run, player.getUUID())) { return "saodg.native_xp.delivery_wait"; }
+        if (player.isUsingItem()) { return "saodg.reward.finish_item_use"; }
+        if (player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()) { return "saodg.reward.close_container"; }
+        if (uncertain(entry)) { return "saodg.native_xp.unconfirmed"; }
+        return lastFailure.getOrDefault(entry.id, "saodg.native_xp.automatic");
+    }
     public boolean canRelease(UUID run) { return byRun.getOrDefault(run, Set.of()).stream().map(entries::get).filter(entry -> entry.state != NativeExperienceRecord.State.CANCELLED).allMatch(entry -> durableReady.contains(entry.id)); }
 
     /** Called exactly at the original ExternalKillXp -> PlayerData.xp call, after native eligibility/amount calculation. */
@@ -174,6 +196,15 @@ public final class NativeExperienceService {
         return new Result(false, "saodg.native_xp.conflict");
     }
     public Result claim(ServerPlayer player, UUID id) {
+        Result result = claimChecked(player, id);
+        var entry = entries.get(id);
+        if (entry != null && entry.player.equals(player.getUUID())) {
+            if (result.confirmed()) { lastFailure.remove(id); }
+            else { lastFailure.put(id, result.reason()); }
+        }
+        return result;
+    }
+    private Result claimChecked(ServerPlayer player, UUID id) {
         assertThread(); var entry = entries.get(id);
         if (entry == null || !entry.player.equals(player.getUUID()) || player.server != server || server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive()) { return new Result(false, "saodg.reward.not_owner"); }
         if (player.hasDisconnected() || player.isSpectator()) { return new Result(false, "saodg.native_xp.player_pending"); }
