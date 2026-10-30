@@ -42,7 +42,7 @@ public final class NativeExperienceStatusGameTest {
         public boolean freshBefore(ServerPlayer player, NativeExperienceRecord entry) { throw new AssertionError("Unexpected baseline access"); }
         public void prune(ServerPlayer player, NativeExperienceRecord entry) { throw new AssertionError("Unexpected prune"); }
     }
-    @GameTest(template = "saodg:empty")
+    @GameTest(template = "empty")
     public static void spectatorStatusExplainsTheWaitAndQueriesNeverWriteExperience(GameTestHelper helper) throws Exception {
         var player = new StatusPlayer(helper); var server = helper.getLevel().getServer(); var allowed = new AtomicBoolean(true);
         var directory = server.getWorldPath(LevelResource.ROOT).resolve("data/saodg_test_xp_status_" + UUID.randomUUID());
