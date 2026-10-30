@@ -542,5 +542,22 @@
     "saodg.ui.view_battle_report": "查看战斗报告",
     "saodg.ui.return_to_hub": "返回大厅",
     "saodg.ui.result_reward_unavailable": "当前没有与这份战斗报告关联的可查看奖励。",
-    "saodg.ui.reward_empty_run": "本次挑战已结束，当前暂无可领取物品。可查看战斗报告，也可返回大厅。"
+    "saodg.ui.reward_empty_run": "本次挑战已结束，当前暂无可领取物品。可查看战斗报告，也可返回大厅。",
+    "saodg.ui.refresh": "刷新状态",
+    "saodg.ui.refresh_help": "重新读取服务器状态，不会重复提交开局或领取操作。",
+    "saodg.ui.action_pending": "正在处理，请稍候……",
+    "saodg.ui.action_timeout": "服务器尚未确认操作。请刷新状态；不会自动重复开局。",
+    "saodg.ui.action_throttled": "操作间隔过短，这次操作未执行，请稍后重试。",
+    "saodg.ui.start_pending": "正在准备……",
+    "saodg.ui.start_pending_help": "正在检查入场条件并准备地图，请稍候……",
+    "saodg.ui.start_available": "全员已准备，队长可以开始挑战。",
+    "saodg.ui.selected_difficulty": "当前难度：%s",
+    "saodg.ui.lobby_expires": "大厅剩余 %s",
+    "saodg.ui.generation_progress": "%s · %s%%",
+    "saodg.ui.generation.loading": "正在加载区域",
+    "saodg.ui.generation.checking": "正在检查场地",
+    "saodg.ui.generation.placing": "正在搭建房间",
+    "saodg.error.concurrent_limit": "当前副本数量已满，请等待正在进行的挑战结束。",
+    "saodg.error.slots_cleaning": "副本场地正在回收，完成后即可开始。",
+    "saodg.error.slots_quarantined": "没有可用场地：检测到遗留内容，场地已暂停使用。请联系管理员检查，或使用新的测试存档。"
 }

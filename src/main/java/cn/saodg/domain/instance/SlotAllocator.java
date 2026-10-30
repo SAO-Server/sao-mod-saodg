@@ -19,6 +19,14 @@ public final class SlotAllocator {
     public void restore(Lease lease) { slots.put(lease.slot(), lease); }
     public Map<Integer, Lease> snapshot() { return Map.copyOf(slots); }
 
+    public enum Availability { AVAILABLE, CONCURRENT_LIMIT, NO_FREE_SLOT, QUARANTINED }
+    public Availability availability(int maxConcurrent) {
+        long occupied = slots.values().stream().filter(l -> l.state() == State.ACTIVE || l.state() == State.RESERVED).count();
+        if (occupied >= maxConcurrent) { return Availability.CONCURRENT_LIMIT; }
+        if (slots.values().stream().anyMatch(l -> l.state() == State.FREE)) { return Availability.AVAILABLE; }
+        return slots.values().stream().anyMatch(l -> l.state() == State.QUARANTINED) ? Availability.QUARANTINED : Availability.NO_FREE_SLOT;
+    }
+
     public Lease reserve(UUID runId, int maxConcurrent) {
         if (slots.values().stream().anyMatch(l -> runId.equals(l.runId()))) {
             throw new IllegalStateException("run already owns a slot");

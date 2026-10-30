@@ -15,6 +15,10 @@ public final class ClientState {
     private static final StateProjection PROJECTION = new StateProjection();
     private static long sequence;
     private static boolean resyncPending;
+    private static final PendingUiAction PENDING = new PendingUiAction();
+    public static boolean waiting() { return PENDING.waiting(); }
+    public static String pendingKind() { return PENDING.kind(); }
+    public static boolean timedOut() { return PENDING.timedOut(net.minecraft.Util.getMillis()); }
     public static CompoundTag data() { return PROJECTION.data(); }
     public static long revision() { return PROJECTION.revision(); }
     public static UUID uuid(CompoundTag tag, String key) { return tag.hasUUID(key) ? tag.getUUID(key) : EMPTY; }
@@ -26,14 +30,16 @@ public final class ClientState {
         }
         if (result == StateProjection.Result.IGNORED) { return; }
         resyncPending = false;
+        PENDING.acknowledge(data().getLong("action_ack"));
         if (packet.open()) { Minecraft.getInstance().setScreen(new DungeonScreen()); }
     }
     public static void action(ClientAction.Kind kind, UUID context, long expectedRevision, String choice) {
         if (Minecraft.getInstance().getConnection() == null) { return; }
+        if (kind != ClientAction.Kind.SNAPSHOT && !PENDING.begin(sequence + 1, kind.name(), net.minecraft.Util.getMillis())) { return; }
         SaodgNetwork.request(new ClientAction(kind, context, Math.max(0, expectedRevision), ++sequence, choice));
     }
     public static void requestFull() { action(ClientAction.Kind.SNAPSHOT, EMPTY, 0, ""); }
-    public static void clear() { PROJECTION.clear(); sequence = 0; resyncPending = false; }
+    public static void clear() { PROJECTION.clear(); sequence = 0; resyncPending = false; PENDING.clear(); }
     public static String time(long ticks) {
         long seconds = Math.max(0, ticks) / 20; return String.format(java.util.Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);
     }

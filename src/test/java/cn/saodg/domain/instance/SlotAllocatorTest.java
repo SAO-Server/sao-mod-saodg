@@ -6,6 +6,24 @@ import static cn.saodg.domain.instance.SlotAllocator.State.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SlotAllocatorTest {
+    @Test void unavailableSlotsExplainTheBlockerWithoutReleasingQuarantines() {
+        var allocator = new SlotAllocator();
+        assertEquals(SlotAllocator.Availability.AVAILABLE, allocator.availability(2));
+        var active = allocator.reserve(UUID.randomUUID(), 1);
+        assertEquals(SlotAllocator.Availability.CONCURRENT_LIMIT, allocator.availability(1));
+        allocator.transition(active.slot(), active.runId(), CLEANING);
+        for (int i = 1; i < 4; i++) {
+            var lease = allocator.reserve(UUID.randomUUID(), 4);
+            allocator.transition(lease.slot(), lease.runId(), CLEANING);
+        }
+        assertEquals(SlotAllocator.Availability.NO_FREE_SLOT, allocator.availability(2));
+        allocator.transition(active.slot(), active.runId(), QUARANTINED);
+        var before = allocator.snapshot();
+        assertEquals(SlotAllocator.Availability.QUARANTINED, allocator.availability(2));
+        assertThrows(IllegalStateException.class, () -> allocator.reserve(UUID.randomUUID(), 2));
+        assertEquals(before, allocator.snapshot());
+    }
+
     @Test
     void concurrentOwnersNeverShareAndFiftyCyclesReleaseCleanly() {
         var allocator = new SlotAllocator();

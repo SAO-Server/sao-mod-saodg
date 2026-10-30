@@ -617,6 +617,8 @@ public final class InstanceService {
         }
     }
 
+    public long lobbyRemaining(UUID id) { return Math.max(0, lobbyExpiry.getOrDefault(id, ticks) - ticks); }
+
     /** Shared server-owned environment rejection for both the menu and the actual start command. */
     public String startEnvironmentBlocker() {
         assertThread();
@@ -626,7 +628,12 @@ public final class InstanceService {
             if (!SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get()) { return "saodg.ui.development_disabled"; }
         }
         if (!data.healthy()) { return "saodg.ui.storage_unavailable"; }
-        return "";
+        return switch (allocator.availability(SaodgConfig.MAX_CONCURRENT_RUNS.get())) {
+            case AVAILABLE -> "";
+            case CONCURRENT_LIMIT -> "saodg.error.concurrent_limit";
+            case NO_FREE_SLOT -> "saodg.error.slots_cleaning";
+            case QUARANTINED -> "saodg.error.slots_quarantined";
+        };
     }
 
     public UUID startLobby(ServerPlayer actor, long revision, long seed) throws IOException {
@@ -635,6 +642,9 @@ public final class InstanceService {
         String environmentBlocker = startEnvironmentBlocker();
         if (!environmentBlocker.isEmpty()) { throw new IllegalStateException(environmentBlocker); }
         Lobby lobby = requireLobby(actor.getUUID());
+        if (!lobby.owner().equals(actor.getUUID())) { throw new IllegalStateException("saodg.ui.owner_only"); }
+        if (lobby.revision() != revision) { throw new IllegalStateException("saodg.ui.stale_context"); }
+        if (!lobby.ready().containsAll(lobby.members())) { throw new IllegalStateException("saodg.party.waiting_ready"); }
         Lobby.Roster roster = lobby.freeze(actor.getUUID(), revision);
         if (!roster.selection().contentVersion().equals(catalog.snapshot().hash())) { throw new IllegalStateException("saodg.error.content_changed"); }
         if (roster.members().size() > SaodgConfig.MAX_PLAYERS.get()) { throw new IllegalStateException("saodg.error.busy"); }

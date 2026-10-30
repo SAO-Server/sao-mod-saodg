@@ -100,6 +100,12 @@ public final class StructurePlacer implements AutoCloseable {
         return true;
     }
 
+    public String stage() { return primedChunks < requiredChunks.size() ? "loading" : preflight ? "checking" : "placing"; }
+    public int progressPercent() {
+        if (requiredChunks.isEmpty() || writes.isEmpty()) { return 100; }
+        if (primedChunks < requiredChunks.size()) { return primedChunks * 20 / requiredChunks.size(); }
+        return preflight ? 20 + (int) (20L * checked / writes.size()) : 40 + (int) (60L * cursor / writes.size());
+    }
     public int remaining() { return writes.size() - cursor; }
     public int ticketCount() { return tickets.size(); }
 

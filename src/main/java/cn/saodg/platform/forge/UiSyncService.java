@@ -19,6 +19,7 @@ public final class UiSyncService {
     private final Map<UUID, Session> sessions = new HashMap<>();
     private static final class Session {
         UUID stream = UUID.randomUUID(); long revision; long request; long lastAction = -100;
+        long acknowledged;
         boolean fullRequested;
         CompoundTag sent = new CompoundTag(); String notice = "";
     }
@@ -53,7 +54,10 @@ public final class UiSyncService {
         if (action.sequence() <= session.request) { session.fullRequested = true; return; }
         session.request = action.sequence();
         if (action.kind() == ClientAction.Kind.SNAPSHOT) { session.fullRequested = true; return; }
-        if (server.getTickCount() - session.lastAction < 4) { return; }
+        session.acknowledged = action.sequence();
+        if (server.getTickCount() - session.lastAction < 4) {
+            session.notice = "saodg.ui.action_throttled"; send(player, false, false); return;
+        }
         session.lastAction = server.getTickCount();
         try {
             var lobby = instances.lobbyFor(player.getUUID());
@@ -92,7 +96,9 @@ public final class UiSyncService {
             }
         } catch (Exception error) {
             session.notice = error.getMessage() != null && error.getMessage().startsWith("saodg.") ? error.getMessage() : "saodg.error.request";
-            Saodg.LOGGER.debug("SAODG UI request rejected for {}", player.getUUID(), error);
+            if (session.notice.equals("saodg.error.request")) {
+                Saodg.LOGGER.warn("SAODG UI action {} failed for {}", action.kind(), player.getUUID(), error);
+            } else { Saodg.LOGGER.debug("SAODG UI request rejected for {}", player.getUUID(), error); }
         }
         send(player, false, false);
     }
@@ -101,6 +107,7 @@ public final class UiSyncService {
         if (!SaodgNetwork.remotePresent(player)) { return; }
         Session session = sessions.computeIfAbsent(player.getUUID(), ignored -> new Session());
         CompoundTag now = snapshot(player, session.notice);
+        now.putLong("action_ack", session.acknowledged);
         StateUpdate update = StateUpdate.diff(session.stream, session.revision, full, open, session.sent, now);
         if (update == null) { return; }
         SaodgNetwork.send(player, update); session.revision = update.revision();
@@ -137,6 +144,7 @@ public final class UiSyncService {
             }
             view.putBoolean("progression_ready", progressionReady); view.putBoolean("all_ready", lobby.ready().size() == lobby.members().size());
             view.put("members", members); root.put("lobby", view);
+            root.putLong("lobby_remaining", instances.lobbyRemaining(lobby.id()));
             if (lobby.owner().equals(player.getUUID())) {
                 ListTag nearby = new ListTag();
                 Set<UUID> candidates = new LinkedHashSet<>(); var party = instances.profiles().party(player.getUUID());
@@ -154,6 +162,10 @@ public final class UiSyncService {
             boolean readOnly = run.record.eliminated.contains(player.getUUID());
             CompoundTag view = new CompoundTag(); view.putUUID("id", run.record.id); view.putString("phase", run.record.phase.name()); view.putLong("revision", run.record.revision);
             view.putBoolean("read_only", readOnly);
+            if (run.record.phase == cn.saodg.domain.run.RunPhase.GENERATING && run.placer != null) {
+                view.putInt("generation_progress", run.placer.progressPercent());
+                view.putString("generation_stage", run.placer.stage());
+            }
             view.putInt("cell_stride", cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE);
             view.putLong("elapsed", run.record.elapsed); view.putLong("limit", run.record.limitTicks); view.putInt("keys", run.record.keys);
             if (run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) { view.putLong("settlement_remaining", Math.max(0, run.rewardUntil - server.getTickCount())); }
