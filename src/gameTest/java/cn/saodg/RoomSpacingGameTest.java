@@ -24,7 +24,7 @@ public final class RoomSpacingGameTest {
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void refinedRoomsKeepFullHeightSeamsAndNoInternalDoorFrames(GameTestHelper helper) {
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
-        var snapshot = Saodg.CONTENT.snapshot(); int verified = 0;
+        var snapshot = Saodg.CONTENT.snapshot(); int verified = 0, cornerChecks = 0;
         for (String id : List.of("saodg:refined/crescent_drydock", "saodg:refined/folded_sword_viaduct")) {
             var definition = snapshot.rooms().get(id); helper.assertTrue(definition != null, "Actual refined room required");
             for (int turn = 0; turn < 4; turn++) {
@@ -36,7 +36,7 @@ public final class RoomSpacingGameTest {
                 for (var write : writes) {
                     int x = write.position().getX(), z = write.position().getZ();
                     helper.assertTrue(room.shape().cells().contains(new Cell(Math.floorDiv(x, 49), Math.floorDiv(z, 49))), "Seam must not spill into a missing L-room cell");
-                    if (Math.floorMod(x, 49) >= 47 || Math.floorMod(z, 49) >= 47) { edge.put(write.position(), write.state()); }
+                    if (Math.floorMod(x, 49) >= 47 || Math.floorMod(z, 49) >= 47 || Math.floorMod(x, 49) == 0 && Math.floorMod(z, 49) == 0) { edge.put(write.position(), write.state()); }
                 }
                 for (var cell : room.shape().cells()) {
                     for (var facing : List.of(Facing.EAST, Facing.SOUTH)) {
@@ -51,6 +51,17 @@ public final class RoomSpacingGameTest {
                             }
                         }
                     }
+                    if (room.shape().cells().contains(cell.add(-1, 0)) && room.shape().cells().contains(cell.add(0, -1)) && !room.shape().cells().contains(cell.add(-1, -1))) {
+                        for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
+                            var inner = new BlockPos(cell.x() * 49, y, cell.z() * 49);
+                            var north = edge.get(inner.north(2)); var west = edge.get(inner.west(2));
+                            if (north != null && west != null
+                                    && net.minecraft.world.level.block.Block.isShapeFullBlock(north.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))
+                                    && net.minecraft.world.level.block.Block.isShapeFullBlock(west.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))) {
+                                helper.assertTrue(edge.containsKey(inner) && !edge.get(inner).isAir(), "Concave masonry corners must close the vertical visual slit inside the owned footprint"); cornerChecks++;
+                            }
+                        }
+                    }
                     if (room.shape().cells().contains(cell.add(1, 0)) && room.shape().cells().contains(cell.add(0, 1))) {
                         for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
                             var gap = new BlockPos(cell.x() * 49 + 48, y, cell.z() * 49 + 48);
@@ -60,7 +71,7 @@ public final class RoomSpacingGameTest {
                 }
             }
         }
-        helper.assertTrue(verified > 1000, "Full-height four-rotation template checks must actually run"); helper.succeed();
+        helper.assertTrue(verified > 1000 && cornerChecks > 0, "Full-height seams and concave corners must actually be checked in four rotations"); helper.succeed();
     }
     /** Called by the full combat driver after real production placement, before any gate is opened. */
     static void verifyGenerated(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run) {

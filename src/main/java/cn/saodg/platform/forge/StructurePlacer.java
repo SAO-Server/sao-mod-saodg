@@ -29,6 +29,8 @@ public final class StructurePlacer implements AutoCloseable {
     private final ServerLevel level;
     private final UUID runId;
     private final List<Write> writes;
+    private final List<BlockPos> inspectionPositions;
+    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet readyChunks = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
     private final List<ChunkPos> requiredChunks;
     private final Set<ChunkPos> tickets = new HashSet<>();
     private final Set<ChunkPos> entityChecks = new HashSet<>();
@@ -38,9 +40,18 @@ public final class StructurePlacer implements AutoCloseable {
     private int primedChunks;
 
     public StructurePlacer(ServerLevel level, UUID runId, List<Write> writes) {
-        this.level = level; this.runId = runId; this.writes = List.copyOf(writes);
+        this.level = level; this.runId = runId;
+        // Preserve last-write-wins gates/seals, but never place intermediate states or virgin air.
+        var finalWrites = new it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap<Write>();
+        for (Write write : writes) { finalWrites.put(write.position().asLong(), write); }
+        var inspections = new ArrayList<BlockPos>(finalWrites.size()); var placement = new ArrayList<Write>(); var fluids = new ArrayList<Write>();
         Set<ChunkPos> chunks = new LinkedHashSet<>();
-        for (Write write : writes) { chunks.add(new ChunkPos(write.position())); }
+        for (Write write : finalWrites.values()) {
+            BlockPos position = write.position().immutable(); inspections.add(position); chunks.add(new ChunkPos(position));
+            if (!write.state().isAir()) { (write.state().getFluidState().isEmpty() ? placement : fluids).add(new Write(position, write.state())); }
+        }
+        placement.addAll(fluids);
+        this.inspectionPositions = List.copyOf(inspections); this.writes = List.copyOf(placement);
         this.requiredChunks = List.copyOf(chunks);
     }
 
@@ -49,25 +60,27 @@ public final class StructurePlacer implements AutoCloseable {
         // Prime a bounded pipeline instead of waiting serially for each chunk's entity IO.
         // Serial waits across 90 chunks can exhaust the 600-tick generation deadline.
         if (primedChunks < requiredChunks.size()) {
-            for (int i = 0; i < 2 && primedChunks < requiredChunks.size(); i++) {
+            long primeStarted = System.nanoTime();
+            for (int i = 0; i < 4 && primedChunks < requiredChunks.size(); i++) {
                 ChunkPos chunk = requiredChunks.get(primedChunks++);
                 tickets.add(chunk);
                 level.getChunkSource().addRegionTicket(TICKET, chunk, 2, runId, true);
                 level.getChunk(chunk.x, chunk.z);
+                if (System.nanoTime() - primeStarted >= 2_000_000L) { break; }
             }
             return false;
         }
         int scans = budget * 8;
         if (preflight) {
-            while (scans-- > 0 && checked < writes.size()) {
-                BlockPos pos = writes.get(checked).position();
+            while (scans-- > 0 && checked < inspectionPositions.size()) {
+                BlockPos pos = inspectionPositions.get(checked);
                 if (!load(pos)) { return false; }
                 if (!level.getBlockState(pos).isAir() || level.getBlockEntity(pos) != null) {
                     throw new ForeignContentException("slot preflight found foreign content at " + pos);
                 }
                 checked++;
             }
-            preflight = checked < writes.size();
+            preflight = checked < inspectionPositions.size();
             return false;
         }
         for (int count = 0; count < budget && scans-- > 0 && cursor < writes.size(); cursor++) {
@@ -84,27 +97,35 @@ public final class StructurePlacer implements AutoCloseable {
     }
 
     private boolean load(BlockPos position) {
-        ChunkPos chunk = new ChunkPos(position);
+        long key = ChunkPos.asLong(position.getX() >> 4, position.getZ() >> 4);
+        if (readyChunks.contains(key)) { return true; }
+        ChunkPos chunk = new ChunkPos(key);
         if (tickets.add(chunk)) {
             level.getChunkSource().addRegionTicket(TICKET, chunk, 2, runId, true);
             level.getChunk(chunk.x, chunk.z);
         }
-        if (!level.areEntitiesLoaded(chunk.toLong())) { return false; }
+        if (!level.areEntitiesLoaded(key)) { return false; }
         if (preflight && entityChecks.add(chunk)) {
             if (!level.getEntities((net.minecraft.world.entity.Entity) null,
-                    new net.minecraft.world.phys.AABB(chunk.getMinBlockX(), 0, chunk.getMinBlockZ(),
-                            chunk.getMaxBlockX() + 1, 256, chunk.getMaxBlockZ() + 1)).isEmpty()) {
+                    new net.minecraft.world.phys.AABB(chunk.getMinBlockX(), level.getMinBuildHeight(), chunk.getMinBlockZ(),
+                            chunk.getMaxBlockX() + 1, level.getMaxBuildHeight(), chunk.getMaxBlockZ() + 1)).isEmpty()) {
                 throw new ForeignContentException("slot preflight found foreign entities in " + chunk);
             }
         }
+        readyChunks.add(key);
         return true;
     }
 
     public String stage() { return primedChunks < requiredChunks.size() ? "loading" : preflight ? "checking" : "placing"; }
     public int progressPercent() {
-        if (requiredChunks.isEmpty() || writes.isEmpty()) { return 100; }
+        if (requiredChunks.isEmpty() || inspectionPositions.isEmpty()) { return 100; }
         if (primedChunks < requiredChunks.size()) { return primedChunks * 20 / requiredChunks.size(); }
-        return preflight ? 20 + (int) (20L * checked / writes.size()) : 40 + (int) (60L * cursor / writes.size());
+        return preflight ? 20 + (int) (20L * checked / inspectionPositions.size()) : 40 + (int) (60L * cursor / Math.max(1, writes.size()));
+    }
+    public int inspectionCount() { return inspectionPositions.size(); }
+    public int estimatedWorkTicks(int budget) {
+        return (requiredChunks.size() + 1) / 2 + (inspectionPositions.size() + budget * 8 - 1) / (budget * 8)
+                + (writes.size() + budget - 1) / budget + 20;
     }
     public int remaining() { return writes.size() - cursor; }
     public int ticketCount() { return tickets.size(); }
@@ -113,7 +134,7 @@ public final class StructurePlacer implements AutoCloseable {
     public void close() {
         for (ChunkPos chunk : tickets) { level.getChunkSource().removeRegionTicket(TICKET, chunk, 2, runId, true); }
         tickets.clear();
-        entityChecks.clear();
+        entityChecks.clear(); readyChunks.clear();
     }
 
     public static BlockPos origin(int slot, Layout.PlacedRoom room) {
@@ -131,6 +152,7 @@ public final class StructurePlacer implements AutoCloseable {
         for (Layout.PlacedRoom room : layout.rooms()) {
             DungeonContent.Room definition = snapshot.rooms().get(room.definitionId());
             Rotation rotation = Rotation.values()[room.rotation()];
+            Map<BlockPos, BlockState> corners = new HashMap<>();
             for (DungeonContent.Part part : definition.parts()) {
                 CompoundTag templateTag = part.nbt();
                 List<BlockState> palette = new ArrayList<>();
@@ -150,8 +172,24 @@ public final class StructurePlacer implements AutoCloseable {
                     BlockState state = palette.get(block.getInt("state"));
                     result.add(new Write(position, state));
                     Point rotated = definition.shape().rotatePoint(local, room.rotation(), RoomGeometry.TEMPLATE_SIZE);
+                    int localX = Math.floorMod(rotated.x(), 48), localZ = Math.floorMod(rotated.z(), 48);
+                    if ((localX == 0 || localX == 47) && (localZ == 0 || localZ == 47)) { corners.put(position, state); }
                     for (Point gap : RoomGeometry.internalSeamOffsets(room.shape(), rotated)) {
                         result.add(new Write(position.offset(gap.x(), 0, gap.z()), state));
+                    }
+                }
+            }
+            // Close diagonal visual pinholes at concave corners without writing into the missing cell.
+            for (var cell : room.shape().cells()) {
+                if (!room.shape().cells().contains(cell.add(-1, 0)) || !room.shape().cells().contains(cell.add(0, -1))
+                        || room.shape().cells().contains(cell.add(-1, -1))) { continue; }
+                for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
+                    var inner = origin(slot, room).offset(cell.x() * 49, y - 64, cell.z() * 49);
+                    var current = corners.get(inner); var north = corners.get(inner.north(2)); var west = corners.get(inner.west(2));
+                    if (current != null && current.isAir() && north != null && west != null
+                            && net.minecraft.world.level.block.Block.isShapeFullBlock(north.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))
+                            && net.minecraft.world.level.block.Block.isShapeFullBlock(west.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))) {
+                        result.add(new Write(inner, north));
                     }
                 }
             }

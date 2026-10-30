@@ -1,0 +1,83 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "body_template": "saodg:latest/13_vault_baths/p00_body",
+            "wall_template": "saodg:latest/13_vault_baths/p00_walls",
+            "offset": [
+                0,
+                0,
+                0
+            ]
+        }
+    ],
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        48,
+        24,
+        48
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 2,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                21,
+                2,
+                47
+            ],
+            "max": [
+                26,
+                6,
+                47
+            ]
+        }
+    ],
+    "spawns": [
+        [
+            6,
+            2,
+            15
+        ],
+        [
+            41,
+            2,
+            16
+        ],
+        [
+            16,
+            2,
+            29
+        ],
+        [
+            32,
+            2,
+            31
+        ]
+    ],
+    "arrival": [
+        24,
+        2,
+        45
+    ],
+    "secrets": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "encounter": "saodg:ruins/combat_light"
+}

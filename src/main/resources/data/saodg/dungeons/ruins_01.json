@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "content_version": "ruins-refined-22",
+    "content_version": "ruins-sao-latest-23",
     "display_name": "dungeon.saodg.ruins_01",
     "party": {
         "min": 1,
@@ -48,7 +48,27 @@
             "saodg:refined/crescent_drydock",
             "saodg:refined/rootcourt_cloister",
             "saodg:refined/silver_cathedral",
-            "saodg:refined/dry_aqueduct"
+            "saodg:refined/dry_aqueduct",
+            "saodg:latest/01_oath_hall",
+            "saodg:latest/02_grain_mill",
+            "saodg:latest/03_dye_terraces",
+            "saodg:latest/04_clock_keep",
+            "saodg:latest/05_seal_observatory",
+            "saodg:latest/06_courier_interchange",
+            "saodg:latest/07_expedition_cartography",
+            "saodg:latest/08_blade_workshop",
+            "saodg:latest/09_herb_terraces",
+            "saodg:latest/10_knight_quarters",
+            "saodg:latest/11_twin_archive",
+            "saodg:latest/12_switchback_street",
+            "saodg:latest/13_vault_baths",
+            "saodg:latest/14_crystal_process",
+            "saodg:latest/15_dragon_rib_store",
+            "saodg:latest/16_moon_suite_chapel",
+            "saodg:latest/17_ancient_sluice",
+            "saodg:latest/18_root_hermitage",
+            "saodg:latest/19_fan_sword_school",
+            "saodg:latest/20_sunken_excavation"
         ]
     },
     "reward_profile": "saodg:ruins_01",

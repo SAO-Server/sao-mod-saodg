@@ -1,0 +1,97 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "body_template": "saodg:latest/02_grain_mill/p00_body",
+            "wall_template": "saodg:latest/02_grain_mill/p00_walls",
+            "offset": [
+                0,
+                0,
+                0
+            ]
+        }
+    ],
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        48,
+        30,
+        48
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 2,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "id": "north",
+            "facing": "north",
+            "min": [
+                21,
+                2,
+                0
+            ],
+            "max": [
+                26,
+                6,
+                0
+            ]
+        },
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                21,
+                2,
+                47
+            ],
+            "max": [
+                26,
+                6,
+                47
+            ]
+        }
+    ],
+    "spawns": [
+        [
+            23,
+            2,
+            2
+        ],
+        [
+            30,
+            2,
+            23
+        ],
+        [
+            16,
+            8,
+            13
+        ],
+        [
+            30,
+            2,
+            35
+        ]
+    ],
+    "arrival": [
+        23,
+        2,
+        44
+    ],
+    "secrets": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "encounter": "saodg:ruins/combat_light"
+}

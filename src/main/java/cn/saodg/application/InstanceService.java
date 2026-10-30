@@ -92,6 +92,7 @@ public final class InstanceService {
         public final cn.saodg.domain.layout.BloodRoute bloodRoute;
         public StructurePlacer placer;
         public long generationStart;
+        public long generationWorkTicks;
         public CleanupJob cleanup;
         public String cleanupWait = "";
         public final Map<UUID, Long> downedSince = new HashMap<>();
@@ -750,6 +751,7 @@ public final class InstanceService {
         checkpoint(); // No block or player write happens before this verified barrier.
         Saodg.LOGGER.info("SAODG run reserved: id={}, slot={}, members={}, seed={}, writes={}", runId, record.slot,
                 record.members.size(), seed, runtime.placer.remaining());
+        Saodg.LOGGER.info("SAODG generation plan: id={}, inspectedPositions={}, finalNonAirWrites={}", runId, runtime.placer.inspectionCount(), runtime.placer.remaining());
         lobbies.remove(lobby.id()); lobbyExpiry.remove(lobby.id());
         broadcast(record.members, "saodg.run.generating", runId.toString());
         return runId;
@@ -792,6 +794,8 @@ public final class InstanceService {
             }
         }
         boolean worldJobUsed = false;
+        // Reserve three slices out of four for admission; cleanup still advances in the fourth.
+        boolean generationPriority = ticks % 4 != 0 && runs.values().stream().anyMatch(r -> r.record.phase == RunPhase.GENERATING);
         for (RuntimeRun run : new ArrayList<>(runs.values())) {
             try {
                 if (data.healthy() && (run.record.phase == RunPhase.GENERATING || run.record.phase.isCombatTimed()) && server.getWorldData().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) {
@@ -804,9 +808,9 @@ public final class InstanceService {
                         && run.record.phase == RunPhase.CLEANING) { continue; }
                 if (!data.healthy()) { if (ticks % 20 == 0) { emergencyReturn(run); } continue; }
                 if (run.record.phase == RunPhase.GENERATING) {
-                    if (ticks - run.generationStart > SaodgConfig.GENERATION_TIMEOUT_TICKS.get()) { abort(run.record.id, "generation_timeout"); }
+                    if (run.generationWorkTicks > Math.max(SaodgConfig.GENERATION_TIMEOUT_TICKS.get(), Math.min(72000, 2L * run.placer.estimatedWorkTicks(SaodgConfig.BLOCK_BUDGET.get()) + 100))) { abort(run.record.id, "generation_timeout"); }
                     else if (!worldJobUsed) {
-                        worldJobUsed = true;
+                        worldJobUsed = true; run.generationWorkTicks++;
                         boolean placed; long started = System.nanoTime();
                         try { placed = run.placer.tick(SaodgConfig.BLOCK_BUDGET.get()); }
                         finally { recordTiming(TimingPhase.PLACEMENT_JOB, System.nanoTime() - started); }
@@ -828,7 +832,7 @@ public final class InstanceService {
                         checkpoint();
                     }
                 } else if (run.record.phase == RunPhase.CLEANING) {
-                    if (!worldJobUsed) { worldJobUsed = true; clean(run); }
+                    if (!worldJobUsed && !generationPriority) { worldJobUsed = true; clean(run); }
                 } else if (run.record.phase.isCombatTimed()) {
                     run.record.elapsed++;
                     if (!refreshMemberStates(run)) { continue; }
