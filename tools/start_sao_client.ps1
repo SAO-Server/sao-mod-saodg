@@ -1,4 +1,4 @@
-﻿param([switch]$CheckOnly)
+﻿param([switch]$CheckOnly, [string]$JavaPath = 'D:\Java\jdk-17\bin\java.exe')
 
 $ErrorActionPreference = 'Stop'
 $clientRoot = 'D:\Minecraft\.minecraft\versions\SAO-0.8'
@@ -23,12 +23,43 @@ if ($description.arguments.jvm -contains $workaround -and -not $cacheText.Contai
     throw '启动缓存尚未包含当前 JVM 修复参数，请先通过 PCL 刷新一次启动缓存。'
 }
 if (-not [regex]::IsMatch($cacheText, '(?im)^@?echo\s+off\s*$')) { throw '启动缓存没有关闭命令回显，已停止以避免输出账号参数。' }
+$gameJava = [System.IO.Path]::GetFullPath($JavaPath)
+if (-not (Test-Path -LiteralPath $gameJava -PathType Leaf) -or [System.IO.Path]::GetFileName($gameJava) -notin @('java.exe', 'javaw.exe')) {
+    throw '指定的 Java 可执行文件不存在。'
+}
+$releaseFile = Join-Path (Split-Path -Parent (Split-Path -Parent $gameJava)) 'release'
+if (-not (Test-Path -LiteralPath $releaseFile) -or (Get-Content -LiteralPath $releaseFile -Raw) -notmatch '(?m)^JAVA_VERSION="17(?:\.|"|-)') {
+    throw 'SAO-0.8 启动入口只接受已安装的 Java 17。'
+}
+$javaCommands = [regex]::Matches($cacheText, '(?im)^[ \t]*@?[ \t]*(?<exe>"[^"\r\n]+\\javaw?\.exe"|[A-Za-z]:[^\s"\r\n]+\\javaw?\.exe)(?=[ \t])')
+if ($javaCommands.Count -ne 1) { throw '无法唯一识别 PCL 缓存中的 Java 启动行，未修改缓存。' }
+$cachedJava = $javaCommands[0].Groups['exe'].Value.Trim('"')
 $running = @(Get-Process java,javaw -ErrorAction SilentlyContinue)
 if ($CheckOnly) {
-    [pscustomobject]@{ Instance = $version; CacheValid = $true; JavaProcesses = $running.Count; CanStart = ($running.Count -eq 0) }
+    [pscustomobject]@{ Instance = $version; CacheValid = $true; JavaProcesses = $running.Count; JavaExecutable = $gameJava; CachedJava = $cachedJava; CanStart = ($running.Count -eq 0) }
     return
 }
 if ($running.Count -gt 0) { throw '检测到 Java/游戏进程，已避免重复启动。' }
+# Patch only the executable token in PCL's own cache. Authentication stays in that cache.
+if ($cachedJava -ine $gameJava) {
+    $token = $javaCommands[0].Groups['exe']
+    $patchedText = $cacheText.Substring(0, $token.Index) + '"' + $gameJava + '"' + $cacheText.Substring($token.Index + $token.Length)
+    $patchedBytes = [System.Text.Encoding]::UTF8.GetBytes($patchedText)
+    $stream = [System.IO.File]::Open($launcherCache, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+    try {
+        $currentBytes = [byte[]]::new($stream.Length)
+        $readCount = $stream.Read($currentBytes, 0, $currentBytes.Length)
+        if ($readCount -ne $cacheBytes.Length -or [Convert]::ToBase64String($currentBytes) -ne [Convert]::ToBase64String($cacheBytes)) {
+            throw 'PCL 缓存已发生变化，未修改，请重试。'
+        }
+        $stream.Position = 0; $stream.Write($patchedBytes, 0, $patchedBytes.Length); $stream.SetLength($patchedBytes.Length); $stream.Flush($true)
+    } finally { $stream.Dispose() }
+    # Record paths only: never put the launch command or credentials into the repository.
+    $runtimeLogRoot = Join-Path $projectRoot 'logs'
+    [System.IO.Directory]::CreateDirectory($runtimeLogRoot) | Out-Null
+    [pscustomobject]@{ Before = $cachedJava; After = $gameJava; Cache = $launcherCache; Date = (Get-Date -Format o) } |
+        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runtimeLogRoot ('sao-java-switch-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.json')) -Encoding UTF8
+}
 $cacheHash = (Get-FileHash -LiteralPath $launcherCache -Algorithm SHA256).Hash
 $logRoot = Join-Path $projectRoot 'logs'
 [System.IO.Directory]::CreateDirectory($logRoot) | Out-Null
@@ -40,4 +71,4 @@ if ((Get-FileHash -LiteralPath $launcherCache -Algorithm SHA256).Hash -ne $cache
 $commandArguments = '/d /q /c ""' + $launcherCache + '" < NUL"'
 $process = Start-Process -FilePath $env:ComSpec -ArgumentList $commandArguments -WorkingDirectory $clientRoot -WindowStyle Hidden `
     -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
-[pscustomobject]@{ Instance = $version; LauncherProcessId = $process.Id; Started = $true }
+[pscustomobject]@{ Instance = $version; LauncherProcessId = $process.Id; JavaExecutable = $gameJava; Started = $true }
