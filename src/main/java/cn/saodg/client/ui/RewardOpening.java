@@ -104,11 +104,13 @@ public final class RewardOpening {
         int tone = accent, rim = SaoPalette.mix(accent, 0xFF000000, .55F); boolean light = !p.dark();
         float bx = spec.left(), by = spec.top() + RewardChestPaint.HEADER, bw = spec.width(), bh = heightAt(spec, t) - RewardChestPaint.HEADER;
         float cx = spec.cx(), cy = spec.cy();
-        if (t < 260) { s.fill(bx, by, bx + bw, by + bh, SaoPalette.alpha(0xFFFFFFFF, (p.dark() ? .3F : .45F) * (1 - t / 260F))); }
+        // every light behind the card and the burst is radial and soft-edged: no body-sized rectangles
+        float rx = bw / 2 - 8, ry = Math.min(66, cy - by - 6);
+        if (t < 260) { ellipse(s, cx, cy, rx, ry, 0xFFFFFFFF, (p.dark() ? .45F : .6F) * (1 - t / 260F)); }
         // Light: the pale panel dims in the tier hue while the chest charges and bursts, so the light has something to read against
         if (light && t > LIFT && t < CHARGE + 600) {
             float v = t < CHARGE ? RewardChestPaint.ease((t - LIFT) / (float) (CHARGE - LIFT)) : 1 - clamp((t - CHARGE - 200) / 400F);
-            s.fill(bx, by, bx + bw, by + bh, SaoPalette.alpha(SaoPalette.mix(accent, 0xFF061424, .8F), .55F * v));
+            ellipse(s, cx, cy, rx, ry, SaoPalette.mix(accent, 0xFF061424, .8F), .8F * v);
         }
         // ---- the other cards slide away ----
         if (t < OUT) {
@@ -121,7 +123,7 @@ public final class RewardOpening {
             }
             for (int i = 0; i < spec.fromWells().size(); i++) {
                 float[] wl = spec.fromWells().get(i);
-                SaoPainter.ring(s, wl[0] + 8, wl[1] + 8, 8.5F, .6F, SaoPalette.alpha(p.wellRing(), o));
+                if (spec.rare(i)) { goldRing(s, p, wl[0] + 8, wl[1] + 8, o); } else { SaoPainter.ring(s, wl[0] + 8, wl[1] + 8, 8.5F, .6F, SaoPalette.alpha(p.wellRing(), o)); }
                 if (o > .08F) { sprites.add(new Sprite(i, wl[0] + 8, wl[1] + 8, o, false)); }
             }
         }
@@ -134,7 +136,7 @@ public final class RewardOpening {
         ccx += (float) Math.sin(t / 14.0) * 2.4F * shake; ccy += (float) Math.cos(t / 11.0) * 1.2F * shake;
         if (t < 1080) {
             // the card dissolves inside the flash, so only the chest is left when its lid opens
-            float o = 1 - clamp((t - (CHARGE - 80)) / 110F), card = o;
+            float o = 1, card = 1 - clamp((t - (CHARGE - 140)) / 110F); // gone before the flash starts
             o = t < SPLIT ? 1 : 1 - clamp((t - SPLIT) / 60F); // the charge ring holds into the burst
             if (k > 0) {
                 glow(s, ccx, ccy, Math.max(w, h) * .6F, accent, (p.dark() ? .2F : .45F) * k * o);
@@ -152,11 +154,9 @@ public final class RewardOpening {
                 }
             }
             if (card > .01F) { RewardChestPaint.tierCard(s, p, ccx - w / 2, ccy - h / 2, w, h, c.label(), c.tier(), true, false, true, now, card); }
-            if (t < 1080) {
-                float pump = 1 + .22F * k + (t > CHARGE ? .5F * (t - CHARGE) / 180F : 0);
-                sprites.add(new Sprite(t >= SPLIT ? OPEN_CHEST : -1, ccx, ccy - h / 2 + (h - 11 * sc) / 2F - 2, 2 * sc * pump * .82F, false)); // the lid swings open under the flash
-            }
+
         }
+        sprites.add(chest(spec, t, now));
         if (t >= SPLIT && t < SPLIT + 360) {
             // the card dissolves into light: a soft radial bloom, no straight edges
             float q = (t - SPLIT) / 360F;
@@ -167,15 +167,15 @@ public final class RewardOpening {
             float f = clamp((t - CHARGE) / 420F), pre = clamp((t - CHARGE + 30) / 30F), ef = RewardChestPaint.ease(f);
             float peak = .5F, decay = 180;
             float flash = t < CHARGE ? pre * peak : peak * (1 - clamp((t - CHARGE) / decay));
-            if (flash > 0) { s.fill(bx, by, bx + bw, by + bh, SaoPalette.alpha(0xFFFFFFFF, flash)); }
+            if (flash > 0) { ellipse(s, cx, cy, rx, ry, 0xFFFFFFFF, Math.min(1, flash * 1.5F)); }
             glow(s, cx, cy, 24 + 40 * ef, tone, (1 - f) * (p.dark() ? .45F : .75F));
             for (int i = 0; i < 14; i++) {
                 double a = i * Math.PI * 2 / 14 + t / 900.0; float len = 22 + 92 * ef, wid = 4.5F * (1 - f) + .6F;
                 float ex = cx + (float) Math.cos(a) * len, ey = cy + (float) Math.sin(a) * len * .5F;
                 float nx = (float) -Math.sin(a) * wid, ny = (float) Math.cos(a) * wid * .5F;
-                int col = p.dark() ? (i % 2 == 0 ? accent : 0xFFFFFFFF) : (i % 2 == 0 ? tone : 0xFFFFFFFF); float a0 = p.dark() ? .85F : .95F;
-                if (light) { float rx = (float) -Math.sin(a) * (wid + 1), ry = (float) Math.cos(a) * (wid + 1) * .5F;
-                    s.poly(SaoPalette.alpha(rim, (1 - f) * .75F), cx + rx, cy + ry, ex + (float) Math.cos(a) * 1.5F, ey + (float) Math.sin(a) * .75F, cx - rx, cy - ry); }
+                int col = i % 2 == 0 ? accent : 0xFFFFFFFF; float a0 = .95F;
+                if (light) { float qx = (float) -Math.sin(a) * (wid + 1), qy = (float) Math.cos(a) * (wid + 1) * .5F;
+                    s.poly(SaoPalette.alpha(rim, (1 - f) * .75F), cx + qx, cy + qy, ex + (float) Math.cos(a) * 1.5F, ey + (float) Math.sin(a) * .75F, cx - qx, cy - qy); }
                 s.poly(SaoPalette.alpha(col, (1 - f) * a0), cx + nx, cy + ny, ex, ey, cx - nx, cy - ny);
             }
             glow(s, cx, cy, 12 + 40 * ef, 0xFFFFFFFF, (1 - f) * .95F);
@@ -192,7 +192,7 @@ public final class RewardOpening {
             float[] wl = spec.wells().get(i); boolean rare = spec.rare(i);
             long start = launch(spec, i), fly = flight(spec, i), arrive = start + fly, popTime = pop(spec, i);
             float ringO = clamp((t - 1100) / 200F), wx = wl[0] + 8, wy = wl[1] + 8;
-            if (t < arrive) { if (ringO > 0) { SaoPainter.ring(s, wx, wy, 8.5F, .6F, SaoPalette.alpha(p.wellRing(), ringO)); } }
+            if (t < arrive) { if (ringO > 0) { if (rare) { goldRing(s, p, wx, wy, ringO); } else { SaoPainter.ring(s, wx, wy, 8.5F, .6F, SaoPalette.alpha(p.wellRing(), ringO)); } } }
             else if (rare) { RewardChestPaint.goldWell(s, p, wl[0], wl[1], clamp((t - arrive) / (float) popTime), false); }
             else { RewardChestPaint.well(s, p, wl[0], wl[1], clamp((t - arrive) / (float) popTime), false, RewardChestPaint.ink(spec.tier(), p)); }
             if (t < start) { continue; }
@@ -224,9 +224,10 @@ public final class RewardOpening {
         band(s, p, spec, o, accent);
         if (spec.wells().size() > 0) { tray(s, p, spec, accent); }
         if (o > 0) { emblem(s, p, spec, accent, o, now, sprites); }
+        sprites.add(new Sprite(OPEN_CHEST, spec.cx(), spec.cy() + (float) Math.sin(now / 420.0) * .8F, EMBLEM_SCALE, false));
         for (int i = 0; i < spec.wells().size(); i++) {
             float[] wl = spec.wells().get(i);
-            if (o < 1) { SaoPainter.ring(s, wl[0] + 8, wl[1] + 8, 8.5F, .6F, SaoPalette.alpha(p.wellRing(), o)); }
+            if (o < 1) { if (spec.rare(i)) { goldRing(s, p, wl[0] + 8, wl[1] + 8, o); } else { SaoPainter.ring(s, wl[0] + 8, wl[1] + 8, 8.5F, .6F, SaoPalette.alpha(p.wellRing(), o)); } }
             if (o >= .5F) { if (spec.rare(i)) { RewardChestPaint.goldWell(s, p, wl[0], wl[1], 1, false); } else { RewardChestPaint.well(s, p, wl[0], wl[1], 1, false, accent); } sprites.add(new Sprite(i, wl[0] + 8, wl[1] + 8, 1, true)); }
         }
         RewardChestPaint.summary(s, p, spec.chips(), spec.kinds(), spec.cx(), spec.chipY(), o);
@@ -245,7 +246,7 @@ public final class RewardOpening {
                     cx + (float) Math.cos(a1) * r1, cy + (float) Math.sin(a1) * r1, cx + (float) Math.cos(a0) * r1, cy + (float) Math.sin(a0) * r1);
         }
         for (int i = 0; i < 4; i++) { double a = i * Math.PI / 2; SaoPainter.diamond(s, cx + (float) Math.cos(a) * 32, cy + (float) Math.sin(a) * 32, 1.8F, SaoPalette.alpha(line, o)); }
-        sprites.add(new Sprite(OPEN_CHEST, cx, cy + (float) Math.sin(now / 420.0) * .8F, 2.1F * (.75F + .25F * o), false));
+
     }
 
     /**
@@ -303,6 +304,43 @@ public final class RewardOpening {
             double a = i * Math.PI / 4; float len = 6 + 16 * e, ri = 10 + 4 * e;
             float ax = (float) Math.cos(a), ay = (float) Math.sin(a), nx = -ay * 1.1F * (1 - e), ny = ax * 1.1F * (1 - e);
             s.poly(SaoPalette.alpha(GOLD, .9F * (1 - q)), x + ax * ri + nx, y + ay * ri + ny, x + ax * (ri + len), y + ay * (ri + len), x + ax * ri - nx, y + ay * ri - ny);
+        }
+    }
+    /** A rare find's empty well: already gold, so the slot never goes neutral. */
+    static void goldRing(SaoSurface s, SaoPalette p, float x, float y, float o) {
+        if (!p.dark()) { SaoPainter.ring(s, x, y, 10.6F, 2.2F, SaoPalette.alpha(GOLD_RIM, .55F * o)); }
+        SaoPainter.ring(s, x, y, 10.2F, 1.3F, SaoPalette.alpha(GOLD, o)); SaoPainter.ring(s, x, y, 8.5F, .9F, SaoPalette.alpha(GOLD, o));
+    }
+    /** The lid swaps to the _open model here, under the brightest part of the flash. */
+    public static final int SWAP = CHARGE + 40, SETTLE = 1320; public static final float EMBLEM_SCALE = 2.1F;
+    /**
+     * The chosen tier's chest, one continuous sprite: on the lifted card (closed) until {@link #SWAP}, then open, gliding and
+     * easing down from the card's size to the emblem's, never leaving the screen and never jumping.
+     */
+    static Sprite chest(Spec spec, long t, long now) {
+        if (t < SWAP) { float[] c = onCard(spec, t); return new Sprite(-1, c[0], c[1], c[2], false); }
+        float[] from = onCard(spec, SWAP); float q = RewardChestPaint.ease(clamp((t - SWAP) / (float) (SETTLE - SWAP)));
+        float bob = (float) Math.sin(now / 420.0) * .8F * q;
+        return new Sprite(OPEN_CHEST, lerp(from[0], spec.cx(), q), lerp(from[1], spec.cy(), q) + bob, lerp(from[2], EMBLEM_SCALE, q), false);
+    }
+    /** Where the chest sits on the lifting, shaking, pumping card: centre and scale. */
+    static float[] onCard(Spec spec, long t) {
+        Card c = spec.card(); float cx = spec.cx(), cy = spec.cy();
+        float lift = RewardChestPaint.ease(t / (float) LIFT), k = clamp((t - LIFT) / (float) (CHARGE - LIFT));
+        float sc = 1 + .6F * lift, h = c.h() * sc;
+        float ccx = lerp(c.x() + c.w() / 2, cx, lift), ccy = lerp(c.y() + c.h() / 2, cy, lift);
+        float shake = (float) Math.pow(k, 1.4) * (t < SPLIT ? 1 : 0);
+        ccx += (float) Math.sin(t / 14.0) * 2.4F * shake; ccy += (float) Math.cos(t / 11.0) * 1.2F * shake;
+        float pump = 1 + .22F * k + (t > CHARGE ? .5F * Math.min(1, (t - CHARGE) / 180F) : 0);
+        return new float[] {ccx, ccy - h / 2 + (h - 11 * sc) / 2F - 2, 2 * sc * pump * .82F};
+    }
+    /** Soft radial light in an ellipse: stacked faint ellipses that fade to nothing at the rim. {@code a}: the centre's opacity. */
+    static void ellipse(SaoSurface s, float x, float y, float rx, float ry, int color, float a) {
+        if (a <= .004F || rx <= 0 || ry <= 0) { return; } int n = 40, m = 44;
+        for (int i = 0; i < n; i++) {
+            float k = 1 - i / (float) n; float[] pts = new float[m * 2];
+            for (int j = 0; j < m; j++) { double ang = j * 2 * Math.PI / m; pts[2 * j] = x + (float) Math.cos(ang) * rx * k; pts[2 * j + 1] = y + (float) Math.sin(ang) * ry * k; }
+            s.poly(SaoPalette.alpha(color, a / n), pts);
         }
     }
     static void arc(SaoSurface s, int c, float x, float y, double a0, double a1, float r0, float r1) {

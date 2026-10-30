@@ -557,6 +557,7 @@ public final class SaodgUiSheets {
                 if (t >= again && t < again + HOLD) { pressed(s, ex, ey); }
             }
         }
+        s.draw("item icons: preview stand-ins · chests: Angry's models redrawn", 6, GH - 12, 0xD0FFFFFF, true);
         g.dispose(); return img;
     }
     /** A held click: a small ring under the pointer tip. */

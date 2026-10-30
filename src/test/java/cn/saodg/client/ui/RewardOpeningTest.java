@@ -93,6 +93,51 @@ class RewardOpeningTest {
         }
     }
 
+    @Test void nothingRectangularBehindTheBurst() {
+        for (var sp : new RewardOpening.Spec[] {spec(9, false), spec(9, false).quick(false), rareSpec(6, 1)}) for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) {
+            long from = Math.round((RewardOpening.CHARGE - 30) * (RewardOpening.end(sp) / (double) RewardOpening.quickEnd(sp))), to = Math.round((RewardOpening.SPLIT + 360) * (RewardOpening.end(sp) / (double) RewardOpening.quickEnd(sp)));
+            for (long t = 0; t <= to; t += 5) {
+                var rec = new Recorder(); RewardOpening.paint(rec, pal, sp, t, t);
+                for (var r : rec.fills) {
+                    boolean big = r[2] - r[0] > 30 && r[3] - r[1] > 20;
+                    assertFalse(big && (t < 300 || t >= from), "t=" + t + ": a body-sized rectangle " + java.util.Arrays.toString(r));
+                }
+            }
+        }
+    }
+
+    @Test void theChestIsOneContinuousSpriteThroughTheOpen() {
+        for (var sp : new RewardOpening.Spec[] {spec(9, false), spec(9, false).quick(false)}) {
+            RewardOpening.Sprite last = null;
+            for (long t = 0; t <= RewardOpening.end(sp); t += 16) {
+                var chests = RewardOpening.paint(new Recorder(), SaoPalette.DARK, sp, t, 0).stream().filter(x -> x.item() == -1 || x.item() == RewardOpening.OPEN_CHEST).toList();
+                assertEquals(1, chests.size(), "exactly one chosen chest at t=" + t);
+                var c = chests.get(0);
+                if (last != null) {
+                    assertTrue(Math.abs(c.scale() - last.scale()) < .25F, "t=" + t + " scale jumps " + last.scale() + " -> " + c.scale());
+                    assertTrue(Math.hypot(c.cx() - last.cx(), c.cy() - last.cy()) < 14, "t=" + t + " position jumps");
+                    assertFalse(last.item() == RewardOpening.OPEN_CHEST && c.item() == -1, "never closes again");
+                }
+                last = c;
+            }
+            assertEquals(RewardOpening.EMBLEM_SCALE, last.scale(), 1e-3, "ends as the emblem");
+        }
+    }
+
+    @Test void aRareWellIsGoldFromStartToEnd() {
+        var sp = rareSpec(6, 1); var well = sp.wells().get(1); float wx = well[0] + 8, wy = well[1] + 8;
+        int gold = RewardOpening.GOLD & 0xFFFFFF;
+        for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) for (long t = 1150; t <= RewardOpening.end(sp); t += 10) {
+            var rec = new Recorder(); RewardOpening.paint(rec, pal, sp, t, t);
+            float x0 = 1e9F, x1 = -1e9F, y0 = 1e9F, y1 = -1e9F; // gold marks round the well: their extent must ring it
+            for (int i = 0; i < rec.marks.size(); i++) {
+                var m = rec.marks.get(i); float mx = (m[0] + m[2]) / 2, my = (m[1] + m[3]) / 2;
+                if ((rec.colors.get(i) & 0xFFFFFF) == gold && Math.hypot(mx - wx, my - wy) < 13) { x0 = Math.min(x0, m[0]); x1 = Math.max(x1, m[2]); y0 = Math.min(y0, m[1]); y1 = Math.max(y1, m[3]); }
+            }
+            assertTrue(x1 - x0 > 16 && y1 - y0 > 16, "rare well gold at t=" + t);
+        }
+    }
+
     @Test void wellsLightInTurn() {
         assertEquals(0, RewardChestPaint.wellLight(0, 0));
         assertTrue(RewardChestPaint.wellLight(0, 300) > RewardChestPaint.wellLight(3, 300));
@@ -100,15 +145,16 @@ class RewardOpeningTest {
     }
 
     private static final class Recorder implements SaoSurface {
-        final List<float[]> marks = new ArrayList<>();
-        @Override public void fill(float x0, float y0, float x1, float y1, int argb) { if ((argb >>> 24) > 2 && x1 > x0 && y1 > y0) { marks.add(new float[] {x0, y0, x1, y1}); } }
+        final List<float[]> marks = new ArrayList<>(), fills = new ArrayList<>();
+        final List<Integer> colors = new ArrayList<>();
+        @Override public void fill(float x0, float y0, float x1, float y1, int argb) { if ((argb >>> 24) > 2 && x1 > x0 && y1 > y0) { marks.add(new float[] {x0, y0, x1, y1}); colors.add(argb); fills.add(new float[] {x0, y0, x1, y1}); } }
         @Override public void poly(int argb, float... xy) {
-            if ((argb >>> 24) <= 2) { return; }
+            if ((argb >>> 24) <= 2) { return; } colors.add(argb);
             float a = 1e9F, b = 1e9F, c = -1e9F, d = -1e9F;
             for (int i = 0; i + 1 < xy.length; i += 2) { a = Math.min(a, xy[i]); c = Math.max(c, xy[i]); b = Math.min(b, xy[i + 1]); d = Math.max(d, xy[i + 1]); }
             marks.add(new float[] {a, b, c, d});
         }
-        @Override public void text(String text, float x, float y, int argb) { if (!text.isEmpty()) { marks.add(new float[] {x, y, x + textWidth(text), y + 8}); } }
+        @Override public void text(String text, float x, float y, int argb) { if (!text.isEmpty()) { marks.add(new float[] {x, y, x + textWidth(text), y + 8}); colors.add(argb); } }
         @Override public int textWidth(String text) { int w = 0; for (char ch : text.toCharArray()) { w += ch > 0x2E80 ? 9 : 6; } return w; }
     }
 }
