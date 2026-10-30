@@ -108,11 +108,12 @@ public final class RewardOpening {
         float rx = bw / 2 - 8, ry = Math.min(66, cy - by - 6);
         if (t < 260) { ellipse(s, cx, cy, rx, ry, 0xFFFFFFFF, (p.dark() ? .45F : .6F) * (1 - t / 260F)); }
         // Light: the pale panel dims in the tier hue while the chest charges and bursts, so the light has something to read against
-        if (light && t > LIFT && t < CHARGE + 600) {
-            float v = t < CHARGE ? RewardChestPaint.ease((t - LIFT) / (float) (CHARGE - LIFT)) : 1 - clamp((t - CHARGE - 200) / 400F);
+        // held through the whole ray tail (as dark as Dark's panel until the spokes are gone), then released
+        if (light && t > LIFT && t < DIM_HOLD + 300) {
+            float v = t < CHARGE ? RewardChestPaint.ease((t - LIFT) / (float) (CHARGE - LIFT)) : 1 - RewardChestPaint.ease(clamp((t - DIM_HOLD) / 300F));
             ellipse(s, cx, cy, rx, ry, SaoPalette.mix(accent, 0xFF061424, .8F), .8F * v);
             // and right behind the chest it goes deep, a dark shade of the tier hue, so the white spokes and bloom pop as in Dark
-            float d = t < CHARGE ? RewardChestPaint.ease(clamp((t - (CHARGE - 220)) / 220F)) : 1 - RewardChestPaint.ease(clamp((t - (ITEMS - 120)) / 200F));
+            float d = t < CHARGE ? RewardChestPaint.ease(clamp((t - (CHARGE - 220)) / 220F)) : 1 - RewardChestPaint.ease(clamp((t - DIM_HOLD) / 260F));
             ellipse(s, cx, cy, Math.min(rx, 92), Math.min(ry, 52), SaoPalette.mix(accent, 0xFF040A14, .82F), DEEP * d);
         }
         // ---- the other cards slide away ----
@@ -329,6 +330,8 @@ public final class RewardOpening {
     }
     /** How deep the Light theme's radial darkening behind the chest goes at the charge peak and burst (stacked-ellipse opacity). */
     static final float DEEP = 1.1F;
+    /** Light's darkening behind the burst stays full until the rays (CHARGE .. CHARGE + 420) have all but faded. */
+    static final int DIM_HOLD = CHARGE + 400;
     /** The white-out over the chest is full from {@code COVER_IN} ms before the lid swap to {@code COVER_OUT} ms after: the frame before, the swap frame and the one after at 30 fps. */
     static final int COVER_IN = 35, COVER_OUT = 70;
     /** Opacity of the white-out over the chest at quick-clock time {@code t}. */
@@ -348,8 +351,10 @@ public final class RewardOpening {
         Sprite c = chest(spec, q, now); float r = 13 * c.scale() + 4; int m = 48; float[] pts = new float[m * 2];
         for (int j = 0; j < m; j++) { double ang = j * 2 * Math.PI / m; pts[2 * j] = c.cx() + (float) Math.cos(ang) * r; pts[2 * j + 1] = c.cy() + (float) Math.sin(ang) * r; }
         s.poly(SaoPalette.alpha(0xFFFFFFFF, a), pts);
-        for (int i = 1; i <= 12; i++) { // soft rim: rings of falling opacity out to 1.7 r
-            float r0 = r * (1 + .7F * (i - 1) / 12), r1 = r * (1 + .7F * i / 12); int col = SaoPalette.alpha(0xFFFFFFFF, a * (1 - i / 13F) * .5F);
+        // soft rim: rings of falling opacity out to 1.7 r, never past the window's top edge
+        float out = Math.min(r * 1.7F, c.cy() - spec.top() - .5F); if (out <= r) { return; }
+        for (int i = 1; i <= 12; i++) {
+            float r0 = r + (out - r) * (i - 1) / 12, r1 = r + (out - r) * i / 12; int col = SaoPalette.alpha(0xFFFFFFFF, a * (1 - i / 13F) * .5F);
             for (int j = 0; j < m; j++) { double a0 = j * 2 * Math.PI / m, a1 = (j + 1) * 2 * Math.PI / m; arc(s, col, c.cx(), c.cy(), a0, a1, r0, r1); }
         }
     }
