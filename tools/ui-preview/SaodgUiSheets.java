@@ -417,7 +417,7 @@ public final class SaodgUiSheets {
             SaoPainter.outline(s, left, top, panelWidth, panelHeight, 1, 0xFF446376); s.fill(left + 18, top + 1, left + panelWidth - 18, top + 2, 0xFF7DD9F0);
             s.draw(title, center - s.textWidth(title) / 2F, top + 16, 0xFFEAFBFF, true);
         } else {
-            int windowHeight = panelHeight - (state.equals("pending") ? 10 : RewardChestPaint.TRIM);
+            int windowHeight = panelHeight - (state.startsWith("pending") ? 10 : RewardChestPaint.TRIM);
             RewardChestPaint.window(s, p, left, top, panelWidth, windowHeight, top + panelHeight - 66, AGE, NOW);
             RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title));
             s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());

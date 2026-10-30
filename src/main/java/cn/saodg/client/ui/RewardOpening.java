@@ -112,7 +112,7 @@ public final class RewardOpening {
         // released by drawing the soft layers inward, not by thinning them: thinner layers round off in steps and shift hue
         if (light && t > LIFT && t < DIM_HOLD + DIM_OUT) {
             float v = t < CHARGE ? RewardChestPaint.ease((t - LIFT) / (float) (CHARGE - LIFT)) : 1, keep = 1 - RewardChestPaint.ease(clamp((t - DIM_HOLD) / (float) DIM_OUT));
-            ellipse(s, cx, cy, rx, ry, SaoPalette.mix(accent, 0xFF061424, .8F), .8F * v, keep);
+            ellipse(s, cx, cy, rx, ry, SaoPalette.mix(accent, 0xFF061424, .8F), BROAD * v, keep);
             // and right behind the chest it goes deep, a dark shade of the tier hue, so the white spokes and bloom pop as in Dark
             float d = t < CHARGE ? RewardChestPaint.ease(clamp((t - (CHARGE - 220)) / 220F)) : 1;
             ellipse(s, cx, cy, Math.min(rx, 92), Math.min(ry, 52), SaoPalette.mix(accent, 0xFF040A14, .82F), DEEP * d, keep);
@@ -174,7 +174,8 @@ public final class RewardOpening {
             // the flash peaks on the lid swap
             float flash = t < SWAP ? clamp((t - (CHARGE - 30)) / (float) (SWAP - CHARGE + 30)) * peak : peak * (1 - clamp((t - SWAP) / decay));
             if (flash > 0) { ellipse(s, cx, cy, rx, ry, 0xFFFFFFFF, Math.min(1, flash * 1.5F)); }
-            glow(s, cx, cy, 24 + 40 * ef, tone, (1 - f) * (p.dark() ? .45F : .75F));
+            // the tier-hue glow is the same strength on both themes: stronger on Light it greyed out the white bloom over it
+            glow(s, cx, cy, 24 + 40 * ef, tone, (1 - f) * .45F);
             for (int i = 0; i < 14; i++) {
                 double a = i * Math.PI * 2 / 14 + t / 900.0; float len = 22 + 92 * ef, wid = 4.5F * (1 - f) + .6F;
                 float ex = cx + (float) Math.cos(a) * len, ey = cy + (float) Math.sin(a) * len * .5F;
@@ -184,7 +185,7 @@ public final class RewardOpening {
                     s.poly(SaoPalette.alpha(rim, (1 - f) * .75F), cx + qx, cy + qy, ex + (float) Math.cos(a) * 1.5F, ey + (float) Math.sin(a) * .75F, cx - qx, cy - qy); }
                 s.poly(SaoPalette.alpha(col, (1 - f) * a0), cx + nx, cy + ny, ex, ey, cx - nx, cy - ny);
             }
-            glow(s, cx, cy, 12 + 40 * ef, 0xFFFFFFFF, (1 - f) * .95F);
+            glow(s, cx, cy, 12 + 40 * ef, 0xFFFFFFFF, (1 - f) * (light ? 1.3F : .95F));
             if (light) { SaoPainter.ring(s, cx, cy, 16.7F + 44 * ef, 2.8F * (1 - f) + 1.8F, SaoPalette.alpha(rim, (1 - f) * .8F)); }
             SaoPainter.ring(s, cx, cy, 16 + 44 * ef, 2.8F * (1 - f) + .4F, SaoPalette.alpha(tone, 1 - f));
         }
@@ -331,6 +332,8 @@ public final class RewardOpening {
     }
     /** How deep the Light theme's radial darkening behind the chest goes at the charge peak and burst (stacked-ellipse opacity). */
     static final float DEEP = 1.4F;
+    /** The Light theme's broad dimming across the window behind the burst, so the outer spokes read as on Dark. */
+    static final float BROAD = 1.05F;
     /** Light's darkening behind the burst stays full until the rays (CHARGE .. CHARGE + 420) have all but faded. */
     static final int DIM_HOLD = CHARGE + 420, DIM_OUT = 320;
     /** The white-out over the chest is full from {@code COVER_IN} ms before the lid swap to {@code COVER_OUT} ms after: the frame before, the swap frame and the one after at 30 fps. */
