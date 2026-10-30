@@ -41,7 +41,12 @@ public final class UiSyncService {
     public void openRewards(ServerPlayer player) {
         rewardOpen.add(player.getUUID()); try { send(player, true, true); } finally { rewardOpen.remove(player.getUUID()); }
     }
+    public void openSettlement(ServerPlayer player) {
+        settlementOpen.add(player.getUUID());
+        try { openRewards(player); } finally { settlementOpen.remove(player.getUUID()); }
+    }
     private final java.util.Set<UUID> rewardOpen = new java.util.HashSet<>();
+    private final Set<UUID> settlementOpen = new HashSet<>();
 
     public void action(ServerPlayer player, ClientAction action) {
         Session session = sessions.computeIfAbsent(player.getUUID(), ignored -> new Session());
@@ -106,6 +111,7 @@ public final class UiSyncService {
         boolean showRewards = rewardOpen.contains(player.getUUID());
         CompoundTag root = new CompoundTag(); root.putBoolean("open_rewards", showRewards); root.putString("notice", notice); root.putBoolean("operator", player.hasPermissions(2));
         root.putBoolean("open_party", partyOpen.contains(player.getUUID()));
+        root.putBoolean("focus_current_run", settlementOpen.contains(player.getUUID()));
         var invitation = instances.invitationFor(player.getUUID());
         if (invitation != null) {
             CompoundTag view = new CompoundTag(); view.putUUID("id", invitation.id());

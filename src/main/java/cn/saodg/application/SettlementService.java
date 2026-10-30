@@ -43,7 +43,7 @@ public final class SettlementService {
                 || !instances.healthy() || !instances.canAct(player.getUUID()) || !player.level().dimension().equals(InstanceServiceDimension.KEY)
                 || !player.level().getBlockState(at).is(SaodgRegistries.REWARD_CHEST.get())
                 || !instances.encounters().roomInteraction().reachable(player, at)) { return false; }
-        instances.ui().openRewards(player); return true;
+        instances.ui().openSettlement(player); return true;
     }
     public void tick(InstanceService.RuntimeRun run, net.minecraft.server.MinecraftServer server) throws IOException {
         if (server.getTickCount() >= run.rewardUntil) {
