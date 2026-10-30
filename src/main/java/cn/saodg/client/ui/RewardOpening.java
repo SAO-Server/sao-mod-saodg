@@ -109,12 +109,13 @@ public final class RewardOpening {
         if (t < 260) { ellipse(s, cx, cy, rx, ry, 0xFFFFFFFF, (p.dark() ? .45F : .6F) * (1 - t / 260F)); }
         // Light: the pale panel dims in the tier hue while the chest charges and bursts, so the light has something to read against
         // held through the whole ray tail (as dark as Dark's panel until the spokes are gone), then released
-        if (light && t > LIFT && t < DIM_HOLD + 300) {
-            float v = t < CHARGE ? RewardChestPaint.ease((t - LIFT) / (float) (CHARGE - LIFT)) : 1 - RewardChestPaint.ease(clamp((t - DIM_HOLD) / 300F));
-            ellipse(s, cx, cy, rx, ry, SaoPalette.mix(accent, 0xFF061424, .8F), .8F * v);
+        // released by drawing the soft layers inward, not by thinning them: thinner layers round off in steps and shift hue
+        if (light && t > LIFT && t < DIM_HOLD + DIM_OUT) {
+            float v = t < CHARGE ? RewardChestPaint.ease((t - LIFT) / (float) (CHARGE - LIFT)) : 1, keep = 1 - RewardChestPaint.ease(clamp((t - DIM_HOLD) / (float) DIM_OUT));
+            ellipse(s, cx, cy, rx, ry, SaoPalette.mix(accent, 0xFF061424, .8F), .8F * v, keep);
             // and right behind the chest it goes deep, a dark shade of the tier hue, so the white spokes and bloom pop as in Dark
-            float d = t < CHARGE ? RewardChestPaint.ease(clamp((t - (CHARGE - 220)) / 220F)) : 1 - RewardChestPaint.ease(clamp((t - DIM_HOLD) / 260F));
-            ellipse(s, cx, cy, Math.min(rx, 92), Math.min(ry, 52), SaoPalette.mix(accent, 0xFF040A14, .82F), DEEP * d);
+            float d = t < CHARGE ? RewardChestPaint.ease(clamp((t - (CHARGE - 220)) / 220F)) : 1;
+            ellipse(s, cx, cy, Math.min(rx, 92), Math.min(ry, 52), SaoPalette.mix(accent, 0xFF040A14, .82F), DEEP * d, keep);
         }
         // ---- the other cards slide away ----
         if (t < OUT) {
@@ -329,9 +330,9 @@ public final class RewardOpening {
         return new Sprite(OPEN_CHEST, lerp(from[0], spec.cx(), q), lerp(from[1], spec.cy(), q) + bob, lerp(from[2], EMBLEM_SCALE, q), false);
     }
     /** How deep the Light theme's radial darkening behind the chest goes at the charge peak and burst (stacked-ellipse opacity). */
-    static final float DEEP = 1.1F;
+    static final float DEEP = 1.4F;
     /** Light's darkening behind the burst stays full until the rays (CHARGE .. CHARGE + 420) have all but faded. */
-    static final int DIM_HOLD = CHARGE + 400;
+    static final int DIM_HOLD = CHARGE + 420, DIM_OUT = 320;
     /** The white-out over the chest is full from {@code COVER_IN} ms before the lid swap to {@code COVER_OUT} ms after: the frame before, the swap frame and the one after at 30 fps. */
     static final int COVER_IN = 35, COVER_OUT = 70;
     /** Opacity of the white-out over the chest at quick-clock time {@code t}. */
@@ -370,10 +371,12 @@ public final class RewardOpening {
         return new float[] {ccx, ccy - h / 2 + (h - 11 * sc) / 2F - 2, 2 * sc * pump * .82F};
     }
     /** Soft radial light in an ellipse: stacked faint ellipses that fade to nothing at the rim. {@code a}: the centre's opacity. */
-    static void ellipse(SaoSurface s, float x, float y, float rx, float ry, int color, float a) {
-        if (a <= .004F || rx <= 0 || ry <= 0) { return; } int n = 40, m = 44;
-        for (int i = 0; i < n; i++) {
-            float k = 1 - i / (float) n; float[] pts = new float[m * 2];
+    static void ellipse(SaoSurface s, float x, float y, float rx, float ry, int color, float a) { ellipse(s, x, y, rx, ry, color, a, 1); }
+    /** A soft ellipse of stacked layers; {@code keep} 0..1 draws only that share of them, the innermost (it shrinks to the centre). */
+    static void ellipse(SaoSurface s, float x, float y, float rx, float ry, int color, float a, float keep) {
+        if (a <= .004F || rx <= 0 || ry <= 0 || keep <= 0) { return; } int n = 40, m = 44; float first = n * (1 - Math.min(1, keep));
+        for (int i = (int) first; i < n; i++) {
+            float k = 1 - Math.max(i, first) / n; float[] pts = new float[m * 2];
             for (int j = 0; j < m; j++) { double ang = j * 2 * Math.PI / m; pts[2 * j] = x + (float) Math.cos(ang) * rx * k; pts[2 * j + 1] = y + (float) Math.sin(ang) * ry * k; }
             s.poly(SaoPalette.alpha(color, a / n), pts);
         }
