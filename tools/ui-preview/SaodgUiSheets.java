@@ -1,4 +1,7 @@
 import cn.saodg.client.DungeonWindowLayout;
+import cn.saodg.client.HudDock;
+import cn.saodg.client.ui.DungeonHudPainter;
+import cn.saodg.client.ui.RewardChestPaint;
 import cn.saodg.client.HudSettingsLayout;
 import cn.saodg.client.MapPanelLayout;
 import cn.saodg.client.RewardPanelLayout;
@@ -31,7 +34,9 @@ import java.util.regex.Pattern;
  */
 public final class SaodgUiSheets {
     private static Map<String, String> lang = new HashMap<>();
-    private static final int GW = 640, GH = 360;
+    private static int GW = 640, GH = 360;
+    /** The two sizes asked for: 1080p and 720p at GUI 3. */
+    private static final int[][] VIEWS = {{640, 360, 3}, {427, 240, 3}};
 
     public static void main(String[] args) throws Exception {
         Path repo = Path.of(args.length > 0 ? args[0] : "."), out = Path.of(args.length > 1 ? args[1] : "build/ui-preview");
@@ -39,25 +44,29 @@ public final class SaodgUiSheets {
         Matcher m = Pattern.compile("\"([^\"]+)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(Files.readString(repo.resolve("src/main/resources/assets/saodg/lang/zh_cn.json"), StandardCharsets.UTF_8));
         while (m.find()) { lang.put(m.group(1), m.group(2).replace("\\\"", "\"")); }
         lang.put("gui.done", "完成"); lang.put("options.on", "开"); lang.put("options.off", "关");
-        String[] scenes = {"reward", "reward-locked", "map", "settings", "hud"};
+        String[] scenes = args.length > 2 ? args[2].split(",") : new String[] {"reward", "reward-locked", "map", "settings", "hud", "notice",
+                "chest-tier", "chest-confirm", "chest-pending", "chest-base", "chest-empty"};
         for (String scene : scenes) {
             for (boolean dark : new boolean[] {false, true}) {
-                for (int scale : new int[] {2, 3}) {
+                for (int[] view : VIEWS) {
+                    GW = view[0]; GH = view[1]; int scale = view[2];
                     BufferedImage before = frame(scene, null, scale), after = frame(scene, SaoPalette.of(dark), scale);
                     int w = before.getWidth(), h = before.getHeight(), label = 18 * scale, gap = 8 * scale;
                     BufferedImage sheet = new BufferedImage(w * 2 + gap, h + label, BufferedImage.TYPE_INT_RGB);
                     Graphics2D g = sheet.createGraphics(); hints(g);
+                    String res = GH == 360 ? "1080p-gui3" : "720p-gui3";
                     g.setColor(new Color(0x1B1F24)); g.fillRect(0, 0, sheet.getWidth(), sheet.getHeight());
                     g.setColor(Color.WHITE); g.setFont(new Font("PingFang SC", Font.BOLD, 11 * scale));
                     g.drawString("BEFORE", 6 * scale, 13 * scale);
-                    g.drawString("AFTER · " + (dark ? "Dark" : "Light") + " · " + (scale == 2 ? "720p GUI 2" : "1080p GUI 3") + " · " + scene, w + gap + 6 * scale, 13 * scale);
+                    g.drawString("AFTER · " + (dark ? "Dark" : "Light") + " · " + (GH == 360 ? "1080p GUI 3" : "720p GUI 3") + " · " + scene, w + gap + 6 * scale, 13 * scale);
                     g.drawImage(before, 0, label, null); g.drawImage(after, w + gap, label, null); g.dispose();
-                    String name = scene + "-" + (scale == 2 ? "720p-gui2" : "1080p-gui3") + "-" + (dark ? "dark" : "light") + ".png";
+                    String name = scene + "-" + res + "-" + (dark ? "dark" : "light") + ".png";
                     ImageIO.write(sheet, "png", out.resolve(name).toFile());
                     System.out.println("wrote " + name);
                 }
             }
         }
+        dockSheet(out);
     }
 
     static String t(String key, Object... args) {
@@ -125,7 +134,9 @@ public final class SaodgUiSheets {
             case "reward-locked" -> dungeon(s, p, "reward", true);
             case "map" -> dungeon(s, p, "map", false);
             case "settings" -> settings(s, p);
-            default -> hud(s, p);
+            case "hud" -> hud(s, p, false);
+            case "notice" -> hud(s, p, true);
+            default -> chest(s, p, scene.substring("chest-".length()));
         }
         g.dispose(); return img;
     }
@@ -135,6 +146,7 @@ public final class SaodgUiSheets {
         g.setColor(new Color(0x7A6A55)); for (int i = 0; i < 12; i++) { g.fillRect(i * 58 + 10, (int) (GH * .55) - (i % 3) * 14, 40, 60 + (i % 3) * 14); }
         g.setColor(new Color(0x4B7A2E)); for (int i = 0; i < 16; i++) { g.fillOval(i * 41 - 10, (int) (GH * .58), 46, 30); }
     }
+    static void dim(J2D s, SaoPalette p) { if (p == null) { dim(s); } else { SaoPainter.backdrop(s, p, GW, GH, 1); } }
     static void dim(J2D s) { s.g.setPaint(new GradientPaint(0, 0, new Color(16, 16, 16, 0xC0), 0, GH, new Color(16, 16, 16, 0xD0))); s.g.fillRect(0, 0, GW, GH); }
 
     // ---- BEFORE vanilla pieces ----
@@ -166,7 +178,7 @@ public final class SaodgUiSheets {
     record Btn(int x, int y, int w, int h, String label, Role role, boolean active) {}
 
     static void dungeon(J2D s, SaoPalette p, String tab, boolean locked) {
-        dim(s);
+        dim(s, p);
         int pw = Math.min(600, GW - 16), ph = Math.min(340, GH - 16), x = (GW - pw) / 2, y = (GH - ph) / 2;
         var chrome = new DungeonWindowLayout(pw, ph);
         List<Btn> buttons = new ArrayList<>();
@@ -225,25 +237,26 @@ public final class SaodgUiSheets {
                     String l = items[i][0] + " ×" + items[i][1] + (items[i][2].equals("1") ? " · " + t("saodg.ui.bound_reward") : "");
                     s.text(s.fit(l, layout.detailWidth() - 22), x + layout.itemLabelX(), rowY, p.text(0xDCEAF0));
                 }
-                if (hovered >= 0) { mx = right + 60; my = iy + RewardPanelLayout.COST_HEIGHT + hovered * 20 + 4; tip = List.of(items[hovered][0] + " ×" + items[hovered][1], "{}"); }
+                if (hovered >= 0 && iy + RewardPanelLayout.COST_HEIGHT + hovered * 20 + 16 <= y + layout.detailBottom()) { mx = right + 60; my = iy + RewardPanelLayout.COST_HEIGHT + hovered * 20 + 4; tip = List.of(items[hovered][0] + " ×" + items[hovered][1], "{}"); }
             }
         } else {
             var layout = new MapPanelLayout(pw, ph);
             if (p == null) { for (Btn b : buttons) { vanillaButton(s, b.x, b.y, b.w, b.h, b.label, b.active, false); } }
             else { for (Btn b : buttons) { SaoPainter.button(s, p, b.x, b.y, b.w, b.h, b.label, b.role, b.active, b.role == Role.TAB && b.label.equals(t("saodg.ui.tab.room")), false, !b.active); } }
             map(s, x + 16, y + layout.mapTop(), layout.cellSize());
-            int tx = x + layout.memberX(), ty = y + layout.mapTop();
+            int tx = x + layout.memberX(), ty = y + layout.mapTop(), rowsShown = Math.min(3, layout.memberRows());
+            String heading = 3 > layout.memberRows() ? t("saodg.ui.map_members_scroll", 1, rowsShown, 3) : t("saodg.ui.map_members", 3);
             String[] names = {"Kirito", "Asuna", "Klein"}; int[] colors = {0x8BE3AF, 0xE5B477, 0x8BE3AF};
             String[] status = {t("saodg.ui.member.online") + " 20/20", t("saodg.ui.member.downed"), t("saodg.ui.member.online") + " 9/20"};
             if (p == null) {
                 s.draw("12:41 / 30:00", tx, ty, 0xFFDCEAF0, true); s.draw(t("saodg.ui.route_keys_secrets", 2, 1, 3), tx, ty + 18, 0xFFF4D483, true);
-                s.draw(t("saodg.ui.map_members", 3), tx, y + 105, 0xFF93ACBD, true);
-                for (int i = 0; i < 3; i++) { s.draw(t("saodg.ui.member", names[i], status[i]), tx, y + layout.memberTop() + i * 25, 0xFF000000 | colors[i], true); }
+                s.draw(heading, tx, y + 105, 0xFF93ACBD, true);
+                for (int i = 0; i < rowsShown; i++) { s.draw(t("saodg.ui.member", names[i], status[i]), tx, y + layout.memberTop() + i * 25, 0xFF000000 | colors[i], true); }
                 int line = 0; for (String l : s.wrap(t("saodg.ui.map_visibility"), pw - 24)) { if (line < 2) { s.draw(l, x + 12, y + layout.legendTop() + line++ * 11, 0xFF93ACBD, true); } }
             } else {
                 s.text("12:41 / 30:00", tx, ty, p.text(0xDCEAF0)); s.text(t("saodg.ui.route_keys_secrets", 2, 1, 3), tx, ty + 18, p.text(0xF4D483));
-                s.text(t("saodg.ui.map_members", 3), tx, y + 105, p.text(0x93ACBD));
-                for (int i = 0; i < 3; i++) { s.text(t("saodg.ui.member", names[i], status[i]), tx, y + layout.memberTop() + i * 25, p.text(colors[i])); }
+                s.text(heading, tx, y + 105, p.text(0x93ACBD));
+                for (int i = 0; i < rowsShown; i++) { s.text(t("saodg.ui.member", names[i], status[i]), tx, y + layout.memberTop() + i * 25, p.text(colors[i])); }
                 int line = 0; for (String l : s.wrap(t("saodg.ui.map_visibility"), pw - 24)) { if (line < 2) { s.text(l, x + 12, y + layout.legendTop() + line++ * 11, p.text(0x93ACBD)); } }
                 mx = x + 8 + 3 * tabWidth + 20; my = y + 36; tip = null;
             }
@@ -264,11 +277,11 @@ public final class SaodgUiSheets {
 
     // ---- display settings ----
     static void settings(J2D s, SaoPalette p) {
-        dim(s);
+        dim(s, p);
         var layout = new HudSettingsLayout(GW, GH); int left = layout.left(), top = layout.top(), pw = layout.panelWidth(), ph = layout.panelHeight();
         String[] rows = {t("saodg.display.hud", t("options.on")), t("saodg.display.minimap", t("options.on")), t("saodg.display.team", t("options.off")),
-                t("saodg.display.scale", 85), t("saodg.display.horizontal", 100), t("saodg.display.vertical", 32)};
-        float[] values = {-1, -1, -1, (.85F - .5F) / 1.5F, 1, .32F};
+                t("saodg.display.scale", 85), t("saodg.display.horizontal", 0), t("saodg.display.vertical", 50)};
+        float[] values = {-1, -1, -1, (.85F - .5F) / 1.5F, 0, .5F};
         int mx = left + 60, my = layout.rowY(3) + 10;
         if (p == null) {
             s.fill(left, top, left + pw, top + ph, 0xF0101A25); SaoPainter.outline(s, left, top, pw, ph, 1, 0xBD508DAB);
@@ -277,7 +290,7 @@ public final class SaodgUiSheets {
                 int ry = layout.rowY(i); vanillaButton(s, left + 12, ry, pw - 24, 20, rows[i], true, i == 3);
                 if (values[i] >= 0) { int bx = left + 12 + (int) (values[i] * (pw - 24 - 8)); s.fill(bx, ry, bx + 8, ry + 20, 0xFF000000); s.fill(bx + 1, ry + 1, bx + 7, ry + 19, 0xFFC6C6C6); s.draw(rows[i], left + 12 + (pw - 24 - s.textWidth(rows[i])) / 2F, ry + 6, 0xFFFFFFFF, true); }
             }
-            int line = 0; for (String l : s.wrap(t("saodg.display.local_hint"), pw - 24)) { s.draw(l, left + 12, top + 177 + line++ * 9, 0xFFA6BDCB, true); }
+            if (ph >= 230) { int line = 0; for (String l : s.wrap(t("saodg.display.local_hint"), pw - 24)) { s.draw(l, left + 12, top + 177 + line++ * 9, 0xFFA6BDCB, true); } }
             vanillaButton(s, left + 12, layout.buttonY(), layout.buttonWidth(), 20, t("saodg.display.reset"), true, false);
             vanillaButton(s, left + 16 + layout.buttonWidth(), layout.buttonY(), layout.buttonWidth(), 20, t("gui.done"), true, false);
         } else {
@@ -288,40 +301,199 @@ public final class SaodgUiSheets {
                 if (values[i] >= 0) { SaoPainter.slider(s, p, left + 12, ry, pw - 24, 20, rows[i], values[i], true, i == 3, false); }
                 else { SaoPainter.button(s, p, left + 12, ry, pw - 24, 20, rows[i], Role.PLAIN, true, false, false, false); }
             }
-            int line = 0; for (String l : s.wrap(t("saodg.display.local_hint"), pw - 24)) { s.text(l, left + 12, top + 177 + line++ * 9, p.muted()); }
+            if (ph >= 230) { int line = 0; for (String l : s.wrap(t("saodg.display.local_hint"), pw - 24)) { s.text(l, left + 12, top + 177 + line++ * 9, p.muted()); } }
             SaoPainter.button(s, p, left + 12, layout.buttonY(), layout.buttonWidth(), 20, t("saodg.display.reset"), Role.PLAIN, true, false, false, false);
             SaoPainter.button(s, p, left + 16 + layout.buttonWidth(), layout.buttonY(), layout.buttonWidth(), 20, t("gui.done"), Role.CLOSE, true, false, false, false);
         }
         pointer(s, mx, my);
     }
 
-    // ---- HUD + notice (positions unchanged) ----
-    static void hud(J2D s, SaoPalette p) {
-        int blockWidth = 190, blockHeight = 208;
-        double scale = Math.min(.85, Math.min((GW - 8.0) / blockWidth, (GH - 8.0) / blockHeight));
-        int hx = 4 + (int) Math.floor((GW - 8 - blockWidth * scale) * 1.0), hy = 4 + (int) Math.floor((GH - 8 - blockHeight * scale) * .32);
-        var g = s.g; var saved = g.getTransform(); g.translate(hx, hy); g.scale(scale, scale);
-        String[] lines = {t("saodg.ui.phase.exploring"), t("saodg.ui.progress", 4, 9, "12:41"), t("saodg.ui.route_keys_secrets", 2, 1, 3), t("saodg.ui.hud_deaths", 0), t("saodg.objective.combat", 3, 1, 2)};
-        int[] colors = {0x8DD9F2, 0xE6F1F6, 0xEED490, 0xC8D6DE, 0xDCEAF0};
+    // ---- the SAO interface pack's HUD, as grey silhouettes (measured defaults: party of five, boss bar on) ----
+    /** {width, height} -> {party bottom, SP arc left ink, armour top}, per GUI size; see HudDockTest. */
+    static int[] packNumbers(int w, int h) {
+        if (h <= 240) { return new int[] {131, 128, 176}; }
+        if (h <= 270) { return new int[] {146, 82, 197}; }
+        if (h <= 360) { return new int[] {148, 92, 288}; }
+        return new int[] {147, 253, 469};
+    }
+    static void pack(J2D s, int w, int h) {
+        int[] n = packNumbers(w, h); int ink = 0x8CF2F4F7, rim = 0xC0FFFFFF;
+        java.util.function.Consumer<float[]> box = r -> { s.fill(r[0], r[1], r[2], r[3], ink); SaoPainter.outline(s, r[0], r[1], r[2] - r[0], r[3] - r[1], .5F, rim); };
+        box.accept(new float[] {4, 4, 30, 14});                                  // FPS chip
+        box.accept(new float[] {52, 28, 242, 50}); float rowH = (n[0] - 52) / 4F; for (int i = 0; i < 4; i++) { box.accept(new float[] {52, 52 + i * rowH + 2, 160, 52 + (i + 1) * rowH}); }
+        float cx = w / 2F, cy = h / 2F; int arcTop = Math.max(90, (int) cy - 80), arcBottom = Math.min(h - 70, (int) cy + 80);
+        box.accept(new float[] {n[1] + 12, arcTop, n[1] + 30, arcBottom}); box.accept(new float[] {w - n[1] - 30, arcTop, w - n[1] - 12, arcBottom});
+        box.accept(new float[] {cx - 120, 4, cx + 120, 10}); box.accept(new float[] {cx - 110, 16, cx + 90, 26});   // compass, boss bar
+        box.accept(new float[] {cx - 60, 34, cx + 60, 58});                         // Jade under the boss bar
+        box.accept(new float[] {w - 90, 2, w - 2, 88}); box.accept(new float[] {w - 125, 28, w - 95, 62});      // minimap, LV badge
+        box.accept(new float[] {w - 115, 90, w - 2, 134});                          // readout
+        box.accept(new float[] {w - 32, 140, w - 2, Math.min(h - 4, 140 + 8 * 19)});     // skill column
+        box.accept(new float[] {w - 150, 140, w - 36, 168});                        // quest card
+        box.accept(new float[] {2, n[2], 42, h - 2});                               // armour
+        box.accept(new float[] {cx - 91, h - 22, cx + 91, h - 2}); box.accept(new float[] {cx - 91, h - 29, cx + 91, h - 25});
+        s.fill(cx - .5F, cy - 4, cx + .5F, cy + 4, 0xFFFFFFFF); s.fill(cx - 4, cy - .5F, cx + 4, cy + .5F, 0xFFFFFFFF);
+    }
+
+    // ---- HUD + notice ----
+    static DungeonHudPainter.Data hudData() {
+        return new DungeonHudPainter.Data(t("saodg.ui.phase.exploring"), false, t("saodg.ui.progress", 4, 9, "12:41"), 4 / 9F, 761,
+                t("saodg.ui.route_keys_secrets", 2, 1, 3), t("saodg.ui.hud_deaths", 0), 0, t("saodg.objective.combat", 3, 1, 2), t("saodg.focus.control", 2), true, List.of());
+    }
+    static void hud(J2D s, SaoPalette p, boolean notice) {
+        pack(s, GW, GH);
+        String heading = t("saodg.notice.title.portal"), body = t("saodg.notice.portal"); int accent = 0xB77BE8;
         if (p == null) {
+            int blockWidth = 190, blockHeight = 208;
+            double scale = Math.min(.85, Math.min((GW - 8.0) / blockWidth, (GH - 8.0) / blockHeight));
+            int hx = 4 + (int) Math.floor((GW - 8 - blockWidth * scale) * 1.0), hy = 4 + (int) Math.floor((GH - 8 - blockHeight * scale) * .32);
+            var g = s.g; var saved = g.getTransform(); g.translate(hx, hy); g.scale(scale, scale);
+            String[] lines = {t("saodg.ui.phase.exploring"), t("saodg.ui.progress", 4, 9, "12:41"), t("saodg.ui.route_keys_secrets", 2, 1, 3), t("saodg.ui.hud_deaths", 0), t("saodg.objective.combat", 3, 1, 2), t("saodg.focus.control", 2)};
+            int[] colors = {0x8DD9F2, 0xE6F1F6, 0xEED490, 0xC8D6DE, 0xDCEAF0, 0xF0D693};
             s.fill(0, 0, blockWidth, blockHeight, 0xB8101A25); SaoPainter.outline(s, 0, 0, blockWidth, blockHeight, 1, 0xBD508DAB);
             for (int i = 0; i < lines.length; i++) { s.draw(s.fit(lines[i], blockWidth - 14), 7, 7 + i * 16, 0xFF000000 | colors[i], true); }
-        } else {
-            SaoPainter.hudPlate(s, p, 0, 0, blockWidth, blockHeight, SaoPainter.HUD_HEADER);
-            for (int i = 0; i < lines.length; i++) { s.text(s.fit(lines[i], blockWidth - 14), 7, 7 + i * 16, i == 0 ? p.hudInk() : p.hudText(colors[i])); }
+            map(s, 53, 108, 14); g.setTransform(saved);
+            if (notice) {
+                int panelWidth = Math.min(300, GW - 24), left = (GW - panelWidth) / 2, top = Math.min(40, GH / 5); var wrapped = s.wrap(body, panelWidth - 24); int ph = 29 + wrapped.size() * 10;
+                s.fill(left, top, left + panelWidth, top + ph, 210 << 24 | 0x0B1723); s.fill(left, top, left + 2, top + ph, 0xFF000000 | accent);
+                SaoPainter.outline(s, left, top, panelWidth, ph, 1, 130 << 24 | accent);
+                s.text(heading, left + 12, top + 8, 0xFF000000 | accent); for (int i = 0; i < wrapped.size(); i++) { s.text(wrapped.get(i), left + 12, top + 23 + i * 10, 0xFFE1EDF3); }
+            }
+            return;
         }
-        map(s, 53, 108, 14);
-        g.setTransform(saved);
-        int panelWidth = Math.min(300, GW - 24), left = (GW - panelWidth) / 2, top = Math.min(40, GH / 5);
-        String heading = t("saodg.notice.title.clear"), body = t("saodg.notice.key", 2); int ph = 29 + 10, accent = 0x86DBAE;
+        var data = hudData();
+        var place = HudDock.place(GW, GH, 3, DungeonHudPainter.size(true, 0, false), DungeonHudPainter.size(true, 0, true), .85, HudDock.DEFAULT_X, HudDock.DEFAULT_Y);
+        var g = s.g; var saved = g.getTransform(); g.translate(place.x(), place.y()); g.scale(place.scale(), place.scale());
+        int[] at = DungeonHudPainter.paint(s, p, data, DungeonHudPainter.Motion.still(data), place.horizontal(), 900);
+        map(s, at[0], at[1], DungeonHudPainter.MAP_CELL); g.setTransform(saved);
+        if (notice) {
+            var zone = HudDock.zone(GW, GH); var lines = s.wrap(body, DungeonHudPainter.NOTICE_W - 16); if (lines.size() > 3) { lines = lines.subList(0, 3); }
+            int ch = DungeonHudPainter.noticeHeight(lines.size());
+            double scale = Math.max(Math.min(.85, Math.min(zone.width() / (double) DungeonHudPainter.NOTICE_W, zone.height() / (double) ch)), Math.min(.85, HudDock.readable(3)));
+            g.translate(zone.x0(), zone.y0()); g.scale(scale, scale);
+            DungeonHudPainter.notice(s, p, heading, lines, accent, 1, 2000); g.setTransform(saved);
+        }
+    }
+
+    /** Docked HUD and notice at every size asked for, over the pack's HUD silhouettes. */
+    static void dockSheet(Path out) throws Exception {
+        int[][] views = {{960, 540, 2, 1920, 1080}, {640, 360, 3, 1920, 1080}, {480, 270, 4, 1920, 1080}, {640, 360, 2, 1280, 720}, {427, 240, 3, 1280, 720}};
+        for (boolean dark : new boolean[] {false, true}) {
+            int cellW = 960, cellH = 540, label = 26; BufferedImage sheet = new BufferedImage(cellW * 3 + 16, (cellH + label) * 4 + 8, BufferedImage.TYPE_INT_RGB);
+            Graphics2D sg = sheet.createGraphics(); hints(sg); sg.setColor(new Color(0x1B1F24)); sg.fillRect(0, 0, sheet.getWidth(), sheet.getHeight());
+            int k = 0;
+            for (int[] v : views) {
+                for (boolean notice : new boolean[] {false, true}) {
+                    GW = v[0]; GH = v[1];
+                    BufferedImage img = new BufferedImage(v[3], v[4], BufferedImage.TYPE_INT_RGB); Graphics2D g = img.createGraphics(); hints(g); g.scale(v[2], v[2]);
+                    world(g); J2D s = new J2D(g); hud(s, SaoPalette.of(dark), notice); g.dispose();
+                    int col = k % 3, row = k / 3; k++;
+                    if (row > 3) { continue; }
+                    int x = col * (cellW + 8), y = row * (cellH + label);
+                    sg.setColor(Color.WHITE); sg.setFont(new Font("PingFang SC", Font.BOLD, 16));
+                    sg.drawString(v[3] + "x" + v[4] + " GUI " + v[2] + (notice ? " · notice in dock" : " · HUD docked") + " · " + (dark ? "Dark" : "Light"), x + 6, y + 19);
+                    sg.drawImage(img.getScaledInstance(cellW, cellH * v[4] / v[4], Image.SCALE_SMOOTH), x, y + label, cellW, cellH, null);
+                }
+            }
+            sg.dispose(); ImageIO.write(sheet, "png", out.resolve("hud-dock-all-sizes-" + (dark ? "dark" : "light") + ".png").toFile());
+            System.out.println("wrote hud-dock-all-sizes-" + (dark ? "dark" : "light"));
+        }
+    }
+
+    // ---- RewardChestScreen (地牢奖励箱): the screen's own positions, old paint | SAO paint ----
+    static void chest(J2D s, SaoPalette p, String state) {
+        dim(s, p);
+        boolean chest = !state.equals("base"), empty = state.equals("empty"), confirm = state.equals("confirm"), waiting = state.equals("pending");
+        int offers = empty ? 0 : state.equals("pending") ? 1 : 2;
+        int panelWidth = 320, panelHeight = chest && !empty ? 304 : 238;
+        float scale = Math.max(.1F, Math.min(1, Math.min((GW - 12) / (float) panelWidth, (GH - 12) / (float) panelHeight)));
+        int left = (int) ((GW / scale - panelWidth) / 2), top = (int) ((GH / scale - panelHeight) / 2), center = left + panelWidth / 2;
+        var g = s.g; var saved = g.getTransform(); g.scale(scale, scale);
+        String title = t("saodg.reward.chest_title");
         if (p == null) {
-            s.fill(left, top, left + panelWidth, top + ph, 210 << 24 | 0x0B1723); s.fill(left, top, left + 2, top + ph, 0xFF000000 | accent);
-            SaoPainter.outline(s, left, top, panelWidth, ph, 1, 130 << 24 | accent);
-            s.text(heading, left + 12, top + 8, 0xFF000000 | accent); s.text(body, left + 12, top + 23, 0xFFE1EDF3);
+            g.setPaint(new GradientPaint(0, top, new Color(0x1A2B3D, false), 0, top + panelHeight, new Color(0x08101C))); g.setComposite(AlphaComposite.SrcOver.derive(.94F)); g.fillRect(left, top, panelWidth, panelHeight); g.setComposite(AlphaComposite.SrcOver);
+            SaoPainter.outline(s, left, top, panelWidth, panelHeight, 1, 0xFF446376); s.fill(left + 18, top + 1, left + panelWidth - 18, top + 2, 0xFF7DD9F0);
+            s.draw(title, center - s.textWidth(title) / 2F, top + 16, 0xFFEAFBFF, true);
         } else {
-            SaoPainter.notice(s, p, left, top, panelWidth, ph, SaoPainter.NOTICE_HEADER, accent, 1);
-            SaoPainter.diamond(s, left + 6, top + 12, 3, 0xFF000000 | p.text(accent));
-            s.text(heading, left + 12, top + 8, p.title()); s.text(body, left + 12, top + 23, p.ink());
+            RewardChestPaint.window(s, p, left, top, panelWidth, panelHeight);
+            s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
+        }
+        List<Btn> buttons = new ArrayList<>(); List<Boolean> selected = new ArrayList<>();
+        java.util.function.BiConsumer<Btn, Boolean> add = (b, sel) -> { buttons.add(b); selected.add(sel); };
+        if (offers > 1) {
+            String[] kinds = {"base", "chest"}; int tabWidth = 92;
+            for (int i = 0; i < 2; i++) { add.accept(new Btn(left + (panelWidth - 2 * (tabWidth + 8) + 8) / 2 + i * (tabWidth + 8), top + 38, tabWidth, 20, t("saodg.reward.kind." + kinds[i]), Role.TAB, true), chest == (i == 1)); }
+        } else if (offers == 1) {
+            String sub = t("saodg.reward.choose_tier");
+            if (p == null) { s.draw(sub, center - s.textWidth(sub) / 2F, top + 43, 0xFF86ABB9, true); } else { RewardChestPaint.subtitle(s, p, sub, center, top + 43); }
+        }
+        String[] tiers = {"common", "fine", "treasured"}; String choice = state.equals("pending") ? "treasured" : "fine";
+        int hoverTier = state.equals("tier") ? 2 : -1;
+        if (chest && !empty) {
+            int stride = 72;
+            for (int i = 0; i < 3; i++) {
+                int bx = left + (panelWidth - 3 * stride + 8) / 2 + i * stride, by = top + 68; boolean sel = tiers[i].equals(choice), act = !waiting;
+                String label = t("saodg.reward.choice." + tiers[i]);
+                if (p == null) {
+                    s.fill(bx, by, bx + 64, by + 56, sel ? 0x604C4230 : 0xB00A1724); SaoPainter.outline(s, bx, by, 64, 56, 1, sel ? 0xFFE7CA80 : i == hoverTier ? 0xFF87DFF2 : 0xFF344E61);
+                    var t2 = g.getTransform(); g.translate(bx + 16, by + 4); g.scale(2, 2); s.item("saodg:reward_chest_" + tiers[i], 0, 0); g.setTransform(t2);
+                    s.draw(label, bx + 32 - s.textWidth(label) / 2F, by + 43, sel ? 0xFFE7CA80 : 0xFFB9D6E2, true);
+                } else {
+                    SaoPainter.tierCard(s, p, bx, by, 64, 56, label, tiers[i], sel, i == hoverTier && act, act || sel, false, .7F);
+                    var t2 = g.getTransform(); g.translate(bx + 16, by + 5); g.scale(2, 2); s.item("saodg:reward_chest_" + tiers[i], 0, 0); g.setTransform(t2);
+                }
+            }
+        }
+        String[][] items = !chest ? new String[][] {{"minecraft:emerald", "4"}, {"minecraft:bread", "8"}, {"minecraft:experience_bottle", "4"}}
+                : choice.equals("treasured") ? new String[][] {{"saodg:relic_shard", "12"}, {"saodg:sealed_core", "1"}, {"minecraft:diamond", "2"}, {"minecraft:enchanted_golden_apple", "1"}, {"minecraft:experience_bottle", "16"}, {"minecraft:netherite_scrap", "1"}}
+                : new String[][] {{"saodg:relic_shard", "6"}, {"minecraft:emerald", "3"}, {"minecraft:golden_apple", "1"}, {"minecraft:experience_bottle", "8"}, {"minecraft:iron_ingot", "12"}, {"minecraft:arrow", "32"}, {"minecraft:gold_ingot", "5"}, {"minecraft:lapis_lazuli", "9"}, {"minecraft:name_tag", "1"}};
+        if (empty) { items = new String[0][]; }
+        int visible = items.length, rows = (visible + 6) / 7, areaTop = top + (chest ? 140 : 72), slot = 26, hovered = confirm ? 2 : -1, mx = -100, my = -100;
+        long xp = choice.equals("treasured") ? 240 : chest ? 120 : 40, kol = chest ? -150 : 0;
+        if (!empty) {
+            String preview = t("saodg.reward.preview");
+            if (p == null) { s.draw(preview, center - s.textWidth(preview) / 2F, top + (chest ? 128 : 60), 0xFF86ABB9, true); } else { RewardChestPaint.section(s, p, preview, left + 16, top + (chest ? 128 : 60), panelWidth - 32); }
+            for (int i = 0; i < visible; i++) {
+                int row = i / 7, columns = Math.min(7, visible - row * 7);
+                int bx = left + (panelWidth - columns * slot) / 2 + i % 7 * slot, by = areaTop + (78 - rows * slot) / 2 + row * slot;
+                if (p == null) { s.fill(bx, by, bx + slot, by + slot, 0xB00A1724); SaoPainter.outline(s, bx, by, slot, slot, 1, i == hovered ? 0xFF87DFF2 : 0xFF344E61); }
+                else { SaoPainter.well(s, p, bx + 5, by + 5, true, i == hovered); }
+                s.item(items[i][0], bx + 5, by + 5);
+                if (!items[i][1].equals("1")) { String c = items[i][1]; s.draw(c, bx + 5 + 17 - s.textWidth(c), bx >= 0 ? by + 5 + 9 : 0, 0xFFFFFFFF, true); }
+                if (i == hovered) { mx = bx + 14; my = by + 14; }
+            }
+            String cost = kol < 0 ? t("saodg.reward.chest_cost", -kol) : t("saodg.reward.chest_free"), xpLine = t("saodg.reward.chest_xp", xp);
+            if (p == null) { String line = cost + " · " + xpLine; s.draw(line, center - s.textWidth(line) / 2F, top + panelHeight - 80, 0xFFD8BE86, true); }
+            else { RewardChestPaint.summary(s, p, List.of(cost, xpLine), center, top + panelHeight - 82); }
+            String action = confirm || waiting ? t("saodg.ui.confirm_claim") : chest ? t("saodg.reward.chest_open") : t("saodg.reward.claim_base");
+            add.accept(new Btn(left + 46, top + panelHeight - 60, 140, 24, action, Role.PRIMARY, !waiting), confirm);
+            add.accept(new Btn(left + 198, top + panelHeight - 60, 76, 24, t("saodg.reward.close"), Role.CLOSE, true), false);
+        } else {
+            String e = t("saodg.reward.chest_empty");
+            if (p == null) { s.draw(e, center - s.textWidth(e) / 2F, top + 110, 0xFFB9D6E2, true); } else { SaoPainter.empty(s, p, center, top + 96, e); }
+            add.accept(new Btn(left + 110, top + panelHeight - 60, 100, 24, t("saodg.reward.close"), Role.CLOSE, true), false);
+        }
+        String notice = waiting ? t("saodg.ui.action_pending") : "";
+        for (int i = 0; i < buttons.size(); i++) {
+            Btn b = buttons.get(i); boolean sel = selected.get(i);
+            if (p == null) {
+                s.fill(b.x(), b.y(), b.x() + b.w(), b.y() + b.h(), sel ? 0x604C4230 : 0xB00A1724); SaoPainter.outline(s, b.x(), b.y(), b.w(), b.h(), 1, sel ? 0xFFE7CA80 : 0xFF344E61);
+                s.draw(b.label(), b.x() + b.w() / 2F - s.textWidth(b.label()) / 2F, b.y() + (b.h() - 8) / 2F, b.active() ? 0xFFEAFBFF : 0xFF637D8F, true);
+            } else {
+                SaoPainter.button(s, p, b.x(), b.y(), b.w(), b.h(), b.label(), b.role(), b.active(), false, false, sel);
+                if (sel && b.role() == Role.PRIMARY) { RewardChestPaint.confirmHalo(s, p, b.x(), b.y(), b.w(), b.h(), 300); }
+            }
+        }
+        if (!notice.isEmpty()) {
+            if (p == null) { s.draw(notice, center - s.textWidth(notice) / 2F, top + panelHeight - 30, 0xFFE7CA80, true); }
+            else { RewardChestPaint.notice(s, p, List.of(notice), center, top + panelHeight - 30, true, 500); }
+        }
+        g.setTransform(saved);
+        if (mx > 0) {
+            int sx = Math.round(mx * scale), sy = Math.round(my * scale); List<String> tip = List.of(items[hovered][0] + " ×" + items[hovered][1], t("saodg.reward.chest_bound"));
+            if (p == null) { vanillaTooltip(s, tip, sx, sy); } else { hint(s, p, tip, sx, sy); }
+            pointer(s, sx, sy);
+        } else if (hoverTier >= 0) {
+            int bx = left + (panelWidth - 3 * 72 + 8) / 2 + hoverTier * 72 + 40, by = top + 100; pointer(s, Math.round(bx * scale), Math.round(by * scale));
         }
     }
 }

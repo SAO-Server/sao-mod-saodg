@@ -15,7 +15,7 @@ public final class ClientOptions {
         HUD = builder.define("showHud", true); MINIMAP = builder.define("showMinimap", true);
         TEAM = builder.define("showTeam", false);
         SCALE = builder.defineInRange("hudScale", .85, .5, 2.0);
-        X = builder.defineInRange("hudAnchorX", 1.0, 0, 1.0); Y = builder.defineInRange("hudAnchorY", .32, 0, 1.0);
+        X = builder.defineInRange("hudAnchorX", HudDock.DEFAULT_X, 0, 1.0); Y = builder.defineInRange("hudAnchorY", HudDock.DEFAULT_Y, 0, 1.0);
         builder.pop(); SPEC = builder.build();
     }
     private ClientOptions() {}

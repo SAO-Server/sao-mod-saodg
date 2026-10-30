@@ -21,6 +21,7 @@ public final class HudSettingsScreen extends Screen {
     private final Screen parent;
     private int left, top, panelWidth, panelHeight;
     private int rowScroll, visibleRows;
+    private long opened;
     private SaoPalette palette = SaoPalette.DARK;
     private java.util.List<net.minecraft.util.FormattedCharSequence> hint;
 
@@ -78,7 +79,9 @@ public final class HudSettingsScreen extends Screen {
     @Override public void removed() { ClientOptions.SPEC.save(); }
     @Override public void onClose() { if (minecraft != null) { minecraft.setScreen(parent); } }
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics); palette = SaodgTheme.palette(); hint = null;
+        palette = SaodgTheme.palette(); hint = null; long now = net.minecraft.Util.getMillis(); if (opened == 0) { opened = now; }
+        if (minecraft != null && minecraft.level != null) { var scrim = new GuiSurface(graphics); SaoPainter.backdrop(scrim, palette, width, height, SaoPainter.fadeIn(now - opened)); scrim.flush(); }
+        else { renderBackground(graphics); }
         var layout = new HudSettingsLayout(width, height); var surface = new GuiSurface(graphics);
         SaoPainter.window(surface, palette, left, top, panelWidth, panelHeight, layout.header(), layout.footer()); surface.flush();
         var heading = title.getVisualOrderText();

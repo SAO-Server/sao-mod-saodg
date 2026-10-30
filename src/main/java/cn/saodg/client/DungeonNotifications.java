@@ -15,7 +15,6 @@ import java.util.List;
 /** Lightweight system cards: no particles, world meshes, polling or extra network packets. */
 public final class DungeonNotifications {
     private static final TransientNoticeQueue<Card> QUEUE = new TransientNoticeQueue<>();
-    private static final int HEADER = cn.saodg.client.ui.SaoPainter.NOTICE_HEADER;
     private static final class Card {
         final NotificationPolicy policy;
         final Component body;
@@ -55,25 +54,25 @@ public final class DungeonNotifications {
         if (minecraft.player == null || !ClientOptions.HUD.get()) { clear(); return; }
         if (minecraft.options.hideGui || width < 120 || height < 90) { return; }
         var active = QUEUE.active(Util.getMillis()); if (active == null) { return; }
-        var card = active.notice().value(); int panelWidth = Math.min(300, width - 24), textWidth = panelWidth - 24;
+        var card = active.notice().value(); int textWidth = cn.saodg.client.ui.DungeonHudPainter.NOTICE_W - 16;
         if (card.width != textWidth || card.font != minecraft.font) {
             card.width = textWidth; card.font = minecraft.font;
-            card.heading = card.font.plainSubstrByWidth(Component.translatable("saodg.notice.title." + card.policy.title()).getString(), textWidth);
+            card.heading = Component.translatable("saodg.notice.title." + card.policy.title()).getString();
             var lines = card.font.split(card.body, textWidth); card.lines = List.copyOf(lines.subList(0, Math.min(3, lines.size())));
         }
-        int panelHeight = 29 + card.lines.size() * 10, left = (width - panelWidth) / 2, top = Math.min(40, height / 5);
         float opacity = Math.min(1, Math.min(active.age() / 140f, (active.notice().duration() - active.age()) / 400f));
-        int alpha = Math.max(0, Math.min(255, (int) (255 * opacity)));
-        if (alpha < 4) { return; }
-        var palette = cn.saodg.client.ui.SaodgTheme.palette(); var surface = new cn.saodg.client.ui.GuiSurface(graphics);
-        cn.saodg.client.ui.SaoPainter.notice(surface, palette, left, top, panelWidth, panelHeight, HEADER, card.policy.color(), opacity);
-        int cy = top + 12;
-        cn.saodg.client.ui.SaoPainter.diamond(surface, left + 6, cy, 3, cn.saodg.client.ui.SaoPalette.alpha(0xFF000000 | palette.text(card.policy.color()), opacity));
-        surface.flush();
-        graphics.drawString(card.font, card.heading, left + 12, top + 8, Math.max(4, alpha) << 24 | palette.title() & 0xFFFFFF, false);
-        for (int i = 0; i < card.lines.size(); i++) {
-            graphics.drawString(card.font, card.lines.get(i), left + 12, top + 23 + i * 10, Math.max(4, alpha) << 24 | palette.ink() & 0xFFFFFF, false);
-        }
+        if (opacity * 255 < 4) { return; }
+        // The SYSTEM card sits in the HUD's dock (left pocket under the pack's party rows), clear of the boss bar and Jade.
+        var zone = HudDock.zone(width, height); int cardHeight = cn.saodg.client.ui.DungeonHudPainter.noticeHeight(card.lines.size());
+        double cap = ClientOptions.SCALE.get();
+        double scale = Math.min(cap, Math.min(zone.width() / (double) cn.saodg.client.ui.DungeonHudPainter.NOTICE_W, zone.height() / (double) cardHeight));
+        scale = Math.max(scale, Math.min(cap, HudDock.readable(minecraft.getWindow().getGuiScale())));
+        var lines = new java.util.ArrayList<String>();
+        for (var line : card.lines) { var text = new StringBuilder(); line.accept((index, style, codePoint) -> { text.appendCodePoint(codePoint); return true; }); lines.add(text.toString()); }
+        graphics.pose().pushPose(); graphics.pose().translate(zone.x0(), zone.y0(), 300); graphics.pose().scale((float) scale, (float) scale, 1);
+        var surface = new cn.saodg.client.ui.GuiSurface(graphics);
+        cn.saodg.client.ui.DungeonHudPainter.notice(surface, cn.saodg.client.ui.SaodgTheme.palette(), card.heading, lines, card.policy.color(), opacity, active.age());
+        surface.flush(); graphics.pose().popPose();
     }
 
     private static Object argument(TranslatableContents contents, int index) { return contents.getArgs().length > index ? contents.getArgs()[index] : ""; }

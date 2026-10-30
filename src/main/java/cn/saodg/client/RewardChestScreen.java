@@ -2,6 +2,11 @@ package cn.saodg.client;
 
 import cn.saodg.platform.forge.SaodgRegistries;
 import cn.saodg.platform.forge.network.ClientAction;
+import cn.saodg.client.ui.GuiSurface;
+import cn.saodg.client.ui.RewardChestPaint;
+import cn.saodg.client.ui.SaoHint;
+import cn.saodg.client.ui.SaoPainter;
+import cn.saodg.client.ui.SaodgTheme;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -24,6 +29,7 @@ public final class RewardChestScreen extends Screen {
     private String choice = "", signature = "";
     private int tierPage, itemPage, offerPage;
     private boolean confirm;
+    private long opened;
     private float scale;
     private int left, top, panelHeight;
 
@@ -142,34 +148,42 @@ public final class RewardChestScreen extends Screen {
             if (!item.getString("tag").isEmpty()) { stack.setTag(TagParser.parseTag(item.getString("tag"))); } return stack;
         } catch (Exception invalid) { return new ItemStack(Items.BARRIER); }
     }
+    /** SAO window: title band, see-through gray body, footer band under the claim row; every line and button is the screen's own. */
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-        renderBackground(graphics); graphics.pose().pushPose(); graphics.pose().scale(scale, scale, 1);
+        var palette = SaodgTheme.palette(); long now = net.minecraft.Util.getMillis(); if (opened == 0) { opened = now; }
+        var surface = new GuiSurface(graphics);
+        if (minecraft != null && minecraft.level != null) { SaoPainter.backdrop(surface, palette, width, height, SaoPainter.fadeIn(now - opened)); surface.flush(); }
+        else { renderBackground(graphics); }
+        graphics.pose().pushPose(); graphics.pose().scale(scale, scale, 1);
         int mx = (int) (mouseX / scale), my = (int) (mouseY / scale), center = left + PANEL_WIDTH / 2;
-        graphics.fillGradient(left, top, left + PANEL_WIDTH, top + panelHeight, 0xF01A2B3D, 0xF008101C);
-        graphics.renderOutline(left, top, PANEL_WIDTH, panelHeight, 0xFF446376);
-        graphics.hLine(left + 18, left + PANEL_WIDTH - 19, top + 1, 0xFF7DD9F0);
-        graphics.drawCenteredString(font, title, center, top + 16, 0xEAFBFF);
-        if (offers().size() == 1) { graphics.drawCenteredString(font, Component.translatable(chest() ? "saodg.reward.choose_tier" : "saodg.reward.kind.base"), center, top + 43, 0x86ABB9); }
+        boolean waiting = ClientState.waiting();
+        RewardChestPaint.window(surface, palette, left, top, PANEL_WIDTH, panelHeight);
+        surface.flush();
+        graphics.drawString(font, title, center - font.width(title) / 2, top + 12, palette.title(), false);
+        if (offers().size() == 1) { RewardChestPaint.subtitle(surface, palette, Component.translatable(chest() ? "saodg.reward.choose_tier" : "saodg.reward.kind.base").getString(), center, top + 43); }
         var payload = payload();
         if (!payload.isEmpty()) {
-            graphics.drawCenteredString(font, Component.translatable("saodg.reward.preview"), center, top + (chest() ? 128 : 60), 0x86ABB9);
-            var summary = Component.empty().append(cost(payload));
-            if (payload.getLong("xp") > 0) { summary.append(" · ").append(Component.translatable("saodg.reward.chest_xp", payload.getLong("xp"))); }
-            if (payload.getLong("kol") > 0) { summary.append(" · ").append(Component.translatable("saodg.reward.chest_kol", payload.getLong("kol"))); }
-            graphics.drawCenteredString(font, summary, center, top + panelHeight - 80, 0xD8BE86);
+            RewardChestPaint.section(surface, palette, Component.translatable("saodg.reward.preview").getString(), left + 16, top + (chest() ? 128 : 60), PANEL_WIDTH - 32);
+            var chips = new ArrayList<String>(); chips.add(cost(payload).getString());
+            if (payload.getLong("xp") > 0) { chips.add(Component.translatable("saodg.reward.chest_xp", payload.getLong("xp")).getString()); }
+            if (payload.getLong("kol") > 0) { chips.add(Component.translatable("saodg.reward.chest_kol", payload.getLong("kol")).getString()); }
+            RewardChestPaint.summary(surface, palette, chips, center, top + panelHeight - 82);
         }
-        if (selected().isEmpty()) { graphics.drawCenteredString(font, Component.translatable("saodg.reward.chest_empty"), center, top + 110, 0xB9D6E2); }
-        String notice = ClientState.waiting() ? ClientState.timedOut() ? "saodg.ui.action_timeout" : "saodg.ui.action_pending" : root().getString("notice");
+        if (selected().isEmpty()) { SaoPainter.empty(surface, palette, center, top + 96, Component.translatable("saodg.reward.chest_empty").getString()); }
+        String notice = waiting ? ClientState.timedOut() ? "saodg.ui.action_timeout" : "saodg.ui.action_pending" : root().getString("notice");
         if (selected().getString("state").equals("QUARANTINED")) { notice = "saodg.reward.state.quarantined"; }
         else if (payload.getBoolean("requires_command_preview")) { notice = "saodg.ui.use_command_preview"; }
-        int line = 0;
-        if (!notice.isEmpty()) { for (var text : font.split(Component.translatable(notice), PANEL_WIDTH - 48)) {
-            if (line == 2) { break; } graphics.drawCenteredString(font, text, center, top + panelHeight - 30 + line++ * 10, 0xE7CA80);
-        } }
+        if (!notice.isEmpty()) {
+            var lines = new ArrayList<String>();
+            for (var text : font.split(Component.translatable(notice), PANEL_WIDTH - 48)) { if (lines.size() == 2) { break; } var b = new StringBuilder(); text.accept((i, st, cp) -> { b.appendCodePoint(cp); return true; }); lines.add(b.toString()); }
+            RewardChestPaint.notice(surface, palette, lines, center, top + panelHeight - 30, waiting && !ClientState.timedOut(), now);
+        }
+        surface.flush();
         super.render(graphics, mx, my, partial); graphics.pose().popPose();
         for (var child : children()) { if (child instanceof RewardButton button && !button.tooltip.isEmpty()
                 && mx >= button.getX() && mx < button.getX() + button.getWidth() && my >= button.getY() && my < button.getY() + button.getHeight()) {
-            graphics.renderComponentTooltip(font, button.tooltip, mouseX, mouseY);
+            var lines = new ArrayList<net.minecraft.util.FormattedCharSequence>(); for (var line : button.tooltip) { lines.add(line.getVisualOrderText()); }
+            SaoHint.render(graphics, lines, mouseX, mouseY);
         } }
     }
     @Override public boolean mouseClicked(double x, double y, int button) { return super.mouseClicked(x / scale, y / scale, button); }
@@ -186,15 +200,35 @@ public final class RewardChestScreen extends Screen {
             super(x, y, width, height, label); this.icon = icon; this.tier = tier; this.tooltip = List.copyOf(tooltip); this.action = action;
         }
         @Override public void onPress() { action.run(); }
+        private enum Kind { TAB, CLAIM, CLOSE }
+        /** Paint role from the button's own caption key; nothing about the button's behaviour depends on it. */
+        private String key() { return getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t ? t.getKey() : ""; }
+        private Kind kindOf() {
+            return switch (key()) { case "saodg.reward.close" -> Kind.CLOSE; case "saodg.ui.confirm_claim", "saodg.reward.chest_open", "saodg.reward.claim_base" -> Kind.CLAIM; default -> Kind.TAB; };
+        }
         @Override protected void renderWidget(GuiGraphics graphics, int x, int y, float partial) {
-            int border = selected ? 0xFFE7CA80 : isHoveredOrFocused() ? 0xFF87DFF2 : 0xFF344E61;
-            graphics.fill(getX(), getY(), getX() + width, getY() + height, selected ? 0x604C4230 : 0xB00A1724);
-            graphics.renderOutline(getX(), getY(), width, height, border);
-            if (icon.isEmpty()) { graphics.drawCenteredString(font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2, active ? 0xEAFBFF : 0x637D8F); return; }
+            var palette = SaodgTheme.palette(); var surface = new GuiSurface(graphics); long now = net.minecraft.Util.getMillis(); Kind kind = kindOf();
+            boolean hover = isHoveredOrFocused();
+            if (icon.isEmpty()) {
+                String label = getMessage().getString();
+                SaoPainter.Role role = label.equals("‹") ? SaoPainter.Role.ARROW_LEFT : label.equals("›") ? SaoPainter.Role.ARROW_RIGHT
+                        : kind == Kind.CLAIM ? SaoPainter.Role.PRIMARY : kind == Kind.CLOSE ? SaoPainter.Role.CLOSE : SaoPainter.Role.TAB;
+                boolean keyboard = isFocused() && minecraft != null && minecraft.getLastInputType().isKeyboard();
+                SaoPainter.button(surface, palette, getX(), getY(), width, height, label, role, active, hover && active, keyboard, selected);
+                if (selected && role == SaoPainter.Role.PRIMARY) { RewardChestPaint.confirmHalo(surface, palette, getX(), getY(), width, height, now); }
+                surface.flush(); return;
+            }
             if (tier) {
-                graphics.pose().pushPose(); graphics.pose().translate(getX() + (width - 32) / 2F, getY() + 4, 0); graphics.pose().scale(2, 2, 1);
-                graphics.renderItem(icon, 0, 0); graphics.pose().popPose(); graphics.drawCenteredString(font, getMessage(), getX() + width / 2, getY() + 43, selected ? 0xE7CA80 : 0xB9D6E2);
-            } else { graphics.renderItem(icon, getX() + 5, getY() + 5); graphics.renderItemDecorations(font, icon, getX() + 5, getY() + 5); }
+                String id = key().startsWith("saodg.reward.choice.") ? key().substring("saodg.reward.choice.".length()) : "";
+                SaoPainter.tierCard(surface, palette, getX(), getY(), width, height, getMessage().getString(), id, selected, hover && active, active || selected, false, SaoPainter.pulse(now, 1600));
+                surface.flush();
+                float bob = selected ? (float) Math.sin(now / 420.0) * .8F : 0;
+                graphics.pose().pushPose(); graphics.pose().translate(getX() + (width - 32) / 2F, getY() + 5 + bob, 0); graphics.pose().scale(2, 2, 1);
+                graphics.renderItem(icon, 0, 0); graphics.pose().popPose();
+            } else {
+                SaoPainter.well(surface, palette, getX() + 5, getY() + 5, true, isHovered); surface.flush();
+                graphics.renderItem(icon, getX() + 5, getY() + 5); graphics.renderItemDecorations(font, icon, getX() + 5, getY() + 5);
+            }
         }
         @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }
     }

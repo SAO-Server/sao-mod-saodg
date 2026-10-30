@@ -94,7 +94,7 @@ public final class SaoPainter {
     /** A row control: white, amber at once under the pointer or when chosen, faint when unavailable. */
     public static void button(SaoSurface s, SaoPalette p, float x, float y, float w, float h, String label, Role role,
                               boolean active, boolean hovered, boolean focused, boolean selected) {
-        boolean chosen = selected && (role == Role.TAB || role == Role.SELECT);
+        boolean chosen = selected && (role == Role.TAB || role == Role.SELECT || role == Role.PRIMARY && active);
         // Chosen (current tab, current offer) and keyboard focus are the full amber; the pointer's hover is the pale
         // amber, so a hovered tab never reads as a second current tab.
         boolean lit = chosen || active && focused, warm = !lit && active && hovered;
@@ -165,14 +165,20 @@ public final class SaoPainter {
     /** A tier card: tier stripe and glow, the chest, its name on the foot band; amber frame and foot when chosen. */
     public static void tierCard(SaoSurface s, SaoPalette p, float x, float y, float w, float h, String label, String tier,
                                 boolean chosen, boolean hover, boolean enabled) {
+        tierCard(s, p, x, y, w, h, label, tier, chosen, hover, enabled, true, 0);
+    }
+    /** As above; {@code chestArt} false leaves the art area to the caller's item sprite, {@code glow} 0..1 breathes the chosen card. */
+    public static void tierCard(SaoSurface s, SaoPalette p, float x, float y, float w, float h, String label, String tier,
+                                boolean chosen, boolean hover, boolean enabled, boolean chestArt, float glow) {
         int accent = p.tier(tier); float o = enabled || chosen ? 1 : .45F;
         s.fill(x, y, x + w, y + h, SaoPalette.alpha(p.row(), o));
         s.fill(x, y, x + w, y + .5F, SaoPalette.alpha(p.rowRim(), o));
         s.fill(x, y, x + w, y + 2, SaoPalette.alpha(accent, o * .95F));
         float foot = 11, artTop = y + 3, artBottom = y + h - foot, cx = x + w / 2F, cy = (artTop + artBottom) / 2F;
         float size = Math.max(8, Math.min(w - 10, (artBottom - artTop - 2) / .8F));
-        disk(s, cx, cy + 1, Math.min(w, artBottom - artTop) * .46F, SaoPalette.alpha(accent, o * (chosen ? .26F : .16F)));
-        chest(s, p, cx, cy + 1, size, accent, o);
+        disk(s, cx, cy + 1, Math.min(w, artBottom - artTop) * .46F, SaoPalette.alpha(accent, o * (chosen ? .2F + .14F * glow : .16F)));
+        if (chosen) { ring(s, cx, cy + 1, Math.min(w, artBottom - artTop) * (.46F + .04F * glow), .75F, SaoPalette.alpha(p.amber(), .35F + .45F * glow)); }
+        if (chestArt) { chest(s, p, cx, cy + 1, size, accent, o); }
         boolean lit = chosen || hover && enabled;
         if (chosen) { s.fill(x, y + h - foot, x + w, y + h, p.amber()); }
         else { s.fill(x + 3, y + h - foot - .5F, x + w - 3, y + h - foot, SaoPalette.alpha(p.rule(), o * .45F)); }
@@ -257,4 +263,64 @@ public final class SaoPainter {
         s.fill(x, y, x + w, y + .5F, SaoPalette.alpha(p.edge(), opacity));
     }
     public static void diamond(SaoSurface s, float cx, float cy, float r, int color) { s.poly(color, cx - r, cy, cx, cy - r * .78F, cx + r, cy, cx, cy + r * .78F); }
+
+    // ---- see-through backdrop and live bits ----
+    /** Behind a window: a light flat scrim that only fades in. The world stays in view (see-through windows). */
+    public static void backdrop(SaoSurface s, SaoPalette p, float w, float h, float opacity) { s.fill(0, 0, w, h, SaoPalette.alpha(p.scrim(), opacity)); }
+    /** Fade-in share for a window opened {@code ageMs} ago (backgrounds only fade). */
+    public static float fadeIn(long ageMs) { return Math.max(0, Math.min(1, ageMs / 160F)); }
+    /** 0..1..0 breathing wave with the given period. */
+    public static float pulse(long now, int periodMs) { return .5F - .5F * (float) Math.cos(Math.floorMod(now, (long) periodMs) * 2 * Math.PI / periodMs); }
+
+    /** A HUD chip: recessed plate with a coloured tick, label in HUD ink; {@code flash} 0..1 warms it after a change. Returns its width. */
+    public static float hudChip(SaoSurface s, SaoPalette p, float x, float y, String label, int accent, float flash) {
+        float w = s.textWidth(label) + 8, h = CHIP_H;
+        int plate = p.dark() ? 0x40FFFFFF : 0x8CFFFFFF;
+        s.fill(x, y, x + w, y + h, SaoPalette.mix(plate, SaoPalette.alpha(p.amberPale(), 1), Math.max(0, Math.min(1, flash)) * .85F));
+        s.fill(x, y, x + 1.5F, y + h, accent | 0xFF000000);
+        s.fill(x, y + h - .5F, x + w, y + h, SaoPalette.alpha(p.rule(), .35F));
+        s.text(label, x + 5, y + 2, flash > .5F && !p.dark() ? p.ink() : p.hudInk());
+        return w;
+    }
+    public static final int CHIP_H = 11;
+    /** A chip with a progress track under its label (room count); {@code share} is the eased fill. */
+    public static float progressChip(SaoSurface s, SaoPalette p, float x, float y, float w, String label, float share, int accent) {
+        int plate = p.dark() ? 0x40FFFFFF : 0x8CFFFFFF; float h = CHIP_H;
+        s.fill(x, y, x + w, y + h, plate);
+        s.fill(x, y, x + 1.5F, y + h, accent | 0xFF000000);
+        float tx = x + 5 + s.textWidth(label) + 4, tx1 = x + w - 4, ty = y + h / 2F - .5F;
+        s.text(label, x + 5, y + 2, p.hudInk());
+        if (tx1 - tx > 6) {
+            s.fill(tx, ty, tx1, ty + 1.5F, SaoPalette.alpha(p.rule(), .45F));
+            s.fill(tx, ty, tx + (tx1 - tx) * Math.max(0, Math.min(1, share)), ty + 1.5F, accent | 0xFF000000);
+            s.fill(tx + (tx1 - tx) * Math.max(0, Math.min(1, share)) - .5F, ty - 1, tx + (tx1 - tx) * Math.max(0, Math.min(1, share)) + .5F, ty + 2.5F, p.hudInk());
+        }
+        return w;
+    }
+    /** Clock face whose hand turns with the run's seconds. */
+    public static void clock(SaoSurface s, SaoPalette p, float cx, float cy, float r, long seconds) {
+        ring(s, cx, cy, r, .8F, p.hudInk());
+        double a = (seconds % 60) / 60.0 * 2 * Math.PI;
+        line(s, cx, cy, cx + (float) Math.sin(a) * (r - 1.2F), cy - (float) Math.cos(a) * (r - 1.2F), .8F, p.amber());
+        line(s, cx, cy, cx, cy - r * .5F, .8F, p.hudInk());
+    }
+    /** Three beads chasing round a ring: a request in flight. */
+    public static void spinner(SaoSurface s, int color, float cx, float cy, float r, long now) {
+        for (int i = 0; i < 3; i++) {
+            double a = now / 140.0 + i * .7; float t = 1 - i * .3F;
+            disk(s, cx + (float) Math.cos(a) * r, cy + (float) Math.sin(a) * r, 1.2F * t + .3F, SaoPalette.alpha(color, t));
+        }
+    }
+    /** Section label on the body: muted caption with a hairline running to {@code x + w}. */
+    public static void section(SaoSurface s, SaoPalette p, String label, float x, float y, float w) {
+        s.fill(x, y + 1, x + 1.5F, y + 8, p.amber());
+        s.text(label, x + 5, y, p.muted());
+        float lx = x + 9 + s.textWidth(label); if (x + w - lx > 4) { s.fill(lx, y + 4, x + w, y + 4.75F, SaoPalette.alpha(p.rule(), .6F)); }
+    }
+    /** Empty state: a faint chest in a ring, the line under it. */
+    public static void empty(SaoSurface s, SaoPalette p, float cx, float cy, String label) {
+        ring(s, cx, cy, 15, .75F, SaoPalette.alpha(p.rule(), .7F));
+        chest(s, p, cx, cy, 16, p.rule(), .55F);
+        s.text(label, Math.round(cx - s.textWidth(label) / 2F), cy + 21, p.muted());
+    }
 }

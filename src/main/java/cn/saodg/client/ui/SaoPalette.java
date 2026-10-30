@@ -9,14 +9,14 @@ public record SaoPalette(boolean dark, int band, int body, int lip, int gloss, i
                          int amber, int amberPale, int onAmber, int ok, int no, int chip, int plate, int scrim,
                          int hudBand, int hudBody, int hudInk, int hudQuiet) {
     public static final SaoPalette LIGHT = new SaoPalette(false,
-            0xFFF4F6F8, 0xEDCDCECD, 0xEDB1B3B3, 0xEDD8D9D8, 0xFFFCFCFA, 0x10000000, 0xFF8A8A8C,
+            0xFFF4F6F8, 0xDCCDCECD, 0xDCB1B3B3, 0xDCD8D9D8, 0xFFFCFCFA, 0x10000000, 0xFF8A8A8C,
             0xFF4B4C48, 0xFF3A3A38, 0xFF545252, 0xFFF4F6F8, 0x99FFFFFF, 0x73F4F6F8, 0xFF555355, 0x808A8A8C,
-            0xFFF4A908, 0xFFF7D48A, 0xFFFFFFFF, 0xFF448DC8, 0xFFE84F70, 0xFFE6E7E6, 0xFFF4F6F8, 0x66101418,
+            0xFFF4A908, 0xFFF7D48A, 0xFFFFFFFF, 0xFF448DC8, 0xFFE84F70, 0xFFE6E7E6, 0xFFF4F6F8, 0x40101418,
             0xF2F9F9F9, 0xE0D6D6D6, 0xFF3A3A38, 0xFF6A6868);
     public static final SaoPalette DARK = new SaoPalette(true,
-            0xFF1D2432, 0xF0283143, 0xF0212938, 0xF02E384C, 0x40FFFFFF, 0x30000000, 0xFF56617A,
+            0xFF1D2432, 0xE0283143, 0xE0212938, 0xE02E384C, 0x40FFFFFF, 0x30000000, 0xFF56617A,
             0xFFDCE2EB, 0xFFDCE2EB, 0xFF9AA4B4, 0xFF161C28, 0x30FFFFFF, 0x80161C28, 0xFF141A25, 0xC056617A,
-            0xFFF4A908, 0xFF7A5A1C, 0xFFFFFFFF, 0xFF448DC8, 0xFFE84F70, 0xFF222A3A, 0xFF1D2432, 0x80080A10,
+            0xFFF4A908, 0xFF7A5A1C, 0xFFFFFFFF, 0xFF448DC8, 0xFFE84F70, 0xFF222A3A, 0xFF1D2432, 0x55080A10,
             0xF0303A3F, 0xE01E2427, 0xFFEEF2F2, 0xFFB9C0C0);
 
     /** Tier accents: 普通 grey, 精良 blue/cyan, 珍藏 gold; anything else (base rewards) takes the rule colour. */

@@ -48,6 +48,7 @@ public final class DungeonScreen extends Screen {
     private int resultScroll;
     private UUID mapRunContext = ClientState.EMPTY;
     private int mapMemberScroll;
+    private long opened;
     private SaoPalette palette = SaoPalette.DARK;
     private java.util.List<net.minecraft.util.FormattedCharSequence> hint;
 
@@ -531,7 +532,9 @@ public final class DungeonScreen extends Screen {
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics); palette = SaodgTheme.palette(); hint = null;
+        palette = SaodgTheme.palette(); hint = null; long now = net.minecraft.Util.getMillis(); if (opened == 0) { opened = now; }
+        if (minecraft != null && minecraft.level != null) { var scrim = new GuiSurface(graphics); SaoPainter.backdrop(scrim, palette, width, height, SaoPainter.fadeIn(now - opened)); scrim.flush(); }
+        else { renderBackground(graphics); }
         var chrome = new DungeonWindowLayout(panelWidth, panelHeight); var surface = new GuiSurface(graphics);
         SaoPainter.window(surface, palette, x, y, panelWidth, panelHeight, chrome.header(), chrome.footer()); surface.flush();
         if (panelWidth >= 300) {
