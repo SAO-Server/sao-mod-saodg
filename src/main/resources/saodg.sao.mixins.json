@@ -36,7 +36,8 @@
         "SaoEpicMixin",
         "SaoExternalExperienceMixin",
         "SaoMonsterExperienceMixin",
-        "SaoMoonlightDropsMixin"
+        "SaoMoonlightDropsMixin",
+        "SaoPointsOrbMixin"
     ],
     "injectors": {
         "defaultRequire": 0

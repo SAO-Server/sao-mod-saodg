@@ -52,6 +52,7 @@ public final class NativeOwnerProbe {
         new NativeDualRecoveryProbe();
         new NativeDualTrialProbe();
         new NativeCrystalDropProbe();
+        new NativePointsCleanupProbe();
         new NativePetRestartProbe();
     }
     private void started(ServerStartedEvent event) {

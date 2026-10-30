@@ -16,6 +16,10 @@ import java.util.function.Predicate;
 
 /** Inspect the entire manifest before erasing; unknown assets always stop cleanup. */
 public final class CleanupJob implements AutoCloseable {
+    /** Known assets awaiting native settlement retain tickets and retry; they are not foreign content. */
+    public static final class AssetPendingException extends IllegalStateException {
+        public AssetPendingException(String reason) { super(reason); }
+    }
     private static final TicketType<UUID> TICKET = TicketType.create("saodg_cleanup", UUID::compareTo);
     private static final long SLICE_NANOS = 3_000_000L;
     private final ServerLevel level;
@@ -62,7 +66,8 @@ public final class CleanupJob implements AutoCloseable {
                 }
                 for (Entity entity : level.getEntities((Entity) null, new AABB(x, level.getMinBuildHeight(), z, x + size, level.getMaxBuildHeight(), z + size))) {
                     if (!ownedTemporaryEntity.test(entity)) {
-                        throw new StructurePlacer.ForeignContentException("cleanup found unknown entity or player asset: " + entity.getUUID());
+                        throw new StructurePlacer.ForeignContentException("cleanup found unknown entity or player asset: "
+                                + String.valueOf(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())) + " " + entity.getUUID());
                     }
                     if (!preflight) { entity.discard(); }
                 }

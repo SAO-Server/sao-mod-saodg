@@ -16,6 +16,7 @@ import java.util.Set;
 /** The local-slot hook is intentionally restricted to the exact read-only r234 reference. */
 public final class SaoMixinPlugin implements IMixinConfigPlugin {
     private static final Map<String, String> HASHES = Map.ofEntries(
+            Map.entry("local.sao.points.PointsOrb", "9f7db222f7e3e9d663847a7f2c0018991c4d1df84d23a41ddfbf27241683c0a6"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.SocialSystem", "4d5dd9b2536adf405a385496da846a6c9cd187e62e890870f852f034d952783c"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.PetSystem", "83c8cb2dc213d4e0530bcb4d35eb43cd6e9dc010c0cd582c407912658df9b057"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.SaoMount", "d412117ec79e474d15f04824d08cebf16f13a7c3847a718f303720b5f7701f8f"),

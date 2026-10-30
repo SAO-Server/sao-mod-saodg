@@ -569,5 +569,9 @@
     "saodg.native_xp.delivery_wait": "等待人物恢复或其他攻略结算，经验暂存；条件恢复后自动入账。",
     "saodg.native_xp.auto_help": "解除上方等待状态后自动处理，无需连续重试。若提示资料冲突或接口异常，请联系管理员。",
     "saodg.native_xp.check_now": "[现在检查入账状态]",
-    "saodg.native_xp.details_help": "[查看前 10 条明细：/saodg exp details]"
+    "saodg.native_xp.details_help": "[查看前 10 条明细：/saodg exp details]",
+    "saodg.points.cleanup_wait": "正在结算遗留属性点经验。归属玩家需在线、存活且非旁观，完成后自动回收场地。",
+    "saodg.points.unavailable": "属性点经验结算暂不可用，经验球已保留，场地等待回收。请联系管理员检查。",
+    "saodg.points.profile_pending": "属性点成长资料尚未就绪，结算暂存。",
+    "saodg.points.conflict": "属性点经验保存记录不一致，已保留原经验球，请联系管理员检查。"
 }

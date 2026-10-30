@@ -53,6 +53,7 @@ public final class InstanceService {
     private final ProjectileService projectiles;
     private ItemReturnService itemReturns;
     private NativeExperienceService nativeExperience;
+    private PointsExperienceSettlement pointsExperience;
     private AuthoringService authoring;
     private final SlotAllocator allocator = new SlotAllocator();
     private final Map<UUID, RuntimeRun> runs = new LinkedHashMap<>();
@@ -92,6 +93,7 @@ public final class InstanceService {
         public StructurePlacer placer;
         public long generationStart;
         public CleanupJob cleanup;
+        public String cleanupWait = "";
         public final Map<UUID, Long> downedSince = new HashMap<>();
         public final Map<UUID, Long> uncertainSince = new HashMap<>();
         public final Map<UUID, Long> disconnectedSince = new HashMap<>();
@@ -201,14 +203,31 @@ public final class InstanceService {
             } }
             nativeExperience = service;
         } catch (Exception error) { Saodg.LOGGER.error("SAODG native XP unavailable; death links and source records preserved", error); }
+        try { pointsExperience = new PointsExperienceSettlement(server, new cn.saodg.integration.sao.SaoPointsExperiencePort(), data::healthy); }
+        catch (Exception error) { Saodg.LOGGER.error("SAODG attribute XP recovery unavailable; source orbs preserved", error); }
+        reinspectLegacyPointsFailures();
         try { authoring = new AuthoringService(server, this, catalog, this::controlledTeleport); }
         catch (Exception error) { Saodg.LOGGER.error("SAODG authoring tools unavailable; source journal preserved", error); }
+    }
+
+    private void reinspectLegacyPointsFailures() throws IOException {
+        // Older CLEANING failures were mislabeled as generation preflight. Only placed encounters
+        // can be retried here; a generation collision must never authorize erasing foreign terrain.
+        if (pointsExperience != null && pointsExperience.available()) {
+            for (var run : runs.values()) {
+                if (allocator.snapshot().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED
+                        && run.record.reason.equals("preflight_foreign_content") && !run.record.managed.isEmpty()) {
+                    retryCleanup(new UUID(0, 0), run.record.id, "points_orb_compatibility_0_41_58");
+                }
+            }
+        }
     }
 
     public String status() {
         return "runs=" + runs.size() + ", lobbies=" + lobbies.size() + ", pendingReturns=" + returns.size()
                 + ", tickets=" + runs.values().stream().mapToInt(r -> (r.placer == null ? 0 : r.placer.ticketCount())
                         + (r.cleanup == null ? 0 : r.cleanup.ticketCount())).sum()
+                + ", cleanupWait=" + runs.values().stream().filter(r -> !r.cleanupWait.isEmpty()).map(r -> r.record.id + ":" + r.cleanupWait).toList()
                 + ", slots=" + allocator.snapshot() + ", journal=" + data.healthy() + ", content=" + catalog.snapshot().hash() + ", companions=" + companions.health()
                 + ", nativeXp=" + (nativeExperience == null ? "UNAVAILABLE" : (nativeExperience.ownerAvailable() ? nativeExperience.owner() + ":BOUND_UNVERIFIED" : "OWNER_UNAVAILABLE") + ":journal=" + nativeExperience.healthy());
     }
@@ -228,6 +247,7 @@ public final class InstanceService {
     public ProjectileService projectiles() { return projectiles; }
     public ItemReturnService itemReturns() { return itemReturns; }
     public NativeExperienceService nativeExperience() { return nativeExperience; }
+    public PointsExperienceSettlement pointsExperience() { return pointsExperience; }
     public boolean nativeExperienceAvailable() { return data.healthy() && nativeExperience != null && nativeExperience.healthy(); }
     private boolean knownNativeExperience(cn.saodg.infrastructure.persistence.NativeExperienceRecord entry) {
         var run = runs.get(entry.run); if (run == null) { return false; } var enemy = run.record.managed.get(entry.enemy);
@@ -821,13 +841,14 @@ public final class InstanceService {
                     }
                 }
             } catch (Exception error) {
+                if (error instanceof CleanupJob.AssetPendingException) { run.cleanupWait = error.getMessage(); continue; }
                 Saodg.LOGGER.error("SAODG run failure: {} phase={}", run.record.id, run.record.phase, error);
                 try {
-                    if (error instanceof StructurePlacer.ForeignContentException) {
+                    if (error instanceof StructurePlacer.ForeignContentException && run.record.phase != RunPhase.CLEANING) {
                         archiveReview(run, cn.saodg.domain.run.RunReview.Outcome.ABORTED, "preflight_foreign_content");
                         run.record.phase = RunPhase.RETURNING; run.record.revision++;
                         quarantine(run, "preflight_foreign_content");
-                    } else if (run.record.phase == RunPhase.CLEANING) { quarantine(run, "cleanup_error"); }
+                    } else if (run.record.phase == RunPhase.CLEANING) { quarantine(run, error instanceof StructurePlacer.ForeignContentException ? "cleanup_foreign_content" : "cleanup_error"); }
                     else { abort(run.record.id, "runtime_error"); }
                 } catch (Exception secondary) { Saodg.LOGGER.error("SAODG run frozen: {}", run.record.id, secondary); }
             }
@@ -1027,8 +1048,11 @@ public final class InstanceService {
         if (!projectiles.readyForCleanup(run)) { return; }
         if (nativeExperience == null && (run.record.nativeExperienceReserved > 0 || !run.record.nativeExperienceLinks.isEmpty())
                 || nativeExperience != null && !nativeExperience.canRelease(run.record.id)) { return; }
+        run.cleanupWait = "";
+        if (pointsExperience != null) { pointsExperience.tick(run.record); }
         if (run.cleanup == null) {
             run.cleanup = new CleanupJob(dimension(), run.record, entity -> {
+                if (pointsExperience != null && pointsExperience.settleEntity(run.record, entity)) { return true; }
                 if (projectiles.canRemove(run, entity)) { return true; }
                 if (!isRegisteredEnemy(run, entity) || entity.isVehicle() || entity.isPassenger()) { return false; }
                 for (var stack : ((LivingEntity) entity).getAllSlots()) {
@@ -1046,6 +1070,9 @@ public final class InstanceService {
         boolean cleaned; long cleanupStarted = System.nanoTime();
         try { cleaned = run.cleanup.tick(SaodgConfig.BLOCK_BUDGET.get()); }
         finally { recordTiming(TimingPhase.CLEANUP_JOB, System.nanoTime() - cleanupStarted); }
+        if (cleaned && pointsExperience != null && !pointsExperience.settled(run.record.id)) {
+            throw new CleanupJob.AssetPendingException("saodg.points.cleanup_wait");
+        }
         if (cleaned) {
             // Save chunks before recording FREE. Failure to confirm storage quarantines the slot.
             long saveStarted = System.nanoTime();
