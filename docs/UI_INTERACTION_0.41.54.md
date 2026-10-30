@@ -11,3 +11,9 @@
 新增 `tools/start_sao_client.ps1`，复用 PCL 自己生成的 SAO-0.8 启动缓存。运行前检查实例、目录、JVM 修复参数及重复 Java 进程。脚本不复制或输出启动缓存中的账号参数。缓存不存在、指向其他实例或过期时，应先通过 PCL 启动刷新。可用 `powershell -NoProfile -File tools/start_sao_client.ps1 -CheckOnly` 仅检查。
 
 验证范围：定向单元测试覆盖重复提交、旧回执、超时、相同错误的回执同步与隔离容量判断；实际菜单布局、开局及整合包体验仍需新测试存档验收。未据此声称多人交互已验证。
+
+实际交付记录（2026-10-30）：提交 `163b482` 的干净导出使用 JDK 17 离线编译、重混淆，9 项定向测试通过。客户端和服务端安装的 JAR SHA-256 都为 `0464015c7101a7b62962fe3e8b3d2e59919c34fa2918feab885ff004bcb3e6f0`。备份回执分别是客户端 `.saodg-backups/73c1ff4fadec44538b5fb8b52ac64cbb/receipt.json`、服务端 `.saodg-backups/3eb88b6ad28946548177bcd0327a0b40/receipt.json`。
+
+启动脚本已实际创建客户端进程，日志记录本次游戏启动完成。Computer Use 两次截图分别返回 `FrameArrived timed out`、`window capture timed out`，因此没有盲点创建世界按钮。
+
+已在客户端 `saves/SAODG-flat-test-20261030-4154` 新建独立存档元数据，显示名称为“SAODG 0.41.54 超平坦测试”。主世界为一层基岩、两层泥土、一层草方块；普通难度、生存模式、允许测试命令。仅复用同一客户端已有的注册表、版本、数据包列表和维度定义，未复制玩家、区块、实体、副本日志或旧世界进度。新存档尚待首次载入验证。原世界的 `level.dat` 在操作前后字节一致。完整本地记录在忽略目录 `logs/ui-interaction-installation-20261030.json` 和 `logs/superflat-test-world-20261030.json`。
