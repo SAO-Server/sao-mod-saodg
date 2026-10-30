@@ -15,6 +15,7 @@ import java.util.List;
 /** Lightweight system cards: no particles, world meshes, polling or extra network packets. */
 public final class DungeonNotifications {
     private static final TransientNoticeQueue<Card> QUEUE = new TransientNoticeQueue<>();
+    private static final int HEADER = cn.saodg.client.ui.SaoPainter.NOTICE_HEADER;
     private static final class Card {
         final NotificationPolicy policy;
         final Component body;
@@ -64,13 +65,14 @@ public final class DungeonNotifications {
         float opacity = Math.min(1, Math.min(active.age() / 140f, (active.notice().duration() - active.age()) / 400f));
         int alpha = Math.max(0, Math.min(255, (int) (255 * opacity)));
         if (alpha < 4) { return; }
-        int accent = alpha << 24 | card.policy.color();
-        graphics.fill(left, top, left + panelWidth, top + panelHeight, (int) (210 * opacity) << 24 | 0x0B1723);
-        graphics.fill(left, top, left + 2, top + panelHeight, accent);
-        graphics.renderOutline(left, top, panelWidth, panelHeight, (int) (130 * opacity) << 24 | card.policy.color());
-        graphics.drawString(card.font, card.heading, left + 12, top + 8, accent, false);
+        var palette = cn.saodg.client.ui.SaodgTheme.palette(); var surface = new cn.saodg.client.ui.GuiSurface(graphics);
+        cn.saodg.client.ui.SaoPainter.notice(surface, palette, left, top, panelWidth, panelHeight, HEADER, card.policy.color(), opacity);
+        int cy = top + 12;
+        cn.saodg.client.ui.SaoPainter.diamond(surface, left + 6, cy, 3, cn.saodg.client.ui.SaoPalette.alpha(0xFF000000 | palette.text(card.policy.color()), opacity));
+        surface.flush();
+        graphics.drawString(card.font, card.heading, left + 12, top + 8, Math.max(4, alpha) << 24 | palette.title() & 0xFFFFFF, false);
         for (int i = 0; i < card.lines.size(); i++) {
-            graphics.drawString(card.font, card.lines.get(i), left + 12, top + 23 + i * 10, alpha << 24 | 0xE1EDF3, false);
+            graphics.drawString(card.font, card.lines.get(i), left + 12, top + 23 + i * 10, Math.max(4, alpha) << 24 | palette.ink() & 0xFFFFFF, false);
         }
     }
 
