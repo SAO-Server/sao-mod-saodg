@@ -78,7 +78,7 @@ public final class RewardOpening {
     public static int windowHeight(Spec spec, long t) { return heightAt(spec, quickTime(spec, t)); }
     static int heightAt(Spec spec, long tq) {
         // staged: the window keeps its full height (返回 / 关闭 stay under the card) and closes in from the burst
-        float k = spec.reduced() ? 1 : spec.staged() ? RewardChestPaint.ease((tq - BURST - FOOT_OUT) / (float) STAGED_CLOSE)
+        float k = spec.reduced() ? 1 : spec.staged() ? smooth((tq - BURST - FOOT_OUT) / (float) STAGED_CLOSE) // eased in and out: no sudden first step
                 : RewardChestPaint.ease((tq - CLOSE_FROM) / (float) CLOSE_TIME);
         return Math.round(lerp(spec.startHeight(), spec.finalHeight(), k));
     }
@@ -302,6 +302,53 @@ public final class RewardOpening {
             for (var x : sp) { if (x.item() >= 0 && o > .08F) { out.add(new Sprite(x.item(), x.cx(), x.cy(), x.scale() * o, false)); } }
         }
         if (priorChest(spec, t)) { out.add(new Sprite(OPEN_CHEST, prev.cx(), prev.cy() + (float) Math.sin(now / 420.0) * .8F, EMBLEM_SCALE, false)); }
+        return out;
+    }
+    /**
+     * 跳过动画 on: 选择 sends at once and the opening goes straight into the flash. What the claim screen showed when the grant
+     * came, so it fades out over the burst instead of being cut: {@code tabs} (offer tabs, {@code tab} the current one, or
+     * none), {@code subtitle} (or null), the preview {@code section} label, the {@code select} / {@code close} buttons, the
+     * {@code notice} lines, the {@code panelHeight}. The cards, wells and chips come from the spec.
+     */
+    public record Leaving(List<String> tabs, int tab, String subtitle, String section, String select, String close, List<String> notice, int panelHeight) {}
+    /**
+     * The claim screen fading out on the footer's curve while the flash rises: tabs, stage, tier cards (their chests shrink
+     * out, sprites -1 / -2-k), preview wells and items (shrinking, count labels at {@link #handoverAlpha}), chips, footer
+     * band, buttons and notice. Returns the sprites to draw. The opening's own chest stays hidden until the white-out covers
+     * it ({@link #priorChest}).
+     */
+    public static List<Sprite> leave(SaoSurface s, SaoPalette p, Spec spec, Leaving l, long t, long now) {
+        var out = new ArrayList<Sprite>(); if (spec.reduced()) { return out; }
+        float o = handoverAlpha(spec, t); if (o <= 0) { return out; }
+        var f = faded(s, o); float x = spec.left(), y = spec.top(), w = spec.width(), cx = spec.cx(); int ph = l.panelHeight(), accent = RewardChestPaint.glow(spec.tier());
+        float wh = heightAt(spec, quickTime(spec, t)), ft = y + ph - 66;
+        if (y + wh > ft) { f.fill(x, ft, x + w, y + wh, p.band()); }
+        int n = l.tabs().size(), tw = 92;
+        for (int i = 0; i < n; i++) { SaoPainter.button(f, p, x + (w - n * (tw + 8) + 8) / 2 + i * (tw + 8), y + 38, tw, 20, l.tabs().get(i), SaoPainter.Role.TAB, true, false, false, i == l.tab()); }
+        if (l.subtitle() != null) { RewardChestPaint.subtitle(f, p, l.subtitle(), cx, y + 43); }
+        RewardChestPaint.stage(f, p, x + 6, y + 62, w - 12, 66, accent, now);
+        var cards = new ArrayList<Card>(spec.others()); cards.add(spec.card());
+        for (int i = 0; i < cards.size(); i++) {
+            Card c = cards.get(i); boolean chosen = c == spec.card();
+            RewardChestPaint.tierCard(f, p, c.x(), c.y(), c.w(), c.h(), c.label(), c.tier(), chosen, false, false, now, 1);
+            float[] art = RewardChestPaint.tierArt(c.x(), c.y(), c.w(), c.h(), chosen, false, now);
+            if (o > .08F) { out.add(new Sprite(chosen ? -1 : -2 - i, art[0] + 16, art[1] + 16, 2 * o, false)); }
+        }
+        if (!spec.fromWells().isEmpty()) {
+            float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+            for (float[] wl : spec.fromWells()) { x0 = Math.min(x0, wl[0] - 5); y0 = Math.min(y0, wl[1] - 5); x1 = Math.max(x1, wl[0] + 21); y1 = Math.max(y1, wl[1] + 21); }
+            RewardChestPaint.tray(f, p, x0 - 4, y0 + 1, x1 + 4, y1 - 1, accent);
+            for (int i = 0; i < spec.fromWells().size(); i++) {
+                float[] wl = spec.fromWells().get(i);
+                if (spec.rare(i)) { RewardChestPaint.goldWell(f, p, wl[0], wl[1], 1, false); } else { RewardChestPaint.well(f, p, wl[0], wl[1], 1, false, accent); }
+                if (o > .08F) { out.add(new Sprite(i, wl[0] + 8, wl[1] + 8, o, false)); }
+            }
+        }
+        RewardChestPaint.section(f, p, l.section(), x + 16, y + 128, w - 32);
+        RewardChestPaint.summary(f, p, spec.chips(), spec.kinds(), cx, y + ph - 84, 1);
+        SaoPainter.button(f, p, x + 46, y + ph - 60, 140, 24, l.select(), SaoPainter.Role.PRIMARY, false, false, false, false);
+        SaoPainter.button(f, p, x + 198, y + ph - 60, 76, 24, l.close(), SaoPainter.Role.CLOSE, true, false, false, false);
+        if (!l.notice().isEmpty()) { RewardChestPaint.notice(f, p, l.notice(), cx, y + ph - 30, false, now); }
         return out;
     }
     /** The old result's opacity at the 再开一次 handover; its items' count labels fade with it (the caller draws them at this alpha). */

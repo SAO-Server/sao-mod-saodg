@@ -57,6 +57,15 @@ class ChestStageTest {
         assertEquals(50, stage.lift(6150), "选择 again mid-return lifts from where it stands"); assertFalse(stage.returning());
     }
 
+    @Test void selectWithSkipOnSendsAtOnceWithoutStaging() {
+        var stage = new ChestStage();
+        assertTrue(stage.select(0, true, false), "跳过动画 on: 选择 sends right away");
+        assertFalse(stage.staged(), "no lift, no wait"); assertFalse(stage.ready(5000));
+        stage.press(1000); for (long t = 0; t < 5000; t += 16) { assertFalse(stage.fire(t), "no hold to send it a second time"); }
+        var off = new ChestStage();
+        assertFalse(off.select(0, false, false), "off: 选择 sends nothing"); assertTrue(off.staged(), "it stages the card for the hold");
+    }
+
     @Test void reducedMotionStillNeedsTheHold() {
         var stage = new ChestStage(); stage.choose(0, true);
         assertEquals(L, stage.lift(0), "no lift animation"); assertTrue(stage.ready(0));

@@ -150,7 +150,7 @@ public final class RewardChestScreen extends Screen {
                     && !selected.getString("state").equals("QUARANTINED") && !ClientState.waiting();
             if (chest()) {
                 // 选择: one click stages the chosen tier; the hold that opens it is on the lifted chest, not here
-                text(Component.translatable("saodg.reward.chest_select"), left + 46, top + panelHeight - 60, 140, 24, canClaim, this::stageChoose);
+                text(Component.translatable("saodg.reward.chest_select"), left + 46, top + panelHeight - 60, 140, 24, canClaim, this::select);
             } else {
                 String action = confirm ? "saodg.ui.confirm_claim" : "saodg.reward.claim_base";
                 text(Component.translatable(action), left + 46, top + panelHeight - 60, 140, 24, canClaim, () -> {
@@ -229,7 +229,19 @@ public final class RewardChestScreen extends Screen {
     /** The result shown while a 长按再开一次 request is out (null otherwise). */
     private Armed pendingPrior;
     /** The 再开一次 request failed: close the old result so the tier screen and his notice show. */
-    private void dropPending() { if (pendingPrior != null) { pendingPrior = null; opening = null; wellsAt = -1; } }
+    private void dropPending() { pendingDirect = false; if (pendingPrior != null) { pendingPrior = null; opening = null; wellsAt = -1; } }
+    /** 跳过动画 on: 选择 sent the request straight away; the grant fades the claim screen out under the flash. */
+    private boolean pendingDirect;
+    /** The claim screen's last drawn window height and notice lines: a direct opening starts from them (no step). */
+    private float lastWindowHeight = 294; private List<String> lastLines = List.of();
+    /** The claim screen as it stands, for the direct opening to fade out. */
+    private RewardOpening.Leaving leaving() {
+        var tabs = new ArrayList<String>(); int tab = -1;
+        for (var child : children()) { if (child instanceof RewardButton b && b.key().startsWith("saodg.reward.kind.")) { if (b.selected) { tab = tabs.size(); } tabs.add(b.getMessage().getString()); } }
+        String subtitle = offers().size() == 1 ? Component.translatable(chest() ? "saodg.reward.choose_tier" : "saodg.reward.kind.base").getString() : null;
+        return new RewardOpening.Leaving(tabs, tab, subtitle, Component.translatable("saodg.reward.preview").getString(), Component.translatable("saodg.reward.chest_select").getString(),
+                Component.translatable("saodg.reward.close").getString(), lastLines, panelHeight);
+    }
     /** The claim request, exactly as the old 确认领取所选档位 sent it. */
     private void sendClaim() {
         armOpening(); claim();
@@ -240,12 +252,24 @@ public final class RewardChestScreen extends Screen {
         confirm = false; rebuild();
     }
     /** 选择: stage the chosen tier (cards slide away, the chosen one lifts and waits). Sends nothing. */
-    private void stageChoose() {
+    /**
+     * 选择. 跳过动画 on: the open request goes at once (no lift, no wait, no hold) and the grant goes straight into the flash,
+     * the claim screen fading out under it. Off: stage the card for the 1 s hold. The mode is the one saved when 选择 is
+     * pressed; ticking the box later (staged, pending or mid-opening) only applies to the next opening.
+     */
+    private void select() {
         var captured = capture(); if (captured == null) { return; }
+        if (stage.select(net.minecraft.Util.getMillis(), SKIP.quick(), reducedMotion())) {
+            armed = new Armed(captured.spec().again(lastWindowHeight), captured.items(), captured.chest(), captured.otherChests(), captured.scale(), captured.left(), captured.top(), captured.height(),
+                    new boolean[] {ClientState.waiting()}, new long[] {-1}, kolBalance(), xpBalance());
+            pendingDirect = true; claim();
+            if (armed == null) { pendingDirect = false; }
+            return;
+        }
         staging = new Armed(captured.spec().staged(true), captured.items(), captured.chest(), captured.otherChests(), captured.scale(), captured.left(), captured.top(), captured.height(),
                 captured.sawWaiting(), captured.ackAt(), captured.kolBefore(), captured.xpBefore());
         var lines = noticeLines(); stagedFrom = panelHeight - (lines.isEmpty() ? RewardChestPaint.TRIM : lines.size() == 1 ? 10 : 0); // the height the claim screen had
-        stage.choose(net.minecraft.Util.getMillis(), reducedMotion()); rebuild(); setFocused(null);
+        rebuild(); setFocused(null);
     }
     /** 返回 (or Esc) while staged: the card goes back down and the others slide in again. */
     private void stageBack() { if (stage.back(net.minecraft.Util.getMillis())) { rebuild(); } }
@@ -283,7 +307,7 @@ public final class RewardChestScreen extends Screen {
     private Opening opening;
     private record Armed(RewardOpening.Spec spec, List<ItemStack> items, ItemStack chest, List<ItemStack> otherChests, float scale, int left, int top, int height, boolean[] sawWaiting, long[] ackAt, long kolBefore, long xpBefore) {}
     /** {@code prior}: the result this opening carries on from (长按再开一次), else null. */
-    private record Opening(Armed armed, long start, long[] skipTo, long[] heard, Armed prior, OpeningClock clock) {}
+    private record Opening(Armed armed, long start, long[] skipTo, long[] heard, Armed prior, OpeningClock clock, RewardOpening.Leaving leaving) {}
 
     private List<String> chipLines(CompoundTag payload, List<RewardChestPaint.Chip> kinds) {
         var chips = new ArrayList<String>(); chips.add(cost(payload).getString()); kinds.add(RewardChestPaint.Chip.COST);
@@ -321,19 +345,16 @@ public final class RewardChestScreen extends Screen {
         if (ClientState.waiting()) { armed.sawWaiting()[0] = true; return; }
         if (!armed.sawWaiting()[0]) { armed = null; dropPending(); return; }
         long now = net.minecraft.Util.getMillis(); String notice = root().getString("notice");
-        if (notice.equals("saodg.reward.applied")) { var granted = armed.spec().quick(SKIP.quick()); // ticked while staged or pending: the preference holds from the grant
-            opening = new Opening(armed, now, new long[] {-1}, new long[] {0}, pendingPrior, new OpeningClock(granted)); armed = null; pendingPrior = null; stage.reset(); staging = null; rebuild(); return; }
+        if (notice.equals("saodg.reward.applied")) {
+            var granted = armed.spec(); RewardOpening.Leaving left = null; // the mode saved at 选择 / 再开一次 holds (ticking later is for the next one)
+            if (pendingDirect) { granted = granted.again(lastWindowHeight); left = leaving(); pendingDirect = false; } // starts at the claim screen's last height
+            opening = new Opening(armed, now, new long[] {-1}, new long[] {0}, pendingPrior, new OpeningClock(granted), left); armed = null; pendingPrior = null; stage.reset(); staging = null; rebuild(); return; }
         if (!notice.isEmpty()) { armed = null; dropPending(); return; }
         if (armed.ackAt()[0] < 0) { armed.ackAt()[0] = now; } else if (now - armed.ackAt()[0] > 1500) { armed = null; dropPending(); }
     }
     private long openingTime(long now) { return opening.skipTo()[0] >= 0 ? opening.skipTo()[0] : opening.clock().time(now - opening.start()); }
-    /** 跳过动画 clicked during the opening: saved as always; ticked on, the opening in progress goes to the flash and the quick clock at once. */
-    private void toggleSkipDuringOpening() {
-        SKIP.toggle();
-        if (!SKIP.quick() || opening == null || opening.skipTo()[0] >= 0) { return; } // unticking changes nothing for this opening
-        long since = net.minecraft.Util.getMillis() - opening.start();
-        if (opening.clock().skip(since)) { opening.heard()[0] = opening.clock().time(since); }
-    }
+    /** 跳过动画 clicked during the opening: only the saved mode changes, for the next opening; nothing on screen changes now. */
+    private void toggleSkipDuringOpening() { SKIP.toggle(); }
     /** Click / Esc: skip to the result, then close the result. */
     private void advanceOpening() {
         long end = opening.clock().end(), t = openingTime(net.minecraft.Util.getMillis());
@@ -380,6 +401,7 @@ public final class RewardChestScreen extends Screen {
         var payload = payload();
         var lines = noticeLines();
         int windowHeight = panelHeight - (lines.isEmpty() ? RewardChestPaint.TRIM : lines.size() == 1 ? 10 : 0);
+        lastWindowHeight = windowHeight; lastLines = List.copyOf(lines);
         RewardChestPaint.window(surface, palette, left, top, PANEL_WIDTH, windowHeight, top + panelHeight - 66, now - opened, now);
         surface.flush();
         RewardChestPaint.titleMarks(surface, palette, center, top + 12, font.width(title)); surface.flush();
@@ -489,9 +511,10 @@ public final class RewardChestScreen extends Screen {
         var handed = List.<RewardOpening.Sprite>of();
         if (opening.prior() != null) { handed = RewardOpening.handover(surface, palette, opening.prior().spec(), spec, t, againRing, now); } // 再开一次: the old result fades out
         // staged: 返回 / 关闭 and their band fade out over the burst instead of vanishing at the grant
+        else if (opening.leaving() != null) { handed = RewardOpening.leave(surface, palette, spec, opening.leaving(), t, now); } // 跳过动画: the claim screen fades out under the flash
         else { RewardOpening.footer(surface, palette, spec, t, a.height(), Component.translatable("saodg.reward.chest_back").getString(), Component.translatable("saodg.reward.close").getString()); }
         var sprites = new ArrayList<>(RewardOpening.paint(surface, palette, spec, t, now));
-        if (opening.prior() != null && RewardOpening.priorChest(spec, t)) { sprites.removeIf(x -> x.item() == -1); }
+        if ((opening.prior() != null || opening.leaving() != null) && RewardOpening.priorChest(spec, t)) { sprites.removeIf(x -> x.item() == -1); }
         var next = t >= RewardOpening.end(spec) ? reopenOffer(spec.tier()) : null;
         if (pendingPrior != null) { RewardOpening.reopen(surface, palette, spec, "", againRing, now); } // the request is out: the ring as it stood (full after the hold, none after 开启)
         else if (next != null) {
@@ -507,15 +530,16 @@ public final class RewardChestScreen extends Screen {
         } else { again.cancel(); }
         surface.flush();
         if (!handed.isEmpty()) {
-            drawSprites(graphics, opening.prior(), handed, now);
+            var from = opening.prior() != null ? opening.prior() : a; var wells = opening.prior() != null ? from.spec().wells() : spec.fromWells();
+            drawSprites(graphics, from, handed, now);
             // their count labels fade with them (vanilla decorations cannot fade)
             int alpha = Math.round(255 * RewardOpening.handoverAlpha(spec, t));
             if (alpha > 4) {
                 graphics.pose().pushPose(); graphics.pose().translate(0, 0, 300);
                 for (var x : handed) {
                     if (x.item() < 0) { continue; }
-                    var stack = opening.prior().items().get(x.item()); if (stack.getCount() <= 1) { continue; }
-                    var w = opening.prior().spec().wells().get(x.item()); String label = String.valueOf(stack.getCount());
+                    var stack = from.items().get(x.item()); if (stack.getCount() <= 1) { continue; }
+                    var w = wells.get(x.item()); String label = String.valueOf(stack.getCount());
                     graphics.drawString(font, label, (int) w[0] + 17 - font.width(label), (int) w[1] + 9, (alpha << 24) | 0xFFFFFF, true);
                 }
                 graphics.pose().popPose();

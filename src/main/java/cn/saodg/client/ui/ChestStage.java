@@ -18,6 +18,14 @@ public final class ChestStage {
         long from = back >= 0 ? lift(now) : 0;
         chosen = now - from; back = -1; sent = false; reduced = reducedMotion; hold.cancel();
     }
+    /**
+     * 选择 pressed. 跳过动画 on ({@code skip}): true, the caller sends the open request right away (no lift, no wait, no hold;
+     * the opening goes straight into the flash). Off: stages the card and returns false; the hold sends it later.
+     */
+    public boolean select(long now, boolean skip, boolean reducedMotion) {
+        if (skip) { reset(); return true; }
+        choose(now, reducedMotion); return false;
+    }
     /** Staged, including while the card is going back. */
     public boolean staged() { return chosen >= 0; }
     public boolean returning() { return back >= 0; }

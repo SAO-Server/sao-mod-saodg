@@ -301,43 +301,55 @@ class RewardOpeningTest {
         }
     }
 
-    /** 跳过动画 ticked mid-opening: straight on at quick speed from where it stands, never a beat back, no step outside the flash, sooner to the result. */
-    @Test void tickingSkipMidOpeningHasNoStep() {
-        var plain = spec(9, false);
-        for (var base : new RewardOpening.Spec[] {plain.staged(true).quick(false), rareSpec(6, 1).staged(true).quick(false), plain.again(plain.finalHeight()).quick(false)}) {
-            long items = RewardOpening.real(base, RewardOpening.launch(base, 2) + 60), summary = RewardOpening.summaryAtReal(base) + 100;
-            for (long tick : new long[] {30, 100, items, summary}) {
-                var clock = new OpeningClock(base); long lastQ = -1; int lastH = -1; float lastCount = -1e9F; RewardOpening.Sprite lastChest = null;
-                var lastItems = new java.util.HashMap<Integer, RewardOpening.Sprite>(); boolean done = false; long since = 0;
-                for (; since < 20_000 && !done; since += 16) {
-                    if (since >= tick && !clock.skipped()) { assertTrue(clock.skip(since), "skip at " + tick); }
-                    var sp = clock.spec(); long t = clock.time(since), q = RewardOpening.quickTime(sp, t);
-                    assertTrue(q >= lastQ, "tick " + tick + ": never a beat back (" + lastQ + " -> " + q + ")"); lastQ = q;
-                    int h = RewardOpening.windowHeight(sp, t); if (lastH >= 0) { assertTrue(Math.abs(h - lastH) <= 14, "tick " + tick + ": height step at " + since); } lastH = h;
-                    float c = clock.count(since); assertTrue(c >= lastCount - 1e-4F, "tick " + tick + ": the count never steps back"); lastCount = c;
-                    var sprites = RewardOpening.paint(new Recorder(), SaoPalette.DARK, sp, t, since);
-                    var chest = sprites.stream().filter(x -> x.item() == -1 || x.item() == RewardOpening.OPEN_CHEST).findFirst().orElseThrow();
-                    boolean flash = RewardOpening.coverAlpha(sp, q) >= .85F;
-                    if (lastChest != null && !flash) {
-                        assertTrue(Math.hypot(chest.cx() - lastChest.cx(), chest.cy() - lastChest.cy()) < 14 && Math.abs(chest.scale() - lastChest.scale()) < .25F, "tick " + tick + ": chest jumps at " + since);
-                    }
-                    lastChest = chest;
-                    var now = new java.util.HashMap<Integer, RewardOpening.Sprite>();
-                    for (var x : sprites) { if (x.item() >= 0) { now.put(x.item(), x); var was = lastItems.get(x.item()); if (was != null) { assertTrue(Math.hypot(x.cx() - was.cx(), x.cy() - was.cy()) < 20, "tick " + tick + ": item " + x.item() + " jumps at " + since); } } }
-                    lastItems = now; done = t >= clock.end();
-                }
-                assertTrue(done, "reaches the result");
-                assertTrue(since <= RewardOpening.end(base) + 32, "and no later than without the tick");
-                var last = RewardOpening.paint(new Recorder(), SaoPalette.DARK, clock.spec(), clock.end(), 0);
-                assertEquals(base.wells().size(), last.stream().filter(x -> x.item() >= 0 && x.count() && x.scale() == 1F).count(), "every item settled");
+    /** 跳过动画 is a mode: ticking or unticking it while an opening plays changes nothing on screen (it is for the next one). */
+    @Test void tickingMidOpeningChangesNothing() {
+        boolean[] store = {false}; var pref = new OpeningPreference(() -> store[0], v -> store[0] = v);
+        var clock = new OpeningClock(spec(9, false).staged(true).quick(pref.quick())); // fixed at the grant
+        var before = new ArrayList<String>(); for (long t = 0; t <= clock.end(); t += 50) { var r = new Recorder(); RewardOpening.paint(r, SaoPalette.DARK, clock.spec(), clock.time(t), t); before.add(r.marks.size() + ":" + r.colors.hashCode()); }
+        pref.toggle(); assertTrue(pref.quick());
+        var after = new ArrayList<String>(); for (long t = 0; t <= clock.end(); t += 50) { var r = new Recorder(); RewardOpening.paint(r, SaoPalette.DARK, clock.spec(), clock.time(t), t); after.add(r.marks.size() + ":" + r.colors.hashCode()); }
+        assertEquals(before, after, "the opening in progress is unchanged");
+        assertFalse(clock.spec().quick(), "still the default timing it started with");
+    }
+
+    private static RewardOpening.Leaving leaving() {
+        return new RewardOpening.Leaving(List.of("基础奖励", "个人宝箱"), 1, null, "奖励预览", "选择", "关闭", List.of("处理中…"), PH);
+    }
+    /** 跳过动画 on: 选择 → straight into the flash. The first frame after the grant has no card, lift or charge; the cover rises from 0; the claim screen fades out; no step. */
+    @Test void skipModeGoesStraightIntoTheFlash() {
+        for (var base : new RewardOpening.Spec[] {spec(9, false), rareSpec(6, 1), spec(1, false)}) {
+            var sp = base.quick(true).again(PH - 10); var l = leaving();
+            int tone = SaoPalette.alpha(RewardChestPaint.glow(sp.tier()), .95F), dim = SaoPalette.mix(RewardChestPaint.glow(sp.tier()), 0xFF061424, .8F) & 0xFFFFFF;
+            for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) {
+                var first = new Recorder(); var sprites = RewardOpening.paint(first, pal, sp, 0, 0);
+                assertEquals(0, first.polyColors.stream().filter(c -> c == tone).count(), "no charge ring");
+                assertEquals(0, first.polyColors.stream().filter(c -> (c & 0xFFFFFF) == dim).count(), "no charge darkening");
+                assertTrue(sprites.stream().noneMatch(x -> x.item() >= 0), "no items yet");
+                assertTrue(RewardOpening.priorChest(sp, 0), "no lifted / pumped chest in the middle: it appears only under the white-out");
             }
-            // ticked before the flash: the white-out over the chest is full within the lead-in
-            var early = new OpeningClock(base); early.skip(20); boolean white = false;
-            for (long since = 20; since <= 20 + RewardOpening.LEAD_REAL; since += 8) { white |= RewardOpening.coverAlpha(early.spec(), RewardOpening.quickTime(early.spec(), early.time(since))) >= .85F; }
-            assertTrue(white, "跳过动画 before the flash: the flash comes at once");
+            assertEquals(0, RewardOpening.coverAlpha(sp, RewardOpening.quickTime(sp, 0)), 1e-4, "the cover rises from 0");
+            boolean white = false; for (long t = 0; t <= RewardOpening.LEAD_REAL; t += 8) { white |= RewardOpening.coverAlpha(sp, RewardOpening.quickTime(sp, t)) >= .85F; }
+            assertTrue(white, "straight to the white flash");
+            assertEquals(PH - 10, RewardOpening.windowHeight(sp, 0), "starts at the claim screen's height");
+            // the claim screen fades out (cards' chests at their places, then shrinking), inside the window, no step
+            var at0 = RewardOpening.leave(new Recorder(), SaoPalette.LIGHT, sp, l, 0, 0);
+            assertEquals(3, at0.stream().filter(x -> x.item() < 0).count(), "the three cards' chests are still there at the grant");
+            assertEquals(base.wells().size(), at0.stream().filter(x -> x.item() >= 0).count(), "and the preview items");
+            float lastO = 1; int lastH = PH - 10, frames = 0;
+            for (long t = 0; t <= RewardOpening.end(sp); t += 33) {
+                int wh = RewardOpening.windowHeight(sp, t); float span = Math.abs(PH - 10 - sp.finalHeight());
+                assertTrue(Math.abs(wh - lastH) <= Math.max(14, 1.6F * span * 33 / 420 + 1), "no height step at " + t + ": " + lastH + " -> " + wh); lastH = wh;
+                for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) {
+                    var rec = new Recorder(); RewardOpening.leave(rec, pal, sp, l, t, t); RewardOpening.paint(rec, pal, sp, t, t);
+                    for (var m : rec.marks) { assertTrue(m[0] >= LEFT - 6 && m[2] <= LEFT + W + 6 && m[1] >= TOP + 24 && m[3] <= TOP + wh + .5F, "direct t=" + t + " mark " + java.util.Arrays.toString(m)); }
+                }
+                float o = RewardOpening.handoverAlpha(sp, t); assertTrue(lastO - o <= .45F, "fades, not cut, at " + t); if (o > 0) { frames++; } lastO = o;
+            }
+            assertTrue(frames >= 4, "claim screen fades over " + frames + " frames");
+            assertTrue(RewardOpening.leave(new Recorder(), SaoPalette.DARK, sp, l, RewardOpening.footerReal(sp) + 1, 0).isEmpty(), "gone after the fade");
+            var last = RewardOpening.paint(new Recorder(), SaoPalette.DARK, sp, RewardOpening.end(sp), 0);
+            assertEquals(base.wells().size(), last.stream().filter(x -> x.item() >= 0 && x.count() && x.scale() == 1F).count(), "then the quick flights and the result");
         }
-        var quick = new OpeningClock(plain.staged(true)); assertFalse(quick.skip(100), "already quick: nothing changes (unticking never reaches here)");
-        var over = new OpeningClock(plain.staged(true).quick(false)); assertFalse(over.skip(over.end() + 10), "after the result: nothing changes");
     }
 
     @Test void theAgainConfirmSitsBesideTheChestInsideTheWindow() {
