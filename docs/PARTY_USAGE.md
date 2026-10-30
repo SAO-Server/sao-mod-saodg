@@ -27,7 +27,7 @@
 
 0.41.52起，SAODG的HUD队友状态默认关闭，可从副本菜单右上角“显示设置”重新开启。发现区域、清房、拿钥匙和波次等自动消息以轻量系统提示卡呈现；首领转场、阵亡和结算仍在聊天留档。邀请接受/拒绝及领取/恢复消息保留原操作方式。关闭HUD后，自动消息继续显示在聊天中。[本轮界面更新与安装记录](validation/SAO_GAMEPLAY_PRESENTATION_0.41.52_2026-10-30.md)。
 
-服务器本体与SAO-0.8已备份更新0.41.51，见[原生战斗验证](validation/NATIVE_AI_AND_ROLLOUT_0.41.50_2026-10-30.md)、[UI依赖修订](validation/SERVER_UI_DEPENDENCIES_0.41.50_2026-10-30.md)及[最新启动修复与安装回执](validation/CLIENT_PALETTE_STARTUP_0.41.51_2026-10-30.md)。旧服务器可从 `/sao` 主页点击“副本队伍”，完整客户端保留原主页，直接使用 `/saodg party`。用户已确认新局原生怪显示、清房开门和跨房通行正常。当前SAO-0.8的sao_interface_pack-client.toml仅关闭deathEffects死亡视觉组，以处理实测水晶绘制卡顿，其他界面维持原设置；见[性能记录](validation/CLIENT_FRAME_STUTTER_2026-10-30.md)。第一次测试优先使用测试存档，不要在游戏运行时替换JAR或脚本。地图页在矮窗口可滚动查看队友，HUD显示设置只保存在本机。
+服务器本体与SAO-0.8已备份更新0.41.52，见[原生战斗验证](validation/NATIVE_AI_AND_ROLLOUT_0.41.50_2026-10-30.md)、[UI依赖修订](validation/SERVER_UI_DEPENDENCIES_0.41.50_2026-10-30.md)及[最新启动修复与安装回执](validation/CLIENT_PALETTE_STARTUP_0.41.51_2026-10-30.md)。旧服务器可从 `/sao` 主页点击“副本队伍”，完整客户端保留原主页，直接使用 `/saodg party`。用户已确认新局原生怪显示、清房开门和跨房通行正常。当前SAO-0.8的sao_interface_pack-client.toml仅关闭deathEffects死亡视觉组，以处理实测水晶绘制卡顿，其他界面维持原设置；见[性能记录](validation/CLIENT_FRAME_STUTTER_2026-10-30.md)。第一次测试优先使用测试存档，不要在游戏运行时替换JAR或脚本。地图页在矮窗口可滚动查看队友，HUD显示设置只保存在本机。
 
 ## 局域网测试开关
 
