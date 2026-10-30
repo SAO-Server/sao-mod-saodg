@@ -171,6 +171,59 @@ class RewardOpeningTest {
         return in;
     }
 
+    // ---- 选择 → staged card → 长按宝箱开启 ----
+    @Test void theStagedCardWaitsWithoutTheHold() {
+        var sp = spec(9, false).staged(true);
+        assertEquals(RewardOpening.LIFT, RewardOpening.chargeTime(0)); assertEquals(RewardOpening.BURST, RewardOpening.chargeTime(1));
+        for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) for (long now = 0; now <= 8000; now += 40) {
+            var rec = new Recorder(); long lift = Math.min(now, RewardOpening.LIFT);
+            var sprites = RewardOpening.staged(rec, pal, sp, lift, false, 0, 0, now >= RewardOpening.LIFT ? "长按宝箱开启" : null, now, now);
+            assertTrue(sprites.stream().noneMatch(x -> x.item() == RewardOpening.OPEN_CHEST), "no burst without the hold (" + now + ")");
+            if (now >= RewardOpening.OUT) { assertTrue(sprites.stream().noneMatch(x -> x.item() >= 0), "no items fly without the hold (" + now + ")"); }
+            assertEquals(1, sprites.stream().filter(x -> x.item() == -1).count(), "the closed chest stands on the card");
+            for (var m : rec.marks) { assertTrue(m[0] >= LEFT - 6 && m[2] <= LEFT + W + 6 && m[1] >= TOP + 24 && m[3] <= TOP + PH - 66, "staged mark at " + now + " " + java.util.Arrays.toString(m)); }
+            if (now >= 2 * RewardOpening.LIFT) {
+                var c = sprites.stream().filter(x -> x.item() == -1).findFirst().orElseThrow();
+                assertEquals(sp.cx(), c.cx(), .01, "waits in the middle");
+                assertTrue(RewardOpening.onLifted(sp, c.cx(), c.cy()), "the chest is inside the hold area");
+            }
+        }
+        assertFalse(RewardOpening.onLifted(sp, LEFT + 20, TOP + PH - 50), "the bottom buttons are not the hold area");
+    }
+
+    @Test void holdingDrivesTheCharge() {
+        var sp = spec(9, false).staged(true);
+        float idle = RewardOpening.staged(new Recorder(), SaoPalette.DARK, sp, RewardOpening.LIFT, false, 0, 0, null, 0, 0).get(0).scale();
+        float full = RewardOpening.staged(new Recorder(), SaoPalette.DARK, sp, RewardOpening.LIFT, false, 1, 1, null, 0, 0).stream().filter(x -> x.item() == -1).findFirst().orElseThrow().scale();
+        assertTrue(full > idle * 1.15F, "the chest pumps as the hold charges: " + idle + " -> " + full);
+        var half = new Recorder(); RewardOpening.staged(half, SaoPalette.DARK, sp, RewardOpening.LIFT, false, .5F, .5F, null, 0, 0);
+        var none = new Recorder(); RewardOpening.staged(none, SaoPalette.DARK, sp, RewardOpening.LIFT, false, 0, 0, null, 0, 0);
+        assertTrue(half.polys.size() > none.polys.size(), "ring segments light with the hold");
+    }
+
+    @Test void theStagedOpeningStartsAtTheBurst() {
+        for (int items : new int[] {1, 9, 21}) {
+            var quick = spec(items, false).staged(true); var slow = quick.quick(false);
+            assertEquals(RewardOpening.BURST, RewardOpening.quickTime(quick, 0), "the hold played the charge: the burst is first");
+            assertEquals(RewardOpening.quickEnd(quick) - RewardOpening.BURST, RewardOpening.end(quick));
+            assertEquals(RewardOpening.end(quick) + RewardOpening.LONGER, RewardOpening.end(slow), 1, "the default still runs its extra second");
+            assertEquals(Math.round(quick.startHeight()), RewardOpening.windowHeight(quick, 0), "full window at the burst");
+            assertEquals(Math.round(quick.finalHeight()), RewardOpening.windowHeight(slow, RewardOpening.end(slow)));
+            for (var sp : new RewardOpening.Spec[] {quick, slow}) for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) for (long t = 0; t <= RewardOpening.end(sp); t += 10) {
+                var rec = new Recorder(); RewardOpening.paint(rec, pal, sp, t, t); int wh = RewardOpening.windowHeight(sp, t);
+                for (var m : rec.marks) { assertTrue(m[0] >= LEFT - 6 && m[2] <= LEFT + W + 6 && m[1] >= TOP + 24 && m[3] <= TOP + wh + .5F, "staged opening t=" + t + " mark " + java.util.Arrays.toString(m)); }
+            }
+            var last = RewardOpening.paint(new Recorder(), SaoPalette.LIGHT, slow, RewardOpening.end(slow), 0);
+            assertEquals(items, last.stream().filter(x -> x.item() >= 0 && x.count() && x.scale() == 1F).count(), "every item settled");
+            // the chest carries on from the full charge without a jump
+            var held = RewardOpening.staged(new Recorder(), SaoPalette.DARK, quick, RewardOpening.LIFT, false, 1, 1, null, 0, 0).stream().filter(x -> x.item() == -1).findFirst().orElseThrow();
+            var first = RewardOpening.paint(new Recorder(), SaoPalette.DARK, quick, 0, 0).stream().filter(x -> x.item() == -1).findFirst().orElseThrow();
+            assertEquals(held.scale(), first.scale(), .02); assertEquals(held.cy(), first.cy(), 3);
+        }
+        var reduced = RewardOpening.compose(spec(9, false).card(), spec(9, false).others(), LEFT, TOP, W, PH - 10, spec(9, false).fromWells(), spec(9, false).chips(), spec(9, false).kinds(), true).staged(true);
+        assertEquals(RewardOpening.FADE, RewardOpening.end(reduced), "reduced motion: a short fade after the hold");
+    }
+
     @Test void wellsLightInTurn() {
         assertEquals(0, RewardChestPaint.wellLight(0, 0));
         assertTrue(RewardChestPaint.wellLight(0, 300) > RewardChestPaint.wellLight(3, 300));

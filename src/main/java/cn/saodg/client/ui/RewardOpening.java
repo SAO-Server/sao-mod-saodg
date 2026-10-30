@@ -31,9 +31,14 @@ public final class RewardOpening {
      * height when 确认领取 was pressed.
      */
     public record Spec(Card card, List<Card> others, float left, float top, float width, float startHeight,
-                       List<float[]> wells, List<String> chips, List<RewardChestPaint.Chip> kinds, boolean reduced, List<float[]> fromWells, List<Boolean> rare, boolean quick) {
+                       List<float[]> wells, List<String> chips, List<RewardChestPaint.Chip> kinds, boolean reduced, List<float[]> fromWells, List<Boolean> rare, boolean quick, boolean staged) {
         /** The same opening at today's quick timing (跳过动画 ticked) or the default, 1 s longer. */
-        public Spec quick(boolean q) { return new Spec(card, others, left, top, width, startHeight, wells, chips, kinds, reduced, fromWells, rare, q); }
+        public Spec quick(boolean q) { return new Spec(card, others, left, top, width, startHeight, wells, chips, kinds, reduced, fromWells, rare, q, staged); }
+        /**
+         * Staged (选择, then 长按宝箱开启): the slide, lift and charge already played on the staged card under the player's hold,
+         * so the opening's own clock starts at {@link #BURST}, the moment the hold completed.
+         */
+        public Spec staged(boolean v) { return new Spec(card, others, left, top, width, startHeight, wells, chips, kinds, reduced, fromWells, rare, quick, v); }
         public boolean rare(int i) { return i < rare.size() && rare.get(i); }
         public String tier() { return card.tier(); }
         public float cx() { return left + width / 2; }
@@ -59,15 +64,17 @@ public final class RewardOpening {
     public static Spec compose(Card card, List<Card> others, float left, float top, float width, float startHeight,
                                List<float[]> screenWells, List<String> chips, List<RewardChestPaint.Chip> kinds, boolean reduced, List<Boolean> rare) {
         float min = Float.MAX_VALUE; for (float[] w : screenWells) { min = Math.min(min, w[1]); }
-        var probe = new Spec(card, others, left, top, width, startHeight, List.of(), chips, kinds, reduced, List.of(), List.of(), false);
+        var probe = new Spec(card, others, left, top, width, startHeight, List.of(), chips, kinds, reduced, List.of(), List.of(), false, false);
         float dy = probe.cy() + 44 - min; var wells = new ArrayList<float[]>();
         for (float[] w : screenWells) { wells.add(new float[] {w[0], w[1] + dy}); }
-        return new Spec(card, List.copyOf(others), left, top, width, startHeight, wells, chips, kinds, reduced, List.copyOf(screenWells), List.copyOf(rare), false);
+        return new Spec(card, List.copyOf(others), left, top, width, startHeight, wells, chips, kinds, reduced, List.copyOf(screenWells), List.copyOf(rare), false, false);
     }
 
     public static int windowHeight(Spec spec, long t) { return heightAt(spec, quickTime(spec, t)); }
     static int heightAt(Spec spec, long tq) {
-        float k = spec.reduced() ? 1 : RewardChestPaint.ease((tq - CLOSE_FROM) / (float) CLOSE_TIME);
+        // staged: the window keeps its full height (返回 / 关闭 stay under the card) and closes in from the burst
+        float k = spec.reduced() ? 1 : spec.staged() ? RewardChestPaint.ease((tq - BURST - 40) / (float) STAGED_CLOSE)
+                : RewardChestPaint.ease((tq - CLOSE_FROM) / (float) CLOSE_TIME);
         return Math.round(lerp(spec.startHeight(), spec.finalHeight(), k));
     }
     public static int stagger(int items) { return Math.max(30, Math.min(110, 650 / Math.max(1, items))); }
@@ -84,29 +91,45 @@ public final class RewardOpening {
     }
     static long quickEnd(Spec spec) { return summaryAt(spec) + SUM; }
     /** Default: the quick clock stretched evenly so the whole opening runs {@link #LONGER} ms longer. */
-    static double stretch(Spec spec) { if (spec.quick()) { return 1; } long e = quickEnd(spec); return (e + LONGER) / (double) e; }
+    static double stretch(Spec spec) { if (spec.quick()) { return 1; } long e = quickEnd(spec) - origin(spec); return (e + LONGER) / (double) e; }
+    /** Where the opening's clock starts on the quick clock: 0, or {@link #BURST} when the staged hold already played the charge. */
+    static long origin(Spec spec) { return spec.staged() ? BURST : 0; }
+    /** Quick-clock time → real time since the grant. */
+    static long real(Spec spec, long q) { return Math.round((q - origin(spec)) * stretch(spec)); }
     /** Real time since the grant → the quick clock the beats are written on. */
-    public static long quickTime(Spec spec, long t) { return spec.reduced() ? t : Math.round(t / stretch(spec)); }
-    public static long end(Spec spec) { return spec.reduced() ? FADE : Math.round(quickEnd(spec) * stretch(spec)); }
+    public static long quickTime(Spec spec, long t) { return spec.reduced() ? t : origin(spec) + Math.round(t / stretch(spec)); }
+    public static long end(Spec spec) { return spec.reduced() ? FADE : real(spec, quickEnd(spec)); }
     /** Real time the summary chips start (the balance chips count from there). */
-    public static long summaryAtReal(Spec spec) { return spec.reduced() ? 0 : Math.round(summaryAt(spec) * stretch(spec)); }
+    public static long summaryAtReal(Spec spec) { return spec.reduced() ? 0 : real(spec, summaryAt(spec)); }
     /** Real landing times of the rare finds (the screen plays its sound cue there). */
     public static List<Long> rareLandings(Spec spec) {
         var out = new ArrayList<Long>();
-        for (int i = 0; i < spec.wells().size(); i++) { if (spec.rare(i)) { out.add(Math.round((launch(spec, i) + RFLY) * stretch(spec))); } }
+        for (int i = 0; i < spec.wells().size(); i++) { if (spec.rare(i)) { out.add(real(spec, launch(spec, i) + RFLY)); } }
         return out;
     }
 
     public static List<Sprite> paint(SaoSurface s, SaoPalette p, Spec spec, long t, long now) {
-        var sprites = new ArrayList<Sprite>(); int accent = RewardChestPaint.glow(spec.tier()); int n = spec.wells().size();
+        var sprites = new ArrayList<Sprite>();
         if (spec.reduced()) { settled(s, p, spec, Math.min(1, t / (float) FADE), now, sprites); return sprites; }
         t = Math.min(quickTime(spec, t), quickEnd(spec));
+        draw(s, p, spec, new Pose(t, t, -1, 0, false, false), now, sprites); return sprites;
+    }
+
+    /**
+     * How a frame is posed. {@code t}: quick-clock time of the beats; {@code phase}: clock for the shake and turning sparks;
+     * {@code ring}: the charge ring's fill (negative: follow the charge); {@code bob}: idle float of the staged card;
+     * {@code still}: reduced motion, no shake; {@code back}: the staged card going back (返回), no white wash.
+     */
+    record Pose(long t, long phase, float ring, float bob, boolean still, boolean back) {}
+
+    static void draw(SaoSurface s, SaoPalette p, Spec spec, Pose pose, long now, List<Sprite> sprites) {
+        long t = pose.t(), ph = pose.phase(); int accent = RewardChestPaint.glow(spec.tier()); int n = spec.wells().size();
         int tone = accent, rim = SaoPalette.mix(accent, 0xFF000000, .55F); boolean light = !p.dark();
         float bx = spec.left(), by = spec.top() + RewardChestPaint.HEADER, bw = spec.width(), bh = heightAt(spec, t) - RewardChestPaint.HEADER;
         float cx = spec.cx(), cy = spec.cy();
         // every light behind the card and the burst is radial and soft-edged: no body-sized rectangles
         float rx = bw / 2 - 8, ry = Math.min(66, cy - by - 6);
-        if (t < 260) { ellipse(s, cx, cy, rx, ry, 0xFFFFFFFF, (p.dark() ? .45F : .6F) * (1 - t / 260F)); }
+        if (t < 260 && !pose.back()) { ellipse(s, cx, cy, rx, ry, 0xFFFFFFFF, (p.dark() ? .45F : .6F) * (1 - t / 260F)); }
         // Light: the pale panel dims in the tier hue while the chest charges and bursts, so the light has something to read against
         // held through the whole ray tail (as dark as Dark's panel until the spokes are gone), then released
         // released by drawing the soft layers inward, not by thinning them: thinner layers round off in steps and shift hue
@@ -137,15 +160,15 @@ public final class RewardOpening {
         float lift = RewardChestPaint.ease(t / (float) LIFT), k = clamp((t - LIFT) / (float) (CHARGE - LIFT));
         float sc = 1 + .6F * lift, w = c.w() * sc, h = c.h() * sc;
         float ccx = lerp(c.x() + c.w() / 2, cx, lift), ccy = lerp(c.y() + c.h() / 2, cy, lift);
-        float shake = (float) Math.pow(k, 1.4) * (t < SPLIT ? 1 : 0);
-        ccx += (float) Math.sin(t / 14.0) * 2.4F * shake; ccy += (float) Math.cos(t / 11.0) * 1.2F * shake;
+        float shake = pose.still() ? 0 : (float) Math.pow(k, 1.4) * (t < SPLIT ? 1 : 0);
+        ccx += (float) Math.sin(ph / 14.0) * 2.4F * shake; ccy += (float) Math.cos(ph / 11.0) * 1.2F * shake + pose.bob();
         if (t < 1080) {
             // the card dissolves inside the flash, so only the chest is left when its lid opens
             float o = 1, card = 1 - clamp((t - (CHARGE - 140)) / 110F); // gone before the flash starts
             o = t < SPLIT ? 1 : 1 - clamp((t - SPLIT) / 60F); // the charge ring holds into the burst
             if (k > 0) {
                 glow(s, ccx, ccy, Math.max(w, h) * .6F, accent, (p.dark() ? .2F : .45F) * k * o);
-                float r = Math.max(w, h) * .62F; int segs = 48, lit = Math.round(segs * k);
+                float r = Math.max(w, h) * .62F; int segs = 48, lit = Math.round(segs * (pose.ring() >= 0 ? pose.ring() : k));
                 for (int i = 0; i < lit; i++) {
                     double a0 = -Math.PI / 2 + i * 2 * Math.PI / segs, a1 = a0 + 2 * Math.PI / segs * .8;
                     float r0 = r, r1 = r + 1.8F;
@@ -154,14 +177,14 @@ public final class RewardOpening {
                             ccx + (float) Math.cos(a1) * r1, ccy + (float) Math.sin(a1) * r1, ccx + (float) Math.cos(a0) * r1, ccy + (float) Math.sin(a0) * r1);
                 }
                 for (int i = 0; i < 10; i++) {
-                    double a = i * Math.PI / 5 + t / 260.0; float rr = r * (1.7F - .7F * ((t / 420F + i * .13F) % 1F));
+                    double a = i * Math.PI / 5 + ph / 260.0; float rr = r * (1.7F - .7F * ((ph / 420F + i * .13F) % 1F));
                     SaoPainter.diamond(s, ccx + (float) Math.cos(a) * rr, ccy + (float) Math.sin(a) * rr * .5F, 1.8F, SaoPalette.alpha(tone, k * .9F * o));
                 }
             }
             if (card > .01F) { RewardChestPaint.tierCard(s, p, ccx - w / 2, ccy - h / 2, w, h, c.label(), c.tier(), true, false, true, now, card); }
 
         }
-        sprites.add(chest(spec, t, now));
+        sprites.add(chest(spec, pose, now));
         if (t >= SPLIT && t < SPLIT + 360) {
             // the card dissolves into light: a soft radial bloom, no straight edges
             float q = (t - SPLIT) / 360F;
@@ -222,7 +245,38 @@ public final class RewardOpening {
         }
         float sumO = clamp((t - summaryAt(spec)) / (float) SUM);
         if (sumO > 0) { RewardChestPaint.summary(s, p, spec.chips(), spec.kinds(), cx, spec.chipY() + 5 * (1 - sumO), sumO); }
+    }
+
+    /** Hold progress 0..1 → quick-clock time of the charge: the 1 s hold plays LIFT .. BURST, the whole charge. */
+    public static long chargeTime(float charge) { return LIFT + Math.round(clamp(charge) * (BURST - LIFT)); }
+    /**
+     * 选择 → the staged card: the other cards slide away and the chosen one lifts to the centre ({@code lift}: 0..LIFT ms,
+     * run backwards for 返回), then waits there, floating gently, until the player holds it. {@code charge}: the hold's linear
+     * progress, which plays the charge (pump, shake, darkening); {@code ring}: the ring's eased fill; {@code hint}, when not
+     * null, is drawn under the card. Sends nothing; the opening proper takes over from {@link #BURST}.
+     */
+    public static List<Sprite> staged(SaoSurface s, SaoPalette p, Spec spec, long lift, boolean back, float charge, float ring, String hint, long phase, long now) {
+        var sprites = new ArrayList<Sprite>();
+        long l = Math.max(0, Math.min(LIFT, lift)), t = l >= LIFT ? chargeTime(charge) : l;
+        float settled = clamp((l - (LIFT - 120)) / 120F) * (1 - clamp(charge * 3));
+        float bob = spec.reduced() ? 0 : (float) Math.sin(now / 420.0) * 1.6F * settled;
+        draw(s, p, spec, new Pose(t, phase, ring, bob, spec.reduced(), back), now, sprites);
+        if (hint != null && l >= LIFT) {
+            float[] box = lifted(spec); float tw = s.textWidth(hint), y = box[1] + box[3] + 7 + bob;
+            int ink = RewardChestPaint.ink(spec.tier(), p);
+            SaoPainter.diamond(s, spec.cx() - tw / 2 - 7, y + 4, 2, SaoPalette.alpha(ink, .9F));
+            SaoPainter.diamond(s, spec.cx() + tw / 2 + 7, y + 4, 2, SaoPalette.alpha(ink, .9F));
+            s.text(hint, Math.round(spec.cx() - tw / 2), Math.round(y), SaoPalette.alpha(p.title(), .6F + .3F * SaoPainter.pulse(now, 1400)));
+        }
         return sprites;
+    }
+    /** The lifted card's box (x, y, w, h) where it waits for the hold. */
+    public static float[] lifted(Spec spec) {
+        Card c = spec.card(); float w = c.w() * 1.6F, h = c.h() * 1.6F; return new float[] {spec.cx() - w / 2, spec.cy() - h / 2, w, h};
+    }
+    /** Hit area for 长按宝箱开启: the lifted card, a few units generous. */
+    public static boolean onLifted(Spec spec, double x, double y) {
+        float[] b = lifted(spec); return x >= b[0] - 4 && x <= b[0] + b[2] + 4 && y >= b[1] - 4 && y <= b[1] + b[3] + 4;
     }
 
     /** The finished result (also the whole of it under reduced motion, faded in by {@code o}). */
@@ -320,13 +374,19 @@ public final class RewardOpening {
     }
     /** The lid swaps to the _open model here, under the brightest part of the flash. */
     public static final int SWAP = CHARGE + 40, SETTLE = 1320; public static final float EMBLEM_SCALE = 2.1F;
+    /** The burst's first frame (the flash starts to rise): where a completed staged hold hands over to the opening. */
+    public static final int BURST = CHARGE - 30;
+    /** Staged: the window closes in over this long from just after the burst. */
+    static final int STAGED_CLOSE = 420;
     /**
      * The chosen tier's chest, one continuous sprite: on the lifted card (closed) until {@link #SWAP}, then open, gliding and
      * easing down from the card's size to the emblem's, never leaving the screen and never jumping.
      */
-    static Sprite chest(Spec spec, long t, long now) {
-        if (t < SWAP) { float[] c = onCard(spec, t); return new Sprite(-1, c[0], c[1], c[2], false); }
-        float[] from = onCard(spec, SWAP); float q = RewardChestPaint.ease(clamp((t - SWAP) / (float) (SETTLE - SWAP)));
+    static Sprite chest(Spec spec, long t, long now) { return chest(spec, new Pose(t, t, -1, 0, false, false), now); }
+    static Sprite chest(Spec spec, Pose pose, long now) {
+        long t = pose.t();
+        if (t < SWAP) { float[] c = onCard(spec, pose); return new Sprite(-1, c[0], c[1], c[2], false); }
+        float[] from = onCard(spec, new Pose(SWAP, pose.phase(), -1, 0, pose.still(), false)); float q = RewardChestPaint.ease(clamp((t - SWAP) / (float) (SETTLE - SWAP)));
         float bob = (float) Math.sin(now / 420.0) * .8F * q;
         return new Sprite(OPEN_CHEST, lerp(from[0], spec.cx(), q), lerp(from[1], spec.cy(), q) + bob, lerp(from[2], EMBLEM_SCALE, q), false);
     }
@@ -363,13 +423,14 @@ public final class RewardOpening {
         }
     }
     /** Where the chest sits on the lifting, shaking, pumping card: centre and scale. */
-    static float[] onCard(Spec spec, long t) {
-        Card c = spec.card(); float cx = spec.cx(), cy = spec.cy();
+    static float[] onCard(Spec spec, long t) { return onCard(spec, new Pose(t, t, -1, 0, false, false)); }
+    static float[] onCard(Spec spec, Pose pose) {
+        long t = pose.t(), ph = pose.phase(); Card c = spec.card(); float cx = spec.cx(), cy = spec.cy();
         float lift = RewardChestPaint.ease(t / (float) LIFT), k = clamp((t - LIFT) / (float) (CHARGE - LIFT));
         float sc = 1 + .6F * lift, h = c.h() * sc;
         float ccx = lerp(c.x() + c.w() / 2, cx, lift), ccy = lerp(c.y() + c.h() / 2, cy, lift);
-        float shake = (float) Math.pow(k, 1.4) * (t < SPLIT ? 1 : 0);
-        ccx += (float) Math.sin(t / 14.0) * 2.4F * shake; ccy += (float) Math.cos(t / 11.0) * 1.2F * shake;
+        float shake = pose.still() ? 0 : (float) Math.pow(k, 1.4) * (t < SPLIT ? 1 : 0);
+        ccx += (float) Math.sin(ph / 14.0) * 2.4F * shake; ccy += (float) Math.cos(ph / 11.0) * 1.2F * shake + pose.bob();
         float pump = 1 + .22F * k + (t > CHARGE ? .5F * Math.min(1, (t - CHARGE) / 180F) : 0);
         return new float[] {ccx, ccy - h / 2 + (h - 11 * sc) / 2F - 2, 2 * sc * pump * .82F};
     }
