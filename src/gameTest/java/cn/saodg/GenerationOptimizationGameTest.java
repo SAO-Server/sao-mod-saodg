@@ -84,8 +84,7 @@ public final class GenerationOptimizationGameTest {
     @GameTest(template = "empty", timeoutTicks = 4000)
     public static void formerlyTimedOutSeedBuildsWithCompactWrites(GameTestHelper helper) throws Exception {
         var runtime = InstanceService.require(helper.getLevel().getServer()); var snapshot = runtime.content(); var definition = snapshot.dungeons().get("saodg:ruins_01");
-        var originalPool = snapshot.pool(definition).stream().filter(t -> !t.id().startsWith("saodg:latest/")).toList();
-        var layout = new LayoutGenerator().generate(-1078942544107640552L, "original-pool-benchmark", definition.sequences().get("trial"), originalPool);
+        var layout = new LayoutGenerator().generate(-1078942544107640552L, "current-pool-benchmark", definition.sequences().get("trial"), snapshot.pool(definition));
         var record = new RunRecord(UUID.randomUUID(), 0, List.of(UUID.randomUUID()), layout, snapshot, definition, "trial");
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY); var writes = StructurePlacer.prepare(level, 20, layout, snapshot);
         var placer = new StructurePlacer(level, record.id, writes);

@@ -33,7 +33,7 @@ public final class RoomHeightGameTest {
     @GameTest(template = "empty", timeoutTicks = 400)
     public static void authoredHeightAlignsPortsMarkersPlacementAndSavedCleanup(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer(); var level = server.getLevel(InstanceServiceDimension.KEY);
-        var original = Saodg.CONTENT.snapshot(); var source = original.rooms().get("saodg:ruins/combat_01");
+        var original = Saodg.CONTENT.snapshot(); var source = original.rooms().get("saodg:ruins/elite_01");
         var json = JsonParser.parseString(source.json()).getAsJsonObject(); json.addProperty("schema_version", 4); json.addProperty("door_y", 10);
         json.getAsJsonArray("size").set(1, new JsonPrimitive(32));
         for (var value : json.getAsJsonArray("ports")) { shift(value.getAsJsonObject().getAsJsonArray("min")); shift(value.getAsJsonObject().getAsJsonArray("max")); }
@@ -56,7 +56,7 @@ public final class RoomHeightGameTest {
             block.put("pos", position); block.putInt("state", x == 4 && z == 4 && y == 1 ? stone : air); blocks.add(block);
         } } }
         var bytes = new ByteArrayOutputStream(); NbtIo.writeCompressed(template, bytes);
-        var resources = server.getResourceManager(); var path = new net.minecraft.resources.ResourceLocation("saodg", "structures/ruins/combat_01.nbt");
+        var resources = server.getResourceManager(); var path = new net.minecraft.resources.ResourceLocation("saodg", "structures/ruins/elite_01.nbt");
         var resource = new Resource(resources.getResourceOrThrow(path).source(), () -> new ByteArrayInputStream(bytes.toByteArray()));
         var replacement = (ResourceManager) Proxy.newProxyInstance(ResourceManager.class.getClassLoader(), new Class<?>[] {ResourceManager.class}, (proxy, method, args) -> {
             if (args != null && args.length == 1 && path.equals(args[0])) {
@@ -92,11 +92,11 @@ public final class RoomHeightGameTest {
         var definition = original.dungeons().get("saodg:ruins_01");
         Layout layout = null;
         for (long seed = 0; seed < 32; seed++) {
-            var candidate = new LayoutGenerator().generate(seed, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
+            var candidate = new LayoutGenerator().generate(seed, snapshot.hash(), definition.sequences().get("standard"), snapshot.pool(definition));
             if (candidate.rooms().stream().anyMatch(placed -> placed.definitionId().equals(room.id()))) { layout = candidate; break; }
         }
         helper.assertTrue(layout != null, "A real generated graph must contain the raised doorway room");
-        var record = new RunRecord(UUID.randomUUID(), 0, List.of(UUID.randomUUID()), layout, snapshot, definition, "trial");
+        var record = new RunRecord(UUID.randomUUID(), 0, List.of(UUID.randomUUID()), layout, snapshot, definition, "standard");
         var tag = record.save(); var loaded = RunRecord.load(tag);
         helper.assertTrue(loaded.regions.equals(record.regions), "Mixed room heights must survive the actual run codec");
         var runtimeRun = new InstanceService.RuntimeRun(record, layout, snapshot);

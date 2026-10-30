@@ -18,7 +18,7 @@ class ArenaLayoutTest {
         for (var difficulty : dungeon.getAsJsonObject("difficulties").entrySet()) {
             var sequence = new ArrayList<Layout.Kind>();
             difficulty.getValue().getAsJsonObject().getAsJsonArray("sequence").forEach(value -> sequence.add(Layout.Kind.valueOf(value.getAsString().toUpperCase(Locale.ROOT))));
-            for (long seed = 0; seed < 48; seed++) {
+            for (long seed = 0; seed < 512; seed++) {
                 Layout layout;
                 try { layout = new LayoutGenerator().generate(seed, "arena-fixture", sequence, pool); }
                 catch (IllegalStateException error) { throw new IllegalStateException(difficulty.getKey() + " seed=" + seed, error); }
@@ -31,6 +31,12 @@ class ArenaLayoutTest {
                 var blood = layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
                 assertEquals("saodg:fixed/rune_blood_hall", blood.definitionId());
                 var route = BloodRoute.of(layout); assertTrue(route.rooms().contains(safe.get(0).index()));
+                assertTrue(route.rooms().stream().map(layout.rooms()::get).anyMatch(room -> room.shape().cells().size() > 1), "The spine must retain a merged room");
+                assertTrue(layout.rooms().stream().filter(room -> room.kind() != Layout.Kind.BOSS && room.shape().cells().size() > 1).count() >= Math.min(4, sequence.size() / 4), "Boss footprint does not count toward the exploration large-room quota");
+                if (seed == 0 || seed == 8 || seed == 33) {
+                    var reversed = new ArrayList<>(pool); Collections.reverse(reversed);
+                    assertEquals(layout, new LayoutGenerator().generate(seed, "arena-fixture", sequence, reversed), "Search and rewind must stay independent of resource discovery order");
+                }
                 assertFalse(layout.reachable(false).contains(boss.index())); assertTrue(layout.reachable(true).contains(boss.index()));
                 var transition = layout.links().stream().filter(Layout.Link::portal).findFirst().orElseThrow();
                 assertEquals("boss_portal", transition.a() == blood.index() ? transition.portA() : transition.portB());

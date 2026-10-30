@@ -11,6 +11,10 @@ record MainRoutePlan(List<Layout.Kind> order, List<Cell> cells) {
     int bloodIndex() { return cells.size() - 1; }
 
     static MainRoutePlan create(List<Layout.Kind> sequence, Random random) {
+        return create(sequence, random, (kinds, path) -> true);
+    }
+    static MainRoutePlan create(List<Layout.Kind> sequence, Random random,
+                                java.util.function.BiPredicate<List<Layout.Kind>, List<Cell>> compatible) {
         var remaining = new EnumMap<Layout.Kind, Integer>(Layout.Kind.class);
         sequence.forEach(kind -> remaining.merge(kind, 1, Integer::sum));
         if (remaining.getOrDefault(Layout.Kind.COMBAT, 0) == 0 || remaining.getOrDefault(Layout.Kind.OUTPOST, 0) != 1) { return null; }
@@ -22,7 +26,7 @@ record MainRoutePlan(List<Layout.Kind> order, List<Cell> cells) {
         main.add(Layout.Kind.OUTPOST);
         var path = new ArrayList<Cell>(); path.add(LayoutGenerator.ENTRANCE_ORIGIN);
         int[] budget = {4000};
-        if (!extend(path, main.size(), random, budget, null, 0, 0)) { return null; }
+        if (!extend(path, main.size(), random, budget, null, 0, 0, cells -> compatible.test(main, cells))) { return null; }
         var order = new ArrayList<>(main); main.forEach(kind -> remaining.compute(kind, (ignored, value) -> value - 1));
         for (var kind : sequence) {
             if (kind == Layout.Kind.BOSS) { continue; }
@@ -30,25 +34,26 @@ record MainRoutePlan(List<Layout.Kind> order, List<Cell> cells) {
         }
         order.add(Layout.Kind.BOSS); return new MainRoutePlan(List.copyOf(order), List.copyOf(path));
     }
-    private static boolean extend(ArrayList<Cell> path, int length, Random random, int[] budget, Facing previous, int turns, int straight) {
+    private static boolean extend(ArrayList<Cell> path, int length, Random random, int[] budget, Facing previous, int turns, int straight,
+                                  java.util.function.Predicate<List<Cell>> compatible) {
         if (--budget[0] < 0) { return false; }
         var last = path.get(path.size() - 1);
         if (path.size() == length) {
             int required = Math.min(4, length - 1);
             return last.z() <= LayoutGenerator.ENTRANCE_ORIGIN.z() - required
-                    && distance(last, LayoutGenerator.ENTRANCE_ORIGIN) >= required;
+                    && distance(last, LayoutGenerator.ENTRANCE_ORIGIN) >= required && compatible.test(path);
         }
         var directions = new ArrayList<>(List.of(Facing.values())); Collections.shuffle(directions, random);
         if (path.size() == 1) { directions = new ArrayList<>(List.of(Facing.NORTH)); }
         for (var direction : directions) {
-            int nextTurns = turns + (previous != null && previous != direction ? 1 : 0); if (nextTurns > 3) { continue; }
+            int nextTurns = turns + (previous != null && previous != direction ? 1 : 0); if (nextTurns > 5) { continue; }
             int nextStraight = previous == direction ? straight + 1 : 1;
-            if (nextStraight > (length <= 4 ? 3 : 2)) { continue; }
+            if (nextStraight > 3) { continue; }
             var next = last.add(direction.dx, direction.dz);
             if (!inside(next) || path.contains(next)) { continue; }
             if (path.stream().anyMatch(cell -> !cell.equals(last) && distance(cell, next) == 1)) { continue; }
             path.add(next);
-            if (extend(path, length, random, budget, direction, nextTurns, nextStraight)) { return true; }
+            if (extend(path, length, random, budget, direction, nextTurns, nextStraight, compatible)) { return true; }
             path.remove(path.size() - 1);
         }
         return false;

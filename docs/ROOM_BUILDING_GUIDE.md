@@ -129,7 +129,7 @@
 
 | 字段 | 填写值 |
 | --- | --- |
-| 结构名称 | `saodg:ruins/combat_01` |
+| 结构名称 | `saodg:custom/combat_first` |
 | 相对位置X/Y/Z | `1 / 0 / 1` |
 | 大小X/Y/Z | `48 / 24 / 48` |
 | 包含实体 | 关闭 |
@@ -142,7 +142,7 @@ Java版结构方块每轴最多保存48格；96格大房需要分为多个不超
 保存路径为制作存档内：
 
 ```text
-generated/saodg/structures/ruins/combat_01.nbt
+generated/saodg/structures/custom/combat_first.nbt
 ```
 
 此命名空间保存路径见[官方结构保存说明](https://www.minecraft.net/en-us/article/minecraft-snapshot-17w43a)。本项目针对1.20.1，目录使用复数 `structures`，不要照新版本教程改成其他目录。

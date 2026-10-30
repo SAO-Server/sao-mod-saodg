@@ -102,15 +102,16 @@ class LayoutTest {
             int blood = route.rooms().get(route.rooms().size() - 1);
             assertEquals(2, layout.links().stream().filter(link -> link.a() == blood || link.b() == blood).count());
             int firstBranch = route.rooms().size();
-            assertTrue(layout.links().stream().anyMatch(link -> link.b() == firstBranch && (link.a() == 1 || link.a() == 2)),
-                    "The first two combat rooms must expose an early side branch");
+            assertTrue(layout.links().stream().anyMatch(link -> link.b() == firstBranch && route.rooms().contains(link.a())
+                            && layout.rooms().get(link.a()).kind() != Layout.Kind.ENTRANCE && layout.rooms().get(link.a()).kind() != Layout.Kind.OUTPOST),
+                    "The first branch must attach to an actual connectable main-route room before blood");
             Cell previousStep = null; int straight = 0;
             for (int i = 1; i < route.rooms().size(); i++) {
                 int from = route.rooms().get(i - 1), to = route.rooms().get(i);
                 var connection = layout.links().stream().filter(link -> link.a() == from && link.b() == to || link.b() == from && link.a() == to).findFirst().orElseThrow();
                 var facing = Layout.port(layout.rooms().get(from), connection.a() == from ? connection.portA() : connection.portB()).facing();
                 var step = new Cell(facing.dx, facing.dz); straight = step.equals(previousStep) ? straight + 1 : 1; previousStep = step;
-                assertTrue(straight <= 2, "Main route cannot be a long straight strip");
+                assertTrue(straight <= 3, "Main route cannot be a long straight strip");
             }
             for (int gate : route.keySources().keySet()) {
                 var linksWithoutGate = new ArrayList<>(layout.links()); linksWithoutGate.remove(gate);

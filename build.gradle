@@ -120,6 +120,8 @@ reobf { packTestJar {} }
 tasks.named('packTestJar') { finalizedBy 'reobfPackTestJar' }
 
 tasks.named('processResources', ProcessResources) {
+    // Local ignored authoring experiments are not production templates.
+    exclude 'data/saodg/structures/beta/**'
     inputs.property 'mod_version', mod_version
     filesMatching('META-INF/mods.toml') { expand mod_version: mod_version }
     // Minecraft always loads en_us as its base; keep one canonical Chinese source.

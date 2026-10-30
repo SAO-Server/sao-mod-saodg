@@ -1,10 +1,13 @@
-"""Generate original, reproducible development structures; never reads reference assets."""
+"""Export historical prototype fixtures locally; never overwrite active mod content."""
 import gzip
 import json
 import pathlib
 import struct
 
-ROOT = pathlib.Path(__file__).resolve().parents[1] / "src/main/resources/data/saodg"
+# The simple combat prototypes were retired from production in 0.41.64-dev.
+# Keep this historical generator useful without recreating retired rooms or
+# replacing the current fixed-room pool when someone runs it for reference.
+ROOT = pathlib.Path(__file__).resolve().parents[1] / "build/legacy_room_fixtures/data/saodg"
 
 
 def integer(value):

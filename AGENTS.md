@@ -41,6 +41,8 @@ Prioritize room reachability, key ordering, concurrent-instance isolation, confi
 
 Validation is version-specific. The 0.41.63-dev build used `build -x test` plus separately recorded focused JUnit/GameTest runs; existing wallet-isolation test failures are documented. Do not report the default full suite as green or reuse older test counts as current results. See `docs/validation/BOSS_SHRINE_RUNE_0.41.63_2026-10-30.md`.
 
+0.41.64-dev retires only the 15 simple `ruins/combat_*` prototypes. Keep refined/latest/selected rooms and functional rooms. Historical generators export to `build/legacy_room_fixtures`, not production resources. Latest scoped validation is in `docs/validation/SIMPLE_COMBAT_RETIREMENT_0.41.64_2026-10-30.md`; never run a whole-project `clean` against authoring assets under `build/` without accounting for them.
+
 ## Commit & Pull Request Guidelines
 
 The repository tracks `main` on its configured `origin`. Use Conventional Commits, such as `feat(dungeon): add room graph validation`. Keep each change focused. Tag verified version snapshots with an annotated `v<mod_version>` tag, preserving development suffixes. Check the remote and existing tags before pushing; do not rewrite published history or tags without explicit authorization.
