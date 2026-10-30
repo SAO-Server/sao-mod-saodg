@@ -26,14 +26,10 @@ public final class RewardChestPaint {
         rim(s, x, y, w, h, now, 1);
         if (age < 900) { sweep(s, x, y + HEADER, w, Math.max(0, footerTop - y - HEADER), age / 900F, 0xFFFFFFFF, .42F); }
     }
-    /** Prismatic hairline just outside the sheet plus cyan corner brackets. */
+    /** Cyan holographic hairline just outside the sheet plus corner brackets. */
     public static void rim(SaoSurface s, float x, float y, float w, float h, long now, float o) {
-        int n = 24; float seg = w / n;
-        for (int i = 0; i < n; i++) {
-            float hue = (i / (float) n + now / 5000F) % 1F; int c = SaoPalette.alpha(hsv(hue, .45F, 1), .55F * o);
-            s.fill(x + i * seg, y - 1.25F, x + (i + 1) * seg, y - .5F, c);
-            s.fill(x + w - (i + 1) * seg, y + h + .5F, x + w - i * seg, y + h + 1.25F, c);
-        }
+        int edge = SaoPalette.alpha(HOLO, .45F * o);
+        s.fill(x, y - 1.25F, x + w, y - .5F, edge); s.fill(x, y + h + .5F, x + w, y + h + 1.25F, edge);
         s.fill(x - 1.25F, y, x - .5F, y + h, SaoPalette.alpha(HOLO, .45F * o)); s.fill(x + w + .5F, y, x + w + 1.25F, y + h, SaoPalette.alpha(HOLO, .45F * o));
         int b = SaoPalette.alpha(HOLO, .95F * o); float L = 11, t = 1.25F, d = 3.5F;
         for (int cx = 0; cx < 2; cx++) for (int cy = 0; cy < 2; cy++) {
@@ -52,18 +48,6 @@ public final class RewardChestPaint {
             for (int layer = 0; layer < 3; layer++) {
                 float inset = layer * band / 6F, x0 = Math.max(x, bx + inset), x1 = Math.min(x + w, bx + band - inset);
                 if (x1 > x0) { s.fill(x0, y + yy, x1, y + yy + step, SaoPalette.alpha(color, fade * (.25F + layer * .3F))); }
-            }
-        }
-    }
-    /** Rainbow sheen band (the anime's prismatic wash after a kill). */
-    public static void prism(SaoSurface s, float x, float y, float w, float h, float k, float strength) {
-        if (k <= 0 || k >= 1 || h <= 0) { return; }
-        float band = 70, slant = .6F, travel = w + band + h * slant, base = x - band - h * slant + travel * ease(k), fade = strength * (float) Math.sin(Math.PI * k);
-        for (float yy = 0; yy < h; yy += 1.5F) {
-            float bx = base + (h - yy) * slant, step = Math.min(1.5F, h - yy);
-            for (int i = 0; i < 7; i++) {
-                float x0 = Math.max(x, bx + i * band / 7), x1 = Math.min(x + w, bx + (i + 1) * band / 7);
-                if (x1 > x0) { s.fill(x0, y + yy, x1, y + yy + step, SaoPalette.alpha(hsv(i / 7F, .55F, 1), fade)); }
             }
         }
     }
@@ -116,7 +100,8 @@ public final class RewardChestPaint {
         else { s.fill(x + 3, y + h - foot - .5F, x + w - 3, y + h - foot, SaoPalette.alpha(accent, o * .5F)); }
         SaoPainter.outline(s, x, y, w, h, .5F, SaoPalette.alpha(chosen || hover && enabled ? p.amber() : accent, o * (chosen ? 1 : hover ? .9F : .35F)));
         String fitted = SaoPainter.fit(s, label, w - 4); float tw = s.textWidth(fitted);
-        s.text(fitted, Math.round(cx - tw / 2), Math.round(y + h - foot + 2), chosen ? p.onAmber() : SaoPalette.alpha(enabled ? p.ink() : p.muted(), o));
+        float to = o >= 1 ? 1 : (o - .3F) / .7F; // text fades out first; near-zero alpha would draw opaque in the game
+        if (to > .05F) { s.text(fitted, Math.round(cx - tw / 2), Math.round(y + h - foot + 2), SaoPalette.alpha(chosen ? p.onAmber() : enabled ? p.ink() : p.muted(), to)); }
     }
     /** Where the caller puts the 2x chest sprite (16x16 origin before scaling), with the chosen card's bob. */
     public static float[] tierArt(float x, float y, float w, float h, boolean chosen, boolean hover, long now) {
@@ -216,11 +201,4 @@ public final class RewardChestPaint {
 
     // ---- maths ----
     public static float ease(float t) { t = Math.max(0, Math.min(1, t)); return 1 - (1 - t) * (1 - t) * (1 - t); }
-    public static int hsv(float h, float s, float v) {
-        h = (h % 1 + 1) % 1 * 6; int i = (int) h; float f = h - i, p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
-        float r, g, b;
-        switch (i) { case 0 -> { r = v; g = t; b = p; } case 1 -> { r = q; g = v; b = p; } case 2 -> { r = p; g = v; b = t; }
-            case 3 -> { r = p; g = q; b = v; } case 4 -> { r = t; g = p; b = v; } default -> { r = v; g = p; b = q; } }
-        return 0xFF000000 | Math.round(r * 255) << 16 | Math.round(g * 255) << 8 | Math.round(b * 255);
-    }
 }

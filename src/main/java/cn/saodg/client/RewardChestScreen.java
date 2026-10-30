@@ -157,7 +157,7 @@ public final class RewardChestScreen extends Screen {
     /** Armed when the player presses 确认领取 on a chest; becomes the opening once the server's grant arrives. */
     private Armed armed;
     private Opening opening;
-    private record Armed(RewardOpening.Spec spec, List<ItemStack> items, ItemStack chest, float scale, int left, int top, int height, boolean[] sawWaiting, long[] ackAt) {}
+    private record Armed(RewardOpening.Spec spec, List<ItemStack> items, ItemStack chest, List<ItemStack> otherChests, float scale, int left, int top, int height, boolean[] sawWaiting, long[] ackAt) {}
     private record Opening(Armed armed, long start, long[] skipTo) {}
 
     private List<String> chipLines(CompoundTag payload, List<RewardChestPaint.Chip> kinds) {
@@ -172,17 +172,20 @@ public final class RewardChestScreen extends Screen {
     private void armOpening() {
         armed = null; if (!chest()) { return; }
         RewardButton card = null; var wells = new ArrayList<float[]>(); var stacks = new ArrayList<ItemStack>();
+        var others = new ArrayList<RewardOpening.Card>(); var otherIcons = new ArrayList<ItemStack>();
         for (var child : children()) {
             if (child instanceof RewardButton b && b.tier && b.selected) { card = b; }
+            else if (child instanceof RewardButton b && b.tier) { others.add(cardOf(b)); otherIcons.add(b.icon.copy()); }
             else if (child instanceof RewardButton b && !b.tier && !b.icon.isEmpty()) { wells.add(new float[] {b.getX() + 5, b.getY() + 5}); stacks.add(b.icon.copy()); }
         }
         if (card == null) { return; }
         var kinds = new ArrayList<RewardChestPaint.Chip>(); var chips = chipLines(payload(), kinds);
-        int center = left + PANEL_WIDTH / 2, footerTop = top + panelHeight - 66;
-        var spec = new RewardOpening.Spec(choice, Component.translatable("saodg.reward.choice." + choice).getString(), card.getX(), card.getY(), card.getWidth(), card.getHeight(),
-                center, top + 96, new float[] {left, top + RewardChestPaint.HEADER, PANEL_WIDTH, footerTop - top - RewardChestPaint.HEADER}, top + 40, wells, chips, kinds,
-                top + panelHeight - 84, top + panelHeight - 60, reducedMotion());
-        armed = new Armed(spec, stacks, card.icon.copy(), scale, left, top, panelHeight, new boolean[] {ClientState.waiting()}, new long[] {-1});
+        var spec = RewardOpening.compose(cardOf(card), others, left, top, PANEL_WIDTH, panelHeight - 10, wells, chips, kinds, reducedMotion());
+        armed = new Armed(spec, stacks, card.icon.copy(), otherIcons, scale, left, top, panelHeight, new boolean[] {ClientState.waiting()}, new long[] {-1});
+    }
+    private static RewardOpening.Card cardOf(RewardButton b) {
+        String key = b.key(), id = key.startsWith("saodg.reward.choice.") ? key.substring("saodg.reward.choice.".length()) : "";
+        return new RewardOpening.Card(id, b.getMessage().getString(), b.getX(), b.getY(), b.getWidth(), b.getHeight());
     }
     /** Watches the armed claim: the grant (notice saodg.reward.applied) starts the opening; anything else drops it and his notice shows. */
     private void watchOpening() {
@@ -257,13 +260,13 @@ public final class RewardChestScreen extends Screen {
     private void renderOpening(GuiGraphics graphics, GuiSurface surface, cn.saodg.client.ui.SaoPalette palette, long now) {
         var a = opening.armed(); var spec = a.spec(); long t = openingTime(now);
         graphics.pose().pushPose(); graphics.pose().scale(a.scale(), a.scale(), 1);
-        int center = a.left() + PANEL_WIDTH / 2, windowHeight = RewardOpening.windowHeight(a.height(), t, spec.reduced());
-        RewardChestPaint.window(surface, palette, a.left(), a.top(), PANEL_WIDTH, windowHeight, a.top() + a.height() - 66, 10_000, now);
+        int center = a.left() + PANEL_WIDTH / 2, windowHeight = RewardOpening.windowHeight(spec, t);
+        RewardChestPaint.window(surface, palette, a.left(), a.top(), PANEL_WIDTH, windowHeight, a.top() + windowHeight, 10_000, now);
         RewardChestPaint.titleMarks(surface, palette, center, a.top() + 12, font.width(title)); surface.flush();
         graphics.drawString(font, title, center - font.width(title) / 2, a.top() + 12, palette.title(), false);
         var sprites = RewardOpening.paint(surface, palette, spec, t, now); surface.flush();
         for (var sprite : sprites) {
-            var stack = sprite.item() < 0 ? a.chest() : a.items().get(sprite.item());
+            var stack = sprite.item() == -1 ? a.chest() : sprite.item() < -1 ? a.otherChests().get(-2 - sprite.item()) : a.items().get(sprite.item());
             graphics.pose().pushPose(); graphics.pose().translate(sprite.cx(), sprite.cy(), 50); graphics.pose().scale(sprite.scale(), sprite.scale(), 1);
             graphics.renderItem(stack, -8, -8); graphics.pose().popPose();
             if (sprite.count()) { var origin = spec.wells().get(sprite.item()); graphics.renderItemDecorations(font, stack, (int) origin[0], (int) origin[1]); }

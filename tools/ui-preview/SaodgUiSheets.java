@@ -435,7 +435,7 @@ public final class SaodgUiSheets {
         int hoverTier = state.equals("tier") ? 2 : -1;
         if (p != null && chest && !empty) { RewardChestPaint.stage(s, p, left + 6, top + 62, panelWidth - 12, 66, RewardChestPaint.glow(choice), NOW); }
         if (chest && !empty) {
-            int stride = 72;
+            int stride = 72; OTHERS.clear();
             for (int i = 0; i < 3; i++) {
                 int bx = left + (panelWidth - 3 * stride + 8) / 2 + i * stride, by = top + 68; boolean sel = tiers[i].equals(choice), act = !waiting;
                 String label = t("saodg.reward.choice." + tiers[i]);
@@ -449,7 +449,7 @@ public final class SaodgUiSheets {
                         float[] art = RewardChestPaint.tierArt(bx, by, 64, 56, sel, i == hoverTier && act, NOW);
                         var t2 = g.getTransform(); g.translate(art[0], art[1]); g.scale(2, 2); s.item("saodg:reward_chest_" + tiers[i], 0, 0); g.setTransform(t2);
                     }
-                    CARD = new float[] {bx, by, 64, 56};
+                    if (sel) { CARD = new float[] {bx, by, 64, 56}; } else { OTHERS.add(new RewardOpening.Card(tiers[i], label, bx, by, 64, 56)); }
                 }
             }
         }
@@ -516,7 +516,7 @@ public final class SaodgUiSheets {
 
     // ---- chest opening: frames, strip, MP4 ----
     static long AGE = 10_000, NOW = 900; static boolean HIDE_CHOSEN; static float[] CARD;
-    static final List<float[]> WELLS = new ArrayList<>(); static final List<String[]> WELL_ITEMS = new ArrayList<>();
+    static final List<float[]> WELLS = new ArrayList<>(); static final List<RewardOpening.Card> OTHERS = new ArrayList<>(); static final List<String[]> WELL_ITEMS = new ArrayList<>();
     static final long IDLE = 1500, PENDING = 320; static boolean STRIP_ONLY = Boolean.getBoolean("stripOnly");
 
     /** One 1920x1080 frame (1080p GUI 3) of the take: idle on the armed claim row, click, grant, opening, result. */
@@ -537,19 +537,18 @@ public final class SaodgUiSheets {
         g.dispose(); return img;
     }
     static RewardOpening.Spec spec(int left, int top, int ph) {
-        return new RewardOpening.Spec("fine", t("saodg.reward.choice.fine"), CARD[0], CARD[1], CARD[2], CARD[3], left + 160, top + 96,
-                new float[] {left, top + RewardChestPaint.HEADER, 320, ph - 66 - RewardChestPaint.HEADER}, top + 40, new ArrayList<>(WELLS),
-                List.of(t("saodg.reward.chest_cost", 150), t("saodg.reward.chest_xp", 120)), List.of(RewardChestPaint.Chip.COST, RewardChestPaint.Chip.XP),
-                top + ph - 84, top + ph - 60, false);
+        return RewardOpening.compose(new RewardOpening.Card("fine", t("saodg.reward.choice.fine"), CARD[0], CARD[1], CARD[2], CARD[3]), new ArrayList<>(OTHERS),
+                left, top, 320, ph - 10, new ArrayList<>(WELLS),
+                List.of(t("saodg.reward.chest_cost", 150), t("saodg.reward.chest_xp", 120)), List.of(RewardChestPaint.Chip.COST, RewardChestPaint.Chip.XP), false);
     }
     static void opening(J2D s, SaoPalette p, long t, long now) {
         SaoPainter.backdrop(s, p, GW, GH, 1);
         int ph = 304, left = (GW - 320) / 2, top = (GH - ph) / 2, center = left + 160; String title = t("saodg.reward.chest_title");
-        RewardChestPaint.window(s, p, left, top, 320, RewardOpening.windowHeight(ph, t, false), top + ph - 66, 10_000, now);
+        var spec = spec(left, top, ph); int wh = RewardOpening.windowHeight(spec, t);
+        RewardChestPaint.window(s, p, left, top, 320, wh, top + wh, 10_000, now);
         RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title)); s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
-        var spec = spec(left, top, ph);
         for (var sprite : RewardOpening.paint(s, p, spec, t, now)) {
-            String id = sprite.item() < 0 ? "saodg:reward_chest_fine" : WELL_ITEMS.get(sprite.item())[0];
+            String id = sprite.item() == -1 ? "saodg:reward_chest_fine" : sprite.item() < -1 ? "saodg:reward_chest_" + spec.others().get(-2 - sprite.item()).tier() : WELL_ITEMS.get(sprite.item())[0];
             var t2 = s.g.getTransform(); s.g.translate(sprite.cx(), sprite.cy()); s.g.scale(sprite.scale(), sprite.scale()); s.item(id, -8, -8); s.g.setTransform(t2);
             if (sprite.count() && !WELL_ITEMS.get(sprite.item())[1].equals("1")) { var w = spec.wells().get(sprite.item()); String c = WELL_ITEMS.get(sprite.item())[1]; s.draw(c, w[0] + 17 - s.textWidth(c), w[1] + 9, 0xFFFFFFFF, true); }
         }
