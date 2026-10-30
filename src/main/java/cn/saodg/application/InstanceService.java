@@ -651,7 +651,7 @@ public final class InstanceService {
         return switch (allocator.availability(SaodgConfig.MAX_CONCURRENT_RUNS.get())) {
             case AVAILABLE -> "";
             case CONCURRENT_LIMIT -> "saodg.error.concurrent_limit";
-            case NO_FREE_SLOT -> "saodg.error.slots_cleaning";
+            case NO_FREE_SLOT -> runs.values().stream().map(run -> run.cleanupWait).filter(reason -> !reason.isEmpty()).findFirst().orElse("saodg.error.slots_cleaning");
             case QUARANTINED -> "saodg.error.slots_quarantined";
         };
     }

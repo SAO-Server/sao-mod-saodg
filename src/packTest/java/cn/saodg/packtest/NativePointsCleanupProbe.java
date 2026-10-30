@@ -61,7 +61,7 @@ final class NativePointsCleanupProbe {
             require(++wait < 2000, "Points cleanup probe timed out in phase " + phase);
             if (phase == 0) {
                 require(Path.of("").toAbsolutePath().getFileName().toString().equals("pack-acceptance-20261028-081137-fd148a65")
-                        && server.getWorldPath(LevelResource.ROOT).getFileName().toString().startsWith("points_cleanup_"), "Private fresh world required");
+                        && server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString().startsWith("points_cleanup_"), "Private fresh world required");
                 require(runtime.runs().isEmpty() && nativePort.available(), "Fresh runtime and pinned sao-points required");
                 actor = prepare(server, "dg_points_owner"); reference = prepare(server, "dg_points_ref");
                 referenceGrowth = growth(nativePort.profile(reference.player()));
