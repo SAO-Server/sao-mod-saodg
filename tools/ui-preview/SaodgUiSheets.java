@@ -532,7 +532,7 @@ public final class SaodgUiSheets {
     /** -Dstaged: 选择 clicked at CLICK, the card lifts and waits (WAIT), the pointer holds the chest from PRESS for 1 s, the grant follows PENDING later. */
     static final long IDLE = 1300, HOLD = HoldToOpen.HOLD, PENDING = STAGED ? 120 : 200, CLICK = IDLE, WAIT = 1300, PRESS = CLICK + RewardOpening.LIFT + WAIT,
             START = STAGED ? PRESS + HOLD + PENDING : IDLE + HOLD + PENDING; static boolean STRIP_ONLY = Boolean.getBoolean("stripOnly"), RARE = Boolean.getBoolean("rare"), QUICK = Boolean.getBoolean("quick"), REOPEN = Boolean.getBoolean("reopen");
-    static float HOLD_K, AGAIN_K; static long XP_BEFORE = 12_360; static int ROUND = 1;
+    static float HOLD_K, AGAIN_K; static RewardOpening.Spec PRIOR; static List<String[]> PRIOR_ITEMS = List.of(); static long XP_BEFORE = 12_360; static int ROUND = 1;
     static float held(long ms) { float r = Math.max(0, Math.min(1, ms / (float) HOLD)); return RewardChestPaint.ease(r); }
 
     /** One 1920x1080 frame (1080p GUI 3): idle, 长按打开宝箱 held 0.8 s, grant, opening, result (and, with -Dreopen, 长按再开一次 and a second opening). */
@@ -552,7 +552,11 @@ public final class SaodgUiSheets {
             long t = ms - START;
             chest(s, p, "confirm-idle"); var first = spec(160, 28, 304).staged(STAGED); long end = RewardOpening.end(first);
             long again = end + 600, second = again + HOLD + PENDING;
-            if (REOPEN && t >= second) { ROUND = 2; XP_BEFORE += RARE ? 240 : 120; chest(s, p, "confirm-idle"); t -= second; }
+            if (REOPEN && t >= second) {
+                // the round-1 result the second opening carries on from (its layout, before the round-2 relayout)
+                int ph0 = 304; PRIOR = spec((GW - 320) / 2, (GH - ph0) / 2, ph0).staged(STAGED); PRIOR_ITEMS = new ArrayList<>(WELL_ITEMS);
+                ROUND = 2; XP_BEFORE += RARE ? 240 : 120; chest(s, p, "confirm-idle"); t -= second;
+            }
             else if (REOPEN && t >= again) { AGAIN_K = t < again + HOLD ? held(t - again) : 1; }
             g.dispose(); img = new BufferedImage(GW * scale, GH * scale, BufferedImage.TYPE_INT_RGB); g = img.createGraphics(); hints(g); g.scale(scale, scale); world(g); s = new J2D(g);
             opening(s, p, t, ms);
@@ -615,14 +619,22 @@ public final class SaodgUiSheets {
     static void opening(J2D s, SaoPalette p, long t, long now) {
         SaoPainter.backdrop(s, p, GW, GH, 1);
         int ph = 304, left = (GW - 320) / 2, top = (GH - ph) / 2, center = left + 160; String title = t("saodg.reward.chest_title");
-        var spec = spec(left, top, ph).staged(STAGED && ROUND == 1); int wh = RewardOpening.windowHeight(spec, t);
+        boolean again = ROUND == 2 && PRIOR != null;
+        var spec = again ? spec(left, top, ph).again(PRIOR.finalHeight()) : spec(left, top, ph).staged(STAGED && ROUND == 1); int wh = RewardOpening.windowHeight(spec, t);
         RewardChestPaint.window(s, p, left, top, 320, wh, top + wh, 10_000, now);
-        RewardOpening.footer(s, p, spec, t, ph, t("saodg.reward.chest_back"), t("saodg.reward.close"));
+        RewardChestPaint.tick(s, p, left + 10, top + 11, QUICK, false); s.text(t("saodg.reward.skip_anim"), left + 23, top + 12, p.muted()); // 跳过动画 stays
+        List<RewardOpening.Sprite> handed = again ? RewardOpening.handover(s, p, PRIOR, spec, t, now) : List.of();
+        if (!again) { RewardOpening.footer(s, p, spec, t, ph, t("saodg.reward.chest_back"), t("saodg.reward.close")); }
         RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title)); s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
         long gain = RARE ? 240 : 120; float count = RewardChestPaint.ease((t - RewardOpening.summaryAtReal(spec)) / 700F);
         RewardChestPaint.balance(s, p, left + 320 - 8, top + 8, List.of(String.format("%,d", Math.round(XP_BEFORE + gain * (double) count))), List.of(RewardChestPaint.Chip.XP));
-        var sprites = RewardOpening.paint(s, p, spec, t, now);
-        if (REOPEN && ROUND == 1 && t >= RewardOpening.end(spec)) { RewardOpening.reopen(s, p, spec, t("saodg.reward.open_again"), AGAIN_K, now); }
+        var sprites = new ArrayList<>(RewardOpening.paint(s, p, spec, t, now));
+        if (again && RewardOpening.priorChest(spec, t)) { sprites.removeIf(x -> x.item() == -1); }
+        if (REOPEN && ROUND == 1 && t >= RewardOpening.end(spec)) { RewardOpening.reopen(s, p, spec, AGAIN_K >= 1 ? "" : t("saodg.reward.open_again"), AGAIN_K, now); }
+        for (var sprite : handed) {
+            if (sprite.item() < 0) { Chest3D.draw(s.g, PRIOR.tier(), true, sprite.cx(), sprite.cy(), 16 * sprite.scale(), 0); continue; }
+            var t2 = s.g.getTransform(); s.g.translate(sprite.cx(), sprite.cy()); s.g.scale(sprite.scale(), sprite.scale()); s.item(PRIOR_ITEMS.get(sprite.item())[0], -8, -8); s.g.setTransform(t2);
+        }
         for (var sprite : sprites) {
             if (sprite.item() < 0) {
                 boolean open = sprite.item() == RewardOpening.OPEN_CHEST; String tier = sprite.item() == -1 || open ? spec.tier() : spec.others().get(-2 - sprite.item()).tier();

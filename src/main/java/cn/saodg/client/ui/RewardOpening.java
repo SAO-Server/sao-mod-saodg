@@ -39,6 +39,11 @@ public final class RewardOpening {
          * so the opening's own clock starts at {@link #BURST}, the moment the hold completed.
          */
         public Spec staged(boolean v) { return new Spec(card, others, left, top, width, startHeight, wells, chips, kinds, reduced, fromWells, rare, quick, v); }
+        /**
+         * 长按再开一次: the next opening carries on from the finished result in a window of height {@code h} (no tier cards
+         * in between): it starts at the burst, like a staged one, and keeps that height until it closes to its own.
+         */
+        public Spec again(float h) { return new Spec(card, others, left, top, width, h, wells, chips, kinds, reduced, fromWells, rare, quick, true); }
         public boolean rare(int i) { return i < rare.size() && rare.get(i); }
         public String tier() { return card.tier(); }
         public float cx() { return left + width / 2; }
@@ -278,6 +283,25 @@ public final class RewardOpening {
         if (y + wh > top) { f.fill(x, top, x + spec.width(), y + wh, p.band()); }
         SaoPainter.button(f, p, x + 46, y + panelHeight - 60, 140, 24, back, SaoPainter.Role.PRIMARY, false, false, false, false);
         SaoPainter.button(f, p, x + 198, y + panelHeight - 60, 76, 24, close, SaoPainter.Role.CLOSE, true, false, false, false);
+    }
+    /**
+     * 长按再开一次 granted: the previous result (band, tray, wells, chips, emblem, its full hold ring) fades out over the
+     * burst on the footer's curve instead of being cut, its items shrinking out (sprites cannot fade). Its open chest stays
+     * until the white-out covers the new chest ({@link #priorChest}). Returns the previous result's sprites to draw.
+     */
+    public static List<Sprite> handover(SaoSurface s, SaoPalette p, Spec prev, Spec spec, long t, long now) {
+        var out = new ArrayList<Sprite>(); if (spec.reduced()) { return out; }
+        float o = 1 - smooth((quickTime(spec, t) - BURST) / (float) FOOT_OUT);
+        if (o > 0) {
+            var f = faded(s, o); var sp = new ArrayList<Sprite>(); settled(f, p, prev, 1, now, sp); reopen(f, p, prev, "", 1, now);
+            for (var x : sp) { if (x.item() >= 0 && o > .08F) { out.add(new Sprite(x.item(), x.cx(), x.cy(), x.scale() * o, false)); } }
+        }
+        if (priorChest(spec, t)) { out.add(new Sprite(OPEN_CHEST, prev.cx(), prev.cy() + (float) Math.sin(now / 420.0) * .8F, EMBLEM_SCALE, false)); }
+        return out;
+    }
+    /** While true the previous result's open chest is drawn and the new opening's closed chest (sprite -1) is left out. */
+    public static boolean priorChest(Spec spec, long t) {
+        if (spec.reduced()) { return false; } long q = quickTime(spec, t); return q < SWAP && coverAlpha(spec, q) < .85F;
     }
     /** {@code s} with every mark's opacity scaled by {@code o}. */
     static SaoSurface faded(SaoSurface s, float o) {

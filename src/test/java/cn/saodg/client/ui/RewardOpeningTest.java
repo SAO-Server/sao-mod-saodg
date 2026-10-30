@@ -270,6 +270,37 @@ class RewardOpeningTest {
         }
     }
 
+    /** 长按再开一次: the next opening keeps the result's height, the old result fades on the footer's curve, its chest stays until the white-out covers the swap. */
+    @Test void openAgainHasNoStep() {
+        for (var prev : new RewardOpening.Spec[] {spec(9, false), spec(6, false).staged(true).quick(false), rareSpec(6, 1)}) {
+            var next = spec(9, false).again(prev.finalHeight()); var slow = next.quick(false);
+            for (var sp : new RewardOpening.Spec[] {next, slow}) {
+                assertEquals(Math.round(prev.finalHeight()), RewardOpening.windowHeight(sp, 0), "starts at the result's height");
+                int last = RewardOpening.windowHeight(sp, 0);
+                for (long t = 0; t <= RewardOpening.end(sp); t += 33) {
+                    int wh = RewardOpening.windowHeight(sp, t); assertTrue(Math.abs(wh - last) <= 14, "no height step at " + t + ": " + last + " -> " + wh); last = wh;
+                    for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) {
+                        var rec = new Recorder(); RewardOpening.handover(rec, pal, prev, sp, t, t); RewardOpening.paint(rec, pal, sp, t, t);
+                        for (var m : rec.marks) { assertTrue(m[0] >= LEFT - 6 && m[2] <= LEFT + W + 6 && m[1] >= TOP + 24 && m[3] <= TOP + wh + .5F, "again t=" + t + " mark " + java.util.Arrays.toString(m)); }
+                    }
+                }
+                assertEquals(Math.round(sp.finalHeight()), RewardOpening.windowHeight(sp, RewardOpening.end(sp)));
+                // the old result fades out (no cut) and is gone once the footer curve ends
+                float prevO = 1; int frames = 0;
+                for (long t = 0; t < 1500; t += 33) {
+                    var rec = new Recorder(); var handed = RewardOpening.handover(rec, SaoPalette.LIGHT, prev, sp, t, 0);
+                    float o = rec.colors.stream().mapToInt(c -> c >>> 24).max().orElse(0) / 255F;
+                    assertTrue(prevO - o <= .45F, "result fades at " + t + ": " + prevO + " -> " + o); prevO = o; if (o > 0) { frames++; }
+                    boolean old = handed.stream().anyMatch(x -> x.item() == RewardOpening.OPEN_CHEST);
+                    assertEquals(RewardOpening.priorChest(sp, t), old);
+                    if (!old) { assertTrue(RewardOpening.coverAlpha(sp, RewardOpening.quickTime(sp, t)) >= .85F || RewardOpening.quickTime(sp, t) >= RewardOpening.SWAP, "the old chest leaves only under the white-out (" + t + ")"); }
+                }
+                assertTrue(frames >= 4, "old result visible over " + frames + " frames");
+                assertTrue(RewardOpening.priorChest(sp, 0), "the result's chest is still there at the grant");
+            }
+        }
+    }
+
     @Test void wellsLightInTurn() {
         assertEquals(0, RewardChestPaint.wellLight(0, 0));
         assertTrue(RewardChestPaint.wellLight(0, 300) > RewardChestPaint.wellLight(3, 300));
