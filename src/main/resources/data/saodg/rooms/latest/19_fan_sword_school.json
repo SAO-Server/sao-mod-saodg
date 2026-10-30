@@ -79,5 +79,6 @@
     "enemies": 4,
     "health": 30,
     "attack": 3,
-    "encounter": "saodg:ruins/combat_light"
+    "encounter": "saodg:ruins/combat_light",
+    "secret_scenes": []
 }

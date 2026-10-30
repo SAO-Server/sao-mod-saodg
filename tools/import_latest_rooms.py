@@ -79,7 +79,7 @@ def main():
         identity = 'saodg:latest/' + directory.name
         definition = {'schema_version': 5, 'type': 'combat', 'parts': [{'body_template': identity + '/p00_body', 'wall_template': identity + '/p00_walls', 'offset': [0, 0, 0]}],
                       'footprint': [1, 1], 'cells': [[0, 0]], 'size': coordinates['size'], 'rotations': [0], 'door_y': y,
-                      'selection_priority': 100, 'ports': ports, 'spawns': spawns, 'arrival': arrival, 'secrets': [],
+                      'selection_priority': 100, 'ports': ports, 'spawns': spawns, 'arrival': arrival, 'secrets': [], 'secret_scenes': [],
                       'enemies': 4, 'health': 30, 'attack': 3, 'encounter': 'saodg:ruins/combat_light'}
         target = DATA / 'rooms/latest' / (directory.name + '.json')
         if target.exists():
