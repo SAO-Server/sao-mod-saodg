@@ -213,11 +213,13 @@ public final class InstanceService {
     private void reinspectLegacyPointsFailures() throws IOException {
         // Older CLEANING failures were mislabeled as generation preflight. Only placed encounters
         // can be retried here; a generation collision must never authorize erasing foreign terrain.
-        if (pointsExperience != null && pointsExperience.available()) {
+        if (pointsExperience != null && pointsExperience.available() || cn.saodg.integration.NativeEncounterEntities.available()) {
             for (var run : runs.values()) {
                 if (allocator.snapshot().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED
-                        && run.record.reason.equals("preflight_foreign_content") && !run.record.managed.isEmpty()) {
-                    retryCleanup(new UUID(0, 0), run.record.id, "points_orb_compatibility_0_41_58");
+                        && (run.record.reason.equals("preflight_foreign_content") || run.record.reason.equals("cleanup_foreign_content")
+                            && run.record.nativeEntities && run.record.managed.values().stream().anyMatch(e -> !e.equipmentHash().isEmpty()))
+                        && !run.record.managed.isEmpty()) {
+                    retryCleanup(new UUID(0, 0), run.record.id, "native_cleanup_compatibility_0_41_59");
                 }
             }
         }
@@ -848,7 +850,7 @@ public final class InstanceService {
                         archiveReview(run, cn.saodg.domain.run.RunReview.Outcome.ABORTED, "preflight_foreign_content");
                         run.record.phase = RunPhase.RETURNING; run.record.revision++;
                         quarantine(run, "preflight_foreign_content");
-                    } else if (run.record.phase == RunPhase.CLEANING) { quarantine(run, error instanceof StructurePlacer.ForeignContentException ? "cleanup_foreign_content" : "cleanup_error"); }
+                    } else if (run.record.phase == RunPhase.CLEANING) { quarantine(run, error instanceof StructurePlacer.ForeignContentException ? "cleanup_unrecognized_asset" : "cleanup_error"); }
                     else { abort(run.record.id, "runtime_error"); }
                 } catch (Exception secondary) { Saodg.LOGGER.error("SAODG run frozen: {}", run.record.id, secondary); }
             }
@@ -1061,7 +1063,7 @@ public final class InstanceService {
                         return run.record.nativeEntities && cn.saodg.integration.NativeEncounterEntities.matches(entity)
                                 && entity instanceof net.minecraft.world.entity.Mob mob && !mob.canPickUpLoot()
                                 && !registration.equipmentHash().isEmpty()
-                                && registration.equipmentHash().equals(cn.saodg.integration.NativeEncounterEntities.equipmentHash((LivingEntity) entity));
+                                && cn.saodg.integration.NativeEncounterEntities.matchesBirthEquipment((LivingEntity) entity, registration.equipmentHash());
                     }
                 }
                 return true;

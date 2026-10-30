@@ -112,7 +112,7 @@ final class NativePointsCleanupProbe {
             }
             if (phase == 4) {
                 if (runtime.slots().get(run.record.slot).state() != SlotAllocator.State.QUARANTINED) { return; }
-                require(run.record.reason.equals("cleanup_foreign_content") && awards == 2, "Unknown item must still quarantine after exactly one recovered award");
+                require(run.record.reason.equals("cleanup_unrecognized_asset") && awards == 2, "Unknown item must still quarantine after exactly one recovered award");
                 require(growth(nativePort.profile(actor.player())).equals(referenceGrowth), "Recovery must equal one native award, not two");
                 require(!foreign.isRemoved() && foreign.getItem().getCount() == 3 && world.getBlockState(floor).is(Blocks.STONE), "Foreign item and terrain must remain intact");
                 require(AssetGuard.owner(server, actor.player().getUUID()) == null && runtime.pointsExperience().settled(run.record.id), "Durable points completion must release its lock");

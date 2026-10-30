@@ -71,5 +71,27 @@ public final class NativeEncounterEntities {
         var tag = new net.minecraft.nbt.CompoundTag(); tag.put("equipment", items);
         return cn.saodg.domain.reward.RewardPayload.sha256(cn.saodg.infrastructure.persistence.RewardCodec.canonical(tag));
     }
+    public static boolean matchesBirthEquipment(net.minecraft.world.entity.LivingEntity entity, String expected) {
+        var items = new net.minecraft.nbt.ListTag();
+        for (var stack : entity.getAllSlots()) { items.add(stack.save(new net.minecraft.nbt.CompoundTag())); }
+        return matchesSavedEquipment(items, expected);
+    }
+    /** Only bare AIR slots may change Count across ItemStack.EMPTY serialization/reload. */
+    public static boolean matchesSavedEquipment(net.minecraft.nbt.ListTag equipment, String expected) {
+        if (expected == null || !expected.matches("[0-9a-f]{64}")) { return false; }
+        var tag = new net.minecraft.nbt.CompoundTag(); tag.put("equipment", equipment.copy());
+        if (expected.equals(cn.saodg.domain.reward.RewardPayload.sha256(cn.saodg.infrastructure.persistence.RewardCodec.canonical(tag)))) { return true; }
+        var legacy = equipment.copy(); boolean changed = false;
+        for (var value : legacy) {
+            if (value instanceof net.minecraft.nbt.CompoundTag item && item.getAllKeys().equals(java.util.Set.of("Count", "id"))
+                    && item.contains("Count", net.minecraft.nbt.Tag.TAG_BYTE) && item.getByte("Count") == 0
+                    && item.getString("id").equals("minecraft:air")) {
+                item.putByte("Count", (byte) 1); changed = true;
+            }
+        }
+        if (!changed) { return false; }
+        tag.put("equipment", legacy);
+        return expected.equals(cn.saodg.domain.reward.RewardPayload.sha256(cn.saodg.infrastructure.persistence.RewardCodec.canonical(tag)));
+    }
     private NativeEncounterEntities() {}
 }
