@@ -2,13 +2,13 @@
 
 ## Project Structure & Module Organization
 
-SAODG is a planned standalone Minecraft 1.20.1 Forge mod using Java 17, inspired by Hypixel SkyBlock dungeons. Integrate with existing SAO and KubeJS; exclude the archived SAO rewrite.
+SAODG is a standalone Minecraft 1.20.1 Forge mod using Java 17, inspired by Hypixel SkyBlock dungeons. Integrate with existing SAO and KubeJS; exclude the archived SAO rewrite.
 
 - `docs/`: complete design, integration contracts, acceptance plan, and upstream reference guide.
 - `references/`: independent DungeonZ, DimDungeons, and GatewaysToEternity checkouts on their `1.20` branches. These are ignored reference repositories; keep them unmodified.
 - `logs/`: ignored local runtime output.
 
-The M0 Forge scaffold now exists. Use `src/main/java` for code, `src/main/resources` for assets/datapacks/structure templates, `src/test/java` for JUnit, and `src/gameTest` for isolated Forge runtime fixtures. Isolate client code and SAO/KubeJS adapters from dungeon rules. Dungeon admission remains disabled until instance safety is implemented and verified.
+The project includes dungeon generation, encounters, rewards, persistence, and compatibility adapters. Use `src/main/java` for code, `src/main/resources` for assets/datapacks/structure templates, `src/test/java` for JUnit, and `src/gameTest` for isolated Forge runtime fixtures. Isolate client code and SAO/KubeJS adapters from dungeon rules. Preserve admission, asset, and instance-isolation checks; development runs do not establish production acceptance.
 
 ## Build, Test, and Development Commands
 
@@ -39,9 +39,11 @@ JUnit 5 and a separate Forge GameTest source set are configured; no coverage thr
 
 Prioritize room reachability, key ordering, concurrent-instance isolation, confirmed deaths versus downed states, reconnect/restart recovery, and duplicate reward prevention. Report unverified multiplayer behavior explicitly.
 
+Validation is version-specific. The 0.41.63-dev build used `build -x test` plus separately recorded focused JUnit/GameTest runs; existing wallet-isolation test failures are documented. Do not report the default full suite as green or reuse older test counts as current results. See `docs/validation/BOSS_SHRINE_RUNE_0.41.63_2026-10-30.md`.
+
 ## Commit & Pull Request Guidelines
 
-The project root has no Git history yet. Adopt Conventional Commits, such as `feat(dungeon): add room graph validation`. Keep each change focused.
+The repository tracks `main` on its configured `origin`. Use Conventional Commits, such as `feat(dungeon): add room graph validation`. Keep each change focused. Tag verified version snapshots with an annotated `v<mod_version>` tag, preserving development suffixes. Check the remote and existing tags before pushing; do not rewrite published history or tags without explicit authorization.
 
 PRs should explain behavior, link relevant issues, list actual validation results, and identify save/config compatibility changes. Include screenshots for HUD or menu changes.
 

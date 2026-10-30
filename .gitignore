@@ -21,6 +21,10 @@ hs_err_pid*
 __pycache__/
 *.pyc
 /.agents/
+*.jar
+!/gradle/wrapper/gradle-wrapper.jar
+*.whl
+*.tar.gz
 
 # Local experimental room exports; production templates remain versioned.
 /src/main/resources/data/saodg/structures/beta/
@@ -28,3 +32,9 @@ __pycache__/
 # Local skill distribution copies; the active installation is under .agents/.
 /tools/minecraft-nbt-modeler/
 /tools/minecraft-nbt-modeler.zip
+
+# Downloaded NBT renderer environment and package files.
+/tools/structura-render/.venv/
+/tools/structura-render/source/
+/tools/structura-render/*.whl
+/tools/structura-render/*.tar.gz

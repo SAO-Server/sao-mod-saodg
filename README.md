@@ -1,6 +1,20 @@
 # SAODG
 
-当前源码 `0.41.8-dev` 修复可选门禁下遗漏 KubeJS 市场回执的问题，仅相关两项定向测试通过，未部署；下方全量结果属于 0.41.7 及历史版本。[修复范围](docs/validation/ASSET_HISTORY_2026-10-28.md)。
+当前源码版本为 **`0.41.63-dev`**，面向 Minecraft 1.20.1 / Forge 47.4.10 / Java 17，网络协议21。接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。
+
+- 53座精选建筑通过检查，保留来源、中文名称、图册编号及形状/主题分类。
+- 三套2×2 Boss场地以传送入场；鸟居神社固定为安全房，终誓符文厅固定为血房，入口始终正对旋转后的尖拱传送门。
+- 保留随机怪物池、可见队伍钥匙及三档个人奖励箱，服务端决定进度和奖励。
+
+本版通过30,000个布局种子、144个固定房型种子、64个几何/朝向检查，以及3场完整战斗和2场故障恢复。构建使用 `build -x test`，专项测试单独执行；默认全套JUnit仍有已记录的钱包隔离失败项，不能称全部测试通过。真人双客户端与完整SAO/灾变整合包仍待验收。
+
+[版本变更](CHANGELOG.md) · [房间与传送验收](docs/validation/BOSS_SHRINE_RUNE_0.41.63_2026-10-30.md) · [精选房间目录](docs/validation/SELECTED_ROOM_IMPORT_2026-10-30.md) · [奖励箱与怪物阵容](docs/validation/ROOM_REWARDS_0.41.62_2026-10-30.md)
+
+## 历史验证记录
+
+以下记录属于对应历史版本，不代替当前版本的完整验收。
+
+`0.41.8-dev` 修复可选门禁下遗漏 KubeJS 市场回执的问题，当时仅相关两项定向测试通过，未部署。[修复范围](docs/validation/ASSET_HISTORY_2026-10-28.md)。
 
 自有战术敌人的原生插入/严格注册时序验证通过，AI 与完整标签对照均支持现有即时注册；生产逻辑未改。[证据与夹具问题记录](docs/validation/SPAWN_PUBLICATION_2026-10-28.md)。
 
@@ -47,7 +61,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 .\gradlew.bat runServer
 ```
 
-Minecraft 1.20.1 / Forge 47.4.10 / Java 17。当前 build 与 runGameTestServer 已实际执行通过，普通客户端和目标整合包仍待验收。
+Minecraft 1.20.1 / Forge 47.4.10 / Java 17。上述为标准任务入口；0.41.63-dev实际执行范围及已知失败见顶部版本说明和验收记录。
 个人奖励页按钮重叠已由用户在 0.41.8 人工复测确认未再发现；独立整合包专服已有限验证 0.41.8，其余客户端与多人范围仍待验收。上一轮仅源码快照的 0.34 开发产物路径和散列保留在[复盘验证记录](docs/validation/RUN_REVIEWS_2026-10-28.md)，不包含本轮修复。详见[开发说明](docs/DEVELOPMENT.md)、[内容清单](docs/CONTENT_CATALOG.md)、[集成实现说明](docs/INTEGRATION_IMPLEMENTATION.md)与[待安装兼容材料](compat/README.md)。
 
 ## 开发文档

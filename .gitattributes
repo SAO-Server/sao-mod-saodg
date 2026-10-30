@@ -1,11 +1,18 @@
 * text=auto
 *.java text eol=lf
 *.gradle text eol=lf
+*.py text eol=lf
+*.properties text eol=lf
+*.toml text eol=lf
+*.snbt text eol=lf
 *.json text eol=lf
 *.md text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
 gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
 *.nbt binary
+*.png binary
 # Exact upstream snapshot; SOURCE.json pins original bytes, including CRLF.
 compat/legacy-ui/sao_ui_core.js -text
