@@ -15,3 +15,5 @@
 已备份修改本实例 JVM 参数，加入 `-XX:TieredStopAtLevel=1` 临时禁用 C2，保留 C1 编译。实际进程参数已核对。参考 [OpenJDK 分层编译说明](https://cr.openjdk.java.net/~iveresov/tiered/Tiered.pdf)。这是一项诊断绕过，可能降低峰值性能，未据此断言崩溃的唯一根因。C1 默认编译缓存实测为 48 MiB、已用约 43 MiB，因此随后加入 `-XX:ReservedCodeCacheSize=256m`，防止整合包加载后很快耗尽缓存。实例 JSON 原件保存在客户端 `.saodg-backups/jvm-c1-1a4263633c` 与 `.saodg-backups/c1-cache-d56d8a23`。
 
 系统随后发生重启，旧进程与工具会话已终止，未发现这轮进程的新 hs_err 文件；不将它当作程序正常退出或故障已解决。恢复测试时启动脚本增加可选 `-World` 参数，使用当前 1.20.1 原生支持的 `--quickPlaySingleplayer` 自动进入已存在的测试存档。普通脚本启动会移除之前缓存的 Quick Play 选项，不把它变成永久自动入档行为。依然不复制启动凭据。新的 C1/256 MiB 缓存进程及实际旧场地回收结果继续根据运行日志确认。
+
+实际进程 4164 已核实 `TieredStopAtLevel=1`、`ReservedCodeCacheSize=268435456`。该轮成功自动载入原存档，17:41:08 人物实际登录，随后可继续游玩副本，未生成该 PID 的新致命错误报告。13 条遗留属性点来源已成为 PAID，并有一局正常清理释放槽位。其余旧局暴露的装备空槽与旧箭矢问题另由 0.41.59 处理，未将部分回收成功外推为全部旧局已完成。
