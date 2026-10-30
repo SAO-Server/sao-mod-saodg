@@ -179,17 +179,27 @@ public final class StructurePlacer implements AutoCloseable {
                     }
                 }
             }
-            // Close diagonal visual pinholes at concave corners without writing into the missing cell.
-            for (var cell : room.shape().cells()) {
-                if (!room.shape().cells().contains(cell.add(-1, 0)) || !room.shape().cells().contains(cell.add(0, -1))
-                        || room.shape().cells().contains(cell.add(-1, -1))) { continue; }
-                for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
-                    var inner = origin(slot, room).offset(cell.x() * 49, y - 64, cell.z() * 49);
-                    var current = corners.get(inner); var north = corners.get(inner.north(2)); var west = corners.get(inner.west(2));
-                    if (current != null && current.isAir() && north != null && west != null
-                            && net.minecraft.world.level.block.Block.isShapeFullBlock(north.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))
-                            && net.minecraft.world.level.block.Block.isShapeFullBlock(west.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))) {
-                        result.add(new Write(inner, north));
+            // Every orientation of a three-cell concave vertex needs an inside masonry cap.
+            // The cap belongs to the diagonally opposite occupied cell, never the missing cell.
+            for (int vx = 1; vx < room.shape().width(); vx++) {
+                for (int vz = 1; vz < room.shape().depth(); vz++) {
+                    var cells = new cn.saodg.domain.layout.Cell[]{new cn.saodg.domain.layout.Cell(vx - 1, vz - 1), new cn.saodg.domain.layout.Cell(vx, vz - 1),
+                            new cn.saodg.domain.layout.Cell(vx - 1, vz), new cn.saodg.domain.layout.Cell(vx, vz)};
+                    int missing = -1, occupied = 0;
+                    for (int i = 0; i < 4; i++) { if (room.shape().cells().contains(cells[i])) { occupied++; } else { missing = i; } }
+                    if (occupied != 3) { continue; }
+                    var owner = cells[3 - missing]; var first = cells[missing ^ 1]; var second = cells[missing ^ 2];
+                    for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
+                        var base = origin(slot, room);
+                        var authored = base.offset(owner.x() * 49 + (owner.x() < vx ? 47 : 0), y - 64, owner.z() * 49 + (owner.z() < vz ? 47 : 0));
+                        var firstAt = base.offset(first.x() * 49 + (first.x() < vx ? 47 : 0), y - 64, first.z() * 49 + (first.z() < vz ? 47 : 0));
+                        var secondAt = base.offset(second.x() * 49 + (second.x() < vx ? 47 : 0), y - 64, second.z() * 49 + (second.z() < vz ? 47 : 0));
+                        var current = corners.get(authored); var one = corners.get(firstAt); var two = corners.get(secondAt);
+                        if (current != null && current.isAir() && one != null && two != null
+                                && net.minecraft.world.level.block.Block.isShapeFullBlock(one.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))
+                                && net.minecraft.world.level.block.Block.isShapeFullBlock(two.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))) {
+                            result.add(new Write(authored.offset(owner.x() < vx ? 1 : 0, 0, owner.z() < vz ? 1 : 0), one));
+                        }
                     }
                 }
             }

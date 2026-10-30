@@ -28,7 +28,11 @@ def prepare(stage: Path, role: str) -> tuple[Path, list[dict]]:
     jobs = []
     for row in info["new_addons"] + info["runtime_scripts"] + info.get("runtime_dependencies", []):
         jobs.append({"file": row["file"], "before": row["before"], "after": row["after"], "requires": row.get("requires", [])})
-    scaling = info["scaling"]; jobs.append({"file": scaling["file"], "before": scaling["actual"], "after": scaling["after"]})
+    if manifest.get("scope") == "mod_only":
+        if jobs or info["scaling"] is not None:
+            raise ValueError("Mod-only staging cannot contain script/configuration changes")
+    else:
+        scaling = info["scaling"]; jobs.append({"file": scaling["file"], "before": scaling["actual"], "after": scaling["after"]})
     jars = list((stage / role / "mods").glob("saodg-*.jar"))
     if len(jars) != 1 or digest(jars[0].read_bytes()) != manifest["artifact_sha256"]:
         raise ValueError("Expected exactly the staged verified SAODG JAR")

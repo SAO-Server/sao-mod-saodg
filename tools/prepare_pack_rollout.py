@@ -26,6 +26,7 @@ def main() -> None:
     parser.add_argument("--client", type=Path, required=True)
     parser.add_argument("--artifact", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--jar-only", action="store_true", help="Stage only the verified mod; preserve all pack scripts/configuration")
     args = parser.parse_args()
     roots = {role: path.resolve(strict=True) for role, path in
              [("development", args.development), ("server", args.server), ("client", args.client)]}
@@ -36,6 +37,17 @@ def main() -> None:
     verification = json.loads(artifact.with_name("verification.json").read_text())
     if sha(artifact) != verification["sha256"]:
         raise ValueError("Artifact verification digest mismatch")
+    if args.jar_only:
+        report = {"schema": 1, "scope": "mod_only", "artifact_sha256": sha(artifact), "deployment_performed": False, "roles": {}}
+        for role, root in roots.items():
+            report["roles"][role] = {"root": str(root), "new_addons": [], "runtime_scripts": [], "runtime_dependencies": [], "scaling": None,
+                                     "mods": [{"name": p.name, "sha256": sha(p)} for p in sorted((root / "mods").glob("saodg-*.jar"))]}
+        output.mkdir(parents=True)
+        for role in ["server", "client"]:
+            destination = output / role / "mods" / artifact.name; destination.parent.mkdir(parents=True)
+            shutil.copy2(artifact, destination)
+        (output / "rollout.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({"output": str(output), "scope": "mod_only", "deployed": False})); return
     node = shutil.which("node")
     if not node:
         raise ValueError("Node is required for staged JavaScript syntax checks")

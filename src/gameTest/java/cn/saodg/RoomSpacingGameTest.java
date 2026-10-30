@@ -24,7 +24,7 @@ public final class RoomSpacingGameTest {
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void refinedRoomsKeepFullHeightSeamsAndNoInternalDoorFrames(GameTestHelper helper) {
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
-        var snapshot = Saodg.CONTENT.snapshot(); int verified = 0, cornerChecks = 0;
+        var snapshot = Saodg.CONTENT.snapshot(); int verified = 0, cornerChecks = 0; int[] cornerDirections = new int[4];
         for (String id : List.of("saodg:refined/crescent_drydock", "saodg:refined/folded_sword_viaduct")) {
             var definition = snapshot.rooms().get(id); helper.assertTrue(definition != null, "Actual refined room required");
             for (int turn = 0; turn < 4; turn++) {
@@ -37,6 +37,25 @@ public final class RoomSpacingGameTest {
                     int x = write.position().getX(), z = write.position().getZ();
                     helper.assertTrue(room.shape().cells().contains(new Cell(Math.floorDiv(x, 49), Math.floorDiv(z, 49))), "Seam must not spill into a missing L-room cell");
                     if (Math.floorMod(x, 49) >= 47 || Math.floorMod(z, 49) >= 47 || Math.floorMod(x, 49) == 0 && Math.floorMod(z, 49) == 0) { edge.put(write.position(), write.state()); }
+                }
+                for (int vx = 1; vx < room.shape().width(); vx++) {
+                    for (int vz = 1; vz < room.shape().depth(); vz++) {
+                        var cells = new Cell[]{new Cell(vx - 1, vz - 1), new Cell(vx, vz - 1), new Cell(vx - 1, vz), new Cell(vx, vz)};
+                        int missing = -1, occupied = 0;
+                        for (int i = 0; i < 4; i++) { if (room.shape().cells().contains(cells[i])) { occupied++; } else { missing = i; } }
+                        if (occupied != 3) { continue; }
+                        var owner = cells[3 - missing]; var one = cells[missing ^ 1]; var two = cells[missing ^ 2];
+                        for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
+                            var first = edge.get(new BlockPos(one.x() * 49 + (one.x() < vx ? 47 : 0), y, one.z() * 49 + (one.z() < vz ? 47 : 0)));
+                            var second = edge.get(new BlockPos(two.x() * 49 + (two.x() < vx ? 47 : 0), y, two.z() * 49 + (two.z() < vz ? 47 : 0)));
+                            var cap = new BlockPos(owner.x() * 49 + (owner.x() < vx ? 48 : 0), y, owner.z() * 49 + (owner.z() < vz ? 48 : 0));
+                            if (first != null && second != null
+                                    && net.minecraft.world.level.block.Block.isShapeFullBlock(first.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))
+                                    && net.minecraft.world.level.block.Block.isShapeFullBlock(second.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))) {
+                                helper.assertTrue(edge.containsKey(cap) && !edge.get(cap).isAir(), "Every concave orientation must close its vertical slit within an owned cell"); cornerChecks++; cornerDirections[missing]++;
+                            }
+                        }
+                    }
                 }
                 for (var cell : room.shape().cells()) {
                     for (var facing : List.of(Facing.EAST, Facing.SOUTH)) {
@@ -51,17 +70,6 @@ public final class RoomSpacingGameTest {
                             }
                         }
                     }
-                    if (room.shape().cells().contains(cell.add(-1, 0)) && room.shape().cells().contains(cell.add(0, -1)) && !room.shape().cells().contains(cell.add(-1, -1))) {
-                        for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
-                            var inner = new BlockPos(cell.x() * 49, y, cell.z() * 49);
-                            var north = edge.get(inner.north(2)); var west = edge.get(inner.west(2));
-                            if (north != null && west != null
-                                    && net.minecraft.world.level.block.Block.isShapeFullBlock(north.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))
-                                    && net.minecraft.world.level.block.Block.isShapeFullBlock(west.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))) {
-                                helper.assertTrue(edge.containsKey(inner) && !edge.get(inner).isAir(), "Concave masonry corners must close the vertical visual slit inside the owned footprint"); cornerChecks++;
-                            }
-                        }
-                    }
                     if (room.shape().cells().contains(cell.add(1, 0)) && room.shape().cells().contains(cell.add(0, 1))) {
                         for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
                             var gap = new BlockPos(cell.x() * 49 + 48, y, cell.z() * 49 + 48);
@@ -71,6 +79,7 @@ public final class RoomSpacingGameTest {
                 }
             }
         }
+        helper.assertTrue(java.util.Arrays.stream(cornerDirections).allMatch(count -> count > 0), "All four missing-cell directions must be asserted");
         helper.assertTrue(verified > 1000 && cornerChecks > 0, "Full-height seams and concave corners must actually be checked in four rotations"); helper.succeed();
     }
     /** Called by the full combat driver after real production placement, before any gate is opened. */
