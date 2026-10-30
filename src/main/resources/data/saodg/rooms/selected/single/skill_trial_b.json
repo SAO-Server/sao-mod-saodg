@@ -1,0 +1,102 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "template": "saodg:selected/single/skill_trial_b/p00"
+        }
+    ],
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        48,
+        44,
+        48
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 12,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "west",
+            "min": [
+                0,
+                12,
+                21
+            ],
+            "max": [
+                0,
+                16,
+                26
+            ],
+            "id": "west"
+        },
+        {
+            "facing": "east",
+            "min": [
+                47,
+                12,
+                21
+            ],
+            "max": [
+                47,
+                16,
+                26
+            ],
+            "id": "east"
+        }
+    ],
+    "arrival": [
+        5,
+        12,
+        24
+    ],
+    "spawns": [
+        [
+            23,
+            18,
+            24
+        ],
+        [
+            16,
+            3,
+            24
+        ],
+        [
+            25,
+            25,
+            42
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.single.skill_trial_b",
+        "catalog_ids": [
+            124
+        ],
+        "source": "skill_trial_b",
+        "shape": "single",
+        "theme": "waterworks",
+        "connections": "straight"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

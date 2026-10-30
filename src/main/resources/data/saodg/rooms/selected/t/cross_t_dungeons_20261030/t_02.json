@@ -1,0 +1,161 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/t/cross_t_dungeons_20261030/t_02/p00_body",
+            "wall_template": "saodg:selected/t/cross_t_dungeons_20261030/t_02/p00_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/t/cross_t_dungeons_20261030/t_02/p10_body",
+            "wall_template": "saodg:selected/t/cross_t_dungeons_20261030/t_02/p10_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/t/cross_t_dungeons_20261030/t_02/p11_body",
+            "wall_template": "saodg:selected/t/cross_t_dungeons_20261030/t_02/p11_walls"
+        },
+        {
+            "offset": [
+                96,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/t/cross_t_dungeons_20261030/t_02/p20_body",
+            "wall_template": "saodg:selected/t/cross_t_dungeons_20261030/t_02/p20_walls"
+        }
+    ],
+    "footprint": [
+        3,
+        2
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ],
+        [
+            1,
+            0
+        ],
+        [
+            1,
+            1
+        ],
+        [
+            2,
+            0
+        ]
+    ],
+    "size": [
+        144,
+        35,
+        96
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 10,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "west",
+            "min": [
+                0,
+                10,
+                21
+            ],
+            "max": [
+                0,
+                14,
+                26
+            ],
+            "id": "west"
+        },
+        {
+            "facing": "east",
+            "min": [
+                143,
+                10,
+                21
+            ],
+            "max": [
+                143,
+                14,
+                26
+            ],
+            "id": "east"
+        },
+        {
+            "facing": "south",
+            "min": [
+                69,
+                10,
+                95
+            ],
+            "max": [
+                74,
+                14,
+                95
+            ],
+            "id": "south"
+        }
+    ],
+    "arrival": [
+        2,
+        10,
+        23
+    ],
+    "spawns": [
+        [
+            142,
+            10,
+            16
+        ],
+        [
+            73,
+            10,
+            94
+        ],
+        [
+            72,
+            10,
+            10
+        ],
+        [
+            77,
+            10,
+            52
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.t.cross_t_dungeons_20261030.t_02",
+        "catalog_ids": [
+            5
+        ],
+        "source": "cross_t_dungeons_20261030/t_02",
+        "shape": "t",
+        "theme": "forge",
+        "connections": "junction"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

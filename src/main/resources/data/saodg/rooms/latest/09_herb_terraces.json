@@ -80,5 +80,15 @@
     "health": 30,
     "attack": 3,
     "encounter": "saodg:ruins/combat_light",
-    "secret_scenes": []
+    "secret_scenes": [],
+    "identity": {
+        "display_name": "room.saodg.latest.09_herb_terraces",
+        "catalog_ids": [
+            110
+        ],
+        "source": "sao_twenty_1x1_20261030/09_herb_terraces",
+        "shape": "single",
+        "theme": "garden",
+        "connections": "dead_end"
+    }
 }

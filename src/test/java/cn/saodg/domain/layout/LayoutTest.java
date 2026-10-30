@@ -47,9 +47,22 @@ class LayoutTest {
                 for (int x = 0; x < width; x++) { for (int z = 0; z < depth; z++) { cells.add(new Cell(x, z)); } }
             }
             var shape = new RoomShape(width, depth, cells);
-            ports.forEach(port -> port.validate(shape, 48, room.getAsJsonArray("size").get(1).getAsInt()));
+            int doorY = room.has("door_y") ? room.get("door_y").getAsInt() : 2;
+            ports.forEach(port -> port.validate(shape, 48, room.getAsJsonArray("size").get(1).getAsInt(), doorY));
+            // Match ContentCatalog: templates/markers keep authored Y, graph ports use Y2.
+            var graphPorts = ports.stream().map(port -> new Port(port.id(), port.min().add(new Point(0, 2 - doorY, 0)),
+                    port.max().add(new Point(0, 2 - doorY, 0)), port.facing())).toList();
+            String portalPort = "";
+            if (room.has("entry_mode") && room.get("entry_mode").getAsString().equals("portal")) {
+                graphPorts = List.of(new Port("portal_arrival", new Point(21, 2, 0), new Point(26, 6, 0), Facing.NORTH));
+                portalPort = "portal_arrival";
+            } else if (room.has("boss_portal")) {
+                graphPorts = new ArrayList<>(graphPorts);
+                graphPorts.add(new Port("boss_portal", new Point(21, 2, 47), new Point(26, 6, 47), Facing.SOUTH));
+                portalPort = "boss_portal";
+            }
             pool.add(new LayoutGenerator.Template(roomId, Layout.Kind.valueOf(room.get("type").getAsString().toUpperCase(Locale.ROOT)),
-                    shape, ports, rotations));
+                    shape, graphPorts, rotations, room.has("selection_priority") ? room.get("selection_priority").getAsInt() : 0, portalPort));
         }
         var generator = new LayoutGenerator();
         for (long seed = 0; seed < 10000; seed++) {
@@ -107,7 +120,8 @@ class LayoutTest {
             int boss = layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.BOSS).findFirst().orElseThrow().index();
             var arena = layout.rooms().get(boss);
             assertEquals(Layout.BOSS_ARENA_ORIGIN, arena.origin());
-            assertEquals(Set.of(Layout.BOSS_ARENA_ORIGIN), arena.occupied());
+            assertEquals(Set.of(Layout.BOSS_ARENA_ORIGIN, Layout.BOSS_ARENA_ORIGIN.add(1, 0),
+                    Layout.BOSS_ARENA_ORIGIN.add(0, 1), Layout.BOSS_ARENA_ORIGIN.add(1, 1)), arena.occupied());
             assertEquals(1, layout.links().stream().filter(Layout.Link::portal).count());
             assertTrue(layout.links().stream().filter(link -> link.a() == boss || link.b() == boss).allMatch(Layout.Link::portal));
             assertTrue(layout.rooms().stream().filter(room -> room.kind() != Layout.Kind.BOSS).flatMap(room -> room.occupied().stream())

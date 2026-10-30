@@ -1,0 +1,142 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/square/linked_trial/p00_interior",
+            "wall_template": "saodg:selected/square/linked_trial/p00_walls"
+        },
+        {
+            "offset": [
+                0,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/square/linked_trial/p01_interior",
+            "wall_template": "saodg:selected/square/linked_trial/p01_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/square/linked_trial/p10_interior",
+            "wall_template": "saodg:selected/square/linked_trial/p10_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/square/linked_trial/p11_interior",
+            "wall_template": "saodg:selected/square/linked_trial/p11_walls"
+        }
+    ],
+    "footprint": [
+        2,
+        2
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            1,
+            0
+        ],
+        [
+            1,
+            1
+        ]
+    ],
+    "size": [
+        96,
+        40,
+        96
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 10,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "west",
+            "min": [
+                0,
+                10,
+                21
+            ],
+            "max": [
+                0,
+                14,
+                26
+            ],
+            "id": "west_inlet"
+        },
+        {
+            "facing": "east",
+            "min": [
+                95,
+                10,
+                69
+            ],
+            "max": [
+                95,
+                14,
+                74
+            ],
+            "id": "east_outlet"
+        }
+    ],
+    "arrival": [
+        24,
+        10,
+        24
+    ],
+    "spawns": [
+        [
+            82,
+            18,
+            18
+        ],
+        [
+            8,
+            2,
+            80
+        ],
+        [
+            70,
+            2,
+            88
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.square.linked_trial",
+        "catalog_ids": [
+            27
+        ],
+        "source": "linked_trial",
+        "shape": "square",
+        "theme": "waterworks",
+        "connections": "straight"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

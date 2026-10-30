@@ -175,6 +175,27 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             if (sceneMarkers.size() != (scene.emitter() == null ? 2 : 4)) { throw new IllegalArgumentException(id + ": overlapping puzzle scene markers"); }
         }
         Map<Point, String> sceneExpected = new HashMap<>(sceneMarkers);
+        var bossPortal = DungeonContent.Room.portalScene(json);
+        if (bossPortal != null) {
+            requireKeys(json.getAsJsonObject("boss_portal"), Set.of("facing", "cells"));
+            if (roomSchema < 5 || !json.get("type").getAsString().equals("outpost") || bossPortal.cells().isEmpty()
+                    || bossPortal.cells().size() > 1024 || new HashSet<>(bossPortal.cells()).size() != bossPortal.cells().size()) {
+                throw new IllegalArgumentException(id + ": invalid blood room portal mask");
+            }
+            var first = bossPortal.cells().get(0); var reached = new HashSet<Point>(); var queue = new ArrayDeque<Point>();
+            queue.add(first); reached.add(first); var cells = new HashSet<>(bossPortal.cells());
+            while (!queue.isEmpty()) {
+                var at = queue.remove();
+                for (var shift : List.of(new Point(1, 0, 0), new Point(-1, 0, 0), new Point(0, 1, 0), new Point(0, -1, 0), new Point(0, 0, 1), new Point(0, 0, -1))) {
+                    var next = at.add(shift); if (cells.contains(next) && reached.add(next)) { queue.add(next); }
+                }
+            }
+            if (reached.size() != cells.size()) { throw new IllegalArgumentException(id + ": disconnected portal mask"); }
+            for (var cell : cells) {
+                if ((bossPortal.facing().dx == 0 ? cell.z() != first.z() : cell.x() != first.x())
+                        || sceneExpected.putIfAbsent(cell, "minecraft:air") != null) { throw new IllegalArgumentException(id + ": portal must be a non-overlapping single plane"); }
+            }
+        }
         if (scene != null && scene.emitter() != null) {
             var controls = points(json.getAsJsonArray("puzzle_controls")); if (controls.size() != 3) { throw new IllegalArgumentException(id + ": three light controls required"); }
             Point a = controls.get(0), b = controls.get(1), c = controls.get(2);
@@ -218,6 +239,10 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         }
         RoomShape shape = new RoomShape(width, depth, cells);
         int height = json.getAsJsonArray("size").get(1).getAsInt();
+        if (bossPortal != null && (bossPortal.cells().stream().anyMatch(cell -> !shape.contains(cell, 48, height))
+                || json.getAsJsonArray("ports").asList().stream().anyMatch(value -> value.getAsJsonObject().get("id").getAsString().equals("boss_portal")))) {
+            throw new IllegalArgumentException(id + ": portal mask outside room or colliding graph ID");
+        }
         if (height < 8 || height > 48 || json.getAsJsonArray("size").get(0).getAsInt() != width * 48
                 || json.getAsJsonArray("size").get(2).getAsInt() != depth * 48) { throw new IllegalArgumentException(id + ": invalid size"); }
         List<Port> ports = new ArrayList<>();
@@ -240,6 +265,11 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             ports.add(new Port(port.id(), port.min().add(shift), port.max().add(shift), port.facing()));
         }
         List<Integer> rotations = new ArrayList<>();
+        if (bossPortal != null) {
+            if (ports.size() != 1) { throw new IllegalArgumentException(id + ": authored portal requires exactly one physical entry"); }
+            PortalAlignment.validate(ports.get(0), bossPortal.facing(), bossPortal.cells());
+        }
+        RoomIdentity.parse(json, shape, ports);
         for (JsonElement angle : json.getAsJsonArray("rotations")) {
             int value = angle.getAsInt();
             if (value != 0 && value != 90 && value != 180 && value != 270) { throw new IllegalArgumentException(id + ": invalid rotation"); }
@@ -339,6 +369,12 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             throw new IllegalArgumentException(id + ": invalid encounter stats");
         }
         Layout.Kind kind = Layout.Kind.valueOf(json.get("type").getAsString().toUpperCase(Locale.ROOT));
+        boolean portalOnly = json.has("entry_mode");
+        if (portalOnly && (roomSchema < 5 || kind != Layout.Kind.BOSS || !json.get("entry_mode").isJsonPrimitive()
+                || !json.get("entry_mode").getAsJsonPrimitive().isString() || !json.get("entry_mode").getAsString().equals("portal") || !ports.isEmpty())
+                || !portalOnly && ports.isEmpty()) {
+            throw new IllegalArgumentException(id + ": empty ports require a schema 5 portal-only boss arena");
+        }
         if (kind == Layout.Kind.BOSS && !secrets.isEmpty()) { throw new IllegalArgumentException(id + ": exploration secrets cannot be placed in a locked boss room"); }
         String puzzle = json.has("puzzle") ? json.get("puzzle").getAsString() : "none";
         if (kind == Layout.Kind.PUZZLE && !Set.of("runes", "light", "seals").contains(puzzle)) {

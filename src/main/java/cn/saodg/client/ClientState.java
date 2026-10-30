@@ -31,7 +31,7 @@ public final class ClientState {
         if (result == StateProjection.Result.IGNORED) { return; }
         resyncPending = false;
         PENDING.acknowledge(data().getLong("action_ack"));
-        if (packet.open()) { Minecraft.getInstance().setScreen(new DungeonScreen()); }
+        if (packet.open()) { Minecraft.getInstance().setScreen(data().getBoolean("open_reward_chest") ? new RewardChestScreen() : new DungeonScreen()); }
     }
     public static void action(ClientAction.Kind kind, UUID context, long expectedRevision, String choice) {
         if (Minecraft.getInstance().getConnection() == null) { return; }

@@ -121,7 +121,13 @@ public final class SaodgCommands {
                                     runtime(ctx).authoring().clear(actor(ctx.getSource()), id);
                                     ctx.getSource().sendSuccess(() -> Component.translatable("saodg.authoring.cleanup_queued"), false);
                                 })))))
-                        .then(Commands.literal("roominfo").then(Commands.argument("room", StringArgumentType.word()).executes(c -> execute(c, ctx -> {
+                        .then(Commands.literal("rooms").executes(c -> execute(c, ctx -> listRooms(ctx.getSource(), "")))
+                                .then(Commands.argument("filter", StringArgumentType.word())
+                                        .suggests((context, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.List.of("selected", "single", "line_2", "line_3", "square", "l", "t", "cross", "dead_end", "straight", "corner", "junction", "portal", "forge", "tomb", "archive", "waterworks", "garden", "sacred", "guild", "crystal", "ruins", "runes", "safe", "outpost", "boss"), builder))
+                                        .executes(c -> execute(c, ctx -> listRooms(ctx.getSource(), StringArgumentType.getString(ctx, "filter"))))))
+                        .then(Commands.literal("roominfo").then(Commands.argument("room", StringArgumentType.word())
+                                .suggests((context, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(InstanceService.require(context.getSource().getServer()).content().rooms().keySet(), builder))
+                                .executes(c -> execute(c, ctx -> {
                             var definition = runtime(ctx).catalog().snapshot().rooms().get(StringArgumentType.getString(ctx, "room"));
                             if (definition == null) { throw new IllegalArgumentException("saodg.authoring.room_unavailable"); }
                             ctx.getSource().sendSuccess(() -> Component.literal(definition.json()), false);
@@ -179,6 +185,23 @@ public final class SaodgCommands {
         })));
     }
 
+    private static void listRooms(CommandSourceStack source, String filter) {
+        var rooms = InstanceService.require(source.getServer()).content().rooms().values().stream()
+                .filter(room -> filter.isEmpty() || room.kind().name().equalsIgnoreCase(filter) || room.id().equals(filter)
+                        || room.identity() != null && (filter.equals("selected") || room.identity().matches(filter)))
+                .sorted(java.util.Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Room::id)).toList();
+        source.sendSuccess(() -> Component.translatable("saodg.authoring.room_count", rooms.size()), false);
+        for (var room : rooms) {
+            var identity = room.identity();
+            Component name = identity == null ? Component.literal(room.id()) : Component.translatable(identity.displayName());
+            Component tags = identity == null ? Component.translatable("saodg.room.kind." + room.kind().name().toLowerCase(java.util.Locale.ROOT))
+                    : Component.translatable("saodg.authoring.room_tags", Component.translatable("saodg.room.shape." + identity.shape()),
+                    Component.translatable("saodg.room.theme." + identity.theme()), Component.translatable("saodg.room.connections." + identity.connections()), identity.catalogIds().toString());
+            source.sendSuccess(() -> Component.translatable("saodg.authoring.room_entry", name, tags, room.id())
+                    .withStyle(style -> style.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
+                            "/saodg admin roominfo " + room.id()))), false);
+        }
+    }
     private static int status(CommandSourceStack source) {
         String version = ModList.get().getModContainerById(Saodg.MOD_ID)
                 .orElseThrow().getModInfo().getVersion().toString();

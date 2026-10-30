@@ -80,5 +80,15 @@
     "health": 30,
     "attack": 3,
     "encounter": "saodg:ruins/combat_light",
-    "secret_scenes": []
+    "secret_scenes": [],
+    "identity": {
+        "display_name": "room.saodg.latest.14_crystal_process",
+        "catalog_ids": [
+            115
+        ],
+        "source": "sao_twenty_1x1_20261030/14_crystal_process",
+        "shape": "single",
+        "theme": "forge",
+        "connections": "dead_end"
+    }
 }

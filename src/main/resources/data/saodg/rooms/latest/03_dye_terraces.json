@@ -94,5 +94,15 @@
     "health": 30,
     "attack": 3,
     "encounter": "saodg:ruins/combat_light",
-    "secret_scenes": []
+    "secret_scenes": [],
+    "identity": {
+        "display_name": "room.saodg.latest.03_dye_terraces",
+        "catalog_ids": [
+            104
+        ],
+        "source": "sao_twenty_1x1_20261030/03_dye_terraces",
+        "shape": "single",
+        "theme": "guild",
+        "connections": "straight"
+    }
 }

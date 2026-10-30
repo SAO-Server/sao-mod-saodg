@@ -80,5 +80,15 @@
     "health": 30,
     "attack": 3,
     "encounter": "saodg:ruins/combat_light",
-    "secret_scenes": []
+    "secret_scenes": [],
+    "identity": {
+        "display_name": "room.saodg.latest.13_vault_baths",
+        "catalog_ids": [
+            114
+        ],
+        "source": "sao_twenty_1x1_20261030/13_vault_baths",
+        "shape": "single",
+        "theme": "waterworks",
+        "connections": "dead_end"
+    }
 }

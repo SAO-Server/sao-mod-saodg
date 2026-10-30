@@ -37,36 +37,44 @@ public final class DetachedBossArenaGameTest {
         var run = new InstanceService.RuntimeRun(record, layout, snapshot); record.bossGateOpened = true;
         helper.assertTrue(!runtime.encounters().canMoveBetween(run, portal.a(), portal.b()), "Even an opened boss transition never grants walking or melee passage");
         var saved = record.save(); var loaded = RunRecord.load(saved);
-        helper.assertTrue(loaded.regions.stream().filter(RunRecord.Region::bossArena).count() == 1 && saved.equals(loaded.save()), "Detached arena ownership and cleanup bounds must survive an exact journal roundtrip");
+        helper.assertTrue(loaded.regions.stream().filter(RunRecord.Region::bossArena).count() == 4 && saved.equals(loaded.save()), "All four detached arena cells must survive an exact journal roundtrip");
         int arenaIndex = -1; var manifest = saved.getList("regions", Tag.TAG_COMPOUND);
         for (int i = 0; i < manifest.size(); i++) { if (manifest.getCompound(i).getBoolean("boss_arena")) { arenaIndex = i; } }
         helper.assertTrue(arenaIndex >= 0, "Actual cleanup manifest must contain the separate arena");
-        for (int stride : new int[] {48, 49}) {
+        for (int stride : new int[] {48, 49}) { for (int oldX : new int[] {9, 10}) {
             var legacy = saved.copy(); var legacyManifest = legacy.getList("regions", Tag.TAG_COMPOUND);
+            CompoundTag retained = null;
+            for (int i = legacyManifest.size() - 1; i >= 0; i--) {
+                if (legacyManifest.getCompound(i).getBoolean("boss_arena")) {
+                    retained = legacyManifest.getCompound(i).copy(); legacyManifest.remove(i);
+                }
+            }
+            retained.putInt("x", oldX); retained.putInt("z", 2); legacyManifest.add(retained);
             legacyManifest.forEach(value -> {
                 var region = (CompoundTag) value;
                 if (stride == 48) { region.remove("stride"); } else { region.putInt("stride", stride); }
-                if (region.getBoolean("boss_arena")) { region.putInt("x", 10); }
+                if (region.getBoolean("boss_arena")) { region.putInt("x", oldX); }
             });
             var restored = RunRecord.load(legacy);
             var oldArena = restored.regions.stream().filter(RunRecord.Region::bossArena).findFirst().orElseThrow();
-            helper.assertTrue(oldArena.cell().x() == 10 && oldArena.stride() == stride,
+            helper.assertTrue(oldArena.cell().x() == oldX && oldArena.stride() == stride,
                     "Historical 48/49-block manifests must retain the old arena origin for cleanup instead of moving it");
             var oldRun = new InstanceService.RuntimeRun(restored, null, null);
-            helper.assertTrue(runtime.inside(oldRun, new BlockPos(record.slot * 1024 + 10 * stride + 24, 66, 2 * stride + 24)),
+            helper.assertTrue(runtime.inside(oldRun, new BlockPos(record.slot * 1024 + oldX * stride + 24, 66, 2 * stride + 24)),
                     "Recovery bounds must still recognize the real historical arena position");
-        }
+        } }
         var absent = saved.copy(); absent.getList("regions", Tag.TAG_COMPOUND).getCompound(arenaIndex).remove("boss_arena"); rejected(helper, absent);
+        var partial = saved.copy(); partial.getList("regions", Tag.TAG_COMPOUND).remove(arenaIndex); rejected(helper, partial);
         var outside = saved.copy(); outside.getList("regions", Tag.TAG_COMPOUND).getCompound(arenaIndex).putInt("x", 11); rejected(helper, outside);
         var wrongType = saved.copy(); wrongType.getList("regions", Tag.TAG_COMPOUND).getCompound(arenaIndex).putInt("boss_arena", 1); rejected(helper, wrongType);
         var wrongValue = saved.copy(); wrongValue.getList("regions", Tag.TAG_COMPOUND).getCompound(arenaIndex).putByte("boss_arena", (byte) 2); rejected(helper, wrongValue);
         var writes = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
         StructurePlacer.prepare(helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY), record.slot, layout, snapshot).forEach(write -> writes.put(write.position(), write.state()));
         var origin = StructurePlacer.origin(record.slot, boss);
+        helper.assertTrue(snapshot.rooms().get(boss.definitionId()).portalOnly() && snapshot.rooms().get(boss.definitionId()).ports().isEmpty(), "New 2x2 arena must preserve the authored no-door envelope");
         for (var port : boss.ports()) {
-            for (var at : BlockPos.betweenClosed(origin.offset(port.min().x(), port.min().y(), port.min().z()), origin.offset(port.max().x(), port.max().y(), port.max().z()))) {
-                helper.assertTrue(writes.get(at).is(Blocks.STONE_BRICKS), "All independent arena exits must be physically sealed with stone bricks");
-            }
+            var face = origin.offset(port.min().x(), port.min().y(), port.min().z());
+            helper.assertTrue(writes.get(face) != null && !writes.get(face).isAir(), "Graph-only portal endpoint must not cut the actual arena shell");
         }
         helper.assertTrue(writes.keySet().stream().allMatch(at -> at.getX() - record.slot * 1024 >= 0
                         && at.getX() - record.slot * 1024 < 512 && at.getZ() >= 0 && at.getZ() < 512),

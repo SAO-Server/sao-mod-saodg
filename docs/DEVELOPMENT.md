@@ -1,5 +1,9 @@
 # 开发与构建
 
+当前版本为0.41.63-dev。固定鸟居安全房、符文血房、三套2×2 Boss及传送门生成的构建命令、实际验证和兼容边界见[本版验收](validation/BOSS_SHRINE_RUNE_0.41.63_2026-10-30.md)；完整JUnit的已知钱包失败仍需单独处理。
+
+0.41.62 的随机怪物、延迟发光、可见钥匙与三档 SAO 奖励箱验证及隔离截图入口，见[运行记录](validation/ROOM_REWARDS_0.41.62_2026-10-30.md)。
+
 私有packTest的 `-Dsaodg.packNativeTrialAcceptance=true` 执行原生双人队伍、真实大厅与生成、主路钥匙/血房/独立首领/成功历史及原生XP、回程清理链路。仅授权私有目录、入口/奖励关闭且无玩家/实例时可用；一次同步测试准入临时开放并立即恢复配置，不允许在原服启用。使用房间传送/高伤害，不代表真人与完整内容验收；夹具已归档、私有服已停。[结果和限制](validation/NATIVE_GENERATED_TRIAL_0.41.32_2026-10-29.md)。
 
 0.41.20 的 `SkillMovementPolicy` 在既有路径检查后验证最终身体范围。仅 `-PgameTestNamespaces=saodg_concurrent` 已通过四人实际对象的合法落点／身体越顶断言及原双实例流程；SAO/TACZ 的实际原生施放仍需单独验收。[记录与开发包](validation/MOVEMENT_VOLUME_0.41.20_2026-10-29.md)。

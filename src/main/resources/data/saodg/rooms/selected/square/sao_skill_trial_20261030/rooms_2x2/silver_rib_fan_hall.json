@@ -1,0 +1,147 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/square/sao_skill_trial_20261030/rooms_2x2/silver_rib_fan_hall/p00_body",
+            "wall_template": "saodg:selected/square/sao_skill_trial_20261030/rooms_2x2/silver_rib_fan_hall/p00_walls"
+        },
+        {
+            "offset": [
+                0,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/square/sao_skill_trial_20261030/rooms_2x2/silver_rib_fan_hall/p01_body",
+            "wall_template": "saodg:selected/square/sao_skill_trial_20261030/rooms_2x2/silver_rib_fan_hall/p01_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/square/sao_skill_trial_20261030/rooms_2x2/silver_rib_fan_hall/p10_body",
+            "wall_template": "saodg:selected/square/sao_skill_trial_20261030/rooms_2x2/silver_rib_fan_hall/p10_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/square/sao_skill_trial_20261030/rooms_2x2/silver_rib_fan_hall/p11_body",
+            "wall_template": "saodg:selected/square/sao_skill_trial_20261030/rooms_2x2/silver_rib_fan_hall/p11_walls"
+        }
+    ],
+    "footprint": [
+        2,
+        2
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            1,
+            0
+        ],
+        [
+            1,
+            1
+        ]
+    ],
+    "size": [
+        96,
+        40,
+        96
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 6,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "west",
+            "min": [
+                0,
+                6,
+                21
+            ],
+            "max": [
+                0,
+                10,
+                26
+            ],
+            "id": "west_entry"
+        },
+        {
+            "facing": "east",
+            "min": [
+                95,
+                6,
+                69
+            ],
+            "max": [
+                95,
+                10,
+                74
+            ],
+            "id": "east_exit"
+        }
+    ],
+    "arrival": [
+        5,
+        6,
+        24
+    ],
+    "spawns": [
+        [
+            91,
+            6,
+            73
+        ],
+        [
+            65,
+            6,
+            19
+        ],
+        [
+            31,
+            18,
+            76
+        ],
+        [
+            90,
+            6,
+            40
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.square.sao_skill_trial_20261030.rooms_2x2.silver_rib_fan_hall",
+        "catalog_ids": [
+            99
+        ],
+        "source": "sao_skill_trial_20261030/rooms_2x2/silver_rib_fan_hall",
+        "shape": "square",
+        "theme": "crystal",
+        "connections": "straight"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

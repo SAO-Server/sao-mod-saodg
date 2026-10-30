@@ -42,6 +42,11 @@ public final class RunRecord {
     public int keys;
     public int routePolicy;
     public final Set<Integer> openedRouteDoors = new HashSet<>();
+    public final Map<Integer, UUID> pendingKeys = new HashMap<>();
+    /** Completed rooms whose key has actually been collected (legacy journals have no pending keys). */
+    public Set<Integer> availableKeyRooms() {
+        var available = new HashSet<>(completed); available.removeAll(pendingKeys.keySet()); return available;
+    }
     public boolean bossGateOpened;
     public boolean rewardsEnabled;
     public boolean vanillaEnemies;
@@ -65,7 +70,7 @@ public final class RunRecord {
         public ManagedEntity {
             Objects.requireNonNull(id); Objects.requireNonNull(encounterId);
             if (equipmentHash == null || !equipmentHash.isEmpty() && (!equipmentHash.matches("[0-9a-f]{64}") || !cn.saodg.domain.encounter.NativeEncounterIds.approved(entityType))) { throw new IllegalArgumentException("invalid native birth equipment fingerprint"); }
-            if (room < 0 || room >= 36 || boss && !required || miniboss && (boss || !required) || entityType == null || !(entityType.startsWith("saodg:") || !boss && entityType.equals("minecraft:zombie")
+            if (room < 0 || room >= 36 || boss && !required || miniboss && (boss || !required) || entityType == null || !(entityType.startsWith("saodg:") || !boss && cn.saodg.domain.encounter.RoomEnemyRoster.VANILLA.contains(entityType)
                     || cn.saodg.domain.encounter.NativeEncounterIds.approved(entityType) && boss == entityType.equals(cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS))) {
                 throw new IllegalArgumentException("invalid managed entity registration");
             }
@@ -77,7 +82,7 @@ public final class RunRecord {
         public Region(int room, Cell cell, int height, boolean bossArena) { this(room, cell, height, bossArena, 48); }
         public Region(int room, Cell cell, int height) { this(room, cell, height, false); }
         public Region {
-            if (room < 0 || room > 35 || (bossArena ? !cell.equals(Layout.BOSS_ARENA_ORIGIN) && !cell.equals(new Cell(10, 2)) : cell.x() < 0 || cell.z() < 0 || cell.x() >= 6 || cell.z() >= 6)
+            if (room < 0 || room > 35 || (bossArena ? !Layout.reservedArenaCell(cell) && !cell.equals(new Cell(10, 2)) : cell.x() < 0 || cell.z() < 0 || cell.x() >= 6 || cell.z() >= 6)
                     || height < 8 || height > 48 || baseY < 24 || baseY > 64 || baseY + height < 72 || stride != 48 && stride != 49) { throw new IllegalArgumentException("invalid placement region"); }
         }
     }
@@ -85,7 +90,7 @@ public final class RunRecord {
     public RunRecord(UUID id, int slot, List<UUID> members, Layout layout, DungeonContent.Snapshot snapshot,
                      DungeonContent.Definition definition, String difficulty) {
         this(id, slot, members, layout.rooms().stream().flatMap(room -> room.occupied().stream()
-                        .map(cell -> new Region(room.index(), cell, snapshot.rooms().get(room.definitionId()).height(), room.kind() == Layout.Kind.BOSS && cell.equals(Layout.BOSS_ARENA_ORIGIN), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE, snapshot.rooms().get(room.definitionId()).baseY()))).toList(),
+                        .map(cell -> new Region(room.index(), cell, snapshot.rooms().get(room.definitionId()).height(), room.kind() == Layout.Kind.BOSS && room.origin().equals(Layout.BOSS_ARENA_ORIGIN), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE, snapshot.rooms().get(room.definitionId()).baseY()))).toList(),
                 definition.id(), difficulty, snapshot.hash(), definition.json(), layout.seed(),
                 definition.targets().get(difficulty), definition.limits().get(difficulty));
         routePolicy = 1;
@@ -97,8 +102,19 @@ public final class RunRecord {
         this.dungeonId = dungeonId; this.difficulty = difficulty; this.contentHash = contentHash;
         this.definitionJson = definitionJson; this.seed = seed; this.targetTicks = targetTicks; this.limitTicks = limitTicks;
         if (slot < 0 || slot >= 4 || members.isEmpty() || members.size() > 4 || new HashSet<>(members).size() != members.size()
-                || regions.isEmpty() || regions.size() > 37 || regions.stream().map(Region::stride).distinct().count() != 1 || regions.stream().filter(Region::bossArena).count() > 1 || regions.stream().map(Region::cell).distinct().count() != regions.size()
+                || regions.isEmpty() || regions.size() > 40 || regions.stream().map(Region::stride).distinct().count() != 1 || regions.stream().map(Region::cell).distinct().count() != regions.size()
                 || targetTicks < 0 || limitTicks <= targetTicks) { throw new IllegalArgumentException("invalid run snapshot"); }
+        var arena = regions.stream().filter(Region::bossArena).toList();
+        if (!arena.isEmpty()) {
+            var cells = arena.stream().map(Region::cell).collect(java.util.stream.Collectors.toSet());
+            boolean single = cells.size() == 1 && (cells.contains(Layout.BOSS_ARENA_ORIGIN) || cells.contains(new Cell(9, 2)) || cells.contains(new Cell(10, 2)));
+            boolean square = cells.equals(Set.of(Layout.BOSS_ARENA_ORIGIN, Layout.BOSS_ARENA_ORIGIN.add(1, 0), Layout.BOSS_ARENA_ORIGIN.add(0, 1), Layout.BOSS_ARENA_ORIGIN.add(1, 1)));
+            int owner = arena.get(0).room();
+            if ((!single && !square) || arena.stream().anyMatch(region -> region.room() != owner)
+                    || regions.stream().anyMatch(region -> region.room() == owner && !region.bossArena())) {
+                throw new IllegalArgumentException("invalid detached arena ownership/footprint");
+            }
+        }
         for (Region region : regions) {
             if (regions.stream().anyMatch(other -> other.room() == region.room()
                     && (other.baseY() != region.baseY() || other.height() != region.height()))) {
@@ -117,6 +133,9 @@ public final class RunRecord {
         tag.putString("reason", reason); tag.putInt("deaths", deaths); tag.putInt("keys", keys);
         tag.putInt("route_policy", routePolicy);
         tag.putIntArray("opened_route_doors", openedRouteDoors.stream().mapToInt(Integer::intValue).sorted().toArray());
+        ListTag keyList = new ListTag();
+        pendingKeys.forEach((room, id) -> { var key = new CompoundTag(); key.putInt("room", room); key.putUUID("entity", id); keyList.add(key); });
+        tag.put("pending_keys", keyList);
         tag.putBoolean("boss_gate_opened", bossGateOpened);
         tag.putBoolean("rewards_enabled", rewardsEnabled);
         tag.putBoolean("vanilla_enemies", vanillaEnemies);
@@ -255,7 +274,7 @@ public final class RunRecord {
                 if (entry.contains("miniboss") && (!entry.contains("miniboss", Tag.TAG_BYTE) || entry.getByte("miniboss") < 0 || entry.getByte("miniboss") > 1)) { throw new IllegalArgumentException("invalid miniboss enemy flag"); }
                 if (entry.contains("spawn_equipment_hash") && !entry.contains("spawn_equipment_hash", Tag.TAG_STRING)) { throw new IllegalArgumentException("invalid birth equipment fingerprint type"); }
                 ManagedEntity entity = new ManagedEntity(entry.getUUID("id"), entry.getUUID("encounter"), entry.getInt("room"), entry.getString("type"), entry.getBoolean("boss"), !entry.contains("required") || entry.getBoolean("required"), entry.getBoolean("miniboss"), entry.getString("spawn_equipment_hash"));
-                if (entity.entityType().equals("minecraft:zombie") && !run.vanillaEnemies) { throw new IllegalArgumentException("vanilla enemy requires its frozen policy"); }
+                if (cn.saodg.domain.encounter.RoomEnemyRoster.VANILLA.contains(entity.entityType()) && !run.vanillaEnemies) { throw new IllegalArgumentException("vanilla enemy requires its frozen policy"); }
                 if (cn.saodg.domain.encounter.NativeEncounterIds.approved(entity.entityType()) && !run.nativeEntities) { throw new IllegalArgumentException("native enemy requires its frozen roster policy"); }
                 if (members.contains(entity.id()) || run.managed.size() >= 512 || run.managed.put(entity.id(), entity) != null) { throw new IllegalArgumentException("duplicate/excess managed entities"); }
                 if (entry.getBoolean("confirmed_dead")) { run.confirmedEnemyDeaths.add(entity.id()); }
@@ -286,6 +305,18 @@ public final class RunRecord {
                 if (member.contains("profile", Tag.TAG_COMPOUND)) { run.memberProfiles.put(id, member.getCompound("profile").copy()); }
             }
             for (int i : tag.getIntArray("completed")) { run.completed.add(i); }
+            if (tag.contains("pending_keys")) {
+                RewardCodec.requireList(tag, "pending_keys");
+                for (Tag value : tag.getList("pending_keys", Tag.TAG_COMPOUND)) {
+                    var key = (CompoundTag) value;
+                    if (!key.contains("room", Tag.TAG_INT) || !key.hasUUID("entity") || !run.completed.contains(key.getInt("room"))
+                            || regions.stream().noneMatch(region -> region.room() == key.getInt("room"))
+                            || run.managed.containsKey(key.getUUID("entity")) || members.contains(key.getUUID("entity"))
+                            || run.pendingKeys.containsValue(key.getUUID("entity")) || run.pendingKeys.put(key.getInt("room"), key.getUUID("entity")) != null) {
+                        throw new IllegalArgumentException("invalid/duplicate pending key");
+                    }
+                }
+            }
             for (int i : tag.getIntArray("discovered")) { run.discovered.add(i); }
             for (Tag entry : tag.getList("secrets", Tag.TAG_STRING)) { run.secrets.add(entry.getAsString()); }
             if (tag.contains("projectiles")) {

@@ -33,6 +33,9 @@ public final class ClientRegistration {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(SaodgRegistries.ENEMY.get(), RuinsEnemyRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.DUELIST.get(), RuinsEnemyRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.CHANNELER.get(), RuinsEnemyRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.DUNGEON_KEY.get(), DungeonKeyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.SENTINEL.get(), SentinelRenderer::new);
     }
     private ClientRegistration() {}

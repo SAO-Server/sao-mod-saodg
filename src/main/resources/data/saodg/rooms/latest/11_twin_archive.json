@@ -80,5 +80,15 @@
     "health": 30,
     "attack": 3,
     "encounter": "saodg:ruins/combat_light",
-    "secret_scenes": []
+    "secret_scenes": [],
+    "identity": {
+        "display_name": "room.saodg.latest.11_twin_archive",
+        "catalog_ids": [
+            112
+        ],
+        "source": "sao_twenty_1x1_20261030/11_twin_archive",
+        "shape": "single",
+        "theme": "archive",
+        "connections": "dead_end"
+    }
 }

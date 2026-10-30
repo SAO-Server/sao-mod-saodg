@@ -1,7 +1,100 @@
 {
-    "variants": {
-        "": {
-            "model": "saodg:block/reward_chest"
-        }
+  "variants": {
+    "facing=north,open=false,tier=common": {
+      "model": "saodg:block/reward_chest",
+      "y": 0
+    },
+    "facing=north,open=true,tier=common": {
+      "model": "saodg:block/reward_chest_open",
+      "y": 0
+    },
+    "facing=north,open=false,tier=fine": {
+      "model": "saodg:block/reward_chest_fine",
+      "y": 0
+    },
+    "facing=north,open=true,tier=fine": {
+      "model": "saodg:block/reward_chest_fine_open",
+      "y": 0
+    },
+    "facing=north,open=false,tier=treasured": {
+      "model": "saodg:block/reward_chest_treasured",
+      "y": 0
+    },
+    "facing=north,open=true,tier=treasured": {
+      "model": "saodg:block/reward_chest_treasured_open",
+      "y": 0
+    },
+    "facing=east,open=false,tier=common": {
+      "model": "saodg:block/reward_chest",
+      "y": 90
+    },
+    "facing=east,open=true,tier=common": {
+      "model": "saodg:block/reward_chest_open",
+      "y": 90
+    },
+    "facing=east,open=false,tier=fine": {
+      "model": "saodg:block/reward_chest_fine",
+      "y": 90
+    },
+    "facing=east,open=true,tier=fine": {
+      "model": "saodg:block/reward_chest_fine_open",
+      "y": 90
+    },
+    "facing=east,open=false,tier=treasured": {
+      "model": "saodg:block/reward_chest_treasured",
+      "y": 90
+    },
+    "facing=east,open=true,tier=treasured": {
+      "model": "saodg:block/reward_chest_treasured_open",
+      "y": 90
+    },
+    "facing=south,open=false,tier=common": {
+      "model": "saodg:block/reward_chest",
+      "y": 180
+    },
+    "facing=south,open=true,tier=common": {
+      "model": "saodg:block/reward_chest_open",
+      "y": 180
+    },
+    "facing=south,open=false,tier=fine": {
+      "model": "saodg:block/reward_chest_fine",
+      "y": 180
+    },
+    "facing=south,open=true,tier=fine": {
+      "model": "saodg:block/reward_chest_fine_open",
+      "y": 180
+    },
+    "facing=south,open=false,tier=treasured": {
+      "model": "saodg:block/reward_chest_treasured",
+      "y": 180
+    },
+    "facing=south,open=true,tier=treasured": {
+      "model": "saodg:block/reward_chest_treasured_open",
+      "y": 180
+    },
+    "facing=west,open=false,tier=common": {
+      "model": "saodg:block/reward_chest",
+      "y": 270
+    },
+    "facing=west,open=true,tier=common": {
+      "model": "saodg:block/reward_chest_open",
+      "y": 270
+    },
+    "facing=west,open=false,tier=fine": {
+      "model": "saodg:block/reward_chest_fine",
+      "y": 270
+    },
+    "facing=west,open=true,tier=fine": {
+      "model": "saodg:block/reward_chest_fine_open",
+      "y": 270
+    },
+    "facing=west,open=false,tier=treasured": {
+      "model": "saodg:block/reward_chest_treasured",
+      "y": 270
+    },
+    "facing=west,open=true,tier=treasured": {
+      "model": "saodg:block/reward_chest_treasured_open",
+      "y": 270
     }
+  }
 }

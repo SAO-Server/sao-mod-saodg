@@ -9,13 +9,17 @@ import java.util.Set;
 
 public final class LayoutGenerator {
     public static final Cell ENTRANCE_ORIGIN = new Cell(2, 5);
-    public record Template(String id, Layout.Kind kind, RoomShape shape, List<Port> ports, List<Integer> rotations, int priority) {
+    public record Template(String id, Layout.Kind kind, RoomShape shape, List<Port> ports, List<Integer> rotations, int priority, String portalPort) {
+        public Template(String id, Layout.Kind kind, RoomShape shape, List<Port> ports, List<Integer> rotations, int priority) {
+            this(id, kind, shape, ports, rotations, priority, "");
+        }
         public Template(String id, Layout.Kind kind, RoomShape shape, List<Port> ports, List<Integer> rotations) {
             this(id, kind, shape, ports, rotations, 0);
         }
         public Template {
             ports = List.copyOf(ports);
             rotations = List.copyOf(rotations);
+            if (portalPort == null || !portalPort.isEmpty() && ports.stream().noneMatch(port -> port.id().equals(portalPort))) { throw new IllegalArgumentException("missing reserved portal endpoint"); }
             if (ports.isEmpty() || rotations.isEmpty()) { throw new IllegalArgumentException("no ports/rotations"); }
             if (priority < 0 || priority > 100) { throw new IllegalArgumentException("invalid room selection priority"); }
         }
@@ -33,8 +37,11 @@ public final class LayoutGenerator {
         List<Template> canonical = pool.stream().sorted(java.util.Comparator.comparing(Template::id)).toList();
         boolean hasPreferred = canonical.stream().anyMatch(template -> template.priority() > 0);
         var priorities = new java.util.HashMap<String, Integer>();
+        var portalPorts = new java.util.HashMap<String, String>();
+        canonical.forEach(template -> portalPorts.put(template.id(), template.portalPort()));
         canonical.forEach(template -> priorities.put(template.id(), template.priority()));
         Layout best = null; int bestPriority = -1;
+        var exhausted = new java.util.TreeMap<String, Integer>();
         Set<Layout.Kind> largeKinds = new HashSet<>();
         canonical.stream().filter(t -> t.shape().cells().size() > 1 && t.kind() != Layout.Kind.BOSS && t.kind() != Layout.Kind.ENTRANCE)
                 .forEach(t -> largeKinds.add(t.kind()));
@@ -59,7 +66,8 @@ public final class LayoutGenerator {
                 if (rooms.isEmpty() && !available.isEmpty()) { available = new ArrayList<>(List.of(available.get(0))); }
                 else { Collections.shuffle(available, random); }
                 for (Template template : available) {
-                    if ((kind == Layout.Kind.BOSS || mainRoom && (rooms.isEmpty() || mainLargeCount >= mainLargeTarget)) && template.shape().cells().size() != 1) { continue; }
+                    if (kind == Layout.Kind.BOSS ? !Layout.supportedArenaShape(template.shape())
+                            : mainRoom && (rooms.isEmpty() || mainLargeCount >= mainLargeTarget) && template.shape().cells().size() != 1) { continue; }
                     if (mainRoom && template.shape().cells().size() > 4) { continue; }
                     for (int rotation : template.rotations()) {
                         if (rooms.isEmpty() && rotation != template.rotations().stream().min(Integer::compare).orElseThrow()) { continue; }
@@ -70,6 +78,8 @@ public final class LayoutGenerator {
                             var blood = rooms.stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
                             for (var exit : blood.ports()) {
                                 if (usedPorts.contains(blood.index() + ":" + exit.id())) { continue; }
+                                String reserved = portalPorts.getOrDefault(blood.definitionId(), "");
+                                if (!reserved.isEmpty() && !exit.id().equals(reserved)) { continue; }
                                 var bossPort = ports.get(0);
                                 candidates.add(new Candidate(template, shape, ports, rotation, Layout.BOSS_ARENA_ORIGIN,
                                         new Layout.Link(blood.index(), exit.id(), rooms.size(), bossPort.id(), true, true)));
@@ -92,6 +102,7 @@ public final class LayoutGenerator {
                                     }
                                     if (usedPorts.contains(existing.index() + ":" + existingPort.id())) { continue; }
                                     for (Port port : ports) {
+                                        if (port.id().equals(template.portalPort())) { continue; }
                                         if (existingPort.facing().opposite() != port.facing()) { continue; }
                                         int dx = existing.origin().x() * 48 + existingPort.min().x()
                                                 + existingPort.facing().dx - port.min().x();
@@ -117,6 +128,17 @@ public final class LayoutGenerator {
                 if (mainRoom) {
                     candidates.removeIf(c -> !c.shape.cells().stream().anyMatch(cell -> cell.add(c.origin).equals(plan.cells().get(rooms.size()))));
                     candidates.removeIf(c -> plan.cells().stream().skip(rooms.size() + 1).anyMatch(anchor -> c.shape.cells().stream().anyMatch(cell -> cell.add(c.origin).equals(anchor))));
+                    if (rooms.size() + 1 < plan.cells().size()) {
+                        var currentAnchor = plan.cells().get(rooms.size()); var nextAnchor = plan.cells().get(rooms.size() + 1);
+                        var nextKind = plan.order().get(rooms.size() + 1);
+                        boolean nextIsSingle = canonical.stream().filter(template -> template.kind() == nextKind).allMatch(template -> template.shape().cells().size() == 1);
+                        // A fixed single-cell room cannot absorb a displaced doorway from a
+                        // preceding merged room. Keep a real unused exit at its planned cell.
+                        candidates.removeIf(c -> c.ports.stream().noneMatch(port ->
+                                port.facing().dx == nextAnchor.x() - currentAnchor.x() && port.facing().dz == nextAnchor.z() - currentAnchor.z()
+                                        && !port.id().equals(c.template.portalPort()) && (c.link == null || !port.id().equals(c.link.portB()))
+                                        && (!nextIsSingle || c.origin.add(port.min().x() / 48 + port.facing().dx, port.min().z() / 48 + port.facing().dz).equals(nextAnchor))));
+                    }
                     if (mainLargeCount < mainLargeTarget && !rooms.isEmpty() && candidates.stream().anyMatch(c -> c.shape.cells().size() > 1)) {
                         candidates.removeIf(c -> c.shape.cells().size() == 1);
                     }
@@ -130,7 +152,7 @@ public final class LayoutGenerator {
                 else if (kind == Layout.Kind.BOSS) { candidates.removeIf(c -> !c.origin.equals(Layout.BOSS_ARENA_ORIGIN)); }
                 else if (!candidates.isEmpty()) {
                     if (rooms.size() == plan.cells().size()) { candidates.removeIf(c -> c.link.a() != 1 && c.link.a() != 2); }
-                    if (candidates.isEmpty()) { failed = true; break; }
+                    if (candidates.isEmpty()) { exhausted.merge(kind + " branch", 1, Integer::sum); failed = true; break; }
                     if (largeCount < largeTarget && candidates.stream().anyMatch(c -> c.shape.cells().size() > 1)) {
                         candidates.removeIf(c -> c.shape.cells().size() == 1);
                     }
@@ -145,7 +167,7 @@ public final class LayoutGenerator {
                 }
                 boolean hasUnused = candidates.stream().anyMatch(c -> !selected.contains(c.template.id()));
                 if (hasUnused) { candidates.removeIf(c -> selected.contains(c.template.id())); }
-                if (candidates.isEmpty()) { failed = true; break; }
+                if (candidates.isEmpty()) { exhausted.merge(kind + (mainRoom ? " spine" : " branch"), 1, Integer::sum); failed = true; break; }
                 if (kind == Layout.Kind.OUTPOST && !mainLargeUsed && canonical.stream().anyMatch(template -> Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.SAFE).contains(template.kind())
                         && template.shape().cells().size() > 1 && template.shape().cells().size() <= 4)) { failed = true; break; }
                 Candidate c = candidates.get(random.nextInt(candidates.size()));
@@ -160,7 +182,7 @@ public final class LayoutGenerator {
                     usedPorts.add(c.link.b() + ":" + c.link.portB());
                 }
             }
-            if (!failed && rooms.stream().filter(room -> room.shape().cells().size() > 1).count() >= largeTarget) {
+            if (!failed && rooms.stream().filter(room -> room.kind() != Layout.Kind.BOSS && room.shape().cells().size() > 1).count() >= largeTarget) {
                 Layout layout = new Layout(seed, hash, rooms, links);
                 layout.validate(6);
                 if (!hasPreferred) { return layout; }
@@ -176,11 +198,14 @@ public final class LayoutGenerator {
                 return generate(seed, hash, sequence, fallback, false);
             }
         }
-        throw new IllegalStateException("layout exhausted bounded attempts; seed=" + seed + ", content=" + hash);
+        throw new IllegalStateException("layout exhausted bounded attempts; seed=" + seed + ", content=" + hash + ", failures=" + exhausted);
     }
 
     private boolean fits(Candidate c, Set<Cell> occupied) {
-        if (c.template.kind() == Layout.Kind.BOSS) { return c.origin.equals(Layout.BOSS_ARENA_ORIGIN) && c.shape.cells().size() == 1 && !occupied.contains(c.origin); }
+        if (c.template.kind() == Layout.Kind.BOSS) {
+            return c.origin.equals(Layout.BOSS_ARENA_ORIGIN) && Layout.supportedArenaShape(c.shape)
+                    && c.shape.cells().stream().map(cell -> cell.add(c.origin)).allMatch(cell -> Layout.reservedArenaCell(cell) && !occupied.contains(cell));
+        }
         for (Cell cell : c.shape.cells()) {
             Cell at = cell.add(c.origin);
             if (at.x() < 0 || at.z() < 0 || at.x() >= 6 || at.z() >= 6 || occupied.contains(at)) { return false; }

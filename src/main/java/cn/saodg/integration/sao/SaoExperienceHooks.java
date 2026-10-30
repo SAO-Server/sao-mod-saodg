@@ -10,8 +10,7 @@ import net.minecraftforge.event.entity.living.LivingDeathEvent;
 public final class SaoExperienceHooks {
     public static boolean scoped(LivingDeathEvent event) {
         var enemy = event.getEntity();
-        boolean supported = enemy instanceof DungeonEnemy || cn.saodg.integration.NativeEncounterEntities.matches(enemy) || enemy.getClass() == net.minecraft.world.entity.monster.Zombie.class
-                && enemy.getType() == net.minecraft.world.entity.EntityType.ZOMBIE;
+        boolean supported = enemy instanceof DungeonEnemy || cn.saodg.integration.NativeEncounterEntities.matches(enemy) || cn.saodg.platform.forge.RoomEnemyTypes.matchesVanilla(enemy);
         if (!supported || !(enemy.level() instanceof net.minecraft.server.level.ServerLevel world)) { return false; }
         var service = InstanceService.find(world.getServer());
         return enemy.level().dimension().equals(InstanceServiceDimension.KEY) || service != null && service.runs().stream().anyMatch(run -> service.isRegisteredEnemy(run, enemy));

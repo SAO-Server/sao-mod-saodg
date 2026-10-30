@@ -80,5 +80,15 @@
     "health": 30,
     "attack": 3,
     "encounter": "saodg:ruins/combat_light",
-    "secret_scenes": []
+    "secret_scenes": [],
+    "identity": {
+        "display_name": "room.saodg.latest.12_switchback_street",
+        "catalog_ids": [
+            113
+        ],
+        "source": "sao_twenty_1x1_20261030/12_switchback_street",
+        "shape": "single",
+        "theme": "guild",
+        "connections": "dead_end"
+    }
 }

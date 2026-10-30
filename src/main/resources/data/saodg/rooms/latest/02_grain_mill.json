@@ -94,5 +94,15 @@
     "health": 30,
     "attack": 3,
     "encounter": "saodg:ruins/combat_light",
-    "secret_scenes": []
+    "secret_scenes": [],
+    "identity": {
+        "display_name": "room.saodg.latest.02_grain_mill",
+        "catalog_ids": [
+            103
+        ],
+        "source": "sao_twenty_1x1_20261030/02_grain_mill",
+        "shape": "single",
+        "theme": "guild",
+        "connections": "straight"
+    }
 }

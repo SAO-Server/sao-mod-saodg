@@ -1,0 +1,188 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/cross/cross_t_dungeons_20261030/cross_01/p01_body",
+            "wall_template": "saodg:selected/cross/cross_t_dungeons_20261030/cross_01/p01_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/cross/cross_t_dungeons_20261030/cross_01/p10_body",
+            "wall_template": "saodg:selected/cross/cross_t_dungeons_20261030/cross_01/p10_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/cross/cross_t_dungeons_20261030/cross_01/p11_body",
+            "wall_template": "saodg:selected/cross/cross_t_dungeons_20261030/cross_01/p11_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                96
+            ],
+            "body_template": "saodg:selected/cross/cross_t_dungeons_20261030/cross_01/p12_body",
+            "wall_template": "saodg:selected/cross/cross_t_dungeons_20261030/cross_01/p12_walls"
+        },
+        {
+            "offset": [
+                96,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/cross/cross_t_dungeons_20261030/cross_01/p21_body",
+            "wall_template": "saodg:selected/cross/cross_t_dungeons_20261030/cross_01/p21_walls"
+        }
+    ],
+    "footprint": [
+        3,
+        3
+    ],
+    "cells": [
+        [
+            0,
+            1
+        ],
+        [
+            1,
+            0
+        ],
+        [
+            1,
+            1
+        ],
+        [
+            1,
+            2
+        ],
+        [
+            2,
+            1
+        ]
+    ],
+    "size": [
+        144,
+        40,
+        144
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 10,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "north",
+            "min": [
+                69,
+                10,
+                0
+            ],
+            "max": [
+                74,
+                14,
+                0
+            ],
+            "id": "north"
+        },
+        {
+            "facing": "south",
+            "min": [
+                69,
+                10,
+                143
+            ],
+            "max": [
+                74,
+                14,
+                143
+            ],
+            "id": "south"
+        },
+        {
+            "facing": "west",
+            "min": [
+                0,
+                10,
+                69
+            ],
+            "max": [
+                0,
+                14,
+                74
+            ],
+            "id": "west"
+        },
+        {
+            "facing": "east",
+            "min": [
+                143,
+                10,
+                69
+            ],
+            "max": [
+                143,
+                14,
+                74
+            ],
+            "id": "east"
+        }
+    ],
+    "arrival": [
+        71,
+        10,
+        3
+    ],
+    "spawns": [
+        [
+            72,
+            10,
+            142
+        ],
+        [
+            142,
+            10,
+            72
+        ],
+        [
+            3,
+            10,
+            72
+        ],
+        [
+            72,
+            4,
+            72
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.cross.cross_t_dungeons_20261030.cross_01",
+        "catalog_ids": [
+            1
+        ],
+        "source": "cross_t_dungeons_20261030/cross_01",
+        "shape": "cross",
+        "theme": "forge",
+        "connections": "junction"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

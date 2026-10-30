@@ -104,8 +104,12 @@ public final class InstanceService {
         public RuntimeRun(RunRecord record, Layout layout, DungeonContent.Snapshot snapshot) {
             this.record = record; this.layout = layout; this.snapshot = snapshot;
             bloodRoute = layout == null ? null : cn.saodg.domain.layout.BloodRoute.of(layout);
+            if (layout != null && record.pendingKeys.keySet().stream().anyMatch(room -> room < 0 || room >= layout.rooms().size()
+                    || layout.rooms().get(room).kind() != Layout.Kind.OUTPOST && (record.routePolicy != 1 || !bloodRoute.keySources().containsValue(room)))) {
+                throw new IllegalArgumentException("pending key has no authored key source");
+            }
             if (record.routePolicy == 1 && bloodRoute != null && record.openedRouteDoors.stream()
-                    .anyMatch(door -> !bloodRoute.keySources().containsKey(door) || !record.completed.contains(bloodRoute.keySources().get(door)))) {
+                    .anyMatch(door -> !bloodRoute.keySources().containsKey(door) || !record.availableKeyRooms().contains(bloodRoute.keySources().get(door)))) {
                 throw new IllegalArgumentException("opened route door has no completed source room");
             }
         }
@@ -385,8 +389,7 @@ public final class InstanceService {
         var registration = run.record.managed.get(entity.getUUID());
         boolean supported = entity instanceof cn.saodg.platform.forge.entity.DungeonEnemy
                 || run.record.nativeEntities && cn.saodg.integration.NativeEncounterEntities.matches(entity)
-                || run.record.vanillaEnemies && entity.getClass() == net.minecraft.world.entity.monster.Zombie.class
-                && entity.getType() == net.minecraft.world.entity.EntityType.ZOMBIE && entity.level() instanceof ServerLevel world && world.getEntity(entity.getUUID()) == entity;
+                || run.record.vanillaEnemies && cn.saodg.platform.forge.RoomEnemyTypes.matchesVanilla(entity);
         return supported && registration != null && entity.level() instanceof ServerLevel actualWorld && actualWorld.getEntity(entity.getUUID()) == entity
                 && registration.entityType().equals(Objects.requireNonNull(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())).toString());
     }
@@ -394,7 +397,7 @@ public final class InstanceService {
         assertThread();
         if (runs.get(run.record.id) != run || !run.record.phase.isCombatTimed() || run.record.managed.size() >= 512
                 || cn.saodg.domain.encounter.NativeEncounterIds.approved(registration.entityType()) && !run.record.nativeEntities
-                || registration.entityType().equals("minecraft:zombie") && !run.record.vanillaEnemies
+                || cn.saodg.domain.encounter.RoomEnemyRoster.VANILLA.contains(registration.entityType()) && !run.record.vanillaEnemies
                 || entityRuns.containsKey(registration.id()) || run.record.members.contains(registration.id())) {
             throw new IllegalStateException("invalid managed entity registration");
         }
@@ -412,8 +415,7 @@ public final class InstanceService {
         var world = server.getLevel(InstanceServiceDimension.KEY);
         boolean supported = entity instanceof cn.saodg.platform.forge.entity.DungeonEnemy
                 || run.record.nativeEntities && cn.saodg.integration.NativeEncounterEntities.matches(entity)
-                || run.record.vanillaEnemies && entity.getClass() == net.minecraft.world.entity.monster.Zombie.class
-                && entity.getType() == net.minecraft.world.entity.EntityType.ZOMBIE;
+                || run.record.vanillaEnemies && cn.saodg.platform.forge.RoomEnemyTypes.matchesVanilla(entity);
         if (runs.get(run.record.id) != run || !run.record.phase.isCombatTimed() || !supported || entity.isRemoved()
                 || entity.level() != world || world.getEntity(entity.getUUID()) != null || registration == null
                 || !run.record.id.equals(entityRuns.get(entity.getUUID())) || insertingEnemies.containsKey(entity)
@@ -1058,6 +1060,7 @@ public final class InstanceService {
         if (pointsExperience != null) { pointsExperience.tick(run.record); }
         if (run.cleanup == null) {
             run.cleanup = new CleanupJob(dimension(), run.record, entity -> {
+                if (entity instanceof cn.saodg.platform.forge.entity.DungeonKey && run.record.pendingKeys.containsValue(entity.getUUID())) { return true; }
                 if (pointsExperience != null && pointsExperience.settleEntity(run.record, entity)) { return true; }
                 if (projectiles.canRemove(run, entity)) { return true; }
                 if (cn.saodg.integration.NativeEncounterEntities.disposableLegacyArrow(run.record, entity)) { return true; }

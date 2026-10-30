@@ -94,5 +94,15 @@
     "health": 30,
     "attack": 3,
     "encounter": "saodg:ruins/combat_light",
-    "secret_scenes": []
+    "secret_scenes": [],
+    "identity": {
+        "display_name": "room.saodg.latest.10_knight_quarters",
+        "catalog_ids": [
+            111
+        ],
+        "source": "sao_twenty_1x1_20261030/10_knight_quarters",
+        "shape": "single",
+        "theme": "guild",
+        "connections": "corner"
+    }
 }

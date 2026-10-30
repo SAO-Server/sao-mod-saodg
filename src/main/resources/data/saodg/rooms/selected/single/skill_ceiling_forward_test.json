@@ -1,0 +1,94 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/single/skill_ceiling_forward_test/p00_body",
+            "wall_template": "saodg:selected/single/skill_ceiling_forward_test/p00_walls"
+        }
+    ],
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        48,
+        22,
+        48
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 2,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "west",
+            "min": [
+                0,
+                2,
+                21
+            ],
+            "max": [
+                0,
+                6,
+                26
+            ],
+            "id": "west"
+        }
+    ],
+    "arrival": [
+        1,
+        2,
+        23
+    ],
+    "spawns": [
+        [
+            40,
+            2,
+            26
+        ],
+        [
+            27,
+            2,
+            2
+        ],
+        [
+            20,
+            2,
+            26
+        ],
+        [
+            11,
+            2,
+            10
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.single.skill_ceiling_forward_test",
+        "catalog_ids": [
+            122
+        ],
+        "source": "skill_ceiling_forward_test",
+        "shape": "single",
+        "theme": "garden",
+        "connections": "dead_end"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

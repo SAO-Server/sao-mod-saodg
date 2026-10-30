@@ -1,0 +1,93 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "template": "saodg:selected/single/skill_trial_a/p00"
+        }
+    ],
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        48,
+        48,
+        48
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 14,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "west",
+            "min": [
+                0,
+                14,
+                21
+            ],
+            "max": [
+                0,
+                18,
+                26
+            ],
+            "id": "west"
+        }
+    ],
+    "arrival": [
+        5,
+        14,
+        24
+    ],
+    "spawns": [
+        [
+            25,
+            4,
+            14
+        ],
+        [
+            26,
+            4,
+            38
+        ],
+        [
+            23,
+            14,
+            21
+        ],
+        [
+            35,
+            34,
+            11
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.single.skill_trial_a",
+        "catalog_ids": [
+            123
+        ],
+        "source": "skill_trial_a",
+        "shape": "single",
+        "theme": "forge",
+        "connections": "dead_end"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

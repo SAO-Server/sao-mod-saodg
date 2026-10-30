@@ -70,7 +70,7 @@ public final class MinibossSpawnGameTest {
             spawn.invoke(runtime.encounters(), run, room, progress, false);
             var mini = record.managed.values().stream().filter(RunRecord.ManagedEntity::miniboss).findFirst().orElseThrow();
             var body = (LivingEntity) world.getEntity(mini.id());
-            helper.assertTrue(mini.required() && !mini.boss() && body.getType() == net.minecraft.world.entity.EntityType.ZOMBIE, "Miniboss must be a required vanilla star, not the final boss");
+            helper.assertTrue(mini.required() && !mini.boss() && cn.saodg.platform.forge.RoomEnemyTypes.matchesVanilla(body), "Miniboss must be a required approved vanilla star, not the final boss");
             helper.assertTrue(Math.abs(body.getMaxHealth() - 139.5) < .01 && body.getName().getString().contains("★"), "Two-member miniboss must apply its 90 HP budget and one 1.55 multiplier with a star name");
             for (UUID id : progress.required()) { if (!id.equals(mini.id())) { progress.confirmDeath(progress.id(), id, false, true); } }
             helper.assertTrue(progress.state() == EncounterProgress.State.ACTIVE, "Other stars cannot finish the room while miniboss lives");

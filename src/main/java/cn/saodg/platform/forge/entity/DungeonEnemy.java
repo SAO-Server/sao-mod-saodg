@@ -34,7 +34,13 @@ public final class DungeonEnemy extends Zombie {
     }
     public int sentinelPhase() { return entityData.get(SENTINEL_PHASE); }
     public int sentinelAttack() { return entityData.get(SENTINEL_ATTACK); }
-    public int combatRole() { return entityData.get(COMBAT_ROLE); }
+    public int combatRole() {
+        int role = entityData.get(COMBAT_ROLE);
+        if (role >= 0) { return role; }
+        if (getType() == cn.saodg.platform.forge.SaodgRegistries.DUELIST.get()) { return 1; }
+        if (getType() == cn.saodg.platform.forge.SaodgRegistries.CHANNELER.get()) { return 2; }
+        return getType() == cn.saodg.platform.forge.SaodgRegistries.ENEMY.get() ? 0 : -1;
+    }
     public int combatState() { return entityData.get(COMBAT_STATE); }
     public long damageSequence() { return damageSequence; }
     public void combatPresentation(int role, int state) {

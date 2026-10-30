@@ -94,5 +94,15 @@
     "health": 30,
     "attack": 3,
     "encounter": "saodg:ruins/combat_light",
-    "secret_scenes": []
+    "secret_scenes": [],
+    "identity": {
+        "display_name": "room.saodg.latest.01_oath_hall",
+        "catalog_ids": [
+            102
+        ],
+        "source": "sao_twenty_1x1_20261030/01_oath_hall",
+        "shape": "single",
+        "theme": "guild",
+        "connections": "straight"
+    }
 }

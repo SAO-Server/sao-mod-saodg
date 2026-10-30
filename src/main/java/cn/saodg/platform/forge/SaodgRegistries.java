@@ -14,13 +14,28 @@ import net.minecraftforge.registries.RegistryObject;
 public final class SaodgRegistries {
     public static final DeferredRegister<net.minecraft.world.level.block.Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, Saodg.MOD_ID);
     public static final RegistryObject<net.minecraft.world.level.block.Block> BLOOD_PORTAL = BLOCKS.register("blood_portal", cn.saodg.platform.forge.block.BloodPortalBlock::new);
-    public static final RegistryObject<net.minecraft.world.level.block.Block> REWARD_CHEST = BLOCKS.register("reward_chest", () -> new net.minecraft.world.level.block.Block(
-            net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().strength(-1, 3600000).noLootTable()));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> REWARD_CHEST = BLOCKS.register("reward_chest", cn.saodg.platform.forge.block.RewardChestBlock::new);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, Saodg.MOD_ID);
+    public static final RegistryObject<Item> REWARD_CHEST_ITEM = ITEMS.register("reward_chest", () -> new net.minecraft.world.item.BlockItem(REWARD_CHEST.get(), new Item.Properties()));
+    public static final RegistryObject<Item> FINE_CHEST_ITEM = ITEMS.register("reward_chest_fine", () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+    public static final RegistryObject<Item> TREASURED_CHEST_ITEM = ITEMS.register("reward_chest_treasured", () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static Item rewardChestIcon(String choice) {
+        return switch (choice) { case "fine" -> FINE_CHEST_ITEM.get(); case "treasured" -> TREASURED_CHEST_ITEM.get(); default -> REWARD_CHEST_ITEM.get(); };
+    }
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, Saodg.MOD_ID);
     public static final RegistryObject<Item> RUINS_FRAGMENT = ITEMS.register("ruins_fragment", () -> new BoundMaterialItem(new Item.Properties()));
     public static final RegistryObject<Item> SEAL_CORE = ITEMS.register("seal_core", () -> new BoundMaterialItem(new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
     public static final RegistryObject<Item> TRIAL_TOKEN = ITEMS.register("trial_token", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> DUNGEON_KEY_ITEM = ITEMS.register("dungeon_key", () -> new Item(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final RegistryObject<EntityType<cn.saodg.platform.forge.entity.DungeonKey>> DUNGEON_KEY = ENTITIES.register("dungeon_key", () ->
+            EntityType.Builder.<cn.saodg.platform.forge.entity.DungeonKey>of(cn.saodg.platform.forge.entity.DungeonKey::new, MobCategory.MISC)
+                    .sized(.5F, .5F).clientTrackingRange(8).updateInterval(10).noSave().noSummon().build("saodg:dungeon_key"));
+    public static final RegistryObject<EntityType<DungeonEnemy>> DUELIST = enemy("ruins_duelist");
+    public static final RegistryObject<EntityType<DungeonEnemy>> CHANNELER = enemy("ruins_channeler");
+    private static RegistryObject<EntityType<DungeonEnemy>> enemy(String id) {
+        return ENTITIES.register(id, () -> EntityType.Builder.of(DungeonEnemy::new, MobCategory.MONSTER)
+                .sized(.6F, 1.95F).clientTrackingRange(8).build("saodg:" + id));
+    }
     public static final RegistryObject<EntityType<DungeonEnemy>> ENEMY = ENTITIES.register("ruins_enemy", () ->
             EntityType.Builder.of(DungeonEnemy::new, MobCategory.MONSTER).sized(0.6F, 1.95F)
                     .clientTrackingRange(8).build("saodg:ruins_enemy"));
@@ -34,6 +49,8 @@ public final class SaodgRegistries {
     }
     private static void attributes(EntityAttributeCreationEvent event) {
         event.put(ENEMY.get(), DungeonEnemy.createAttributes().build());
+        event.put(DUELIST.get(), DungeonEnemy.createAttributes().add(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, .27).build());
+        event.put(CHANNELER.get(), DungeonEnemy.createAttributes().add(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, .18).build());
         event.put(SENTINEL.get(), DungeonEnemy.createAttributes().add(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE, 1).build());
     }
     private SaodgRegistries() {}

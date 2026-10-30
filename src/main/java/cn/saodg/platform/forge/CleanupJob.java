@@ -36,7 +36,7 @@ public final class CleanupJob implements AutoCloseable {
         this(level, run.id, run.slot, run.regions, ownedTemporaryEntity);
     }
     public CleanupJob(ServerLevel level, UUID id, int slot, java.util.List<RunRecord.Region> regions, Predicate<Entity> ownedTemporaryEntity) {
-        if (slot < 0 || slot > 64 || regions.isEmpty() || regions.size() > 37) { throw new IllegalArgumentException("invalid cleanup manifest"); }
+        if (slot < 0 || slot > 64 || regions.isEmpty() || regions.size() > 40) { throw new IllegalArgumentException("invalid cleanup manifest"); }
         this.level = level; this.id = id; this.slot = slot; this.regions = java.util.List.copyOf(regions); this.ownedTemporaryEntity = ownedTemporaryEntity;
     }
 

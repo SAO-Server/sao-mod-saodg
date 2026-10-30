@@ -2,6 +2,10 @@
 
 想先看简单操作，打开[一页可视化指南](structure-guide.html)。
 
+2026-10-30 用户已选结构的接入结果、原图册编号、分类、来源与未通过原因见[已选房间注册目录](validation/SELECTED_ROOM_IMPORT_2026-10-30.md)。可用 `/saodg admin rooms selected` 查看已加载的精选房间，或用 `/saodg admin rooms cross`、`/saodg admin rooms waterworks`、`/saodg admin rooms 001` 按形状、主题、原编号筛选；目录条目可点击填入 `roominfo` 命令。
+
+后续0.41.63-dev接入三套无外门2×2 Boss场地、开侧门的固定鸟居安全房，以及带尖拱传送门生成的固定符文血房。`/saodg admin rooms boss`、`safe`、`outpost`、`runes` 可按角色/主题查询；[源文件、协议扩展与实际验证](validation/BOSS_SHRINE_RUNE_0.41.63_2026-10-30.md)。
+
 适用 Minecraft Java 1.20.1，配套[完整方案](DUNGEON_DESIGN.md)。当前0.41.47支持定义加载、多格拼接、声明旋转和独立预览；schema 4的 `door_y` 配置门高，schema 5可使用稀疏主体/墙层合成分片。实际通行和方向性方块旋转仍需逐房检查，精选refined房间目前只声明0度。
 
 使用技能导出的分层文件时，在schema 5的parts中填写 `body_template`、`wall_template`、`offset`，不要再同时填写 `template`。两层同尺寸、同原点、不重叠且省略空气；加载器先合成完整体积，再按原流程检查与放置。旧schema与完整template格式仍支持。[完整示例、refined来源和验证范围](validation/REFINED_LAYERS_0.41.47_2026-10-30.md)。
@@ -212,6 +216,8 @@ generated/saodg/structures/ruins/combat_01.nbt
 ```
 
 把新房间 ID 加到 `data/saodg/dungeons/ruins_01.json` 的 `layout.room_pool`；保留原有必需入口、安全房、血房、首领等定义。只放 NBT/房间 JSON 不会自动加入目录，当前加载器按房间池加载。使用数据包覆盖地牢定义时，基于当前版本完整文件增加条目，不要只提交一段 `room_pool`。
+
+精选结构可附加可选 `identity`：`display_name` 为中文语言文件中的翻译键，`catalog_ids` 为原图册编号数组，`source` 为交付目录相对路径，`shape` 为实际单元形状，`theme` 为建筑主题，`connections` 为出口分类。加载器会核对形状和实际 `cells`，并核对出口类别与 `ports`，标签不匹配会拒绝重载；旧房间可不填该字段。该信息供管理员识别建筑，不改变 `type` 的玩法规则，也不会把未探索内容发送给玩家。
 
 在独立制作世界执行 `/reload`，然后用 OP 2 权限检查与预览：
 

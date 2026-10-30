@@ -7,7 +7,15 @@ import java.util.Map;
 import java.util.Set;
 
 public record Layout(long seed, String contentHash, List<PlacedRoom> rooms, List<Link> links) {
-    public static final Cell BOSS_ARENA_ORIGIN = new Cell(9, 2);
+    public static final Cell BOSS_ARENA_ORIGIN = new Cell(8, 2);
+    public static boolean supportedArenaShape(RoomShape shape) {
+        return shape.width() == 1 && shape.depth() == 1 && shape.cells().size() == 1
+                || shape.width() == 2 && shape.depth() == 2 && shape.cells().size() == 4;
+    }
+    public static boolean reservedArenaCell(Cell cell) {
+        return cell.x() >= BOSS_ARENA_ORIGIN.x() && cell.x() < BOSS_ARENA_ORIGIN.x() + 2
+                && cell.z() >= BOSS_ARENA_ORIGIN.z() && cell.z() < BOSS_ARENA_ORIGIN.z() + 2;
+    }
     public enum Kind { ENTRANCE, COMBAT, ELITE, PUZZLE, SAFE, OUTPOST, BOSS }
     public record PlacedRoom(int index, String definitionId, Kind kind, Cell origin, int rotation,
                              RoomShape shape, List<Port> ports) {
@@ -33,7 +41,7 @@ public record Layout(long seed, String contentHash, List<PlacedRoom> rooms, List
         for (PlacedRoom room : rooms) {
             if (byId.put(room.index(), room) != null) { throw new IllegalArgumentException("duplicate room"); }
             boolean detached = room.kind() == Kind.BOSS && room.origin().equals(BOSS_ARENA_ORIGIN);
-            if (detached && room.shape().cells().size() != 1) { throw new IllegalArgumentException("boss arena must occupy its reserved cell"); }
+            if (detached && !supportedArenaShape(room.shape())) { throw new IllegalArgumentException("boss arena must fit its reserved single or 2x2 footprint"); }
             for (Cell cell : room.occupied()) {
                 if ((!detached && (cell.x() < 0 || cell.z() < 0 || cell.x() >= gridSize || cell.z() >= gridSize))
                         || !occupied.add(cell)) { throw new IllegalArgumentException("overlap or out of bounds"); }

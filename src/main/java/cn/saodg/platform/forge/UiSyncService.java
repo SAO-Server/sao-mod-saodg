@@ -46,6 +46,12 @@ public final class UiSyncService {
         settlementOpen.add(player.getUUID());
         try { openRewards(player); } finally { settlementOpen.remove(player.getUUID()); }
     }
+    private final Set<UUID> chestOpen = new HashSet<>();
+    public void openRewardChest(ServerPlayer player) {
+        sessions.computeIfAbsent(player.getUUID(), ignored -> new Session()).notice = "";
+        chestOpen.add(player.getUUID());
+        try { openSettlement(player); } finally { chestOpen.remove(player.getUUID()); }
+    }
     private final java.util.Set<UUID> rewardOpen = new java.util.HashSet<>();
     private final Set<UUID> settlementOpen = new HashSet<>();
 
@@ -117,6 +123,7 @@ public final class UiSyncService {
     private CompoundTag snapshot(ServerPlayer player, String notice) {
         boolean showRewards = rewardOpen.contains(player.getUUID());
         CompoundTag root = new CompoundTag(); root.putBoolean("open_rewards", showRewards); root.putString("notice", notice); root.putBoolean("operator", player.hasPermissions(2));
+        root.putBoolean("open_reward_chest", chestOpen.contains(player.getUUID()));
         root.putBoolean("open_party", partyOpen.contains(player.getUUID()));
         root.putBoolean("focus_current_run", settlementOpen.contains(player.getUUID()));
         var invitation = instances.invitationFor(player.getUUID());
@@ -169,7 +176,7 @@ public final class UiSyncService {
             view.putInt("cell_stride", cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE);
             view.putLong("elapsed", run.record.elapsed); view.putLong("limit", run.record.limitTicks); view.putInt("keys", run.record.keys);
             if (run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) { view.putLong("settlement_remaining", Math.max(0, run.rewardUntil - server.getTickCount())); }
-            view.putInt("route_keys", run.record.routePolicy == 1 ? run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors) : 0);
+            view.putInt("route_keys", run.record.routePolicy == 1 ? run.bloodRoute.keys(run.record.availableKeyRooms(), run.record.openedRouteDoors) : 0);
             view.putInt("completed", run.record.completed.size()); view.putInt("total", run.layout.rooms().size());
             view.putInt("secrets", run.record.secrets.size()); view.putInt("deaths", run.record.deaths);
             view.put("participation", instances.participation(player.getUUID()));
@@ -198,7 +205,7 @@ public final class UiSyncService {
                 ListTag cells = new ListTag();
                 var shownCells = discovered ? placed.occupied() : Set.of(outlines.get(placed.index()));
                 for (var cell : shownCells.stream().sorted(Comparator.comparingInt(cn.saodg.domain.layout.Cell::x).thenComparingInt(cn.saodg.domain.layout.Cell::z)).toList()) {
-                    CompoundTag c = new CompoundTag(); c.putInt("x", bossArena ? 2 : cell.x()); c.putInt("z", bossArena ? 2 : cell.z()); cells.add(c);
+                    CompoundTag c = new CompoundTag(); c.putInt("x", bossArena ? 2 + cell.x() - placed.origin().x() : cell.x()); c.putInt("z", bossArena ? 2 + cell.z() - placed.origin().z() : cell.z()); cells.add(c);
                 }
                 room.put("cells", cells); rooms.add(room);
             }
@@ -236,8 +243,8 @@ public final class UiSyncService {
                     }
                     var room = instances.encounters().roomAt(run, online.blockPosition()); entry.putInt("room", room == null ? -1 : room.index());
                     if (room != null && run.record.discovered.contains(room.index()) && bossArena == (room.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && room.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN))) {
-                        entry.putInt("cell_x", bossArena ? 2 : Math.floorDiv(online.blockPosition().getX() - run.record.slot * 1024, cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE));
-                        entry.putInt("cell_z", bossArena ? 2 : Math.floorDiv(online.blockPosition().getZ(), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE));
+                        entry.putInt("cell_x", Math.floorDiv(online.blockPosition().getX() - run.record.slot * 1024, cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE) + (bossArena ? 2 - room.origin().x() : 0));
+                        entry.putInt("cell_z", Math.floorDiv(online.blockPosition().getZ(), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE) + (bossArena ? 2 - room.origin().z() : 0));
                         double mapX = online.getX() - run.record.slot * 1024, mapZ = online.getZ();
                         if (bossArena) { mapX += (2 - room.origin().x()) * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE; mapZ += (2 - room.origin().z()) * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE; }
                         entry.putFloat("map_x", Math.round(mapX * 4) / 4f); entry.putFloat("map_z", Math.round(mapZ * 4) / 4f);
@@ -249,7 +256,8 @@ public final class UiSyncService {
             view.put("team", team); root.put("run", view);
         }
         ListTag rewards = new ListTag();
-        for (RewardOperation operation : instances.rewards().offers(player.getUUID()).stream().filter(o -> o.state() != RewardOperation.State.CONFIRMED).limit(20).toList()) {
+        for (RewardOperation operation : instances.rewards().offers(player.getUUID()).stream().filter(o -> o.state() != RewardOperation.State.CONFIRMED)
+                .sorted(Comparator.comparing((RewardOperation o) -> run == null || !o.runId().equals(run.record.id))).limit(20).toList()) {
             CompoundTag offer = new CompoundTag(); offer.putUUID("id", operation.id()); offer.putUUID("run", operation.runId());
             offer.putString("kind", operation.kind().name()); offer.putString("state", operation.state().name()); offer.putLong("revision", operation.revision());
             offer.putString("selected", operation.selected()); ListTag choices = new ListTag();

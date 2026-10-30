@@ -1,0 +1,148 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/moss_crown_patrol/p00_body",
+            "wall_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/moss_crown_patrol/p00_walls"
+        },
+        {
+            "offset": [
+                0,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/moss_crown_patrol/p01_body",
+            "wall_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/moss_crown_patrol/p01_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/moss_crown_patrol/p10_body",
+            "wall_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/moss_crown_patrol/p10_walls"
+        }
+    ],
+    "footprint": [
+        2,
+        2
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            1,
+            0
+        ]
+    ],
+    "size": [
+        96,
+        36,
+        96
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 3,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "north",
+            "min": [
+                21,
+                3,
+                0
+            ],
+            "max": [
+                26,
+                7,
+                0
+            ],
+            "id": "north_arrival"
+        },
+        {
+            "facing": "east",
+            "min": [
+                95,
+                3,
+                21
+            ],
+            "max": [
+                95,
+                7,
+                26
+            ],
+            "id": "east_departure"
+        },
+        {
+            "facing": "south",
+            "min": [
+                21,
+                3,
+                95
+            ],
+            "max": [
+                26,
+                7,
+                95
+            ],
+            "id": "south_departure"
+        }
+    ],
+    "arrival": [
+        24,
+        3,
+        4
+    ],
+    "spawns": [
+        [
+            24,
+            3,
+            94
+        ],
+        [
+            94,
+            3,
+            24
+        ],
+        [
+            19,
+            3,
+            49
+        ],
+        [
+            57,
+            3,
+            21
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.l.sao_skill_trial_20261030.rooms_lshape.moss_crown_patrol",
+        "catalog_ids": [
+            100
+        ],
+        "source": "sao_skill_trial_20261030/rooms_lshape/moss_crown_patrol",
+        "shape": "l",
+        "theme": "garden",
+        "connections": "junction"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

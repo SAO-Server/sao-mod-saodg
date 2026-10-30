@@ -1,0 +1,147 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/square/sao_batch_14/large/sunken_dry_dock/p00_body",
+            "wall_template": "saodg:selected/square/sao_batch_14/large/sunken_dry_dock/p00_walls"
+        },
+        {
+            "offset": [
+                0,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/square/sao_batch_14/large/sunken_dry_dock/p01_body",
+            "wall_template": "saodg:selected/square/sao_batch_14/large/sunken_dry_dock/p01_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/square/sao_batch_14/large/sunken_dry_dock/p10_body",
+            "wall_template": "saodg:selected/square/sao_batch_14/large/sunken_dry_dock/p10_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/square/sao_batch_14/large/sunken_dry_dock/p11_body",
+            "wall_template": "saodg:selected/square/sao_batch_14/large/sunken_dry_dock/p11_walls"
+        }
+    ],
+    "footprint": [
+        2,
+        2
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            1,
+            0
+        ],
+        [
+            1,
+            1
+        ]
+    ],
+    "size": [
+        96,
+        36,
+        96
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 8,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "north",
+            "min": [
+                21,
+                8,
+                0
+            ],
+            "max": [
+                26,
+                12,
+                0
+            ],
+            "id": "north"
+        },
+        {
+            "facing": "east",
+            "min": [
+                95,
+                8,
+                69
+            ],
+            "max": [
+                95,
+                12,
+                74
+            ],
+            "id": "east"
+        }
+    ],
+    "arrival": [
+        23,
+        8,
+        1
+    ],
+    "spawns": [
+        [
+            94,
+            8,
+            91
+        ],
+        [
+            94,
+            8,
+            18
+        ],
+        [
+            34,
+            8,
+            70
+        ],
+        [
+            61,
+            8,
+            1
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.square.sao_batch_14.large.sunken_dry_dock",
+        "catalog_ids": [
+            62
+        ],
+        "source": "sao_batch_14/large/sunken_dry_dock",
+        "shape": "square",
+        "theme": "waterworks",
+        "connections": "corner"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

@@ -1,0 +1,134 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/line_3/nine_distinct_20261029/long/expedition_station/p00_body",
+            "wall_template": "saodg:selected/line_3/nine_distinct_20261029/long/expedition_station/p00_walls"
+        },
+        {
+            "offset": [
+                0,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/line_3/nine_distinct_20261029/long/expedition_station/p01_body",
+            "wall_template": "saodg:selected/line_3/nine_distinct_20261029/long/expedition_station/p01_walls"
+        },
+        {
+            "offset": [
+                0,
+                0,
+                96
+            ],
+            "body_template": "saodg:selected/line_3/nine_distinct_20261029/long/expedition_station/p02_body",
+            "wall_template": "saodg:selected/line_3/nine_distinct_20261029/long/expedition_station/p02_walls"
+        }
+    ],
+    "footprint": [
+        1,
+        3
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            0,
+            2
+        ]
+    ],
+    "size": [
+        48,
+        36,
+        144
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 6,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "north",
+            "min": [
+                21,
+                6,
+                0
+            ],
+            "max": [
+                26,
+                10,
+                0
+            ],
+            "id": "north"
+        },
+        {
+            "facing": "south",
+            "min": [
+                21,
+                6,
+                143
+            ],
+            "max": [
+                26,
+                10,
+                143
+            ],
+            "id": "south"
+        }
+    ],
+    "arrival": [
+        23,
+        6,
+        3
+    ],
+    "spawns": [
+        [
+            23,
+            6,
+            142
+        ],
+        [
+            39,
+            6,
+            72
+        ],
+        [
+            23,
+            6,
+            105
+        ],
+        [
+            23,
+            6,
+            39
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.line_3.nine_distinct_20261029.long.expedition_station",
+        "catalog_ids": [
+            32
+        ],
+        "source": "nine_distinct_20261029/long/expedition_station",
+        "shape": "line_3",
+        "theme": "guild",
+        "connections": "straight"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

@@ -1,0 +1,107 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "template": "saodg:selected/single/distinct_ten_subagents_20261029/01_dry_aqueduct/p00"
+        }
+    ],
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        48,
+        32,
+        48
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 14,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "north",
+            "min": [
+                21,
+                14,
+                0
+            ],
+            "max": [
+                26,
+                18,
+                0
+            ],
+            "id": "north"
+        },
+        {
+            "facing": "south",
+            "min": [
+                21,
+                14,
+                47
+            ],
+            "max": [
+                26,
+                18,
+                47
+            ],
+            "id": "south"
+        }
+    ],
+    "arrival": [
+        20,
+        14,
+        3
+    ],
+    "spawns": [
+        [
+            23,
+            14,
+            46
+        ],
+        [
+            42,
+            3,
+            23
+        ],
+        [
+            6,
+            3,
+            26
+        ],
+        [
+            23,
+            14,
+            24
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.single.distinct_ten_subagents_20261029.01_dry_aqueduct",
+        "catalog_ids": [
+            9
+        ],
+        "source": "distinct_ten_subagents_20261029/01_dry_aqueduct",
+        "shape": "single",
+        "theme": "waterworks",
+        "connections": "straight"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

@@ -148,6 +148,7 @@ public final class EncounterService {
 
     public void tick(InstanceService.RuntimeRun run) throws IOException {
         if (run.layout == null || !run.record.phase.isCombatTimed()) { return; }
+        tickKeys(run);
         long tick = server.getTickCount();
         if (tick % 5 == 0) {
             for (UUID id : run.record.members) {
@@ -241,13 +242,18 @@ public final class EncounterService {
             throw new IOException("managed enemy budget or encounter definition invalid");
         }
         List<Mob> prepared = new ArrayList<>();
+        var random = cn.saodg.domain.encounter.RoomEnemyRoster.random(run.record.seed, roomId, progress.wave());
         for (int i = 0; i < count; i++) {
             Mob enemy = run.record.nativeEntities ? cn.saodg.integration.NativeEncounterEntities.create(level(), boss ? cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS
-                    : cn.saodg.domain.encounter.NativeEncounterIds.select(roomId, progress.wave(), i, waveDefinition.isMiniboss(i))) : boss ? SaodgRegistries.SENTINEL.get().create(level())
-                    : run.record.vanillaEnemies ? net.minecraft.world.entity.EntityType.ZOMBIE.create(level()) : SaodgRegistries.ENEMY.get().create(level());
+                    : cn.saodg.domain.encounter.RoomEnemyRoster.select(random, true, false, waveDefinition.isMiniboss(i))) : boss ? SaodgRegistries.SENTINEL.get().create(level())
+                    : cn.saodg.platform.forge.RoomEnemyTypes.create(cn.saodg.domain.encounter.RoomEnemyRoster.select(random, false, run.record.vanillaEnemies, waveDefinition.isMiniboss(i)), level());
             if (enemy == null) { throw new IOException("enemy factory failed"); }
             Point marker = boss ? definition.spawns().get(0) : definition.spawns().get(i % definition.spawns().size());
             BlockPos spawn = StructurePlacer.world(run.record.slot, placed, definition, marker);
+            if (!boss) {
+                spawn = cn.saodg.platform.forge.RoomSpawnPlacement.choose(level(), enemy, spawn, random,
+                        pos -> { var at = roomAt(run, pos); return at != null && at.index() == roomId; }, prepared);
+            }
             enemy.moveTo(spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 180, 0);
             if (run.record.nativeEntities) { enemy.finalizeSpawn(level(), level().getCurrentDifficultyAt(spawn), net.minecraft.world.entity.MobSpawnType.EVENT, null, null); }
             if (!ReturnLocation.safe(level(), enemy.getX(), enemy.getY(), enemy.getZ()) || !level().noCollision(enemy)) {
@@ -269,6 +275,7 @@ public final class EncounterService {
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
             tag.putInt("spawn_wave", progress.wave());
             tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : registration.miniboss() ? "miniboss" : required ? "required_enemy" : "ordinary_enemy");
+            tag.putLong("glow_at", level().getGameTime() + 200);
             tag.putString("reward_policy", "managed_completion"); tag.putBoolean("starred", required); tag.putString("role", boss ? "boss" : required ? "required_enemy" : "normal_enemy"); enemy.getPersistentData().put("saodg", tag);
             prepared.add(enemy);
         }
@@ -306,6 +313,10 @@ public final class EncounterService {
                 }
             } else {
                 room.missing.remove(id);
+                var metadata = entity.getPersistentData().getCompound("saodg");
+                var registration = run.record.managed.get(id);
+                if (registration.required() && metadata.contains("glow_at", net.minecraft.nbt.Tag.TAG_LONG)
+                        && level().getGameTime() >= metadata.getLong("glow_at")) { entity.setGlowingTag(true); }
                 Layout.PlacedRoom actual = roomAt(run, entity.blockPosition());
                 var placed = run.layout.rooms().get(roomId); var definition = run.snapshot.rooms().get(placed.definitionId());
                 if (actual == null || actual.index() != roomId || entity.getY() < definition.baseY() + 1 || entity.getY() >= definition.baseY() + definition.height()) {
@@ -409,7 +420,7 @@ public final class EncounterService {
                 diagnose(run, registration.room()); instances.checkpoint();
                 if (nativeOperation != null) { nativeExperience.confirm(nativeOperation); }
                 if (registration.required() && progress.state() == EncounterProgress.State.COMPLETED && (room.boss == null || registration.boss())) {
-                    completeRoom(run, registration.room());
+                    completeRoom(run, registration.room(), entity.blockPosition());
                 } else if (registration.required() && progress.state() == EncounterProgress.State.BETWEEN_WAVES) {
                     var placed = run.layout.rooms().get(registration.room()); var definition = run.snapshot.rooms().get(placed.definitionId());
                     room.nextWave = server.getTickCount() + (long) run.snapshot.encounters().get(definition.encounter()).waves().get(progress.wave()).prepareTicks();
@@ -483,17 +494,46 @@ public final class EncounterService {
     }
 
     private void completeRoom(InstanceService.RuntimeRun run, int index) throws IOException {
+        completeRoom(run, index, null);
+    }
+
+    private void completeRoom(InstanceService.RuntimeRun run, int index, BlockPos defeatedAt) throws IOException {
         if (!run.record.completed.add(index)) { return; }
         Layout.PlacedRoom placed = run.layout.rooms().get(index);
-        if (placed.kind() == Layout.Kind.OUTPOST) {
-            run.record.keys++; run.record.phase = RunPhase.BOSS_READY; run.record.revision++;
+        if (placed.kind() == Layout.Kind.OUTPOST || run.record.routePolicy == 1 && run.bloodRoute.keySources().containsValue(index)) {
+            var definition = run.snapshot.rooms().get(placed.definitionId());
+            var at = StructurePlacer.world(run.record.slot, placed, definition, definition.arrival());
+            if (defeatedAt != null && roomAt(run, defeatedAt) == placed && ReturnLocation.safe(level(), defeatedAt.getX() + .5, defeatedAt.getY(), defeatedAt.getZ() + .5)) { at = defeatedAt; }
+            var key = SaodgRegistries.DUNGEON_KEY.get().create(level());
+            if (key == null) { throw new IOException("key factory failed"); }
+            key.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
+            run.record.pendingKeys.put(index, key.getUUID()); instances.checkpoint();
+            if (!level().addFreshEntity(key)) { throw new IOException("key insertion rejected"); }
+            level().playSound(null, at, net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, net.minecraft.sounds.SoundSource.BLOCKS, 1, .6F);
+            broadcast(run, "saodg.key.spawned");
         }
         instances.checkpoint(); updateDoors(run); broadcast(run, "saodg.room.completed", index + 1);
-        if (run.record.routePolicy == 1 && run.bloodRoute.keySources().containsValue(index)) {
-            broadcast(run, "saodg.route.key_earned", run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors));
-        }
-        if (placed.kind() == Layout.Kind.OUTPOST) { broadcast(run, "saodg.boss.ready", run.record.revision); }
         if (placed.kind() == Layout.Kind.BOSS) { instances.completePrototype(run, score(run)); }
+    }
+
+    private void tickKeys(InstanceService.RuntimeRun run) throws IOException {
+        for (var entry : new ArrayList<>(run.record.pendingKeys.entrySet())) {
+            Entity entity = level().getEntity(entry.getValue());
+            if (!(entity instanceof cn.saodg.platform.forge.entity.DungeonKey key)) { throw new IOException("pending key missing"); }
+            boolean nearby = onlineAlive(run).stream().anyMatch(player -> !player.isSpectator() && instances.canAct(player.getUUID())
+                    && run.record.id.equals(instances.ownerOf(player)) && legalPosition(run, player)
+                    && player.level() == level() && player.distanceToSqr(key) <= cn.saodg.platform.forge.entity.DungeonKey.PICKUP_RADIUS * cn.saodg.platform.forge.entity.DungeonKey.PICKUP_RADIUS && player.hasLineOfSight(key));
+            if (!nearby && key.tickCount < cn.saodg.platform.forge.entity.DungeonKey.AUTO_PICKUP_TICKS) { continue; }
+            run.record.pendingKeys.remove(entry.getKey());
+            if (run.layout.rooms().get(entry.getKey()).kind() == Layout.Kind.OUTPOST) {
+                run.record.keys++; run.record.phase = RunPhase.BOSS_READY;
+            }
+            run.record.revision++; instances.checkpoint(); key.discard(); updateDoors(run);
+            level().playSound(null, key.blockPosition(), net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, net.minecraft.sounds.SoundSource.BLOCKS, .6F, 1.6F);
+            broadcast(run, "saodg.key.collected");
+            if (run.record.phase == RunPhase.BOSS_READY) { broadcast(run, "saodg.boss.ready", run.record.revision); }
+            else { broadcast(run, "saodg.route.key_earned", run.bloodRoute.keys(run.record.availableKeyRooms(), run.record.openedRouteDoors)); }
+        }
     }
 
     public Score score(InstanceService.RuntimeRun run) {
@@ -572,8 +612,16 @@ public final class EncounterService {
     }
     private void verifyDoorBlocks(InstanceService.RuntimeRun run) throws IOException {
         for (var link : run.layout.links()) { for (int endpoint : new int[] {link.a(), link.b()}) {
-            var placed = run.layout.rooms().get(endpoint); var port = RoomGeometry.doorway(Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB()), link.portal());
+            var placed = run.layout.rooms().get(endpoint);
             if (link.portal() && placed.kind() == Layout.Kind.BOSS) { continue; }
+            if (authoredPortal(run, placed, link)) {
+                for (BlockPos pos : bossPortalCells(run)) {
+                    var actual = level().getBlockState(pos);
+                    if (level().getBlockEntity(pos) != null || !actual.isAir() && !actual.is(SaodgRegistries.BLOOD_PORTAL.get())) { throw new IOException("saodg.route.foreign_door"); }
+                }
+                continue;
+            }
+            var port = RoomGeometry.doorway(Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB()), link.portal());
             BlockPos base = StructurePlacer.origin(run.record.slot, placed);
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
                 var actual = level().getBlockState(pos);
@@ -600,8 +648,17 @@ public final class EncounterService {
         for (Layout.Link link : run.layout.links()) {
             boolean closed = link.portal() || locked(run, link);
             for (int endpoint : new int[] {link.a(), link.b()}) {
-                var placed = run.layout.rooms().get(endpoint); var port = RoomGeometry.doorway(Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB()), link.portal());
+                var placed = run.layout.rooms().get(endpoint);
                 if (link.portal() && placed.kind() == Layout.Kind.BOSS) { continue; }
+                if (authoredPortal(run, placed, link)) {
+                    var scene = run.snapshot.rooms().get(placed.definitionId()).portalScene();
+                    var facing = scene.facing().rotate(placed.rotation());
+                    var state = SaodgRegistries.BLOOD_PORTAL.get().defaultBlockState().setValue(cn.saodg.platform.forge.block.BloodPortalBlock.AXIS,
+                            facing.dx == 0 ? net.minecraft.core.Direction.Axis.X : net.minecraft.core.Direction.Axis.Z);
+                    for (BlockPos pos : bossPortalCells(run)) { level().setBlock(pos, run.record.phase == RunPhase.BOSS_READY ? state : Blocks.AIR.defaultBlockState(), 2 | 16); }
+                    continue;
+                }
+                var port = RoomGeometry.doorway(Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB()), link.portal());
                 BlockPos base = StructurePlacer.origin(run.record.slot, placed);
                 for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
                     var state = cn.saodg.platform.forge.DoorwayBlocks.state(port, base, pos, true, closed, link.bossLock(),
@@ -643,12 +700,12 @@ public final class EncounterService {
             if (server.getTickCount() - requestTicks.getOrDefault(doorMember, Integer.MIN_VALUE / 2) < 4) { return true; }
             requestTicks.put(doorMember, server.getTickCount());
             if (run.record.openedRouteDoors.contains(door)) { return true; }
-            if (!run.bloodRoute.canOpen(door, run.record.completed, run.record.openedRouteDoors)) {
+            if (!run.bloodRoute.canOpen(door, run.record.availableKeyRooms(), run.record.openedRouteDoors)) {
                 player.displayClientMessage(Component.translatable("saodg.route.need_key"), true); return true;
             }
             verifyDoorBlocks(run);
             run.record.openedRouteDoors.add(door); run.record.revision++; instances.checkpoint(); updateDoors(run);
-            broadcast(run, "saodg.route.opened", run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors)); return true;
+            broadcast(run, "saodg.route.opened", run.bloodRoute.keys(run.record.availableKeyRooms(), run.record.openedRouteDoors)); return true;
         }
         var definition = run.snapshot.rooms().get(placed.definitionId());
         if (tick - requestTicks.getOrDefault(key, Integer.MIN_VALUE / 2) < 4) {
@@ -763,6 +820,10 @@ public final class EncounterService {
         if (run.layout == null || run.record.phase != RunPhase.BOSS_READY || !level().getBlockState(position).is(SaodgRegistries.BLOOD_PORTAL.get())) { return false; }
         var blood = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
         if (!run.record.completed.contains(blood.index())) { return false; }
+        if (run.snapshot.rooms().get(blood.definitionId()).portalScene() != null) {
+            var actualRoom = roomAt(run, position);
+            return actualRoom != null && actualRoom.index() == blood.index() && bossPortalCells(run).contains(position);
+        }
         for (var link : run.layout.links()) {
             if (!link.bossLock() || link.a() != blood.index() && link.b() != blood.index()) { continue; }
             var port = RoomGeometry.port(Layout.port(blood, link.a() == blood.index() ? link.portA() : link.portB())); var origin = StructurePlacer.origin(run.record.slot, blood);
@@ -772,6 +833,16 @@ public final class EncounterService {
                     && (port.facing().dx == 0 ? position.getZ() == origin.getZ() + port.min().z() : position.getX() == origin.getX() + port.min().x())) { return true; }
         }
         return false;
+    }
+    private boolean authoredPortal(InstanceService.RuntimeRun run, Layout.PlacedRoom room, Layout.Link link) {
+        return link.portal() && room.kind() == Layout.Kind.OUTPOST && run.snapshot.rooms().get(room.definitionId()).portalScene() != null;
+    }
+    /** Exact authored mask, transformed with the room, shared by generation and entry checks. */
+    public java.util.List<BlockPos> bossPortalCells(InstanceService.RuntimeRun run) {
+        var blood = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
+        var definition = run.snapshot.rooms().get(blood.definitionId()); var scene = definition.portalScene();
+        if (scene == null) { return java.util.List.of(); }
+        return scene.cells().stream().map(cell -> StructurePlacer.world(run.record.slot, blood, definition, cell)).toList();
     }
     private void startBoss(InstanceService.RuntimeRun run) throws IOException {
         if (run.record.phase != RunPhase.BOSS_READY || !instances.healthy()) { throw new IllegalStateException("saodg.error.boss_state"); }
@@ -883,6 +954,7 @@ public final class EncounterService {
             instances.registerEnemy(run, new RunRecord.ManagedEntity(enemy.getUUID(), adds.id(), roomId, type, false)); prepared.add(enemy);
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
             tag.putUUID("encounter_id", adds.id()); tag.putInt("room_id", roomId); tag.putString("role", "required_enemy");
+            tag.putBoolean("starred", true); tag.putLong("glow_at", level().getGameTime() + 200);
             tag.putString("reward_policy", "managed_completion"); enemy.getPersistentData().put("saodg", tag);
         }
         adds.beginWave(prepared.stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet())); instances.checkpoint();

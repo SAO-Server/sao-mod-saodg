@@ -1,0 +1,108 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/single/three_rooms_20261030/01_lockworks/p00_body",
+            "wall_template": "saodg:selected/single/three_rooms_20261030/01_lockworks/p00_walls"
+        }
+    ],
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        48,
+        32,
+        48
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 8,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "west",
+            "min": [
+                0,
+                8,
+                21
+            ],
+            "max": [
+                0,
+                12,
+                26
+            ],
+            "id": "west"
+        },
+        {
+            "facing": "east",
+            "min": [
+                47,
+                8,
+                21
+            ],
+            "max": [
+                47,
+                12,
+                26
+            ],
+            "id": "east"
+        }
+    ],
+    "arrival": [
+        5,
+        8,
+        23
+    ],
+    "spawns": [
+        [
+            46,
+            8,
+            23
+        ],
+        [
+            25,
+            2,
+            41
+        ],
+        [
+            24,
+            8,
+            23
+        ],
+        [
+            10,
+            12,
+            9
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.single.three_rooms_20261030.01_lockworks",
+        "catalog_ids": [
+            125
+        ],
+        "source": "three_rooms_20261030/01_lockworks",
+        "shape": "single",
+        "theme": "forge",
+        "connections": "straight"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

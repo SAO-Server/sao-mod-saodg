@@ -106,7 +106,7 @@ public final class RoomInteractionService {
         if (hit.getType() != HitResult.Type.BLOCK) { return tag; } BlockPos target = hit.getBlockPos();
         int door = encounters.routeDoor(scope.run(), scope.placed().index(), target);
         if (door >= 0) {
-            tag.putString("label", scope.run().bloodRoute.canOpen(door, scope.run().record.completed, scope.run().record.openedRouteDoors)
+            tag.putString("label", scope.run().bloodRoute.canOpen(door, scope.run().record.availableKeyRooms(), scope.run().record.openedRouteDoors)
                     ? "saodg.route.can_open" : "saodg.route.need_key"); return tag;
         }
         var secret = encounters.secrets().focus(scope.run(), scope.placed(), scope.definition(), player, target);

@@ -218,7 +218,9 @@ public final class StructurePlacer implements AutoCloseable {
             connected.add(link.a() + ":" + link.portA()); connected.add(link.b() + ":" + link.portB());
         }
         for (var room : layout.rooms()) {
+            if (snapshot.rooms().get(room.definitionId()).portalOnly()) { continue; }
             for (var port : room.ports()) {
+                if (port.id().equals("boss_portal") && snapshot.rooms().get(room.definitionId()).portalScene() != null) { continue; }
                 boolean portalGate = false;
                 for (int i = 0; i < layout.links().size(); i++) {
                     var link = layout.links().get(i);

@@ -1,0 +1,134 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/l/sao_nine_drafts_20261030/lshape/l01_folded_sword_viaduct/p00_body",
+            "wall_template": "saodg:selected/l/sao_nine_drafts_20261030/lshape/l01_folded_sword_viaduct/p00_walls"
+        },
+        {
+            "offset": [
+                0,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/l/sao_nine_drafts_20261030/lshape/l01_folded_sword_viaduct/p01_body",
+            "wall_template": "saodg:selected/l/sao_nine_drafts_20261030/lshape/l01_folded_sword_viaduct/p01_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/l/sao_nine_drafts_20261030/lshape/l01_folded_sword_viaduct/p10_body",
+            "wall_template": "saodg:selected/l/sao_nine_drafts_20261030/lshape/l01_folded_sword_viaduct/p10_walls"
+        }
+    ],
+    "footprint": [
+        2,
+        2
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            1,
+            0
+        ]
+    ],
+    "size": [
+        96,
+        36,
+        96
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 8,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "east",
+            "min": [
+                95,
+                8,
+                21
+            ],
+            "max": [
+                95,
+                12,
+                26
+            ],
+            "id": "east_exit"
+        },
+        {
+            "facing": "south",
+            "min": [
+                21,
+                8,
+                95
+            ],
+            "max": [
+                26,
+                12,
+                95
+            ],
+            "id": "south_exit"
+        }
+    ],
+    "arrival": [
+        94,
+        8,
+        23
+    ],
+    "spawns": [
+        [
+            20,
+            8,
+            94
+        ],
+        [
+            23,
+            16,
+            23
+        ],
+        [
+            28,
+            8,
+            58
+        ],
+        [
+            58,
+            8,
+            28
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.l.sao_nine_drafts_20261030.lshape.l01_folded_sword_viaduct",
+        "catalog_ids": [
+            74
+        ],
+        "source": "sao_nine_drafts_20261030/lshape/l01_folded_sword_viaduct",
+        "shape": "l",
+        "theme": "guild",
+        "connections": "corner"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

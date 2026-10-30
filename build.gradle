@@ -52,7 +52,14 @@ minecraft {
                 saodg { source sourceSets.main }
             }
         }
-        client {}
+        client {
+            if (providers.gradleProperty('rewardChestPreview').isPresent()) {
+                workingDirectory project.file('run/client-room-rewards-preview')
+                property 'saodg.rewardChestPreview', project.file('build/previews/reward-chest.png').absolutePath
+                args '--width', '1280', '--height', '720'
+                mods { saodg { source sourceSets.gameTest } }
+            }
+        }
         server { args '--nogui' }
         gameTestServer {
             // Keep repeatable clean-world runs separate from recovery tests and existing development worlds.

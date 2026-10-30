@@ -94,5 +94,15 @@
     "health": 30,
     "attack": 3,
     "encounter": "saodg:ruins/combat_light",
-    "secret_scenes": []
+    "secret_scenes": [],
+    "identity": {
+        "display_name": "room.saodg.latest.17_ancient_sluice",
+        "catalog_ids": [
+            118
+        ],
+        "source": "sao_twenty_1x1_20261030/17_ancient_sluice",
+        "shape": "single",
+        "theme": "waterworks",
+        "connections": "straight"
+    }
 }

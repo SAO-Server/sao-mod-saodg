@@ -39,7 +39,7 @@ public final class SaodgConfig {
                 .define("enableDevelopmentRewards", false);
         DEVELOPMENT_MATERIAL_REWARDS = builder.comment("Explicit isolated-world experiment. Only new reward-enabled runs use their declared material profile; quantities/chances are not an economy release.")
                 .define("developmentMaterialRewards", false);
-        DEVELOPMENT_VANILLA_ENEMIES = builder.comment("Temporary route testing: new development runs use registered vanilla zombies for ordinary waves and guards. Boss mechanics remain independent; frozen per run.")
+        DEVELOPMENT_VANILLA_ENEMIES = builder.comment("Temporary route testing: new development runs use a randomized registered vanilla zombie/husk/spider/vindicator pool for ordinary waves; guards remain zombies. Boss mechanics remain independent; frozen per run.")
                 .define("developmentVanillaEnemies", true);
         CUSTOM_ENCOUNTER_SKILLS = builder.comment("Enable SAODG's scripted enemy/boss attacks and particle telegraphs. Temporarily disabled by default for native AI/performance testing; keys, waves and boss stages remain.")
                 .define("customEncounterSkills", false);

@@ -1,0 +1,148 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/tide_step_sluice/p00_body",
+            "wall_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/tide_step_sluice/p00_walls"
+        },
+        {
+            "offset": [
+                0,
+                0,
+                48
+            ],
+            "body_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/tide_step_sluice/p01_body",
+            "wall_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/tide_step_sluice/p01_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                0
+            ],
+            "body_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/tide_step_sluice/p10_body",
+            "wall_template": "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/tide_step_sluice/p10_walls"
+        }
+    ],
+    "footprint": [
+        2,
+        2
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            1,
+            0
+        ]
+    ],
+    "size": [
+        96,
+        32,
+        96
+    ],
+    "rotations": [
+        0
+    ],
+    "door_y": 8,
+    "selection_priority": 100,
+    "ports": [
+        {
+            "facing": "north",
+            "min": [
+                21,
+                8,
+                0
+            ],
+            "max": [
+                26,
+                12,
+                0
+            ],
+            "id": "north_arrival"
+        },
+        {
+            "facing": "east",
+            "min": [
+                95,
+                8,
+                21
+            ],
+            "max": [
+                95,
+                12,
+                26
+            ],
+            "id": "east_departure"
+        },
+        {
+            "facing": "south",
+            "min": [
+                21,
+                8,
+                95
+            ],
+            "max": [
+                26,
+                12,
+                95
+            ],
+            "id": "south_departure"
+        }
+    ],
+    "arrival": [
+        24,
+        8,
+        4
+    ],
+    "spawns": [
+        [
+            24,
+            8,
+            94
+        ],
+        [
+            94,
+            8,
+            24
+        ],
+        [
+            25,
+            8,
+            49
+        ],
+        [
+            57,
+            8,
+            21
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.selected.l.sao_skill_trial_20261030.rooms_lshape.tide_step_sluice",
+        "catalog_ids": [
+            101
+        ],
+        "source": "sao_skill_trial_20261030/rooms_lshape/tide_step_sluice",
+        "shape": "l",
+        "theme": "waterworks",
+        "connections": "junction"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

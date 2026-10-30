@@ -94,5 +94,15 @@
     "health": 30,
     "attack": 3,
     "encounter": "saodg:ruins/combat_light",
-    "secret_scenes": []
+    "secret_scenes": [],
+    "identity": {
+        "display_name": "room.saodg.latest.07_expedition_cartography",
+        "catalog_ids": [
+            108
+        ],
+        "source": "sao_twenty_1x1_20261030/07_expedition_cartography",
+        "shape": "single",
+        "theme": "archive",
+        "connections": "straight"
+    }
 }

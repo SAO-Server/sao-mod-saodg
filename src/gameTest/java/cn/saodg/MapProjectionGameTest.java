@@ -116,6 +116,10 @@ public final class MapProjectionGameTest {
             var bossView = snapshot(runtime.ui(), viewer.player()).getCompound("run");
             helper.assertTrue(bossView.getBoolean("boss_arena") && bossView.getList("rooms", Tag.TAG_COMPOUND).size() == 1,
                     "Casualty view follows the detached boss phase without a walking link");
+            var arenaCells = bossView.getList("rooms", Tag.TAG_COMPOUND).getCompound(0).getList("cells", Tag.TAG_COMPOUND);
+            var distinct = new java.util.HashSet<String>();
+            arenaCells.forEach(value -> { var cell = (CompoundTag) value; distinct.add(cell.getInt("x") + ":" + cell.getInt("z")); });
+            helper.assertTrue(distinct.equals(java.util.Set.of("2:2", "3:2", "2:3", "3:3")), "The 2x2 arena projection keeps all four cells instead of collapsing them to a single point");
             record.phase = RunPhase.RETURNING;
             helper.assertTrue(!snapshot(runtime.ui(), viewer.player()).contains("run"), "Ending the run revokes the outside view");
             record.phase = RunPhase.EXPLORING; memberships.put(viewer.player().getUUID(), runId);

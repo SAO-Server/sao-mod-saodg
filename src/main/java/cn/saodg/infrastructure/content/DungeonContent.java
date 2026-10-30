@@ -34,6 +34,9 @@ public final class DungeonContent {
         }
     }
     public record PuzzleScene(Point clue, Point reset, Point emitter, Point receiver) {}
+    public record PortalScene(cn.saodg.domain.layout.Facing facing, List<Point> cells) {
+        public PortalScene { cells = List.copyOf(cells); }
+    }
     public record SecretScene(int index, cn.saodg.domain.exploration.SecretProgress.Kind kind, Point clue, String text) {
         public SecretScene {
             if (index < 0 || index >= 32 || kind == null || clue == null || text == null || !text.matches("[a-z0-9_.-]{1,128}")) { throw new IllegalArgumentException("invalid secret scene"); }
@@ -62,9 +65,37 @@ public final class DungeonContent {
         }
         public LayoutGenerator.Template template() {
             var settings = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
-            return new LayoutGenerator.Template(id, kind, shape, ports, rotations, settings.has("selection_priority") ? settings.get("selection_priority").getAsInt() : 0);
+            // A graph-only endpoint identifies the portal edge. It is never an authored door.
+            var graphPorts = new java.util.ArrayList<>(ports);
+            String portalPort = "";
+            if (portalOnly()) {
+                portalPort = "portal_arrival";
+                graphPorts.add(new Port(portalPort, new Point(21, 2, 0), new Point(26, 6, 0), cn.saodg.domain.layout.Facing.NORTH));
+            } else if (portalScene() != null) {
+                portalPort = "boss_portal";
+                // Logical portal edge only. Its actual shape is the authored interior mask.
+                graphPorts.add(new Port(portalPort, new Point(21, 2, 47), new Point(26, 6, 47), cn.saodg.domain.layout.Facing.SOUTH));
+            }
+            return new LayoutGenerator.Template(id, kind, shape, graphPorts, rotations,
+                    settings.has("selection_priority") ? settings.get("selection_priority").getAsInt() : 0, portalPort);
+        }
+        public boolean portalOnly() {
+            var settings = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+            return kind == Layout.Kind.BOSS && ports.isEmpty() && settings.has("entry_mode") && settings.get("entry_mode").getAsString().equals("portal");
+        }
+        public PortalScene portalScene() {
+            return portalScene(com.google.gson.JsonParser.parseString(json).getAsJsonObject());
+        }
+        public static PortalScene portalScene(com.google.gson.JsonObject settings) {
+            if (!settings.has("boss_portal")) { return null; }
+            var scene = settings.getAsJsonObject("boss_portal"); var cells = new java.util.ArrayList<Point>();
+            for (var cell : scene.getAsJsonArray("cells")) { cells.add(ContentCatalog.point(cell.getAsJsonArray())); }
+            return new PortalScene(cn.saodg.domain.layout.Facing.valueOf(scene.get("facing").getAsString().toUpperCase(java.util.Locale.ROOT)), cells);
         }
         public int baseY() { return 66 - doorY; }
+        public RoomIdentity identity() {
+            return RoomIdentity.parse(com.google.gson.JsonParser.parseString(json).getAsJsonObject(), shape, ports);
+        }
     }
     public record Access(AdmissionRequirements requirements, String overview, String preparation, String rewards) {}
     public record Definition(String id, String version, List<String> roomPool, Map<String, List<Layout.Kind>> sequences,
