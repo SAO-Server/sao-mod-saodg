@@ -20,7 +20,7 @@ class RewardOpeningTest {
         }
         var others = List.of(new RewardOpening.Card("common", "普通档", LEFT + 56, TOP + 68, 64, 56), new RewardOpening.Card("fine", "精良档", LEFT + 128, TOP + 68, 64, 56));
         return RewardOpening.compose(new RewardOpening.Card("treasured", "珍藏档", LEFT + 200, TOP + 68, 64, 56), others, LEFT, TOP, W, PH - 10, wells,
-                List.of("开启费用：150 珂尔", "地牢经验：240"), List.of(RewardChestPaint.Chip.COST, RewardChestPaint.Chip.XP), reduced);
+                List.of("开启费用：150 珂尔", "地牢经验：240"), List.of(RewardChestPaint.Chip.COST, RewardChestPaint.Chip.XP), reduced).quick(true);
     }
 
     @Test void runsAboutTwoSecondsAndStaysInsideTheWindow() {
@@ -51,17 +51,16 @@ class RewardOpeningTest {
 
     private static RewardOpening.Spec rareSpec(int items, int rareAt) {
         var plain = spec(items, false); var rare = new ArrayList<Boolean>(); for (int i = 0; i < items; i++) { rare.add(i == rareAt); }
-        return RewardOpening.compose(plain.card(), plain.others(), LEFT, TOP, W, PH - 10, plain.fromWells(), plain.chips(), plain.kinds(), false, rare);
+        return RewardOpening.compose(plain.card(), plain.others(), LEFT, TOP, W, PH - 10, plain.fromWells(), plain.chips(), plain.kinds(), false, rare).quick(true);
     }
 
-    @Test void rareFindsLandLastAfterAHeldBeat() {
-        var spec = rareSpec(6, 1);
-        long lastNormal = 0; for (int i = 0; i < 6; i++) { if (i != 1) { lastNormal = Math.max(lastNormal, RewardOpening.launch(spec, i) + RewardOpening.FLY); } }
-        long rare = RewardOpening.launch(spec, 1);
-        assertTrue(rare >= lastNormal + RewardOpening.HOLD, "rare launches after the last normal item lands and the held beat: " + rare + " vs " + lastNormal);
-        assertEquals(RewardOpening.FLY * 3 / 2, RewardOpening.flight(spec, 1));
-        assertEquals(java.util.List.of(rare + RewardOpening.RFLY), RewardOpening.rareLandings(spec));
-        for (var sp : new RewardOpening.Spec[] {spec, rareSpec(21, 20), rareSpec(1, 0)}) for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) for (long t = 0; t <= RewardOpening.end(sp); t += 10) {
+    @Test void rareFindsFlyInTheirTurnAndTakeAlittleLonger() {
+        var spec = rareSpec(6, 1); var plain = spec(6, false);
+        for (int i = 0; i < 6; i++) { assertEquals(RewardOpening.launch(plain, i), RewardOpening.launch(spec, i), "launch order unchanged"); }
+        assertEquals(Math.round(RewardOpening.FLY * 1.3), RewardOpening.flight(spec, 1), 1);
+        assertEquals(RewardOpening.FLY, RewardOpening.flight(spec, 0));
+        assertEquals(java.util.List.of(RewardOpening.launch(spec, 1) + RewardOpening.RFLY), RewardOpening.rareLandings(spec));
+        for (var sp : new RewardOpening.Spec[] {spec, rareSpec(21, 20), rareSpec(1, 0), rareSpec(9, 0).quick(false)}) for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) for (long t = 0; t <= RewardOpening.end(sp); t += 10) {
             var rec = new Recorder(); RewardOpening.paint(rec, pal, sp, t, t); int wh = RewardOpening.windowHeight(sp, t);
             for (var m : rec.marks) { assertTrue(m[0] >= LEFT - 6 && m[2] <= LEFT + W + 6 && m[1] >= TOP + 24 && m[3] <= TOP + wh + .5F, "rare t=" + t + " mark " + java.util.Arrays.toString(m)); }
         }
@@ -69,17 +68,29 @@ class RewardOpeningTest {
         assertEquals(6, last.stream().filter(s -> s.item() >= 0 && s.count() && s.scale() == 1F).count(), "every item settled, the rare one too");
     }
 
-    @Test void rareRevealOnlyAddsItsOwnPart() {
-        RewardOpening.Spec plain = spec(6, false), rare = rareSpec(6, 1), five = spec(5, false);
-        long extra = RewardOpening.end(rare) - RewardOpening.end(plain);
-        assertTrue(extra >= RewardOpening.HOLD + RewardOpening.RFLY && extra <= 900, "rare part adds " + extra + " ms");
-        // the five normal items keep a normal run of five
-        assertEquals(RewardOpening.launch(five, 4), RewardOpening.launch(rare, 5));
-        // without a rare item nothing changes
-        var none = RewardOpening.compose(plain.card(), plain.others(), LEFT, TOP, W, PH - 10, plain.fromWells(), plain.chips(), plain.kinds(), false, java.util.Collections.nCopies(6, false));
+    @Test void rareRevealOnlyAddsItsOverrun() {
+        RewardOpening.Spec plain = spec(6, false), early = rareSpec(6, 0), lastOne = rareSpec(6, 5);
+        long overrun = RewardOpening.RFLY + RewardOpening.RPOP - RewardOpening.FLY - RewardOpening.POP;
+        assertEquals(RewardOpening.end(plain) + overrun, RewardOpening.end(lastOne), "the last item rare: grows by its overrun");
+        assertTrue(RewardOpening.end(early) - RewardOpening.end(plain) < overrun, "an early rare item overlaps the rest");
+        var none = RewardOpening.compose(plain.card(), plain.others(), LEFT, TOP, W, PH - 10, plain.fromWells(), plain.chips(), plain.kinds(), false, java.util.Collections.nCopies(6, false)).quick(true);
         assertEquals(RewardOpening.end(plain), RewardOpening.end(none));
-        assertEquals(RewardOpening.summaryAt(6) + RewardOpening.SUM, RewardOpening.end(none));
+        assertEquals(RewardOpening.summaryAt(6) + RewardOpening.SUM, RewardOpening.end(none), "without a rare item nothing changes");
         assertTrue(RewardOpening.rareLandings(none).isEmpty());
+    }
+
+    @Test void defaultRunsOneSecondLongerThanTheQuickTick() {
+        for (int items : new int[] {1, 6, 21}) {
+            var quick = spec(items, false); var slow = quick.quick(false);
+            assertEquals(RewardOpening.end(quick) + RewardOpening.LONGER, RewardOpening.end(slow), 1, items + " items");
+            // stretched evenly: the same beat lands at the same share of the run, no pause
+            for (long t = 0; t <= RewardOpening.end(quick); t += 50) {
+                long ts = Math.round(t * (RewardOpening.end(slow) / (double) RewardOpening.end(quick)));
+                assertEquals(RewardOpening.windowHeight(quick, t), RewardOpening.windowHeight(slow, ts), 1, "height at " + t);
+            }
+            var r = quick.reduced() ? quick : RewardOpening.compose(quick.card(), quick.others(), LEFT, TOP, W, PH - 10, quick.fromWells(), quick.chips(), quick.kinds(), true);
+            assertEquals(RewardOpening.FADE, RewardOpening.end(r)); assertEquals(RewardOpening.FADE, RewardOpening.end(r.quick(true)), "reduced motion overrides both");
+        }
     }
 
     @Test void wellsLightInTurn() {
