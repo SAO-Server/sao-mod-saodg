@@ -132,8 +132,10 @@ public final class RewardOpening {
         float ccx = lerp(c.x() + c.w() / 2, cx, lift), ccy = lerp(c.y() + c.h() / 2, cy, lift);
         float shake = (float) Math.pow(k, 1.4) * (t < SPLIT ? 1 : 0);
         ccx += (float) Math.sin(t / 14.0) * 2.4F * shake; ccy += (float) Math.cos(t / 11.0) * 1.2F * shake;
-        if (t < SPLIT + 40) {
-            float o = t < SPLIT ? 1 : 1 - (t - SPLIT) / 40F;
+        if (t < 1080) {
+            // the card dissolves inside the flash, so only the chest is left when its lid opens
+            float o = 1 - clamp((t - (CHARGE - 80)) / 110F), card = o;
+            o = t < SPLIT ? 1 : 1 - clamp((t - SPLIT) / 60F); // the charge ring holds into the burst
             if (k > 0) {
                 glow(s, ccx, ccy, Math.max(w, h) * .6F, accent, (p.dark() ? .2F : .45F) * k * o);
                 float r = Math.max(w, h) * .62F; int segs = 48, lit = Math.round(segs * k);
@@ -149,7 +151,7 @@ public final class RewardOpening {
                     SaoPainter.diamond(s, ccx + (float) Math.cos(a) * rr, ccy + (float) Math.sin(a) * rr * .5F, 1.8F, SaoPalette.alpha(tone, k * .9F * o));
                 }
             }
-            RewardChestPaint.tierCard(s, p, ccx - w / 2, ccy - h / 2, w, h, c.label(), c.tier(), true, false, true, now, o);
+            if (card > .01F) { RewardChestPaint.tierCard(s, p, ccx - w / 2, ccy - h / 2, w, h, c.label(), c.tier(), true, false, true, now, card); }
             if (t < 1080) {
                 float pump = 1 + .22F * k + (t > CHARGE ? .5F * (t - CHARGE) / 180F : 0);
                 sprites.add(new Sprite(t >= SPLIT ? OPEN_CHEST : -1, ccx, ccy - h / 2 + (h - 11 * sc) / 2F - 2, 2 * sc * pump * .82F, false)); // the lid swings open under the flash

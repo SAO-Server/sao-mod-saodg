@@ -170,7 +170,7 @@ public final class RewardChestPaint {
         float o = 2.5F, x0 = x - o, y0 = y - o, x1 = x + w + o, y1 = y + h + o, cx = x + w / 2, t = 1.5F;
         float[][] path = {{cx, y0, x1, y0}, {x1, y0, x1, y1}, {x1, y1, x0, y1}, {x0, y1, x0, y0}, {x0, y0, cx, y0}};
         float total = 0; for (float[] g : path) { total += Math.abs(g[2] - g[0]) + Math.abs(g[3] - g[1]); }
-        int lit = tier.isEmpty() ? (p.dark() ? HOLO : 0xFF1FA6D6) : glow(tier), track = SaoPalette.alpha(lit, .22F * Math.min(1, k * 4));
+        int lit = tier.isEmpty() ? (p.dark() ? HOLO : 0xFF1FA6D6) : ink(tier, p), track = SaoPalette.alpha(lit, .22F * Math.min(1, k * 4));
         float left = total * k, hx = cx, hy = y0;
         for (float[] g : path) {
             float len = Math.abs(g[2] - g[0]) + Math.abs(g[3] - g[1]);

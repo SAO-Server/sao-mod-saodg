@@ -421,6 +421,10 @@ public final class SaodgUiSheets {
             RewardChestPaint.window(s, p, left, top, panelWidth, windowHeight, top + panelHeight - 66, AGE, NOW);
             RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title));
             s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
+            if (chest && !empty) {
+                RewardChestPaint.tick(s, p, left + 10, top + 11, QUICK, false); s.text(t("saodg.reward.skip_anim"), left + 23, top + 12, p.muted());
+                RewardChestPaint.balance(s, p, left + panelWidth - 8, top + 8, List.of(String.format("%,d", XP_BEFORE)), List.of(RewardChestPaint.Chip.XP));
+            }
         }
         List<Btn> buttons = new ArrayList<>(); List<Boolean> selected = new ArrayList<>();
         java.util.function.BiConsumer<Btn, Boolean> add = (b, sel) -> { buttons.add(b); selected.add(sel); };
@@ -446,8 +450,9 @@ public final class SaodgUiSheets {
                 } else {
                     if (!(HIDE_CHOSEN && sel)) {
                         RewardChestPaint.tierCard(s, p, bx, by, 64, 56, label, tiers[i], sel, i == hoverTier && act, act || sel, NOW, 1);
+                        if (sel) { RewardChestPaint.tierCharge(s, p, bx, by, 64, 56, tiers[i], HOLD_K, NOW); }
                         float[] art = RewardChestPaint.tierArt(bx, by, 64, 56, sel, i == hoverTier && act, NOW);
-                        var t2 = g.getTransform(); g.translate(art[0], art[1]); g.scale(2, 2); s.item("saodg:reward_chest_" + tiers[i], 0, 0); g.setTransform(t2);
+                        Chest3D.draw(g, tiers[i], false, art[0] + 16, art[1] + 16, 32, Math.sin(NOW / 1700.0 + tiers[i].length()) * 9);
                     }
                     if (sel) { CARD = new float[] {bx, by, 64, 56}; } else { OTHERS.add(new RewardOpening.Card(tiers[i], label, bx, by, 64, 56)); }
                 }
@@ -458,6 +463,7 @@ public final class SaodgUiSheets {
                 : choice.equals("treasured") ? new String[][] {{"saodg:relic_shard", "12"}, {RARE ? "saodg:seal_core" : "saodg:sealed_core", "1"}, {"minecraft:diamond", "2"}, {"minecraft:enchanted_golden_apple", "1"}, {"minecraft:experience_bottle", "16"}, {"minecraft:netherite_scrap", "1"}}
                 : new String[][] {{"saodg:relic_shard", "6"}, {"minecraft:emerald", "3"}, {"minecraft:golden_apple", "1"}, {"minecraft:experience_bottle", "8"}, {"minecraft:iron_ingot", "12"}, {"minecraft:arrow", "32"}, {"minecraft:gold_ingot", "5"}, {"minecraft:lapis_lazuli", "9"}, {"minecraft:name_tag", "1"}};
         if (empty) { items = new String[0][]; }
+        if (ROUND == 2 && items.length > 3) { var r = new ArrayList<>(List.of(items)); java.util.Collections.rotate(r, 3); items = r.toArray(new String[0][]); }
         int visible = items.length, rows = (visible + 6) / 7, areaTop = top + (chest ? 140 : 72), slot = 26, hovered = state.equals("confirm") ? 2 : -1, mx = -100, my = -100;
         long xp = choice.equals("treasured") ? 240 : chest ? 120 : 40, kol = chest ? -150 : 0;
         if (p != null && !empty) {
@@ -472,7 +478,10 @@ public final class SaodgUiSheets {
                 int row = i / 7, columns = Math.min(7, visible - row * 7);
                 int bx = left + (panelWidth - columns * slot) / 2 + i % 7 * slot, by = areaTop + (78 - rows * slot) / 2 + row * slot;
                 if (p == null) { s.fill(bx, by, bx + slot, by + slot, 0xB00A1724); SaoPainter.outline(s, bx, by, slot, slot, 1, i == hovered ? 0xFF87DFF2 : 0xFF344E61); }
-                else { float k = RewardChestPaint.wellLight(i, AGE); RewardChestPaint.well(s, p, bx + 5, by + 5, k, i == hovered, RewardChestPaint.glow(chest ? choice : "")); if (k < .35F) { continue; } }
+                else { float k = RewardChestPaint.wellLight(i, AGE);
+                    if (RARE && items[i][0].equals("saodg:seal_core")) { RewardChestPaint.goldWell(s, p, bx + 5, by + 5, k, i == hovered); }
+                    else { RewardChestPaint.well(s, p, bx + 5, by + 5, k, i == hovered, RewardChestPaint.ink(chest ? choice : "", p)); }
+                    if (k < .35F) { continue; } }
                 s.item(items[i][0], bx + 5, by + 5);
                 if (!items[i][1].equals("1")) { String c = items[i][1]; s.draw(c, bx + 5 + 17 - s.textWidth(c), bx >= 0 ? by + 5 + 9 : 0, 0xFFFFFFFF, true); }
                 if (i == hovered) { mx = bx + 14; my = by + 14; }
@@ -481,8 +490,8 @@ public final class SaodgUiSheets {
             String cost = kol < 0 ? t("saodg.reward.chest_cost", -kol) : t("saodg.reward.chest_free"), xpLine = t("saodg.reward.chest_xp", xp);
             if (p == null) { String line = cost + " · " + xpLine; s.draw(line, center - s.textWidth(line) / 2F, top + panelHeight - 80, 0xFFD8BE86, true); }
             else { RewardChestPaint.summary(s, p, List.of(cost, xpLine), List.of(RewardChestPaint.Chip.COST, RewardChestPaint.Chip.XP), center, top + panelHeight - 84, 1); }
-            String action = confirm || waiting ? t("saodg.ui.confirm_claim") : chest ? t("saodg.reward.chest_open") : t("saodg.reward.claim_base");
-            add.accept(new Btn(left + 46, top + panelHeight - 60, 140, 24, action, Role.PRIMARY, !waiting), confirm);
+            String action = chest ? t("saodg.reward.chest_hold") : confirm || waiting ? t("saodg.ui.confirm_claim") : t("saodg.reward.claim_base");
+            add.accept(new Btn(left + 46, top + panelHeight - 60, 140, 24, action, Role.PRIMARY, !waiting), confirm && !chest);
             add.accept(new Btn(left + 198, top + panelHeight - 60, 76, 24, t("saodg.reward.close"), Role.CLOSE, true), false);
         } else {
             String e = t("saodg.reward.chest_empty");
@@ -498,6 +507,7 @@ public final class SaodgUiSheets {
             } else {
                 SaoPainter.button(s, p, b.x(), b.y(), b.w(), b.h(), b.label(), b.role(), b.active(), false, false, sel);
                 if (sel && b.role() == Role.PRIMARY) { RewardChestPaint.confirmHalo(s, p, b.x(), b.y(), b.w(), b.h(), NOW); }
+                if (chest && b.role() == Role.PRIMARY) { RewardChestPaint.holdRing(s, p, b.x(), b.y(), b.w(), b.h(), HOLD_K, choice); }
             }
         }
         if (!notice.isEmpty()) {
@@ -517,30 +527,45 @@ public final class SaodgUiSheets {
     // ---- chest opening: frames, strip, MP4 ----
     static long AGE = 10_000, NOW = 900; static boolean HIDE_CHOSEN; static float[] CARD;
     static final List<float[]> WELLS = new ArrayList<>(); static final List<RewardOpening.Card> OTHERS = new ArrayList<>(); static final List<String[]> WELL_ITEMS = new ArrayList<>();
-    static final long IDLE = 1500, PENDING = 320; static boolean STRIP_ONLY = Boolean.getBoolean("stripOnly"), RARE = Boolean.getBoolean("rare");
+    static final long IDLE = 1300, HOLD = 800, PENDING = 200, START = IDLE + HOLD + PENDING; static boolean STRIP_ONLY = Boolean.getBoolean("stripOnly"), RARE = Boolean.getBoolean("rare"), QUICK = Boolean.getBoolean("quick"), REOPEN = Boolean.getBoolean("reopen");
+    static float HOLD_K, AGAIN_K; static long XP_BEFORE = 12_360; static int ROUND = 1;
+    static float held(long ms) { float r = Math.max(0, Math.min(1, ms / (float) HOLD)); return RewardChestPaint.ease(r); }
 
-    /** One 1920x1080 frame (1080p GUI 3) of the take: idle on the armed claim row, click, grant, opening, result. */
+    /** One 1920x1080 frame (1080p GUI 3): idle, 长按打开宝箱 held 0.8 s, grant, opening, result (and, with -Dreopen, 长按再开一次 and a second opening). */
     static BufferedImage take(SaoPalette p, long ms) {
         GW = 640; GH = 360; int scale = 3;
         BufferedImage img = new BufferedImage(GW * scale, GH * scale, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics(); hints(g); g.scale(scale, scale); world(g); J2D s = new J2D(g);
-        NOW = ms; AGE = ms + 200;
-        if (ms < IDLE + PENDING) {
-            chest(s, p, ms < IDLE ? "confirm-idle" : "pending-anim");
-            int px = 640 / 2 - 160 + 46 + 70, py = (360 - 304) / 2 + 304 - 48;
+        NOW = ms; AGE = ms + 200; ROUND = 1; XP_BEFORE = 12_360; HOLD_K = 0; AGAIN_K = 0;
+        int px = 640 / 2 - 160 + 46 + 70, py = (360 - 304) / 2 + 304 - 48;
+        if (ms < START) {
+            HOLD_K = ms < IDLE ? 0 : ms < IDLE + HOLD ? held(ms - IDLE) : 0;
+            chest(s, p, ms < IDLE + HOLD ? "confirm-idle" : "pending-anim");
             pointer(s, ms < IDLE - 500 ? px + (int) ((IDLE - 500 - ms) / 12) : px, py);
+            if (ms >= IDLE && ms < IDLE + HOLD) { pressed(s, px, py); }
         } else {
-            chest(s, p, "confirm-idle"); // geometry of the armed screen (card and wells)
+            long t = ms - START;
+            chest(s, p, "confirm-idle"); var first = spec(160, 28, 304); long end = RewardOpening.end(first);
+            long again = end + 600, second = again + HOLD + PENDING;
+            if (REOPEN && t >= second) { ROUND = 2; XP_BEFORE += RARE ? 240 : 120; chest(s, p, "confirm-idle"); t -= second; }
+            else if (REOPEN && t >= again) { AGAIN_K = t < again + HOLD ? held(t - again) : 1; }
             g.dispose(); img = new BufferedImage(GW * scale, GH * scale, BufferedImage.TYPE_INT_RGB); g = img.createGraphics(); hints(g); g.scale(scale, scale); world(g); s = new J2D(g);
-            opening(s, p, ms - IDLE - PENDING, ms);
+            opening(s, p, t, ms);
+            if (REOPEN && ROUND == 1 && t >= again - 400) {
+                int ph = 304, left = (GW - 320) / 2, top = (GH - ph) / 2; var sp = spec(left, top, ph);
+                int ex = Math.round(sp.cx()), ey = Math.round(sp.cy() + 4); pointer(s, t < again ? ex + (int) ((again - t) / 8) : ex, ey);
+                if (t >= again && t < again + HOLD) { pressed(s, ex, ey); }
+            }
         }
         g.dispose(); return img;
     }
+    /** A held click: a small ring under the pointer tip. */
+    static void pressed(J2D s, int x, int y) { SaoPainter.ring(s, x, y, 4, 1, 0xC0FFFFFF); }
     static RewardOpening.Spec spec(int left, int top, int ph) {
         String tier = RARE ? "treasured" : "fine"; var rare = new ArrayList<Boolean>(); for (String[] it : WELL_ITEMS) { rare.add(RARE && it[0].equals("saodg:seal_core")); }
         return RewardOpening.compose(new RewardOpening.Card(tier, t("saodg.reward.choice." + tier), CARD[0], CARD[1], CARD[2], CARD[3]), new ArrayList<>(OTHERS),
                 left, top, 320, ph - 10, new ArrayList<>(WELLS),
-                List.of(t("saodg.reward.chest_cost", 150), t("saodg.reward.chest_xp", RARE ? 240 : 120)), List.of(RewardChestPaint.Chip.COST, RewardChestPaint.Chip.XP), false, rare);
+                List.of(t("saodg.reward.chest_cost", 150), t("saodg.reward.chest_xp", RARE ? 240 : 120)), List.of(RewardChestPaint.Chip.COST, RewardChestPaint.Chip.XP), false, rare).quick(QUICK);
     }
     static void opening(J2D s, SaoPalette p, long t, long now) {
         SaoPainter.backdrop(s, p, GW, GH, 1);
@@ -548,8 +573,17 @@ public final class SaodgUiSheets {
         var spec = spec(left, top, ph); int wh = RewardOpening.windowHeight(spec, t);
         RewardChestPaint.window(s, p, left, top, 320, wh, top + wh, 10_000, now);
         RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title)); s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
-        for (var sprite : RewardOpening.paint(s, p, spec, t, now)) {
-            String id = sprite.item() == -1 ? "saodg:reward_chest_" + spec.tier() : sprite.item() < -1 ? "saodg:reward_chest_" + spec.others().get(-2 - sprite.item()).tier() : WELL_ITEMS.get(sprite.item())[0];
+        long gain = RARE ? 240 : 120; float count = RewardChestPaint.ease((t - RewardOpening.summaryAtReal(spec)) / 700F);
+        RewardChestPaint.balance(s, p, left + 320 - 8, top + 8, List.of(String.format("%,d", Math.round(XP_BEFORE + gain * (double) count))), List.of(RewardChestPaint.Chip.XP));
+        var sprites = RewardOpening.paint(s, p, spec, t, now);
+        if (REOPEN && ROUND == 1 && t >= RewardOpening.end(spec)) { RewardOpening.reopen(s, p, spec, t("saodg.reward.open_again"), AGAIN_K, now); }
+        for (var sprite : sprites) {
+            if (sprite.item() < 0) {
+                boolean open = sprite.item() == RewardOpening.OPEN_CHEST; String tier = sprite.item() == -1 || open ? spec.tier() : spec.others().get(-2 - sprite.item()).tier();
+                Chest3D.draw(s.g, tier, open, sprite.cx(), sprite.cy(), 16 * sprite.scale(), sprite.item() < -1 && !open ? Math.sin(now / 1700.0 + tier.length()) * 9 : 0);
+                continue;
+            }
+            String id = WELL_ITEMS.get(sprite.item())[0];
             var t2 = s.g.getTransform(); s.g.translate(sprite.cx(), sprite.cy()); s.g.scale(sprite.scale(), sprite.scale()); s.item(id, -8, -8); s.g.setTransform(t2);
             if (sprite.count() && !WELL_ITEMS.get(sprite.item())[1].equals("1")) { var w = spec.wells().get(sprite.item()); String c = WELL_ITEMS.get(sprite.item())[1]; s.draw(c, w[0] + 17 - s.textWidth(c), w[1] + 9, 0xFFFFFFFF, true); }
         }
@@ -560,17 +594,17 @@ public final class SaodgUiSheets {
         for (boolean dark : new boolean[] {false, true}) {
             var p = SaoPalette.of(dark); String theme = dark ? "dark" : "light";
             Path dir = frames.resolve(theme); Files.createDirectories(dir);
-            int fps = 30; long total = 7200;
+            int fps = 30; long total = Long.getLong("total", 7200);
             for (int f = 0; !STRIP_ONLY && f * 1000L / fps < total; f++) { ImageIO.write(take(p, f * 1000L / fps), "png", dir.resolve(String.format("f%04d.png", f)).toFile()); }
-            long base = IDLE + PENDING; long[] at = RARE ? new long[] {0, 340, 890, 1060, 1500, 1900, 2100, 2250, 2420, 2560, 2700, 3400} : new long[] {0, 180, 340, 560, 760, 890, 930, 1060, 1250, 1500, 1800, 2700};
+            long base = Boolean.getBoolean("absolute") ? 0 : START; long[] at = java.util.Arrays.stream(System.getProperty("at", "0,340,890,1060,1500,1900,2100,2250,2420,2560,2700,3400").split(",")).mapToLong(Long::parseLong).toArray();
             int cw = 960, ch = 540, label = 30; BufferedImage strip = new BufferedImage(cw * 4 + 24, (ch + label) * 3, BufferedImage.TYPE_INT_RGB);
             Graphics2D g = strip.createGraphics(); hints(g); g.setColor(new Color(0x1B1F24)); g.fillRect(0, 0, strip.getWidth(), strip.getHeight());
             for (int i = 0; i < at.length; i++) {
                 BufferedImage fr = take(p, base + at[i]); int x = (i % 4) * (cw + 8), y = (i / 4) * (ch + label);
-                g.setColor(Color.WHITE); g.setFont(new Font("PingFang SC", Font.BOLD, 18)); g.drawString(String.format("t = %.2f s", at[i] / 1000.0) + "  ·  " + (dark ? "Dark" : "Light"), x + 6, y + 21);
+                g.setColor(Color.WHITE); g.setFont(new Font("PingFang SC", Font.BOLD, 18)); g.drawString(String.format("t = %.2f s", at[i] / 1000.0) + "  ·  " + (dark ? "Dark" : "Light") + System.getProperty("caption", ""), x + 6, y + 21);
                 g.drawImage(fr, x, y + label, cw, ch, null);
             }
-            g.dispose(); ImageIO.write(strip, "png", out.resolve((RARE ? "rare-strip-1080p-gui3-" : "opening-strip-1080p-gui3-") + theme + ".png").toFile());
+            g.dispose(); ImageIO.write(strip, "png", out.resolve(System.getProperty("name", "opening-strip") + "-1080p-gui3-" + theme + ".png").toFile());
             System.out.println("frames " + theme);
         }
     }
