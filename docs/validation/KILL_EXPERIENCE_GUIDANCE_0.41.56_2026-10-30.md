@@ -15,3 +15,5 @@
 最终验证：限制 Gradle 堆为 1536 MiB、单工作线程后，隔离命名空间 1 项 GameTest 通过，构建和重混淆完成。日志 `logs/xp-status-runtime-bounded-20261030.log`。产物 `build/verified/0.41.56-dev-7a9dc9bd8684-xp-guidance-20261030/saodg-0.41.56-dev.jar`，SHA-256 `92b5b1ee5c8bf1a9eb63c4569ab22bf02e88aa174e8315b1231df449fcf4f83b`。75 份正式结构保持，未包含新增测试模板或夹具。
 
 已准备两端更新目录 `build/integration/xp-guidance-0.41.56-7a9dc9b-20261030`。当前客户端仍在运行 0.41.55，尚未替换；等待保存关闭。未修改实际人物、经验日志或存档，不将本次隔离状态测试当作实际 SAO 经验入账或多人客户端的验证。
+
+用户确认保存关闭后，已备份更新两端并复核相同产物散列。服务端回执 `.saodg-backups/606b2fe3ddba4f3381d02af18ce9c41b/receipt.json`，客户端回执 `.saodg-backups/e1b072a46a9142509f831c1a5285c265/receipt.json`。更新前后的 190 份配置、世界元数据、玩家和副本日志文件散列一致，记录 `logs/xp-guidance-installation-20261030.json`。随后使用既有脚本启动客户端。用户追加 SAO 风格与通知降噪需求，继续在 0.41.57 处理。

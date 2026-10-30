@@ -243,7 +243,7 @@ public final class NativeExperienceService {
             removePending(entry); AssetGuard.unlock(server, player.getUUID(), id);
             try { assets.prune(player, entry); } catch (Exception error) { Saodg.LOGGER.debug("SAODG native XP receipt cleanup deferred: {}", id, error); }
             try { assets.committed(player); } catch (Exception error) { Saodg.LOGGER.debug("SAODG native XP status sync deferred: {}", id, error); }
-            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.native_xp.applied", entry.name, entry.amount));
+            // Automatic per-kill commits are visible in SAO growth; do not flood chat on catch-up.
             return new Result(true, "saodg.native_xp.applied_short");
         } catch (Exception error) {
             if ("saodg.native_xp.conflict".equals(error.getMessage())) { return conflict(player, entry); }

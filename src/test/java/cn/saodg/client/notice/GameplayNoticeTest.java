@@ -15,6 +15,18 @@ class GameplayNoticeTest {
         assertTrue(NotificationPolicy.forKey("saodg.encounter.fixed").silent());
     }
 
+    @Test void hudAlreadyShowsRoutineChangesButCriticalTransitionsRemainVisible() {
+        for (String key : new String[]{"saodg.room.discovered", "saodg.lobby.ready", "saodg.lobby.changed"}) {
+            assertTrue(NotificationPolicy.forKey(key).silent(), key);
+        }
+        for (String key : new String[]{"saodg.route.key_earned", "saodg.route.opened", "saodg.encounter.blood_round",
+                "saodg.boss.ready", "saodg.run.member_died", "saodg.run.failed", "saodg.settlement.begin"}) {
+            assertFalse(NotificationPolicy.forKey(key).silent(), key);
+        }
+        assertNull(NotificationPolicy.forKey("saodg.native_xp.spectator_wait"));
+        assertNull(NotificationPolicy.forKey("saodg.native_xp.conflict"));
+    }
+
     @Test void adjacentClearAndKeyEventsCoalesceRatherThanBuildingAChatSizedBacklog() {
         var queue = new TransientNoticeQueue<String>();
         queue.offer(new TransientNoticeQueue.Notice<>("progress", 1, 1000, "clear"), 100);

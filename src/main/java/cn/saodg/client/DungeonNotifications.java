@@ -20,6 +20,7 @@ public final class DungeonNotifications {
         final Component body;
         int width = -1;
         Font font;
+        String heading = "";
         List<FormattedCharSequence> lines = List.of();
         Card(NotificationPolicy policy, Component body) { this.policy = policy; this.body = body; }
     }
@@ -56,6 +57,7 @@ public final class DungeonNotifications {
         var card = active.notice().value(); int panelWidth = Math.min(300, width - 24), textWidth = panelWidth - 24;
         if (card.width != textWidth || card.font != minecraft.font) {
             card.width = textWidth; card.font = minecraft.font;
+            card.heading = card.font.plainSubstrByWidth(Component.translatable("saodg.notice.title." + card.policy.title()).getString(), textWidth);
             var lines = card.font.split(card.body, textWidth); card.lines = List.copyOf(lines.subList(0, Math.min(3, lines.size())));
         }
         int panelHeight = 29 + card.lines.size() * 10, left = (width - panelWidth) / 2, top = Math.min(40, height / 5);
@@ -66,7 +68,7 @@ public final class DungeonNotifications {
         graphics.fill(left, top, left + panelWidth, top + panelHeight, (int) (210 * opacity) << 24 | 0x0B1723);
         graphics.fill(left, top, left + 2, top + panelHeight, accent);
         graphics.renderOutline(left, top, panelWidth, panelHeight, (int) (130 * opacity) << 24 | card.policy.color());
-        graphics.drawString(card.font, Component.translatable("saodg.notice.title." + card.policy.title()), left + 12, top + 8, accent, false);
+        graphics.drawString(card.font, card.heading, left + 12, top + 8, accent, false);
         for (int i = 0; i < card.lines.size(); i++) {
             graphics.drawString(card.font, card.lines.get(i), left + 12, top + 23 + i * 10, alpha << 24 | 0xE1EDF3, false);
         }
