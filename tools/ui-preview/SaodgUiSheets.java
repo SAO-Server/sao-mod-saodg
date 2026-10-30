@@ -642,7 +642,7 @@ public final class SaodgUiSheets {
         int wh = RewardOpening.windowHeight(spec, t);
         RewardChestPaint.window(s, p, left, top, 320, wh, top + wh, 10_000, now);
         RewardChestPaint.tick(s, p, left + 10, top + 11, ticked, false); s.text(t("saodg.reward.skip_anim"), left + 23, top + 12, p.muted()); // 跳过动画 stays
-        List<RewardOpening.Sprite> handed = again ? RewardOpening.handover(s, p, PRIOR, spec, t, now) : List.of();
+        List<RewardOpening.Sprite> handed = again ? RewardOpening.handover(s, p, PRIOR, spec, t, CONFIRM ? 0 : 1, now) : List.of(); // click + 开启 had no hold ring
         if (!again) { RewardOpening.footer(s, p, spec, t, ph, t("saodg.reward.chest_back"), t("saodg.reward.close")); }
         RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title)); s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
         long gain = RARE ? 240 : 120; float count = RewardChestPaint.ease(clock.count(since));

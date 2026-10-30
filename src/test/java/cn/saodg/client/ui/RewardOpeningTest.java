@@ -426,6 +426,18 @@ class RewardOpeningTest {
         }
     }
 
+    /** Click + 开启 (跳过动画 on) had no hold ring, so the handover shows none: no full cyan ring at the grant or after. */
+    @Test void theConfirmHandoverHasNoHoldRing() {
+        var prev = spec(9, false); var sp = spec(9, false).again(prev.finalHeight()).quick(true); int lit = RewardChestPaint.HOLO & 0xFFFFFF;
+        java.util.function.ToLongFunction<Recorder> cyan = r -> r.polyColors.stream().filter(c -> (c & 0xFFFFFF) == lit).count();
+        var bare = new Recorder(); RewardOpening.reopen(bare, SaoPalette.DARK, prev, "", 0, 0); // the result's idle ring, no fill
+        var click = new Recorder(); RewardOpening.handover(click, SaoPalette.DARK, prev, sp, 0, 0, 0);
+        var held = new Recorder(); RewardOpening.handover(held, SaoPalette.DARK, prev, sp, 0, 1, 0);
+        assertEquals(cyan.applyAsLong(bare), cyan.applyAsLong(click), "after the confirm: only the idle ring, no filled segments");
+        assertEquals(60, cyan.applyAsLong(held) - cyan.applyAsLong(click), "after the hold: its full ring, fading out with the result");
+        for (long t = 0; t < 600; t += 16) { var r = new Recorder(); RewardOpening.handover(r, SaoPalette.DARK, prev, sp, t, 0, 0); assertTrue(cyan.applyAsLong(r) <= cyan.applyAsLong(bare), "no ring appears at " + t); }
+    }
+
     @Test void wellsLightInTurn() {
         assertEquals(0, RewardChestPaint.wellLight(0, 0));
         assertTrue(RewardChestPaint.wellLight(0, 300) > RewardChestPaint.wellLight(3, 300));

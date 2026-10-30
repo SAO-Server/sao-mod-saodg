@@ -208,12 +208,14 @@ public final class RewardChestScreen extends Screen {
     private void confirmAgain() {
         if (!again.confirm() || opening == null) { return; }
         var next = reopenOffer(opening.clock().spec().tier());
-        if (next != null) { reopen(next, opening.clock().spec().tier()); }
+        if (next != null) { againRing = 0; reopen(next, opening.clock().spec().tier()); } // click + 开启: there was no hold ring
     }
     /**
      * 长按再开一次 completed: the next chest of the same tier, claimed exactly like the first. The finished result stays up
      * (ring full) while the request is out; the grant carries on from it at its height, the old result fading over the burst.
      */
+    /** The 再开一次 ring as the request left: 1 after the hold, 0 after click + 开启. */
+    private float againRing = 1;
     private void reopen(CompoundTag next, String tier) {
         var prev = opening.armed(); again.cancel();
         offer = ClientState.uuid(next, "id"); choice = tier; confirm = false; rebuild();
@@ -485,13 +487,13 @@ public final class RewardChestScreen extends Screen {
         balanceChips(surface, palette, a.left(), a.top(), a.kolBefore(), a.xpBefore(),
                 spec.reduced() || opening.skipTo()[0] >= 0 ? 1 : RewardChestPaint.ease(opening.clock().count(now - opening.start())));
         var handed = List.<RewardOpening.Sprite>of();
-        if (opening.prior() != null) { handed = RewardOpening.handover(surface, palette, opening.prior().spec(), spec, t, now); } // 再开一次: the old result fades out
+        if (opening.prior() != null) { handed = RewardOpening.handover(surface, palette, opening.prior().spec(), spec, t, againRing, now); } // 再开一次: the old result fades out
         // staged: 返回 / 关闭 and their band fade out over the burst instead of vanishing at the grant
         else { RewardOpening.footer(surface, palette, spec, t, a.height(), Component.translatable("saodg.reward.chest_back").getString(), Component.translatable("saodg.reward.close").getString()); }
         var sprites = new ArrayList<>(RewardOpening.paint(surface, palette, spec, t, now));
         if (opening.prior() != null && RewardOpening.priorChest(spec, t)) { sprites.removeIf(x -> x.item() == -1); }
         var next = t >= RewardOpening.end(spec) ? reopenOffer(spec.tier()) : null;
-        if (pendingPrior != null) { RewardOpening.reopen(surface, palette, spec, "", 1, now); } // the request is out: ring full, waiting for the grant
+        if (pendingPrior != null) { RewardOpening.reopen(surface, palette, spec, "", againRing, now); } // the request is out: the ring as it stood (full after the hold, none after 开启)
         else if (next != null) {
             boolean quick = SKIP.quick();
             String hint = again.confirming() ? "" : Component.translatable(quick ? "saodg.reward.open_again_click" : "saodg.reward.open_again").getString();
@@ -501,7 +503,7 @@ public final class RewardChestScreen extends Screen {
                 RewardOpening.confirm(surface, palette, spec, Component.translatable("saodg.reward.again_title").getString(), againCost(next, spec.tier()),
                         Component.translatable("saodg.reward.again_ok").getString(), Component.translatable("saodg.reward.again_cancel").getString(), box.onOk(mx, my), box.onCancel(mx, my), now);
             }
-            if (again.update(now)) { surface.flush(); graphics.pose().popPose(); reopen(next, spec.tier()); return; }
+            if (again.update(now)) { surface.flush(); graphics.pose().popPose(); againRing = 1; reopen(next, spec.tier()); return; }
         } else { again.cancel(); }
         surface.flush();
         if (!handed.isEmpty()) {

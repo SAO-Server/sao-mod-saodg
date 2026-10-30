@@ -292,11 +292,13 @@ public final class RewardOpening {
      * burst on the footer's curve instead of being cut, its items shrinking out (sprites cannot fade). Its open chest stays
      * until the white-out covers the new chest ({@link #priorChest}). Returns the previous result's sprites to draw.
      */
-    public static List<Sprite> handover(SaoSurface s, SaoPalette p, Spec prev, Spec spec, long t, long now) {
+    public static List<Sprite> handover(SaoSurface s, SaoPalette p, Spec prev, Spec spec, long t, long now) { return handover(s, p, prev, spec, t, 1, now); }
+    /** As above; {@code ring}: the old result's hold ring as it stood when the request left (1 after the 1 s hold, 0 after the click + 开启 confirm, which had none). */
+    public static List<Sprite> handover(SaoSurface s, SaoPalette p, Spec prev, Spec spec, long t, float ring, long now) {
         var out = new ArrayList<Sprite>(); if (spec.reduced()) { return out; }
         float o = handoverAlpha(spec, t);
         if (o > 0) {
-            var f = faded(s, o); var sp = new ArrayList<Sprite>(); settled(f, p, prev, 1, now, sp); reopen(f, p, prev, "", 1, now);
+            var f = faded(s, o); var sp = new ArrayList<Sprite>(); settled(f, p, prev, 1, now, sp); reopen(f, p, prev, "", ring, now);
             for (var x : sp) { if (x.item() >= 0 && o > .08F) { out.add(new Sprite(x.item(), x.cx(), x.cy(), x.scale() * o, false)); } }
         }
         if (priorChest(spec, t)) { out.add(new Sprite(OPEN_CHEST, prev.cx(), prev.cy() + (float) Math.sin(now / 420.0) * .8F, EMBLEM_SCALE, false)); }
