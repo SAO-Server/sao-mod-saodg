@@ -9,3 +9,9 @@
 本次 CheckOnly 通过，实际进程 39356 的 ExecutablePath 已核实为 `D:/Java/jdk-17/bin/java.exe`。启动、存档载入及旧实例回收仍须依据后续运行结果确认；一次成功启动也不构成对 JVM 长期稳定性的保证。
 
 后续日志于 16:22:53 记录游戏启动完成（约 68 秒），进程仍在运行，没有本次 PID 的新 JVM 致命错误文件。启动/客户端脚本分别为 23/23、19/19，均无加载错误。原测试存档载入及旧槽位回收仍待确认。
+
+随后进入存档仍发生原生崩溃，报告 `hs_err_pid39356.log` 显示 Oracle 17.0.12 的 C2 CompilerThread0 在编译原版 `LootPoolSingletonContainer$Serializer::m_5921_` 时访问冲突。换 Java 未解决问题，不将前述主菜单启动记为修复完成。
+
+已备份修改本实例 JVM 参数，加入 `-XX:TieredStopAtLevel=1` 临时禁用 C2，保留 C1 编译。实际进程参数已核对。参考 [OpenJDK 分层编译说明](https://cr.openjdk.java.net/~iveresov/tiered/Tiered.pdf)。这是一项诊断绕过，可能降低峰值性能，未据此断言崩溃的唯一根因。C1 默认编译缓存实测为 48 MiB、已用约 43 MiB，因此随后加入 `-XX:ReservedCodeCacheSize=256m`，防止整合包加载后很快耗尽缓存。实例 JSON 原件保存在客户端 `.saodg-backups/jvm-c1-1a4263633c` 与 `.saodg-backups/c1-cache-d56d8a23`。
+
+系统随后发生重启，旧进程与工具会话已终止，未发现这轮进程的新 hs_err 文件；不将它当作程序正常退出或故障已解决。恢复测试时启动脚本增加可选 `-World` 参数，使用当前 1.20.1 原生支持的 `--quickPlaySingleplayer` 自动进入已存在的测试存档。普通脚本启动会移除之前缓存的 Quick Play 选项，不把它变成永久自动入档行为。依然不复制启动凭据。新的 C1/256 MiB 缓存进程及实际旧场地回收结果继续根据运行日志确认。
