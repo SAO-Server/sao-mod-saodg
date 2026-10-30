@@ -12,9 +12,17 @@ import net.minecraft.util.FormattedCharSequence;
 
 import java.util.List;
 
-/** Lightweight system cards: no particles, world meshes, polling or extra network packets. */
+/** Instance-scoped lightweight cards: no particles, world meshes or polling. */
 public final class DungeonNotifications {
     private static final TransientNoticeQueue<Card> QUEUE = new TransientNoticeQueue<>();
+    public static void context(java.util.UUID context) { QUEUE.context(context); }
+    public static void receiveScoped(cn.saodg.platform.forge.network.DungeonNotice notice) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.player == null) { return; }
+        context(notice.run());
+        // Keep Forge chat hooks, system chat logging and narration; ClientEvents applies the card policy once.
+        minecraft.getChatListener().handleSystemMessage(notice.message(), false);
+    }
     private static final class Card {
         final NotificationPolicy policy;
         final Component body;
@@ -32,7 +40,7 @@ public final class DungeonNotifications {
         String key = translated.getKey(); var policy = NotificationPolicy.forKey(key);
         if (policy == null || message.getStyle().getClickEvent() != null || !message.getSiblings().isEmpty()) { return false; }
         if (policy.silent()) { return true; }
-        if (key.equals("saodg.run.generating") || key.equals("saodg.run.entered") || key.equals("saodg.run.returned")) { clear(); }
+        if (key.equals("saodg.run.generating") || key.equals("saodg.run.entered") || key.equals("saodg.run.returned") || key.equals("saodg.lobby.created")) { clear(); }
         Component body = switch (key) {
             case "saodg.run.generating" -> Component.translatable("saodg.notice.preparing");
             case "saodg.run.entered" -> Component.translatable("saodg.notice.entered");

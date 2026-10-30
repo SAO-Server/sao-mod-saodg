@@ -26,6 +26,7 @@ public final class ClientRegistration {
     }
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) { event.enqueueWork(() -> {
         SaodgNetwork.clientReceiver(ClientState::accept);
+        SaodgNetwork.noticeReceiver(DungeonNotifications::receiveScoped);
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.BLOOD_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
     }); }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.register(MENU); }

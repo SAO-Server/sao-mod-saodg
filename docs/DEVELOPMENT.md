@@ -1,5 +1,7 @@
 # 开发与构建
 
+独立分支 `codex/dungeon-message-isolation` 在 0.41.64-dev 基础上隔离普通玩家聊天和地牢事件通知；新增带实例 ID 的通知包，网络协议升级为 22，两端需同时更新。具体行为与本轮实际验证见[实例消息隔离](validation/INSTANCE_MESSAGES_2026-10-31.md)。下方版本记录保留为历史范围。
+
 0.41.64-dev删除15间简易普通原型及其24份NBT，活动房池76间；旧精修、未选房与功能房保留。[删除范围与本版验证](validation/SIMPLE_COMBAT_RETIREMENT_0.41.64_2026-10-30.md)。
 
 前版0.41.63-dev的固定鸟居安全房、符文血房、三套2×2 Boss及传送门生成的构建命令、实际验证和兼容边界见[历史验收](validation/BOSS_SHRINE_RUNE_0.41.63_2026-10-30.md)；完整JUnit的已知钱包失败仍需单独处理。

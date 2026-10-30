@@ -185,7 +185,7 @@ public final class RoomInteractionService {
         if (now % 20 == 0 && run.record.phase == RunPhase.BOSS_READY) {
             for (UUID id : run.record.members) {
                 var viewer = server.getPlayerList().getPlayer(id); var scope = viewer == null ? null : scope(viewer);
-                if (scope != null && instances.canAct(id) && !portalFocus(viewer, scope).isEmpty()) {
+                if (scope != null && scope.run() == run && instances.canAct(id) && !portalFocus(viewer, scope).isEmpty()) {
                     viewer.displayClientMessage(Component.translatable("saodg.focus.boss_portal"), true);
                 }
             }
@@ -195,7 +195,7 @@ public final class RoomInteractionService {
             var placed = run.layout.rooms().get(entry.getKey()); var definition = run.snapshot.rooms().get(placed.definitionId()); if (definition.puzzleScene() == null) { continue; }
             for (UUID id : run.record.members) {
                 var viewer = server.getPlayerList().getPlayer(id); var scope = viewer == null ? null : scope(viewer);
-                if (scope != null && scope.placed().index() == placed.index()) { beam(viewer, scope, puzzle); }
+                if (scope != null && scope.run() == run && scope.placed().index() == placed.index()) { beam(viewer, scope, puzzle); }
             }
         }
     }

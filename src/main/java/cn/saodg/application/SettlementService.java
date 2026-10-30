@@ -37,10 +37,7 @@ public final class SettlementService {
             if (!world.setBlock(at, SaodgRegistries.REWARD_CHEST.get().defaultBlockState()
                     .setValue(cn.saodg.platform.forge.block.RewardChestBlock.TIER, tier)
                     .setValue(cn.saodg.platform.forge.block.RewardChestBlock.FACING, net.minecraft.core.Direction.getNearest(-offset[0], 0, -offset[1])), 2 | 16)) { throw new IOException("reward chest placement rejected"); }
-            for (var id : run.record.members) {
-                var member = server.getPlayerList().getPlayer(id);
-                if (member != null) { member.sendSystemMessage(Component.translatable("saodg.settlement.begin", STAY_TICKS / 20)); }
-            }
+            instances.notifyRun(run, "saodg.settlement.begin", STAY_TICKS / 20);
             return;
         }
         throw new IOException("no safe reward chest position in boss room");

@@ -17,6 +17,10 @@ public final class ClientEvents {
     @SubscribeEvent public static void disconnected(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientState.clear(); DungeonNotifications.clear(); joined = false; dimension = null;
     }
+    @SubscribeEvent public static void respawned(ClientPlayerNetworkEvent.Clone event) {
+        // Clear before later packets can enqueue the arrival/return notice, rather than at tick end.
+        DungeonNotifications.clear();
+    }
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void chat(net.minecraftforge.client.event.ClientChatReceivedEvent event) {
         boolean overlay = event instanceof net.minecraftforge.client.event.ClientChatReceivedEvent.System system && system.isOverlay();

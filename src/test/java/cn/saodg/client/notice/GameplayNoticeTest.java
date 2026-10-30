@@ -5,6 +5,24 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GameplayNoticeTest {
+    @Test void changingInstanceDiscardsActiveAndPendingCardsButSameInstanceUpdatesPreserveThem() {
+        var queue = new TransientNoticeQueue<String>();
+        var first = java.util.UUID.randomUUID();
+        queue.context(first);
+        queue.offer(new TransientNoticeQueue.Notice<>("boss", 3, 5000, "old boss"), 0);
+        queue.offer(new TransientNoticeQueue.Notice<>("progress", 1, 5000, "old room"), 1);
+        queue.context(first);
+        assertEquals("old boss", queue.active(2).notice().value());
+        assertEquals(1, queue.pendingCount());
+        queue.context(java.util.UUID.randomUUID());
+        assertNull(queue.active(3));
+        assertEquals(0, queue.pendingCount());
+        queue.offer(new TransientNoticeQueue.Notice<>("progress", 1, 5000, "new run"), 4);
+        queue.context(null);
+        assertNull(queue.active(5));
+        assertEquals(0, queue.pendingCount());
+    }
+
     @Test void actionableInvitationsRecoveryAndForeignMessagesRemainInChat() {
         for (String key : new String[]{"saodg.party.received", "saodg.reward.offer", "saodg.native_xp.pending", "saodg.item_return.pending_count", "chat.type.text", "othermod.room.completed"}) {
             assertNull(NotificationPolicy.forKey(key), key);
