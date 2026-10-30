@@ -33,6 +33,7 @@ public final class RoomSpacingGameTest {
                         definition.ports().stream().map(p -> p.rotate(definition.shape(), rotation, 48)).toList());
                 var writes = StructurePlacer.prepare(level, 0, new Layout(0, "seam-test", List.of(room), List.of()), snapshot);
                 var edge = new java.util.HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+                var caps = new java.util.HashSet<BlockPos>();
                 for (var write : writes) {
                     int x = write.position().getX(), z = write.position().getZ();
                     helper.assertTrue(room.shape().cells().contains(new Cell(Math.floorDiv(x, 49), Math.floorDiv(z, 49))), "Seam must not spill into a missing L-room cell");
@@ -52,11 +53,13 @@ public final class RoomSpacingGameTest {
                             if (first != null && second != null
                                     && net.minecraft.world.level.block.Block.isShapeFullBlock(first.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))
                                     && net.minecraft.world.level.block.Block.isShapeFullBlock(second.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))) {
+                                caps.add(cap);
                                 helper.assertTrue(edge.containsKey(cap) && !edge.get(cap).isAir(), "Every concave orientation must close its vertical slit within an owned cell"); cornerChecks++; cornerDirections[missing]++;
                             }
                         }
                     }
                 }
+                assertClosedAgainstExterior(helper, writes, StructurePlacer.world(0, room, definition, definition.arrival()));
                 for (var cell : room.shape().cells()) {
                     for (var facing : List.of(Facing.EAST, Facing.SOUTH)) {
                         if (!room.shape().cells().contains(cell.add(facing.dx, facing.dz))) { continue; }
@@ -65,7 +68,7 @@ public final class RoomSpacingGameTest {
                                 var gap = facing == Facing.EAST ? new BlockPos(cell.x() * 49 + 48, y, cell.z() * 49 + tangent)
                                         : new BlockPos(cell.x() * 49 + tangent, y, cell.z() * 49 + 48);
                                 var authored = gap.offset(-facing.dx, 0, -facing.dz);
-                                helper.assertTrue(edge.containsKey(gap) && edge.get(gap).equals(edge.get(authored)), "Entire seam, including roof and open interior, must extend the actual template edge");
+                                helper.assertTrue(edge.containsKey(gap) && (caps.contains(gap) ? !edge.get(gap).isAir() : edge.get(gap).equals(edge.get(authored))), "Entire seam, including roof and open interior, must extend the actual template edge");
                                 verified++;
                             }
                         }
@@ -82,6 +85,36 @@ public final class RoomSpacingGameTest {
         helper.assertTrue(java.util.Arrays.stream(cornerDirections).allMatch(count -> count > 0), "All four missing-cell directions must be asserted");
         helper.assertTrue(verified > 1000 && cornerChecks > 0, "Full-height seams and concave corners must actually be checked in four rotations"); helper.succeed();
     }
+    /** Block-level leak test of the actual closed-port production write plan. */
+    private static void assertClosedAgainstExterior(GameTestHelper helper, List<StructurePlacer.Write> writes, BlockPos arrival) {
+        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+        for (var write : writes) {
+            var p = write.position(); minX = Math.min(minX, p.getX()); minY = Math.min(minY, p.getY()); minZ = Math.min(minZ, p.getZ());
+            maxX = Math.max(maxX, p.getX()); maxY = Math.max(maxY, p.getY()); maxZ = Math.max(maxZ, p.getZ());
+        }
+        int width = maxX - minX + 3, depth = maxZ - minZ + 3, height = maxY - minY + 3, plane = width * depth;
+        boolean[] solid = new boolean[plane * height], seen = new boolean[plane * height];
+        for (var write : writes) {
+            var p = write.position(); int at = ((p.getY() - minY + 1) * depth + p.getZ() - minZ + 1) * width + p.getX() - minX + 1;
+            solid[at] = !write.state().isAir();
+        }
+        int target = ((arrival.getY() - minY + 1) * depth + arrival.getZ() - minZ + 1) * width + arrival.getX() - minX + 1;
+        var queue = new it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue(); queue.enqueue(0); seen[0] = true;
+        while (!queue.isEmpty()) {
+            int at = queue.dequeueInt(); helper.assertTrue(at != target, "49-grid exterior air must not reach the room through an undeclared seam");
+            int x = at % width, z = at / width % depth, y = at / plane;
+            for (int direction = 0; direction < 6; direction++) {
+                int next = switch (direction) {
+                    case 0 -> x > 0 ? at - 1 : -1; case 1 -> x + 1 < width ? at + 1 : -1;
+                    case 2 -> z > 0 ? at - width : -1; case 3 -> z + 1 < depth ? at + width : -1;
+                    case 4 -> y > 0 ? at - plane : -1; default -> y + 1 < height ? at + plane : -1;
+                };
+                if (next >= 0 && !solid[next] && !seen[next]) { seen[next] = true; queue.enqueue(next); }
+            }
+        }
+    }
+
     /** Called by the full combat driver after real production placement, before any gate is opened. */
     static void verifyGenerated(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run) {
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
