@@ -1,0 +1,9 @@
+{
+    "required": false,
+    "minVersion": "0.8",
+    "package": "cn.saodg.integration.pfm.mixin",
+    "plugin": "cn.saodg.integration.pfm.FurnitureMixinPlugin",
+    "compatibilityLevel": "JAVA_17",
+    "refmap": "saodg.refmap.json",
+    "client": ["FurnitureAtlasMixin"]
+}

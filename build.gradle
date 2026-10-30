@@ -16,6 +16,7 @@ mixin {
     config 'saodg.sao.mixins.json'
     config 'saodg.tacz.mixins.json'
     config 'saodg.ftb.mixins.json'
+    config 'saodg.pfm.mixins.json'
 }
 
 version = mod_version
@@ -127,6 +128,6 @@ tasks.withType(Jar).configureEach {
 }
 
 tasks.named('jar', Jar) {
-    manifest.attributes('Implementation-Version': mod_version, 'MixinConfigs': 'saodg.mixins.json,saodg.sao.mixins.json,saodg.tacz.mixins.json,saodg.ftb.mixins.json')
+    manifest.attributes('Implementation-Version': mod_version, 'MixinConfigs': 'saodg.mixins.json,saodg.sao.mixins.json,saodg.tacz.mixins.json,saodg.ftb.mixins.json,saodg.pfm.mixins.json')
     finalizedBy 'reobfJar'
 }
