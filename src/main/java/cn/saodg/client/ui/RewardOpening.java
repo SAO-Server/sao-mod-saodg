@@ -63,10 +63,15 @@ public final class RewardOpening {
         var sprites = new ArrayList<Sprite>(); int accent = RewardChestPaint.glow(spec.tier()); int n = spec.wells().size();
         if (spec.reduced()) { settled(s, p, spec, Math.min(1, t / (float) FADE), now, sprites); return sprites; }
         t = Math.min(t, end(spec));
-        int tone = p.dark() ? accent : SaoPalette.mix(accent, 0xFF000000, .16F);
+        int tone = accent, rim = SaoPalette.mix(accent, 0xFF000000, .55F); boolean light = !p.dark();
         float bx = spec.left(), by = spec.top() + RewardChestPaint.HEADER, bw = spec.width(), bh = windowHeight(spec, t) - RewardChestPaint.HEADER;
         float cx = spec.cx(), cy = spec.cy();
         if (t < 260) { s.fill(bx, by, bx + bw, by + bh, SaoPalette.alpha(0xFFFFFFFF, (p.dark() ? .3F : .45F) * (1 - t / 260F))); }
+        // Light: the pale panel dims in the tier hue while the chest charges and bursts, so the light has something to read against
+        if (light && t > LIFT && t < CHARGE + 600) {
+            float v = t < CHARGE ? RewardChestPaint.ease((t - LIFT) / (float) (CHARGE - LIFT)) : 1 - clamp((t - CHARGE - 200) / 400F);
+            s.fill(bx, by, bx + bw, by + bh, SaoPalette.alpha(SaoPalette.mix(accent, 0xFF061424, .8F), .55F * v));
+        }
         // ---- the other cards slide away ----
         if (t < OUT) {
             float e = RewardChestPaint.ease(t / (float) OUT), o = 1 - e; Card c = spec.card();
@@ -92,11 +97,12 @@ public final class RewardOpening {
         if (t < SPLIT + 40) {
             float o = t < SPLIT ? 1 : 1 - (t - SPLIT) / 40F;
             if (k > 0) {
-                glow(s, ccx, ccy, Math.max(w, h) * .6F, accent, (p.dark() ? .2F : .3F) * k * o);
+                glow(s, ccx, ccy, Math.max(w, h) * .6F, accent, (p.dark() ? .2F : .45F) * k * o);
                 float r = Math.max(w, h) * .62F; int segs = 48, lit = Math.round(segs * k);
                 for (int i = 0; i < lit; i++) {
                     double a0 = -Math.PI / 2 + i * 2 * Math.PI / segs, a1 = a0 + 2 * Math.PI / segs * .8;
                     float r0 = r, r1 = r + 1.8F;
+                    if (light) { arc(s, SaoPalette.alpha(rim, .8F * o), ccx, ccy, a0, a1, r0 - .7F, r1 + .7F); }
                     s.poly(SaoPalette.alpha(tone, .95F * o), ccx + (float) Math.cos(a0) * r0, ccy + (float) Math.sin(a0) * r0, ccx + (float) Math.cos(a1) * r0, ccy + (float) Math.sin(a1) * r0,
                             ccx + (float) Math.cos(a1) * r1, ccy + (float) Math.sin(a1) * r1, ccx + (float) Math.cos(a0) * r1, ccy + (float) Math.sin(a0) * r1);
                 }
@@ -114,23 +120,26 @@ public final class RewardOpening {
         if (t >= SPLIT && t < SPLIT + 360) {
             // the card dissolves into light: a soft radial bloom, no straight edges
             float q = (t - SPLIT) / 360F;
-            glow(s, cx, cy, 40 + 24 * RewardChestPaint.ease(q), tone, (p.dark() ? .35F : .45F) * (1 - q) * (1 - q));
+            glow(s, cx, cy, 40 + 24 * RewardChestPaint.ease(q), tone, (p.dark() ? .35F : .6F) * (1 - q) * (1 - q));
         }
         // ---- burst: a brief white flash, then light in the tier colour ----
         if (t >= CHARGE - 30 && t < CHARGE + 420) {
             float f = clamp((t - CHARGE) / 420F), pre = clamp((t - CHARGE + 30) / 30F), ef = RewardChestPaint.ease(f);
-            float peak = p.dark() ? .5F : .3F, decay = p.dark() ? 180 : 110;
+            float peak = .5F, decay = 180;
             float flash = t < CHARGE ? pre * peak : peak * (1 - clamp((t - CHARGE) / decay));
             if (flash > 0) { s.fill(bx, by, bx + bw, by + bh, SaoPalette.alpha(0xFFFFFFFF, flash)); }
-            glow(s, cx, cy, 24 + 40 * ef, tone, (1 - f) * (p.dark() ? .45F : .6F));
+            glow(s, cx, cy, 24 + 40 * ef, tone, (1 - f) * (p.dark() ? .45F : .75F));
             for (int i = 0; i < 14; i++) {
                 double a = i * Math.PI * 2 / 14 + t / 900.0; float len = 22 + 92 * ef, wid = 4.5F * (1 - f) + .6F;
                 float ex = cx + (float) Math.cos(a) * len, ey = cy + (float) Math.sin(a) * len * .5F;
                 float nx = (float) -Math.sin(a) * wid, ny = (float) Math.cos(a) * wid * .5F;
-                int col = p.dark() ? (i % 2 == 0 ? accent : 0xFFFFFFFF) : tone; float a0 = p.dark() ? .85F : (i % 2 == 0 ? .95F : .6F);
+                int col = p.dark() ? (i % 2 == 0 ? accent : 0xFFFFFFFF) : (i % 2 == 0 ? tone : 0xFFFFFFFF); float a0 = p.dark() ? .85F : .95F;
+                if (light) { float rx = (float) -Math.sin(a) * (wid + 1), ry = (float) Math.cos(a) * (wid + 1) * .5F;
+                    s.poly(SaoPalette.alpha(rim, (1 - f) * .75F), cx + rx, cy + ry, ex + (float) Math.cos(a) * 1.5F, ey + (float) Math.sin(a) * .75F, cx - rx, cy - ry); }
                 s.poly(SaoPalette.alpha(col, (1 - f) * a0), cx + nx, cy + ny, ex, ey, cx - nx, cy - ny);
             }
-            glow(s, cx, cy, p.dark() ? 12 + 40 * ef : 8 + 20 * ef, 0xFFFFFFFF, (1 - f) * .95F);
+            glow(s, cx, cy, 12 + 40 * ef, 0xFFFFFFFF, (1 - f) * .95F);
+            if (light) { SaoPainter.ring(s, cx, cy, 16.7F + 44 * ef, 2.8F * (1 - f) + 1.8F, SaoPalette.alpha(rim, (1 - f) * .8F)); }
             SaoPainter.ring(s, cx, cy, 16 + 44 * ef, 2.8F * (1 - f) + .4F, SaoPalette.alpha(tone, 1 - f));
         }
         // ---- result band, emblem, wells, flying items, chips ----
@@ -215,6 +224,10 @@ public final class RewardOpening {
     static void glow(SaoSurface s, float x, float y, float r, int color, float a) {
         if (a <= .004F || r <= 0) { return; } int n = 20;
         for (int i = 0; i < n; i++) { float k = 1 - i / (float) n; SaoPainter.disk(s, x, y, r * k, SaoPalette.alpha(color, a / n)); }
+    }
+    static void arc(SaoSurface s, int c, float x, float y, double a0, double a1, float r0, float r1) {
+        s.poly(c, x + (float) Math.cos(a0) * r0, y + (float) Math.sin(a0) * r0, x + (float) Math.cos(a1) * r0, y + (float) Math.sin(a1) * r0,
+                x + (float) Math.cos(a1) * r1, y + (float) Math.sin(a1) * r1, x + (float) Math.cos(a0) * r1, y + (float) Math.sin(a0) * r1);
     }
     static float clamp(float v) { return Math.max(0, Math.min(1, v)); }
     static float lerp(float a, float b, float t) { return a + (b - a) * t; }
