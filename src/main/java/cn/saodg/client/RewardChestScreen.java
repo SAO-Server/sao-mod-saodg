@@ -39,6 +39,8 @@ public final class RewardChestScreen extends Screen {
     private final ChestStage stage = new ChestStage();
     /** What the staged card will open: captured on 选择 from the tier cards and wells, sent nothing yet. */
     private Armed staging;
+    /** The claim screen's window height at 选择: the staged window eases from it over the lift. */
+    private float stagedFrom;
     /** 长按再开一次 on the settled result's emblem. */
     /** 再开一次: the 1 s long press, or with 跳过动画 on a click and a confirm. */
     private final ReopenGate again = new ReopenGate();
@@ -240,6 +242,7 @@ public final class RewardChestScreen extends Screen {
         var captured = capture(); if (captured == null) { return; }
         staging = new Armed(captured.spec().staged(true), captured.items(), captured.chest(), captured.otherChests(), captured.scale(), captured.left(), captured.top(), captured.height(),
                 captured.sawWaiting(), captured.ackAt(), captured.kolBefore(), captured.xpBefore());
+        var lines = noticeLines(); stagedFrom = panelHeight - (lines.isEmpty() ? RewardChestPaint.TRIM : lines.size() == 1 ? 10 : 0); // the height the claim screen had
         stage.choose(net.minecraft.Util.getMillis(), reducedMotion()); rebuild(); setFocused(null);
     }
     /** 返回 (or Esc) while staged: the card goes back down and the others slide in again. */
@@ -428,7 +431,7 @@ public final class RewardChestScreen extends Screen {
         // once the request is out the charged chest is the feedback: no pending line that would vanish at the grant
         var lines = !stage.sent() || ClientState.timedOut() ? noticeLines() : List.<String>of();
         if (lines.size() > 1) { lines = lines.subList(0, 1); }
-        int windowHeight = Math.round(spec.startHeight());
+        int windowHeight = RewardOpening.stagedHeight(spec, stagedFrom, stage.lift(now)); // eased over the lift, no step at 选择
         RewardChestPaint.window(surface, palette, a.left(), a.top(), PANEL_WIDTH, windowHeight, a.top() + a.height() - 66, now - opened, now);
         surface.flush();
         RewardChestPaint.titleMarks(surface, palette, center, a.top() + 12, font.width(title)); surface.flush();
@@ -501,7 +504,21 @@ public final class RewardChestScreen extends Screen {
             if (again.update(now)) { surface.flush(); graphics.pose().popPose(); reopen(next, spec.tier()); return; }
         } else { again.cancel(); }
         surface.flush();
-        if (!handed.isEmpty()) { drawSprites(graphics, opening.prior(), handed, now); }
+        if (!handed.isEmpty()) {
+            drawSprites(graphics, opening.prior(), handed, now);
+            // their count labels fade with them (vanilla decorations cannot fade)
+            int alpha = Math.round(255 * RewardOpening.handoverAlpha(spec, t));
+            if (alpha > 4) {
+                graphics.pose().pushPose(); graphics.pose().translate(0, 0, 300);
+                for (var x : handed) {
+                    if (x.item() < 0) { continue; }
+                    var stack = opening.prior().items().get(x.item()); if (stack.getCount() <= 1) { continue; }
+                    var w = opening.prior().spec().wells().get(x.item()); String label = String.valueOf(stack.getCount());
+                    graphics.drawString(font, label, (int) w[0] + 17 - font.width(label), (int) w[1] + 9, (alpha << 24) | 0xFFFFFF, true);
+                }
+                graphics.pose().popPose();
+            }
+        }
         drawSprites(graphics, a, sprites, now);
         // the flash's white-out over the chest, in front of the 3D model, hides the closed-to-open swap
         graphics.pose().pushPose(); graphics.pose().translate(0, 0, 400); RewardOpening.over(surface, palette, spec, t, now); surface.flush(); graphics.pose().popPose();

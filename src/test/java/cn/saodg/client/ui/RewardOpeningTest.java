@@ -350,6 +350,82 @@ class RewardOpeningTest {
         }
     }
 
+    // ---- review 2 of the staged flow ----
+    /** The first grant keeps the full 48/48 charge ring (the hold just completed it); it never drops back. */
+    @Test void theFullRingStaysFullFromTheGrant() {
+        for (var sp : new RewardOpening.Spec[] {spec(9, false).staged(true), spec(9, false).staged(true).quick(false)}) {
+            int tone = SaoPalette.alpha(RewardChestPaint.glow(sp.tier()), .95F);
+            for (long t = 0; RewardOpening.quickTime(sp, t) < RewardOpening.SPLIT; t += 8) {
+                var rec = new Recorder(); RewardOpening.paint(rec, SaoPalette.DARK, sp, t, t);
+                long segs = 0; for (int i = 0; i < rec.polys.size(); i++) { if (rec.polys.get(i).length == 8 && rec.polyColors.get(i) == tone) { segs++; } }
+                assertTrue(segs >= 48, "t=" + t + ": " + segs + "/48 segments");
+            }
+        }
+    }
+
+    /** 再开一次's ring is linear and floored like the first: its last segment lights exactly at 1000 ms. */
+    @Test void theAgainRingIsFullOnlyAtOneSecond() {
+        var gate = new ReopenGate(); gate.press(0, false);
+        for (long t = 0; t < 1000; t++) { assertTrue(gate.progress(t) < 1, "not full at " + t); gate.update(t); }
+        assertEquals(.5F, gate.progress(500), 1e-3, "linear");
+        var sp = spec(9, false); int lit = RewardChestPaint.HOLO;
+        java.util.function.Function<Float, Long> segs = k -> { var rec = new Recorder(); RewardOpening.reopen(rec, SaoPalette.DARK, sp, "", k, 0); return rec.polyColors.stream().filter(c -> c == lit).count(); };
+        assertEquals(segs.apply(1F) - 1, segs.apply(.999F), "one segment short at 999 ms");
+    }
+
+    /** 再开一次's grant: the charge ring, sparks and Light's dimming rise from 0 with the cover, not at full size in one frame. */
+    @Test void theAgainGrantRisesFromNothing() {
+        var plain = spec(9, false);
+        for (var sp : new RewardOpening.Spec[] {plain.again(plain.finalHeight()), plain.again(plain.finalHeight()).quick(false)}) {
+            int tone = SaoPalette.alpha(RewardChestPaint.glow(sp.tier()), .95F), dim = SaoPalette.mix(RewardChestPaint.glow(sp.tier()), 0xFF061424, .8F) & 0xFFFFFF;
+            var first = new Recorder(); RewardOpening.paint(first, SaoPalette.LIGHT, sp, 0, 0);
+            assertEquals(0, first.polyColors.stream().filter(c -> c == tone).count(), "no charge ring at the grant");
+            assertEquals(0, first.polyColors.stream().filter(c -> (c & 0xFFFFFF) == dim).count(), "no Light dimming at the grant");
+            java.util.function.LongFunction<Float> dimAt = t -> { var rec = new Recorder(); RewardOpening.paint(rec, SaoPalette.LIGHT, sp, t, t); float a = 0; for (int c : rec.polyColors) { if ((c & 0xFFFFFF) == dim) { a = Math.max(a, (c >>> 24) / 255F); } } return a; };
+            float a1 = dimAt.apply(33), a2 = dimAt.apply(67), full = dimAt.apply(RewardOpening.LEAD_REAL + 10);
+            assertTrue(full > 0, "then the dimming is there");
+            assertTrue(a1 < full * .6F && a1 <= a2 && a2 <= full + 1e-3F, "the dimming rises over frames: " + a1 + ", " + a2 + ", " + full);
+        }
+        var staged = spec(9, false).staged(true); var rec = new Recorder(); RewardOpening.paint(rec, SaoPalette.DARK, staged, 0, 0);
+        assertTrue(rec.polyColors.stream().anyMatch(c -> c == SaoPalette.alpha(RewardChestPaint.glow(staged.tier()), .95F)), "the first grant keeps its ring (it was already there)");
+    }
+
+    /** The old result's count labels fade with their items: drawn by the caller at handoverAlpha, which is there exactly while the items are. */
+    @Test void oldCountLabelsFadeWithTheirItems() {
+        var prev = spec(9, false); var sp = spec(9, false).again(prev.finalHeight()).quick(false); float last = 1;
+        for (long t = 0; t < 1000; t += 16) {
+            var handed = RewardOpening.handover(new Recorder(), SaoPalette.DARK, prev, sp, t, 0); float a = RewardOpening.handoverAlpha(sp, t);
+            assertTrue(handed.stream().noneMatch(x -> x.count()), "no opaque vanilla labels");
+            boolean items = handed.stream().anyMatch(x -> x.item() >= 0);
+            assertEquals(a > .08F, items, "labels (alpha " + a + ") and items go together at " + t);
+            assertTrue(last - a <= .3F, "labels fade at " + t); last = a;
+        }
+        assertEquals(1, RewardOpening.handoverAlpha(sp, 0), 1e-4);
+    }
+
+    /** 选择: the window eases from the claim screen's height to the staged one over the lift, and back on 返回. */
+    @Test void theWindowEasesAtSelect() {
+        var sp = spec(9, false).staged(true); float from = PH - RewardChestPaint.TRIM;
+        assertEquals(Math.round(from), RewardOpening.stagedHeight(sp, from, 0), "no step at 选择");
+        assertEquals(Math.round(sp.startHeight()), RewardOpening.stagedHeight(sp, from, RewardOpening.LIFT));
+        int last = RewardOpening.stagedHeight(sp, from, 0);
+        for (long l = 0; l <= RewardOpening.LIFT; l += 16) { int h = RewardOpening.stagedHeight(sp, from, l); assertTrue(h >= last && h - last <= 4, "eases at " + l); last = h; }
+        var reduced = RewardOpening.compose(sp.card(), sp.others(), LEFT, TOP, W, PH - 10, sp.fromWells(), sp.chips(), sp.kinds(), true).staged(true);
+        assertEquals(PH - 10, RewardOpening.stagedHeight(reduced, from, 0), "reduced motion: no animation");
+    }
+
+    /** The footer fade's real length is what the code says: LEAD_REAL + (FOOT_OUT - LEAD_Q) x stretch. */
+    @Test void theFooterFadeTakesWhatTheCommentSays() {
+        var quick = spec(9, false).staged(true); var slow = quick.quick(false);
+        assertEquals(205, RewardOpening.footerReal(quick));
+        assertTrue(RewardOpening.footerReal(slow) >= 230 && RewardOpening.footerReal(slow) <= 320, "default " + RewardOpening.footerReal(slow));
+        for (var sp : new RewardOpening.Spec[] {quick, slow}) {
+            long end = RewardOpening.footerReal(sp);
+            var before = new Recorder(); RewardOpening.footer(before, SaoPalette.LIGHT, sp, end - 30, PH, "返回", "关闭"); assertFalse(before.marks.isEmpty());
+            var after = new Recorder(); RewardOpening.footer(after, SaoPalette.LIGHT, sp, end + 1, PH, "返回", "关闭"); assertTrue(after.marks.isEmpty(), "gone at " + end + " ms");
+        }
+    }
+
     @Test void wellsLightInTurn() {
         assertEquals(0, RewardChestPaint.wellLight(0, 0));
         assertTrue(RewardChestPaint.wellLight(0, 300) > RewardChestPaint.wellLight(3, 300));

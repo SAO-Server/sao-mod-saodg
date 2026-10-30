@@ -31,19 +31,19 @@ public final class RewardOpening {
      * height when 确认领取 was pressed.
      */
     public record Spec(Card card, List<Card> others, float left, float top, float width, float startHeight,
-                       List<float[]> wells, List<String> chips, List<RewardChestPaint.Chip> kinds, boolean reduced, List<float[]> fromWells, List<Boolean> rare, boolean quick, boolean staged) {
+                       List<float[]> wells, List<String> chips, List<RewardChestPaint.Chip> kinds, boolean reduced, List<float[]> fromWells, List<Boolean> rare, boolean quick, boolean staged, boolean again) {
         /** The same opening at today's quick timing (跳过动画 ticked) or the default, 1 s longer. */
-        public Spec quick(boolean q) { return new Spec(card, others, left, top, width, startHeight, wells, chips, kinds, reduced, fromWells, rare, q, staged); }
+        public Spec quick(boolean q) { return new Spec(card, others, left, top, width, startHeight, wells, chips, kinds, reduced, fromWells, rare, q, staged, again); }
         /**
          * Staged (选择, then 长按宝箱开启): the slide, lift and charge already played on the staged card under the player's hold,
          * so the opening's own clock starts at {@link #BURST}, the moment the hold completed.
          */
-        public Spec staged(boolean v) { return new Spec(card, others, left, top, width, startHeight, wells, chips, kinds, reduced, fromWells, rare, quick, v); }
+        public Spec staged(boolean v) { return new Spec(card, others, left, top, width, startHeight, wells, chips, kinds, reduced, fromWells, rare, quick, v, again); }
         /**
          * 长按再开一次: the next opening carries on from the finished result in a window of height {@code h} (no tier cards
          * in between): it starts at the burst, like a staged one, and keeps that height until it closes to its own.
          */
-        public Spec again(float h) { return new Spec(card, others, left, top, width, h, wells, chips, kinds, reduced, fromWells, rare, quick, true); }
+        public Spec again(float h) { return new Spec(card, others, left, top, width, h, wells, chips, kinds, reduced, fromWells, rare, quick, true, true); }
         public boolean rare(int i) { return i < rare.size() && rare.get(i); }
         public String tier() { return card.tier(); }
         public float cx() { return left + width / 2; }
@@ -69,10 +69,10 @@ public final class RewardOpening {
     public static Spec compose(Card card, List<Card> others, float left, float top, float width, float startHeight,
                                List<float[]> screenWells, List<String> chips, List<RewardChestPaint.Chip> kinds, boolean reduced, List<Boolean> rare) {
         float min = Float.MAX_VALUE; for (float[] w : screenWells) { min = Math.min(min, w[1]); }
-        var probe = new Spec(card, others, left, top, width, startHeight, List.of(), chips, kinds, reduced, List.of(), List.of(), false, false);
+        var probe = new Spec(card, others, left, top, width, startHeight, List.of(), chips, kinds, reduced, List.of(), List.of(), false, false, false);
         float dy = probe.cy() + 44 - min; var wells = new ArrayList<float[]>();
         for (float[] w : screenWells) { wells.add(new float[] {w[0], w[1] + dy}); }
-        return new Spec(card, List.copyOf(others), left, top, width, startHeight, wells, chips, kinds, reduced, List.copyOf(screenWells), List.copyOf(rare), false, false);
+        return new Spec(card, List.copyOf(others), left, top, width, startHeight, wells, chips, kinds, reduced, List.copyOf(screenWells), List.copyOf(rare), false, false, false);
     }
 
     public static int windowHeight(Spec spec, long t) { return heightAt(spec, quickTime(spec, t)); }
@@ -150,12 +150,14 @@ public final class RewardOpening {
         // Light: the pale panel dims in the tier hue while the chest charges and bursts, so the light has something to read against
         // held through the whole ray tail (as dark as Dark's panel until the spokes are gone), then released
         // released by drawing the soft layers inward, not by thinning them: thinner layers round off in steps and shift hue
+        // 再开一次 comes from the result, not a charged card: the charge ring, sparks, glow and Light's dimming rise from 0 with the cover
+        float rise = spec.again() ? smooth((t - BURST) / (float) LEAD_Q) : 1;
         if (light && t > LIFT && t < DIM_HOLD + DIM_OUT) {
             float v = t < CHARGE ? RewardChestPaint.ease((t - LIFT) / (float) (CHARGE - LIFT)) : 1, keep = 1 - RewardChestPaint.ease(clamp((t - DIM_HOLD) / (float) DIM_OUT));
-            ellipse(s, cx, cy, rx, ry, SaoPalette.mix(accent, 0xFF061424, .8F), BROAD * v, keep);
+            ellipse(s, cx, cy, rx, ry, SaoPalette.mix(accent, 0xFF061424, .8F), BROAD * v * rise, keep);
             // and right behind the chest it goes deep, a dark shade of the tier hue, so the white spokes and bloom pop as in Dark
             float d = t < CHARGE ? RewardChestPaint.ease(clamp((t - (CHARGE - 220)) / 220F)) : 1;
-            ellipse(s, cx, cy, Math.min(rx, 92), Math.min(ry, 52), SaoPalette.mix(accent, 0xFF040A14, .82F), DEEP * d, keep);
+            ellipse(s, cx, cy, Math.min(rx, 92), Math.min(ry, 52), SaoPalette.mix(accent, 0xFF040A14, .82F), DEEP * d * rise, keep);
         }
         // ---- the other cards slide away ----
         if (t < OUT) {
@@ -183,9 +185,10 @@ public final class RewardOpening {
             // the card dissolves inside the flash, so only the chest is left when its lid opens
             float o = 1, card = 1 - clamp((t - (CHARGE - 140)) / 110F); // gone before the flash starts
             o = t < SPLIT ? 1 : 1 - clamp((t - SPLIT) / 60F); // the charge ring holds into the burst
+            o *= rise;
             if (k > 0) {
                 glow(s, ccx, ccy, Math.max(w, h) * .6F, accent, (p.dark() ? .2F : .45F) * k * o);
-                float r = Math.max(w, h) * .62F; int segs = 48, lit = (int) Math.floor(segs * (pose.ring() >= 0 ? pose.ring() : k)); // full only at a full fill
+                float r = Math.max(w, h) * .62F; int segs = 48, lit = (int) Math.floor(segs * (pose.ring() >= 0 ? pose.ring() : spec.staged() ? 1 : k)); // full only at a full fill; a staged opening starts from the full ring
                 for (int i = 0; i < lit; i++) {
                     double a0 = -Math.PI / 2 + i * 2 * Math.PI / segs, a1 = a0 + 2 * Math.PI / segs * .8;
                     float r0 = r, r1 = r + 1.8F;
@@ -291,7 +294,7 @@ public final class RewardOpening {
      */
     public static List<Sprite> handover(SaoSurface s, SaoPalette p, Spec prev, Spec spec, long t, long now) {
         var out = new ArrayList<Sprite>(); if (spec.reduced()) { return out; }
-        float o = 1 - smooth((quickTime(spec, t) - BURST) / (float) FOOT_OUT);
+        float o = handoverAlpha(spec, t);
         if (o > 0) {
             var f = faded(s, o); var sp = new ArrayList<Sprite>(); settled(f, p, prev, 1, now, sp); reopen(f, p, prev, "", 1, now);
             for (var x : sp) { if (x.item() >= 0 && o > .08F) { out.add(new Sprite(x.item(), x.cx(), x.cy(), x.scale() * o, false)); } }
@@ -299,6 +302,8 @@ public final class RewardOpening {
         if (priorChest(spec, t)) { out.add(new Sprite(OPEN_CHEST, prev.cx(), prev.cy() + (float) Math.sin(now / 420.0) * .8F, EMBLEM_SCALE, false)); }
         return out;
     }
+    /** The old result's opacity at the 再开一次 handover; its items' count labels fade with it (the caller draws them at this alpha). */
+    public static float handoverAlpha(Spec spec, long t) { return spec.reduced() ? 0 : 1 - smooth((quickTime(spec, t) - BURST) / (float) FOOT_OUT); }
     /** While true the previous result's open chest is drawn and the new opening's closed chest (sprite -1) is left out. */
     public static boolean priorChest(Spec spec, long t) {
         if (spec.reduced()) { return false; } long q = quickTime(spec, t); return q < SWAP && coverAlpha(spec, q) < .85F;
@@ -384,7 +389,7 @@ public final class RewardOpening {
         float cx = spec.cx(), cy = spec.cy(), r = 36; int accent = RewardChestPaint.glow(spec.tier());
         int lit = p.dark() ? RewardChestPaint.HOLO : 0xFF1FA6D6;
         SaoPainter.ring(s, cx, cy, r, 1, SaoPalette.alpha(lit, .18F + .12F * SaoPainter.pulse(now, 1400)));
-        int segs = 60, on = Math.round(segs * k);
+        int segs = 60, on = (int) Math.floor(segs * k); // full only at a full (1 s) hold
         for (int i = 0; i < on; i++) {
             double a0 = -Math.PI / 2 + i * 2 * Math.PI / segs, a1 = a0 + 2 * Math.PI / segs * 1.02;
             if (!p.dark()) { arc(s, SaoPalette.alpha(0xFF0B4F6E, .55F), cx, cy, a0, a1, r - 1.6F, r + 1.6F); }
@@ -473,8 +478,19 @@ public final class RewardOpening {
     static final int STAGED_CLOSE = 420;
     /** Staged lead-in: the first LEAD_Q quick ms of the burst (up to the full white-out) play over LEAD_REAL real ms. */
     public static final int LEAD_Q = 35, LEAD_REAL = 120;
-    /** Staged: the footer band and buttons fade out over this many quick ms from the burst. */
+    /**
+     * Staged: the footer band and buttons (and, for 再开一次, the old result) fade out over this many quick ms from the burst.
+     * The first {@link #LEAD_Q} of them are the slowed lead-in, so in real time it is LEAD_REAL + (FOOT_OUT - LEAD_Q) x stretch:
+     * 205 ms quick, about 250-300 ms on the default clock ({@link #footerReal}).
+     */
     static final int FOOT_OUT = 120;
+    /** Real ms the footer fade takes on this spec's clock. */
+    static long footerReal(Spec spec) { return real(spec, BURST + FOOT_OUT); }
+    /** 选择: the window eases from the claim screen's height {@code from} to the opening's start height over the lift (and back on 返回). */
+    public static int stagedHeight(Spec spec, float from, long lift) {
+        float k = spec.reduced() ? 1 : RewardChestPaint.ease(Math.max(0, Math.min(1, lift / (float) LIFT)));
+        return Math.round(lerp(from, spec.startHeight(), k));
+    }
     /**
      * The chosen tier's chest, one continuous sprite: on the lifted card (closed) until {@link #SWAP}, then open, gliding and
      * easing down from the card's size to the emblem's, never leaving the screen and never jumping.

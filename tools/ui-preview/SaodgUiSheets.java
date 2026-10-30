@@ -561,7 +561,7 @@ public final class SaodgUiSheets {
                 int ph0 = 304; PRIOR = spec((GW - 320) / 2, (GH - ph0) / 2, ph0).staged(STAGED); PRIOR_ITEMS = new ArrayList<>(WELL_ITEMS);
                 ROUND = 2; XP_BEFORE += RARE ? 240 : 120; chest(s, p, "confirm-idle"); t -= second;
             }
-            else if (REOPEN && t >= again) { AGAIN_K = CONFIRM ? 0 : t < again + HOLD ? held(t - again) : 1; }
+            else if (REOPEN && t >= again) { AGAIN_K = CONFIRM ? 0 : Math.min(1, (t - again) / (float) HOLD); } // linear: full exactly at 1 s
             g.dispose(); img = new BufferedImage(GW * scale, GH * scale, BufferedImage.TYPE_INT_RGB); g = img.createGraphics(); hints(g); g.scale(scale, scale); world(g); s = new J2D(g);
             opening(s, p, t, ms);
             if (REOPEN && ROUND == 1 && t >= again - 400) {
@@ -596,7 +596,7 @@ public final class SaodgUiSheets {
         var spec = spec(left, top, ph).staged(true);
         long since = ms - CLICK, lift = Math.min(RewardOpening.LIFT, since), held = ms - PRESS;
         float charge = held < 0 ? 0 : Math.min(1, held / (float) HOLD), ring = charge; // linear: full exactly at 1 s
-        RewardChestPaint.window(s, p, left, top, 320, Math.round(spec.startHeight()), top + ph - 66, 10_000, ms);
+        RewardChestPaint.window(s, p, left, top, 320, RewardOpening.stagedHeight(spec, ph - RewardChestPaint.TRIM, lift), top + ph - 66, 10_000, ms);
         RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title)); s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
         RewardChestPaint.tick(s, p, left + 10, top + 11, QUICK, false); s.text(t("saodg.reward.skip_anim"), left + 23, top + 12, p.muted());
         RewardChestPaint.balance(s, p, left + 320 - 8, top + 8, List.of(String.format("%,d", XP_BEFORE)), List.of(RewardChestPaint.Chip.XP));
@@ -657,6 +657,8 @@ public final class SaodgUiSheets {
         for (var sprite : handed) {
             if (sprite.item() < 0) { Chest3D.draw(s.g, PRIOR.tier(), true, sprite.cx(), sprite.cy(), 16 * sprite.scale(), 0); continue; }
             var t2 = s.g.getTransform(); s.g.translate(sprite.cx(), sprite.cy()); s.g.scale(sprite.scale(), sprite.scale()); s.item(PRIOR_ITEMS.get(sprite.item())[0], -8, -8); s.g.setTransform(t2);
+            String c = PRIOR_ITEMS.get(sprite.item())[1]; int a = Math.round(255 * RewardOpening.handoverAlpha(spec, t)); // count labels fade with their items
+            if (!c.equals("1") && a > 4) { var w = PRIOR.wells().get(sprite.item()); s.draw(c, w[0] + 17 - s.textWidth(c), w[1] + 9, (a << 24) | 0xFFFFFF, a >= 250); }
         }
         for (var sprite : sprites) {
             if (sprite.item() < 0) {

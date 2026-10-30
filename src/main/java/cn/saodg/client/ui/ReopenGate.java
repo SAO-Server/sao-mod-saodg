@@ -17,7 +17,8 @@ public final class ReopenGate {
     public void release(long now) { hold.release(now); }
     /** Every frame: true once, the frame a full hold completes (跳过动画 off). */
     public boolean update(long now) { return hold.update(now); }
-    public float progress(long now) { return hold.progress(now); }
+    /** The ring's fill: linear with the hold, so its last segment lights exactly at 1000 ms. */
+    public float progress(long now) { return hold.charge(now); }
     public boolean confirming() { return confirming; }
     /** 开启 (or Enter): true once if the confirm was open; the caller sends the request then. */
     public boolean confirm() { if (!confirming) { return false; } confirming = false; return true; }
