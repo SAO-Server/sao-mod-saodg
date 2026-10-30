@@ -11,3 +11,5 @@
 源码提交 `84ce4ee`，干净导出编译、重混淆及 5 项通知策略/队列定向测试通过。测试覆盖常规状态静默、关键事件可见、邀请和恢复保留、清房钥匙合并、小首领优先级及有界队列。本次未重复完整战斗或 GameTest；真实字体、卡片位置和游玩感受仍待客户端确认。
 
 产物 `build/verified/0.41.57-dev-84ce4ee5b857-sao-notices-20261030/saodg-0.41.57-dev.jar`，SHA-256 `e11878f6a58f543d59d1605b3c219e5b5928343b479ab19c3fcb3e42e8180026`。75 份正式 NBT 保持，未包含测试夹具。构建日志 `logs/sao-notice-style-build-20261030.log`。两端更新目录 `build/integration/sao-notices-0.41.57-84ce4ee-20261030` 已准备；客户端正在运行先前刚更新的 0.41.56，等待保存关闭后替换。
+
+用户确认保存关闭后已更新两端，实际 JAR 散列与上述产物一致。服务端回执 `.saodg-backups/ed80eaeaf7414640ab205a997fc75abd/receipt.json`，客户端回执 `.saodg-backups/79e7298dd58d4f5a95f8eaca82991d19/receipt.json`。195 份配置、世界元数据、玩家与副本日志文件在更新前后散列一致；证明 `logs/sao-notices-installation-20261030.json`。已用既有脚本启动客户端，实际游玩视觉反馈仍待确认。
