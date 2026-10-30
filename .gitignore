@@ -20,3 +20,11 @@ hs_err_pid*
 .settings/
 __pycache__/
 *.pyc
+/.agents/
+
+# Local experimental room exports; production templates remain versioned.
+/src/main/resources/data/saodg/structures/beta/
+
+# Local skill distribution copies; the active installation is under .agents/.
+/tools/minecraft-nbt-modeler/
+/tools/minecraft-nbt-modeler.zip
