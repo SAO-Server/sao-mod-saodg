@@ -683,8 +683,13 @@ public final class DungeonScreen extends Screen {
     }
     private void resultButtons() {
         selectedResult(); int count = root().getList("results", Tag.TAG_COMPOUND).size();
-        var previous = button("saodg.ui.previous", x + 10, y + panelHeight - 26, 60, () -> changeResult(-1)); previous.active = page > 0;
-        var next = button("saodg.ui.next", x + 74, y + panelHeight - 26, 60, () -> changeResult(1)); next.active = page + 1 < count;
+        int pagingWidth = Math.min(60, Math.max(0, panelWidth - 102) / 2);
+        if (pagingWidth >= 8) {
+            var previous = button(pagingWidth < 45 ? "saodg.ui.page_back" : "saodg.ui.previous", x + 10, y + panelHeight - 26, pagingWidth, () -> changeResult(-1)); previous.active = page > 0;
+            var next = button(pagingWidth < 45 ? "saodg.ui.page_forward" : "saodg.ui.next", x + 14 + pagingWidth, y + panelHeight - 26, pagingWidth, () -> changeResult(1)); next.active = page + 1 < count;
+            previous.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("saodg.ui.previous")));
+            next.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("saodg.ui.next")));
+        }
         UUID viewedRun = ClientState.uuid(selectedResult(), "id");
         boolean hasOffers = offers().stream().map(value -> (CompoundTag) value).anyMatch(value -> ClientState.uuid(value, "run").equals(viewedRun));
         boolean canReturn = run().getString("phase").equals("SETTLING") && !run().getBoolean("read_only");
