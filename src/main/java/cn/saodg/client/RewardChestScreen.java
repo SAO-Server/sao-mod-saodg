@@ -377,8 +377,11 @@ public final class RewardChestScreen extends Screen {
         var a = staging; var spec = a.spec();
         graphics.pose().pushPose(); graphics.pose().scale(a.scale(), a.scale(), 1);
         int mx = (int) (mouseX / a.scale()), my = (int) (mouseY / a.scale()), center = a.left() + PANEL_WIDTH / 2;
-        var lines = noticeLines();
-        int windowHeight = a.height() - (lines.isEmpty() ? RewardChestPaint.TRIM : lines.size() == 1 ? 10 : 0);
+        // one fixed height (the opening's start height), so neither a notice nor the grant moves the window's bottom;
+        // once the request is out the charged chest is the feedback: no pending line that would vanish at the grant
+        var lines = !stage.sent() || ClientState.timedOut() ? noticeLines() : List.<String>of();
+        if (lines.size() > 1) { lines = lines.subList(0, 1); }
+        int windowHeight = Math.round(spec.startHeight());
         RewardChestPaint.window(surface, palette, a.left(), a.top(), PANEL_WIDTH, windowHeight, a.top() + a.height() - 66, now - opened, now);
         surface.flush();
         RewardChestPaint.titleMarks(surface, palette, center, a.top() + 12, font.width(title)); surface.flush();
@@ -428,6 +431,8 @@ public final class RewardChestScreen extends Screen {
         graphics.drawString(font, title, center - font.width(title) / 2, a.top() + 12, palette.title(), false);
         balanceChips(surface, palette, a.left(), a.top(), a.kolBefore(), a.xpBefore(),
                 spec.reduced() ? 1 : RewardChestPaint.ease((t - RewardOpening.summaryAtReal(spec)) / 700F));
+        // staged: 返回 / 关闭 and their band fade out over the burst instead of vanishing at the grant
+        RewardOpening.footer(surface, palette, spec, t, a.height(), Component.translatable("saodg.reward.chest_back").getString(), Component.translatable("saodg.reward.close").getString());
         var sprites = RewardOpening.paint(surface, palette, spec, t, now);
         var next = t >= RewardOpening.end(spec) ? reopenOffer(spec.tier()) : null;
         if (next != null) {

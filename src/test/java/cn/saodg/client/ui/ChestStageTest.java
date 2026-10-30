@@ -24,7 +24,7 @@ class ChestStageTest {
         for (long t = 1000; t < 2000; t += 16) { if (stage.fire(t)) { sent++; } }
         assertEquals(0, sent, "nothing before 1 s");
         assertEquals(.5F, stage.charge(1500), 1e-3, "charge is the hold, linear");
-        assertTrue(stage.ring(1500) > .5F, "the ring fills eased fast-then-slow");
+        assertEquals(.5F, stage.ring(1500), 1e-3, "the ring fills with the hold, linear, so it is full only at 1 s");
         if (stage.fire(2000)) { sent++; }
         for (long t = 2000; t < 4000; t += 16) { if (stage.fire(t)) { sent++; } }
         stage.press(3000); stage.release(3100);

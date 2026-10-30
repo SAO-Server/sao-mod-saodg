@@ -140,7 +140,7 @@ class RewardOpeningTest {
 
     /** The frames either side of the lid swap and the swap frame itself sit under a white-out of at least .85 over the whole chest. */
     @Test void theLidSwapHidesUnderTheFlash() {
-        for (var sp : new RewardOpening.Spec[] {spec(9, false), spec(9, false).quick(false), rareSpec(6, 1)}) for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) {
+        for (var sp : new RewardOpening.Spec[] {spec(9, false), spec(9, false).quick(false), rareSpec(6, 1), spec(9, false).staged(true), spec(9, false).quick(false).staged(true)}) for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) {
             long swap = -1; // the first 30 fps frame that shows the open model
             for (long f = 0; swap < 0; f++) {
                 long t = f * 1000 / 30;
@@ -174,7 +174,7 @@ class RewardOpeningTest {
     // ---- 选择 → staged card → 长按宝箱开启 ----
     @Test void theStagedCardWaitsWithoutTheHold() {
         var sp = spec(9, false).staged(true);
-        assertEquals(RewardOpening.LIFT, RewardOpening.chargeTime(0)); assertEquals(RewardOpening.BURST, RewardOpening.chargeTime(1));
+        assertEquals(RewardOpening.LIFT, RewardOpening.chargeTime(0)); assertEquals(RewardOpening.BURST - 1, RewardOpening.chargeTime(1), "full charge stops short of the burst");
         for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) for (long now = 0; now <= 8000; now += 40) {
             var rec = new Recorder(); long lift = Math.min(now, RewardOpening.LIFT);
             var sprites = RewardOpening.staged(rec, pal, sp, lift, false, 0, 0, now >= RewardOpening.LIFT ? "长按宝箱开启" : null, now, now);
@@ -205,7 +205,7 @@ class RewardOpeningTest {
         for (int items : new int[] {1, 9, 21}) {
             var quick = spec(items, false).staged(true); var slow = quick.quick(false);
             assertEquals(RewardOpening.BURST, RewardOpening.quickTime(quick, 0), "the hold played the charge: the burst is first");
-            assertEquals(RewardOpening.quickEnd(quick) - RewardOpening.BURST, RewardOpening.end(quick));
+            assertEquals(RewardOpening.quickEnd(quick) - RewardOpening.BURST - RewardOpening.LEAD_Q + RewardOpening.LEAD_REAL, RewardOpening.end(quick), "the burst's first 35 quick ms play over 120 ms");
             assertEquals(RewardOpening.end(quick) + RewardOpening.LONGER, RewardOpening.end(slow), 1, "the default still runs its extra second");
             assertEquals(Math.round(quick.startHeight()), RewardOpening.windowHeight(quick, 0), "full window at the burst");
             assertEquals(Math.round(quick.finalHeight()), RewardOpening.windowHeight(slow, RewardOpening.end(slow)));
@@ -222,6 +222,52 @@ class RewardOpeningTest {
         }
         var reduced = RewardOpening.compose(spec(9, false).card(), spec(9, false).others(), LEFT, TOP, W, PH - 10, spec(9, false).fromWells(), spec(9, false).chips(), spec(9, false).kinds(), true).staged(true);
         assertEquals(RewardOpening.FADE, RewardOpening.end(reduced), "reduced motion: a short fade after the hold");
+    }
+
+    /** The ring's last segment lights only at a full fill (James: "hold, and so the animation is 1 sec"). */
+    @Test void theRingIsFullOnlyAtOneSecond() {
+        var stage = new ChestStage(); stage.choose(0, false); stage.press(1000);
+        for (long t = 1000; t < 2000; t += 1) { assertTrue(stage.ring(t) < 1, "ring not full at " + (t - 1000) + " ms"); stage.fire(t); }
+        assertTrue(stage.fire(2000)); assertEquals(1, stage.ring(2000));
+        var sp = spec(9, false).staged(true); int tone = SaoPalette.alpha(RewardChestPaint.glow(sp.tier()), .95F);
+        java.util.function.Function<Float, Long> segs = r -> { var rec = new Recorder(); RewardOpening.staged(rec, SaoPalette.DARK, sp, RewardOpening.LIFT, false, .5F, r, null, 0, 0); return rec.polyColors.stream().filter(c -> c == tone).count(); };
+        assertEquals(segs.apply(1F) - 1, segs.apply(.999F), "one segment short just before the end");
+        assertEquals(segs.apply(1F) - 1, segs.apply(.99F), "and at 990 ms");
+    }
+
+    /** While the request is pending the chest holds its full charge: no ray, burst ring or flash before the grant, and none at the grant's first frame either. */
+    @Test void nothingOfTheBurstBeforeTheGrant() {
+        for (var sp : new RewardOpening.Spec[] {spec(9, false).staged(true), rareSpec(6, 1).staged(true).quick(false)}) for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) {
+            var pending = new Recorder(); RewardOpening.staged(pending, pal, sp, RewardOpening.LIFT, false, 1, 1, null, 0, 0);
+            assertEquals(0, pending.polys.stream().filter(xy -> xy.length == 6).count(), "no rays while pending");
+            var grant = new Recorder(); RewardOpening.paint(grant, pal, sp, 0, 0);
+            assertEquals(0, grant.polys.stream().filter(xy -> xy.length == 6).count(), "the rays rise from nothing at the grant");
+            var later = new Recorder(); RewardOpening.paint(later, pal, sp, 200, 0);
+            assertTrue(later.polys.stream().anyMatch(xy -> xy.length == 6), "then the burst plays");
+        }
+    }
+
+    /** The grant has no step: the white-out over the chest rises from 0 over several frames, the window starts at the staged height, the footer fades. */
+    @Test void theGrantHasNoStep() {
+        for (var sp : new RewardOpening.Spec[] {spec(9, false).staged(true), spec(9, false).staged(true).quick(false), rareSpec(6, 1).staged(true)}) {
+            float prev = RewardOpening.coverAlpha(sp, RewardOpening.quickTime(sp, 0)); assertEquals(0, prev, 1e-4, "no cover at the grant");
+            for (int f = 1; f <= 8; f++) {
+                float a = RewardOpening.coverAlpha(sp, RewardOpening.quickTime(sp, Math.round(f * 1000 / 30.0)));
+                assertTrue(a - prev <= .45F, "frame " + f + ": cover " + prev + " -> " + a); prev = a;
+            }
+            assertEquals(Math.round(sp.startHeight()), RewardOpening.windowHeight(sp, 0), "the opening starts at the staged window's height");
+            float band = -1; int frames = 0;
+            for (long t = 0; t < 2000; t += 33) {
+                var rec = new Recorder(); RewardOpening.footer(rec, SaoPalette.LIGHT, sp, t, PH, "返回", "关闭"); int wh = RewardOpening.windowHeight(sp, t);
+                for (var m : rec.marks) { assertTrue(m[3] <= TOP + wh + .5F, "footer inside the window at " + t); }
+                float o = rec.colors.isEmpty() ? 0 : (rec.colors.get(0) >>> 24) / 255F;
+                if (band >= 0) { assertTrue(band - o <= .45F, "footer fades, not cut, at " + t + ": " + band + " -> " + o); }
+                if (o > 0) { frames++; } band = o;
+            }
+            assertTrue(frames >= 4, "footer visible over " + frames + " frames");
+            var first = new Recorder(); RewardOpening.footer(first, SaoPalette.LIGHT, sp, 0, PH, "返回", "关闭");
+            assertTrue(first.marks.size() > 4, "band and buttons still there at the grant");
+        }
     }
 
     @Test void wellsLightInTurn() {

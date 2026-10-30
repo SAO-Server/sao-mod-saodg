@@ -73,7 +73,7 @@ public final class RewardOpening {
     public static int windowHeight(Spec spec, long t) { return heightAt(spec, quickTime(spec, t)); }
     static int heightAt(Spec spec, long tq) {
         // staged: the window keeps its full height (返回 / 关闭 stay under the card) and closes in from the burst
-        float k = spec.reduced() ? 1 : spec.staged() ? RewardChestPaint.ease((tq - BURST - 40) / (float) STAGED_CLOSE)
+        float k = spec.reduced() ? 1 : spec.staged() ? RewardChestPaint.ease((tq - BURST - FOOT_OUT) / (float) STAGED_CLOSE)
                 : RewardChestPaint.ease((tq - CLOSE_FROM) / (float) CLOSE_TIME);
         return Math.round(lerp(spec.startHeight(), spec.finalHeight(), k));
     }
@@ -92,12 +92,24 @@ public final class RewardOpening {
     static long quickEnd(Spec spec) { return summaryAt(spec) + SUM; }
     /** Default: the quick clock stretched evenly so the whole opening runs {@link #LONGER} ms longer. */
     static double stretch(Spec spec) { if (spec.quick()) { return 1; } long e = quickEnd(spec) - origin(spec); return (e + LONGER) / (double) e; }
-    /** Where the opening's clock starts on the quick clock: 0, or {@link #BURST} when the staged hold already played the charge. */
-    static long origin(Spec spec) { return spec.staged() ? BURST : 0; }
+    /**
+     * Where the stretched part of the clock starts: 0, or for a staged opening (the hold already played the charge) the end of
+     * its lead-in: the first {@link #LEAD_Q} quick ms after {@link #BURST} are slowed to {@link #LEAD_REAL} real ms, so the
+     * burst and the white-out over the chest rise from nothing at the grant over several frames.
+     */
+    static long origin(Spec spec) { return spec.staged() ? BURST + LEAD_Q : 0; }
+    static long lead(Spec spec) { return spec.staged() ? LEAD_REAL : 0; }
     /** Quick-clock time → real time since the grant. */
-    static long real(Spec spec, long q) { return Math.round((q - origin(spec)) * stretch(spec)); }
+    static long real(Spec spec, long q) {
+        if (spec.staged() && q < origin(spec)) { return Math.round((q - BURST) * LEAD_REAL / (double) LEAD_Q); }
+        return lead(spec) + Math.round((q - origin(spec)) * stretch(spec));
+    }
     /** Real time since the grant → the quick clock the beats are written on. */
-    public static long quickTime(Spec spec, long t) { return spec.reduced() ? t : origin(spec) + Math.round(t / stretch(spec)); }
+    public static long quickTime(Spec spec, long t) {
+        if (spec.reduced()) { return t; }
+        if (spec.staged() && t < LEAD_REAL) { return BURST + Math.round(Math.max(0, t) * LEAD_Q / (double) LEAD_REAL); }
+        return origin(spec) + Math.round((t - lead(spec)) / stretch(spec));
+    }
     public static long end(Spec spec) { return spec.reduced() ? FADE : real(spec, quickEnd(spec)); }
     /** Real time the summary chips start (the balance chips count from there). */
     public static long summaryAtReal(Spec spec) { return spec.reduced() ? 0 : real(spec, summaryAt(spec)); }
@@ -168,7 +180,7 @@ public final class RewardOpening {
             o = t < SPLIT ? 1 : 1 - clamp((t - SPLIT) / 60F); // the charge ring holds into the burst
             if (k > 0) {
                 glow(s, ccx, ccy, Math.max(w, h) * .6F, accent, (p.dark() ? .2F : .45F) * k * o);
-                float r = Math.max(w, h) * .62F; int segs = 48, lit = Math.round(segs * (pose.ring() >= 0 ? pose.ring() : k));
+                float r = Math.max(w, h) * .62F; int segs = 48, lit = (int) Math.floor(segs * (pose.ring() >= 0 ? pose.ring() : k)); // full only at a full fill
                 for (int i = 0; i < lit; i++) {
                     double a0 = -Math.PI / 2 + i * 2 * Math.PI / segs, a1 = a0 + 2 * Math.PI / segs * .8;
                     float r0 = r, r1 = r + 1.8F;
@@ -193,24 +205,26 @@ public final class RewardOpening {
         // ---- burst: a brief white flash, then light in the tier colour ----
         if (t >= CHARGE - 30 && t < CHARGE + 420) {
             float f = clamp((t - CHARGE) / 420F), ef = RewardChestPaint.ease(f);
+            // staged: the burst rises from nothing at the grant (nothing of it shows while the request is pending)
+            float in = spec.staged() ? smooth((t - BURST) / (float) LEAD_Q) : 1, g = (1 - f) * in;
             float peak = .5F, decay = 180;
             // the flash peaks on the lid swap
             float flash = t < SWAP ? clamp((t - (CHARGE - 30)) / (float) (SWAP - CHARGE + 30)) * peak : peak * (1 - clamp((t - SWAP) / decay));
             if (flash > 0) { ellipse(s, cx, cy, rx, ry, 0xFFFFFFFF, Math.min(1, flash * 1.5F)); }
             // the tier-hue glow is the same strength on both themes: stronger on Light it greyed out the white bloom over it
-            glow(s, cx, cy, 24 + 40 * ef, tone, (1 - f) * .45F);
+            glow(s, cx, cy, 24 + 40 * ef, tone, g * .45F);
             for (int i = 0; i < 14; i++) {
                 double a = i * Math.PI * 2 / 14 + t / 900.0; float len = 22 + 92 * ef, wid = 4.5F * (1 - f) + .6F;
                 float ex = cx + (float) Math.cos(a) * len, ey = cy + (float) Math.sin(a) * len * .5F;
                 float nx = (float) -Math.sin(a) * wid, ny = (float) Math.cos(a) * wid * .5F;
                 int col = i % 2 == 0 ? accent : 0xFFFFFFFF; float a0 = .95F;
                 if (light) { float qx = (float) -Math.sin(a) * (wid + 1), qy = (float) Math.cos(a) * (wid + 1) * .5F;
-                    s.poly(SaoPalette.alpha(rim, (1 - f) * .75F), cx + qx, cy + qy, ex + (float) Math.cos(a) * 1.5F, ey + (float) Math.sin(a) * .75F, cx - qx, cy - qy); }
-                s.poly(SaoPalette.alpha(col, (1 - f) * a0), cx + nx, cy + ny, ex, ey, cx - nx, cy - ny);
+                    s.poly(SaoPalette.alpha(rim, g * .75F), cx + qx, cy + qy, ex + (float) Math.cos(a) * 1.5F, ey + (float) Math.sin(a) * .75F, cx - qx, cy - qy); }
+                s.poly(SaoPalette.alpha(col, g * a0), cx + nx, cy + ny, ex, ey, cx - nx, cy - ny);
             }
-            glow(s, cx, cy, 12 + 40 * ef, 0xFFFFFFFF, (1 - f) * (light ? 1.3F : .95F));
-            if (light) { SaoPainter.ring(s, cx, cy, 16.7F + 44 * ef, 2.8F * (1 - f) + 1.8F, SaoPalette.alpha(rim, (1 - f) * .8F)); }
-            SaoPainter.ring(s, cx, cy, 16 + 44 * ef, 2.8F * (1 - f) + .4F, SaoPalette.alpha(tone, 1 - f));
+            glow(s, cx, cy, 12 + 40 * ef, 0xFFFFFFFF, g * (light ? 1.3F : .95F));
+            if (light) { SaoPainter.ring(s, cx, cy, 16.7F + 44 * ef, 2.8F * (1 - f) + 1.8F, SaoPalette.alpha(rim, g * .8F)); }
+            SaoPainter.ring(s, cx, cy, 16 + 44 * ef, 2.8F * (1 - f) + .4F, SaoPalette.alpha(tone, g));
         }
         // ---- result band, emblem, wells, flying items, chips ----
         float bandO = clamp((t - 1150) / 260F);
@@ -247,8 +261,36 @@ public final class RewardOpening {
         if (sumO > 0) { RewardChestPaint.summary(s, p, spec.chips(), spec.kinds(), cx, spec.chipY() + 5 * (1 - sumO), sumO); }
     }
 
-    /** Hold progress 0..1 → quick-clock time of the charge: the 1 s hold plays LIFT .. BURST, the whole charge. */
-    public static long chargeTime(float charge) { return LIFT + Math.round(clamp(charge) * (BURST - LIFT)); }
+    /**
+     * Hold progress 0..1 → quick-clock time of the charge: the 1 s hold plays LIFT up to the last moment before the burst, the
+     * whole charge. Full charge (and the pose held while the request is pending) stops one ms short, so no ray, ring or flash
+     * of the burst shows before the grant.
+     */
+    public static long chargeTime(float charge) { return LIFT + Math.round(clamp(charge) * (BURST - 1 - LIFT)); }
+    /**
+     * Staged: the footer band and its 返回 / 关闭 fade out over the burst (they are not cut at the grant), then the window
+     * closes in. {@code panelHeight}: the claim screen's panel height (buttons 60 units above its bottom, band from 66).
+     */
+    public static void footer(SaoSurface s, SaoPalette p, Spec spec, long t, int panelHeight, String back, String close) {
+        if (!spec.staged() || spec.reduced()) { return; }
+        long q = quickTime(spec, t); float o = 1 - smooth((q - BURST) / (float) FOOT_OUT); if (o <= 0) { return; }
+        var f = faded(s, o); float x = spec.left(), y = spec.top(), wh = heightAt(spec, q), top = y + panelHeight - 66;
+        if (y + wh > top) { f.fill(x, top, x + spec.width(), y + wh, p.band()); }
+        SaoPainter.button(f, p, x + 46, y + panelHeight - 60, 140, 24, back, SaoPainter.Role.PRIMARY, false, false, false, false);
+        SaoPainter.button(f, p, x + 198, y + panelHeight - 60, 76, 24, close, SaoPainter.Role.CLOSE, true, false, false, false);
+    }
+    /** {@code s} with every mark's opacity scaled by {@code o}. */
+    static SaoSurface faded(SaoSurface s, float o) {
+        return new SaoSurface() {
+            @Override public void fill(float x0, float y0, float x1, float y1, int argb) { s.fill(x0, y0, x1, y1, fade(argb)); }
+            @Override public void poly(int argb, float... xy) { s.poly(fade(argb), xy); }
+            @Override public void text(String text, float x, float y, int argb) { s.text(text, x, y, fade(argb)); }
+            @Override public int textWidth(String text) { return s.textWidth(text); }
+            @Override public void item(String id, int x, int y) { s.item(id, x, y); }
+            int fade(int argb) { return (Math.round((argb >>> 24) * o) << 24) | (argb & 0xFFFFFF); }
+        };
+    }
+    static float smooth(float v) { v = clamp(v); return v * v * (3 - 2 * v); }
     /**
      * 选择 → the staged card: the other cards slide away and the chosen one lifts to the centre ({@code lift}: 0..LIFT ms,
      * run backwards for 返回), then waits there, floating gently, until the player holds it. {@code charge}: the hold's linear
@@ -376,8 +418,12 @@ public final class RewardOpening {
     public static final int SWAP = CHARGE + 40, SETTLE = 1320; public static final float EMBLEM_SCALE = 2.1F;
     /** The burst's first frame (the flash starts to rise): where a completed staged hold hands over to the opening. */
     public static final int BURST = CHARGE - 30;
-    /** Staged: the window closes in over this long from just after the burst. */
+    /** Staged: the window closes in over this long once the footer has faded. */
     static final int STAGED_CLOSE = 420;
+    /** Staged lead-in: the first LEAD_Q quick ms of the burst (up to the full white-out) play over LEAD_REAL real ms. */
+    public static final int LEAD_Q = 35, LEAD_REAL = 120;
+    /** Staged: the footer band and buttons fade out over this many quick ms from the burst. */
+    static final int FOOT_OUT = 120;
     /**
      * The chosen tier's chest, one continuous sprite: on the lifted card (closed) until {@link #SWAP}, then open, gliding and
      * easing down from the card's size to the emblem's, never leaving the screen and never jumping.
@@ -399,6 +445,11 @@ public final class RewardOpening {
     /** The white-out over the chest is full from {@code COVER_IN} ms before the lid swap to {@code COVER_OUT} ms after: the frame before, the swap frame and the one after at 30 fps. */
     static final int COVER_IN = 35, COVER_OUT = 70;
     /** Opacity of the white-out over the chest at quick-clock time {@code t}. */
+    static float coverAlpha(Spec spec, long t) {
+        // staged: from nothing at the grant, eased in over the slowed lead-in (several frames, no step)
+        if (spec.staged() && t < SWAP - COVER_IN) { return .95F * smooth((t - BURST) / (float) LEAD_Q); }
+        return coverAlpha(t);
+    }
     static float coverAlpha(long t) {
         if (t < SWAP - COVER_IN - 40 || t > SWAP + COVER_OUT + 90) { return 0; }
         if (t < SWAP - COVER_IN) { return .95F * RewardChestPaint.ease((t - (SWAP - COVER_IN - 40)) / 40F); }
@@ -411,7 +462,7 @@ public final class RewardOpening {
      */
     public static void over(SaoSurface s, SaoPalette p, Spec spec, long t, long now) {
         if (spec.reduced()) { return; }
-        long q = Math.min(quickTime(spec, t), quickEnd(spec)); float a = coverAlpha(q); if (a <= 0) { return; }
+        long q = Math.min(quickTime(spec, t), quickEnd(spec)); float a = coverAlpha(spec, q); if (a <= 0) { return; }
         Sprite c = chest(spec, q, now); float r = 13 * c.scale() + 4; int m = 48; float[] pts = new float[m * 2];
         for (int j = 0; j < m; j++) { double ang = j * 2 * Math.PI / m; pts[2 * j] = c.cx() + (float) Math.cos(ang) * r; pts[2 * j + 1] = c.cy() + (float) Math.sin(ang) * r; }
         s.poly(SaoPalette.alpha(0xFFFFFFFF, a), pts);

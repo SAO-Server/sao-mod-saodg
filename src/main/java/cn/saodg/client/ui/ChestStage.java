@@ -56,8 +56,8 @@ public final class ChestStage {
     }
     /** Charge 0..1 (linear, so a full hold is exactly 1 s of charge); full once sent. */
     public float charge(long now) { return sent ? 1 : back >= 0 ? 0 : hold.charge(now); }
-    /** The ring's fill: eased fast-then-slow while holding, rewinding after a release; full once sent. */
-    public float ring(long now) { return sent ? 1 : back >= 0 ? 0 : hold.progress(now); }
+    /** The ring's fill: linear with the hold, so its last segment lights exactly at 1000 ms; full once sent. */
+    public float ring(long now) { return charge(now); }
     /** 长按宝箱开启 shows while the lifted card waits untouched. */
     public boolean hint(long now) { return ready(now) && !hold.holding() && hold.charge(now) <= 0; }
     /** The opening took over, the request failed, or the screen changed: back to the tier cards, nothing sent. */

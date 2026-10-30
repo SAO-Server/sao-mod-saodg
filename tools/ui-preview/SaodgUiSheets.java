@@ -576,8 +576,8 @@ public final class SaodgUiSheets {
         int ph = 304, left = (GW - 320) / 2, top = (GH - ph) / 2, center = left + 160; String title = t("saodg.reward.chest_title");
         var spec = spec(left, top, ph).staged(true);
         long since = ms - CLICK, lift = Math.min(RewardOpening.LIFT, since), held = ms - PRESS;
-        float charge = held < 0 ? 0 : Math.min(1, held / (float) HOLD), ring = RewardChestPaint.ease(charge);
-        RewardChestPaint.window(s, p, left, top, 320, ph - RewardChestPaint.TRIM, top + ph - 66, 10_000, ms);
+        float charge = held < 0 ? 0 : Math.min(1, held / (float) HOLD), ring = charge; // linear: full exactly at 1 s
+        RewardChestPaint.window(s, p, left, top, 320, Math.round(spec.startHeight()), top + ph - 66, 10_000, ms);
         RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title)); s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
         RewardChestPaint.tick(s, p, left + 10, top + 11, QUICK, false); s.text(t("saodg.reward.skip_anim"), left + 23, top + 12, p.muted());
         RewardChestPaint.balance(s, p, left + 320 - 8, top + 8, List.of(String.format("%,d", XP_BEFORE)), List.of(RewardChestPaint.Chip.XP));
@@ -617,6 +617,7 @@ public final class SaodgUiSheets {
         int ph = 304, left = (GW - 320) / 2, top = (GH - ph) / 2, center = left + 160; String title = t("saodg.reward.chest_title");
         var spec = spec(left, top, ph).staged(STAGED && ROUND == 1); int wh = RewardOpening.windowHeight(spec, t);
         RewardChestPaint.window(s, p, left, top, 320, wh, top + wh, 10_000, now);
+        RewardOpening.footer(s, p, spec, t, ph, t("saodg.reward.chest_back"), t("saodg.reward.close"));
         RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title)); s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
         long gain = RARE ? 240 : 120; float count = RewardChestPaint.ease((t - RewardOpening.summaryAtReal(spec)) / 700F);
         RewardChestPaint.balance(s, p, left + 320 - 8, top + 8, List.of(String.format("%,d", Math.round(XP_BEFORE + gain * (double) count))), List.of(RewardChestPaint.Chip.XP));
