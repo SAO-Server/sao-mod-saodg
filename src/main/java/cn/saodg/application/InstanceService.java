@@ -1056,6 +1056,7 @@ public final class InstanceService {
             run.cleanup = new CleanupJob(dimension(), run.record, entity -> {
                 if (pointsExperience != null && pointsExperience.settleEntity(run.record, entity)) { return true; }
                 if (projectiles.canRemove(run, entity)) { return true; }
+                if (cn.saodg.integration.NativeEncounterEntities.disposableLegacyArrow(run.record, entity)) { return true; }
                 if (!isRegisteredEnemy(run, entity) || entity.isVehicle() || entity.isPassenger()) { return false; }
                 for (var stack : ((LivingEntity) entity).getAllSlots()) {
                     if (!stack.isEmpty()) {

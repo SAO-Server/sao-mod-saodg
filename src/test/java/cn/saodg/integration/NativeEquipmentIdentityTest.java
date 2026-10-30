@@ -5,6 +5,19 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeEquipmentIdentityTest {
+    @Test void legacyHostileArrowsRequireTheExactInertPayloadAndRegisteredMobOwner() throws Exception {
+        var owner = java.util.UUID.randomUUID();
+        var arrow = TagParser.parseTag("{pickup:0b,ForgeData:{\"attributeslib.arrow.done\":1b},ForgeCaps:{\"aether:phoenix_arrow\":{FireTime:0,PhoenixArrow:0b}}}");
+        arrow.putUUID("Owner", owner); var trusted = java.util.Set.of(owner); var before = arrow.copy();
+        assertTrue(NativeEncounterEntities.legacyArrowData(arrow, trusted)); assertEquals(before, arrow);
+        assertFalse(NativeEncounterEntities.legacyArrowData(arrow, java.util.Set.of(java.util.UUID.randomUUID())));
+        arrow.putByte("pickup", (byte) 1); assertFalse(NativeEncounterEntities.legacyArrowData(arrow, trusted)); arrow.putByte("pickup", (byte) 0);
+        arrow.getCompound("ForgeCaps").getCompound("aether:phoenix_arrow").putByte("PhoenixArrow", (byte) 1);
+        assertFalse(NativeEncounterEntities.legacyArrowData(arrow, trusted));
+        arrow = before.copy(); arrow.getCompound("ForgeCaps").put("unknown:cargo", new CompoundTag());
+        assertFalse(NativeEncounterEntities.legacyArrowData(arrow, trusted));
+        arrow = before.copy(); arrow.put("item", new CompoundTag()); assertFalse(NativeEncounterEntities.legacyArrowData(arrow, trusted));
+    }
     private static ListTag equipment(String main, String off) throws Exception {
         var result = new ListTag();
         for (String id : new String[]{main, off, "minecraft:air", "minecraft:air", "minecraft:air", "minecraft:air"}) {

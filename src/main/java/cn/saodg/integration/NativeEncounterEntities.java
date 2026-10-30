@@ -65,6 +65,37 @@ public final class NativeEncounterEntities {
         return (Mob) entity;
     }
     public static boolean missile(Entity entity) { return entity != null && entity.getClass().getName().equals(MISSILE) && verified(MISSILE); }
+    public static boolean disposableLegacyArrow(cn.saodg.infrastructure.persistence.RunRecord run, Entity entity) {
+        if (!run.nativeEntities || entity.getClass() != net.minecraft.world.entity.projectile.Arrow.class
+                || entity.getType() != net.minecraft.world.entity.EntityType.ARROW || entity.isVehicle() || entity.isPassenger()
+                || !(entity.level() instanceof ServerLevel level) || level.getEntity(entity.getUUID()) != entity) { return false; }
+        var owners = run.managed.values().stream().filter(e -> NativeEncounterIds.approved(e.entityType()))
+                .map(cn.saodg.infrastructure.persistence.RunRecord.ManagedEntity::id).collect(java.util.stream.Collectors.toSet());
+        return legacyArrowData(entity.saveWithoutId(new net.minecraft.nbt.CompoundTag()), owners);
+    }
+    /** Recovery only: no pickup value, player owner, opaque capabilities or inventory payload. */
+    public static boolean legacyArrowData(net.minecraft.nbt.CompoundTag tag, java.util.Set<java.util.UUID> owners) {
+        if (!tag.hasUUID("Owner") || !owners.contains(tag.getUUID("Owner")) || !tag.contains("pickup", net.minecraft.nbt.Tag.TAG_BYTE)
+                || tag.getByte("pickup") != 0 || tag.contains("item") || tag.contains("Item") || tag.contains("Inventory")) { return false; }
+        if (tag.contains("ForgeData")) {
+            if (!tag.contains("ForgeData", net.minecraft.nbt.Tag.TAG_COMPOUND)) { return false; }
+            var data = tag.getCompound("ForgeData");
+            if (!data.isEmpty() && (!data.getAllKeys().equals(java.util.Set.of("attributeslib.arrow.done"))
+                    || !data.contains("attributeslib.arrow.done", net.minecraft.nbt.Tag.TAG_BYTE) || data.getByte("attributeslib.arrow.done") != 1)) { return false; }
+        }
+        if (tag.contains("ForgeCaps")) {
+            if (!tag.contains("ForgeCaps", net.minecraft.nbt.Tag.TAG_COMPOUND)) { return false; }
+            var caps = tag.getCompound("ForgeCaps");
+            if (!caps.isEmpty()) {
+                if (!caps.getAllKeys().equals(java.util.Set.of("aether:phoenix_arrow")) || !caps.contains("aether:phoenix_arrow", net.minecraft.nbt.Tag.TAG_COMPOUND)) { return false; }
+                var phoenix = caps.getCompound("aether:phoenix_arrow");
+                if (!phoenix.getAllKeys().equals(java.util.Set.of("FireTime", "PhoenixArrow"))
+                        || !phoenix.contains("FireTime", net.minecraft.nbt.Tag.TAG_INT) || phoenix.getInt("FireTime") != 0
+                        || !phoenix.contains("PhoenixArrow", net.minecraft.nbt.Tag.TAG_BYTE) || phoenix.getByte("PhoenixArrow") != 0) { return false; }
+            }
+        }
+        return !tag.contains("BalmData") || tag.contains("BalmData", net.minecraft.nbt.Tag.TAG_COMPOUND) && tag.getCompound("BalmData").isEmpty();
+    }
     public static String equipmentHash(net.minecraft.world.entity.LivingEntity entity) {
         var items = new net.minecraft.nbt.ListTag();
         for (var stack : entity.getAllSlots()) { items.add(stack.save(new net.minecraft.nbt.CompoundTag())); }
