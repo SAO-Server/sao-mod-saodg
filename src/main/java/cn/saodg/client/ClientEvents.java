@@ -15,7 +15,12 @@ public final class ClientEvents {
     private static boolean joined;
     private static ResourceKey<Level> dimension;
     @SubscribeEvent public static void disconnected(ClientPlayerNetworkEvent.LoggingOut event) {
-        ClientState.clear(); joined = false; dimension = null;
+        ClientState.clear(); DungeonNotifications.clear(); joined = false; dimension = null;
+    }
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void chat(net.minecraftforge.client.event.ClientChatReceivedEvent event) {
+        boolean overlay = event instanceof net.minecraftforge.client.event.ClientChatReceivedEvent.System system && system.isOverlay();
+        if (DungeonNotifications.receive(event.getMessage(), overlay)) { event.setCanceled(true); }
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) { return; }

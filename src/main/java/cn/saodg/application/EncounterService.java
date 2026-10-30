@@ -208,7 +208,7 @@ public final class EncounterService {
     private void discover(InstanceService.RuntimeRun run, Layout.PlacedRoom placed, ServerPlayer player, long tick) throws IOException {
         if (placed.kind() == Layout.Kind.BOSS) { return; }
         if (run.record.discovered.add(placed.index())) {
-            player.sendSystemMessage(Component.translatable("saodg.room.discovered", placed.index(), Component.translatable("saodg.room.kind." + placed.kind().name().toLowerCase(Locale.ROOT))));
+            player.sendSystemMessage(Component.translatable("saodg.room.discovered", placed.index() + 1, Component.translatable("saodg.room.kind." + placed.kind().name().toLowerCase(Locale.ROOT))));
         }
         if (run.record.completed.contains(placed.index()) || mutableRooms(run).containsKey(placed.index())) { return; }
         if (placed.kind() == Layout.Kind.ENTRANCE || placed.kind() == Layout.Kind.SAFE) {
@@ -285,9 +285,9 @@ public final class EncounterService {
             if (run.record.managed.get(enemy.getUUID()).required()) { enemy.setCustomName(Component.literal("★ ").append(enemy.getDisplayName().copy()).withStyle(net.minecraft.ChatFormatting.GOLD)); enemy.setCustomNameVisible(true); }
             else { enemy.setCustomNameVisible(false); }
         }
-        if (placed.kind() == Layout.Kind.ELITE) { broadcast(run, "saodg.encounter.elite_round", roomId, progress.wave(), waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
-        else if (placed.kind() == Layout.Kind.OUTPOST) { broadcast(run, "saodg.encounter.blood_round", roomId, progress.wave(), waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
-        else if (!boss) { broadcast(run, "saodg.encounter.fixed", roomId, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
+        if (placed.kind() == Layout.Kind.ELITE) { broadcast(run, "saodg.encounter.elite_round", roomId + 1, progress.wave() + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
+        else if (placed.kind() == Layout.Kind.OUTPOST) { broadcast(run, "saodg.encounter.blood_round", roomId + 1, progress.wave() + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
+        else if (!boss) { broadcast(run, "saodg.encounter.fixed", roomId + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
     }
 
     private void inspectRequired(InstanceService.RuntimeRun run, int roomId, EncounterProgress progress, RoomRuntime room, boolean expectLoaded) throws IOException {
@@ -488,7 +488,7 @@ public final class EncounterService {
         if (placed.kind() == Layout.Kind.OUTPOST) {
             run.record.keys++; run.record.phase = RunPhase.BOSS_READY; run.record.revision++;
         }
-        instances.checkpoint(); updateDoors(run); broadcast(run, "saodg.room.completed", index);
+        instances.checkpoint(); updateDoors(run); broadcast(run, "saodg.room.completed", index + 1);
         if (run.record.routePolicy == 1 && run.bloodRoute.keySources().containsValue(index)) {
             broadcast(run, "saodg.route.key_earned", run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors));
         }

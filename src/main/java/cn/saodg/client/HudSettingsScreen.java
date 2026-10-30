@@ -10,6 +10,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 
 /** Local client preferences; no server request or change to gameplay rules. */
 public final class HudSettingsScreen extends Screen {
+    private static final int ROWS = 6;
     private final Screen parent;
     private int left, top, panelWidth, panelHeight;
     private int rowScroll, visibleRows;
@@ -19,22 +20,26 @@ public final class HudSettingsScreen extends Screen {
     }
 
     @Override protected void init() {
-        panelWidth = Math.min(300, width - 16); panelHeight = Math.min(222, height - 12);
+        panelWidth = Math.min(300, width - 16); panelHeight = Math.min(244, height - 12);
         left = (width - panelWidth) / 2; top = (height - panelHeight) / 2;
-        visibleRows = panelHeight >= 200 ? 5 : Math.max(1, Math.min(4, (panelHeight - 76) / 23));
-        rowScroll = Math.max(0, Math.min(rowScroll, 5 - visibleRows));
+        visibleRows = Math.max(0, Math.min(ROWS, (panelHeight - 60) / 23));
+        rowScroll = Math.max(0, Math.min(rowScroll, ROWS - visibleRows));
         row(Button.builder(toggle("saodg.display.hud", ClientOptions.HUD.get()), button -> {
             ClientOptions.HUD.set(!ClientOptions.HUD.get()); button.setMessage(toggle("saodg.display.hud", ClientOptions.HUD.get()));
         }).bounds(left + 12, 0, panelWidth - 24, 20).build(), 0);
         row(Button.builder(toggle("saodg.display.minimap", ClientOptions.MINIMAP.get()), button -> {
             ClientOptions.MINIMAP.set(!ClientOptions.MINIMAP.get()); button.setMessage(toggle("saodg.display.minimap", ClientOptions.MINIMAP.get()));
         }).bounds(left + 12, 0, panelWidth - 24, 20).build(), 1);
-        row(new PreferenceSlider("saodg.display.scale", ClientOptions.SCALE, .5, 2), 2);
-        row(new PreferenceSlider("saodg.display.horizontal", ClientOptions.X, 0, 1), 3);
-        row(new PreferenceSlider("saodg.display.vertical", ClientOptions.Y, 0, 1), 4);
+        row(Button.builder(toggle("saodg.display.team", ClientOptions.TEAM.get()), button -> {
+            ClientOptions.TEAM.set(!ClientOptions.TEAM.get()); button.setMessage(toggle("saodg.display.team", ClientOptions.TEAM.get()));
+        }).bounds(left + 12, 0, panelWidth - 24, 20).build(), 2);
+        row(new PreferenceSlider("saodg.display.scale", ClientOptions.SCALE, .5, 2), 3);
+        row(new PreferenceSlider("saodg.display.horizontal", ClientOptions.X, 0, 1), 4);
+        row(new PreferenceSlider("saodg.display.vertical", ClientOptions.Y, 0, 1), 5);
         int buttonWidth = (panelWidth - 28) / 2;
         addRenderableWidget(Button.builder(Component.translatable("saodg.display.reset"), button -> {
             ClientOptions.HUD.set(ClientOptions.HUD.getDefault()); ClientOptions.MINIMAP.set(ClientOptions.MINIMAP.getDefault());
+            ClientOptions.TEAM.set(ClientOptions.TEAM.getDefault());
             ClientOptions.SCALE.set(ClientOptions.SCALE.getDefault()); ClientOptions.X.set(ClientOptions.X.getDefault()); ClientOptions.Y.set(ClientOptions.Y.getDefault());
             rowScroll = 0; rebuildWidgets();
         }).bounds(left + 12, top + panelHeight - 28, buttonWidth, 20).build());
@@ -49,8 +54,8 @@ public final class HudSettingsScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (visibleRows < 5 && mouseX >= left && mouseX < left + panelWidth && mouseY >= top && mouseY < top + panelHeight && delta != 0) {
-            rowScroll = Math.max(0, Math.min(5 - visibleRows, rowScroll + (delta > 0 ? -1 : 1))); rebuildWidgets(); return true;
+        if (visibleRows < ROWS && mouseX >= left && mouseX < left + panelWidth && mouseY >= top && mouseY < top + panelHeight && delta != 0) {
+            rowScroll = Math.max(0, Math.min(ROWS - visibleRows, rowScroll + (delta > 0 ? -1 : 1))); rebuildWidgets(); return true;
         }
         return super.mouseScrolled(mouseX, mouseY, delta);
     }
@@ -67,8 +72,8 @@ public final class HudSettingsScreen extends Screen {
         graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xF0101A25);
         graphics.renderOutline(left, top, panelWidth, panelHeight, 0xBD508DAB);
         graphics.drawCenteredString(font, title, left + panelWidth / 2, top + 13, 0xEAF8FF);
-        if (visibleRows == 5) { graphics.drawWordWrap(font, Component.translatable("saodg.display.local_hint"), left + 12, top + 154, panelWidth - 24, 0xA6BDCB); }
-        else { graphics.drawString(font, Component.translatable("saodg.display.scroll", rowScroll + 1, rowScroll + visibleRows), left + 12, top + 35 + visibleRows * 23 + 4, 0xA6BDCB); }
+        if (visibleRows == ROWS && panelHeight >= 230) { graphics.drawWordWrap(font, Component.translatable("saodg.display.local_hint"), left + 12, top + 177, panelWidth - 24, 0xA6BDCB); }
+        else if (visibleRows < ROWS && panelHeight >= 76) { graphics.drawString(font, Component.translatable("saodg.display.scroll", rowScroll + 1, rowScroll + visibleRows), left + 12, top + 24, 0xA6BDCB); }
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
