@@ -112,7 +112,7 @@ public final class RewardChestScreen extends Screen {
             if (item.getBoolean("bound")) { tooltip.add(Component.translatable("saodg.reward.chest_bound")); }
             var button = new RewardButton(left + (PANEL_WIDTH - columns * SLOT_SIZE) / 2 + i % 7 * SLOT_SIZE,
                     areaTop + (78 - rows * SLOT_SIZE) / 2 + row * SLOT_SIZE, SLOT_SIZE, SLOT_SIZE, stack.getHoverName(), stack, false, tooltip, () -> {});
-            button.active = false; addRenderableWidget(button);
+            button.active = false; button.rare = item.getBoolean("rare"); addRenderableWidget(button);
         }
         if (items.size() > ITEM_PAGE_SIZE) { pageArrows(areaTop + 28, itemPage > 0, (itemPage + 1) * ITEM_PAGE_SIZE < items.size(), () -> { itemPage--; rebuild(); }, () -> { itemPage++; rebuild(); }); }
 
@@ -158,7 +158,7 @@ public final class RewardChestScreen extends Screen {
     private Armed armed;
     private Opening opening;
     private record Armed(RewardOpening.Spec spec, List<ItemStack> items, ItemStack chest, List<ItemStack> otherChests, float scale, int left, int top, int height, boolean[] sawWaiting, long[] ackAt) {}
-    private record Opening(Armed armed, long start, long[] skipTo) {}
+    private record Opening(Armed armed, long start, long[] skipTo, long[] heard) {}
 
     private List<String> chipLines(CompoundTag payload, List<RewardChestPaint.Chip> kinds) {
         var chips = new ArrayList<String>(); chips.add(cost(payload).getString()); kinds.add(RewardChestPaint.Chip.COST);
@@ -171,16 +171,16 @@ public final class RewardChestScreen extends Screen {
     /** Called just before the claim request leaves: remembers what the opening will show. Sends nothing. */
     private void armOpening() {
         armed = null; if (!chest()) { return; }
-        RewardButton card = null; var wells = new ArrayList<float[]>(); var stacks = new ArrayList<ItemStack>();
+        RewardButton card = null; var wells = new ArrayList<float[]>(); var stacks = new ArrayList<ItemStack>(); var rare = new ArrayList<Boolean>();
         var others = new ArrayList<RewardOpening.Card>(); var otherIcons = new ArrayList<ItemStack>();
         for (var child : children()) {
             if (child instanceof RewardButton b && b.tier && b.selected) { card = b; }
             else if (child instanceof RewardButton b && b.tier) { others.add(cardOf(b)); otherIcons.add(b.icon.copy()); }
-            else if (child instanceof RewardButton b && !b.tier && !b.icon.isEmpty()) { wells.add(new float[] {b.getX() + 5, b.getY() + 5}); stacks.add(b.icon.copy()); }
+            else if (child instanceof RewardButton b && !b.tier && !b.icon.isEmpty()) { wells.add(new float[] {b.getX() + 5, b.getY() + 5}); stacks.add(b.icon.copy()); rare.add(b.rare); }
         }
         if (card == null) { return; }
         var kinds = new ArrayList<RewardChestPaint.Chip>(); var chips = chipLines(payload(), kinds);
-        var spec = RewardOpening.compose(cardOf(card), others, left, top, PANEL_WIDTH, panelHeight - 10, wells, chips, kinds, reducedMotion());
+        var spec = RewardOpening.compose(cardOf(card), others, left, top, PANEL_WIDTH, panelHeight - 10, wells, chips, kinds, reducedMotion(), rare);
         armed = new Armed(spec, stacks, card.icon.copy(), otherIcons, scale, left, top, panelHeight, new boolean[] {ClientState.waiting()}, new long[] {-1});
     }
     private static RewardOpening.Card cardOf(RewardButton b) {
@@ -193,7 +193,7 @@ public final class RewardChestScreen extends Screen {
         if (ClientState.waiting()) { armed.sawWaiting()[0] = true; return; }
         if (!armed.sawWaiting()[0]) { armed = null; return; }
         long now = net.minecraft.Util.getMillis(); String notice = root().getString("notice");
-        if (notice.equals("saodg.reward.applied")) { opening = new Opening(armed, now, new long[] {-1}); armed = null; return; }
+        if (notice.equals("saodg.reward.applied")) { opening = new Opening(armed, now, new long[] {-1}, new long[] {0}); armed = null; return; }
         if (!notice.isEmpty()) { armed = null; return; }
         if (armed.ackAt()[0] < 0) { armed.ackAt()[0] = now; } else if (now - armed.ackAt()[0] > 1500) { armed = null; }
     }
@@ -259,6 +259,16 @@ public final class RewardChestScreen extends Screen {
     /** The opening, drawn in the window as it stood when 确认领取 was pressed; his widgets wait underneath until it is closed. */
     private void renderOpening(GuiGraphics graphics, GuiSurface surface, cn.saodg.client.ui.SaoPalette palette, long now) {
         var a = opening.armed(); var spec = a.spec(); long t = openingTime(now);
+        // a rare find lands: vanilla chime as the UI cue (SAODG ships no sounds of its own); skipped past, it stays quiet
+        if (opening.skipTo()[0] < 0 && !spec.reduced()) {
+            for (long land : RewardOpening.rareLandings(spec)) {
+                if (opening.heard()[0] < land && land <= t && minecraft != null) {
+                    minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 1.25F, 1.0F));
+                    minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 1.6F, .35F));
+                }
+            }
+        }
+        opening.heard()[0] = t;
         graphics.pose().pushPose(); graphics.pose().scale(a.scale(), a.scale(), 1);
         int center = a.left() + PANEL_WIDTH / 2, windowHeight = RewardOpening.windowHeight(spec, t);
         RewardChestPaint.window(surface, palette, a.left(), a.top(), PANEL_WIDTH, windowHeight, a.top() + windowHeight, 10_000, now);
@@ -287,6 +297,8 @@ public final class RewardChestScreen extends Screen {
         final List<Component> tooltip;
         final Runnable action;
         boolean selected;
+        /** Paint only: the item only drops by chance (payload "rare"); it lands last in the opening. */
+        boolean rare;
         /** Paint only: this reward well's place in the light-up run. */
         int order;
         RewardButton(int x, int y, int width, int height, Component label, ItemStack icon, boolean tier, List<Component> tooltip, Runnable action) {

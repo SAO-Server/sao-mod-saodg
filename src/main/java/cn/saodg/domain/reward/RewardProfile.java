@@ -38,6 +38,16 @@ public record RewardProfile(String version, List<Drop> base, List<Chest> chests)
                 || chests.stream().map(Chest::id).distinct().count() != chests.size()
                 || chests.stream().noneMatch(c -> c.minimumScore() == 0 && c.kolDelta() == 0)) { throw new IllegalArgumentException("invalid reward profile"); }
     }
+    /**
+     * Items in {@code choice} ("base" or a chest id) that can only come from a chance roll (every drop of that item has
+     * chance &lt; 1): the client shows them as rare finds. Display only; it never changes what is rolled or granted.
+     */
+    public Set<String> chanceItems(String choice) {
+        List<Drop> drops = "base".equals(choice) ? base : chests.stream().filter(c -> c.id().equals(choice)).findFirst().map(Chest::drops).orElse(List.of());
+        var rare = new java.util.HashSet<String>(); var sure = new java.util.HashSet<String>();
+        for (Drop d : drops) { (d.chance() < 1 ? rare : sure).add(d.item()); }
+        rare.removeAll(sure); return Set.copyOf(rare);
+    }
     public RewardPayload base(String difficulty, int score, RandomGenerator random) {
         return base(difficulty, score, random, null);
     }

@@ -49,6 +49,39 @@ class RewardOpeningTest {
         assertEquals(Math.round(spec.finalHeight()), RewardOpening.windowHeight(spec, 0));
     }
 
+    private static RewardOpening.Spec rareSpec(int items, int rareAt) {
+        var plain = spec(items, false); var rare = new ArrayList<Boolean>(); for (int i = 0; i < items; i++) { rare.add(i == rareAt); }
+        return RewardOpening.compose(plain.card(), plain.others(), LEFT, TOP, W, PH - 10, plain.fromWells(), plain.chips(), plain.kinds(), false, rare);
+    }
+
+    @Test void rareFindsLandLastAfterAHeldBeat() {
+        var spec = rareSpec(6, 1);
+        long lastNormal = 0; for (int i = 0; i < 6; i++) { if (i != 1) { lastNormal = Math.max(lastNormal, RewardOpening.launch(spec, i) + RewardOpening.FLY); } }
+        long rare = RewardOpening.launch(spec, 1);
+        assertTrue(rare >= lastNormal + RewardOpening.HOLD, "rare launches after the last normal item lands and the held beat: " + rare + " vs " + lastNormal);
+        assertEquals(RewardOpening.FLY * 3 / 2, RewardOpening.flight(spec, 1));
+        assertEquals(java.util.List.of(rare + RewardOpening.RFLY), RewardOpening.rareLandings(spec));
+        for (var sp : new RewardOpening.Spec[] {spec, rareSpec(21, 20), rareSpec(1, 0)}) for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) for (long t = 0; t <= RewardOpening.end(sp); t += 10) {
+            var rec = new Recorder(); RewardOpening.paint(rec, pal, sp, t, t); int wh = RewardOpening.windowHeight(sp, t);
+            for (var m : rec.marks) { assertTrue(m[0] >= LEFT - 6 && m[2] <= LEFT + W + 6 && m[1] >= TOP + 24 && m[3] <= TOP + wh + .5F, "rare t=" + t + " mark " + java.util.Arrays.toString(m)); }
+        }
+        var last = RewardOpening.paint(new Recorder(), SaoPalette.DARK, spec, RewardOpening.end(spec), 0);
+        assertEquals(6, last.stream().filter(s -> s.item() >= 0 && s.count() && s.scale() == 1F).count(), "every item settled, the rare one too");
+    }
+
+    @Test void rareRevealOnlyAddsItsOwnPart() {
+        RewardOpening.Spec plain = spec(6, false), rare = rareSpec(6, 1), five = spec(5, false);
+        long extra = RewardOpening.end(rare) - RewardOpening.end(plain);
+        assertTrue(extra >= RewardOpening.HOLD + RewardOpening.RFLY && extra <= 900, "rare part adds " + extra + " ms");
+        // the five normal items keep a normal run of five
+        assertEquals(RewardOpening.launch(five, 4), RewardOpening.launch(rare, 5));
+        // without a rare item nothing changes
+        var none = RewardOpening.compose(plain.card(), plain.others(), LEFT, TOP, W, PH - 10, plain.fromWells(), plain.chips(), plain.kinds(), false, java.util.Collections.nCopies(6, false));
+        assertEquals(RewardOpening.end(plain), RewardOpening.end(none));
+        assertEquals(RewardOpening.summaryAt(6) + RewardOpening.SUM, RewardOpening.end(none));
+        assertTrue(RewardOpening.rareLandings(none).isEmpty());
+    }
+
     @Test void wellsLightInTurn() {
         assertEquals(0, RewardChestPaint.wellLight(0, 0));
         assertTrue(RewardChestPaint.wellLight(0, 300) > RewardChestPaint.wellLight(3, 300));

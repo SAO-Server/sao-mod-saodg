@@ -120,6 +120,12 @@ public final class UiSyncService {
         session.sent = now;
     }
 
+    /** Items of this payload's chest that only drop by chance, looked up in the profile the payload was rolled from (by its version). */
+    private static java.util.Set<String> chanceItems(cn.saodg.infrastructure.content.DungeonContent.Snapshot content, cn.saodg.domain.reward.RewardPayload payload) {
+        if (content == null) { return java.util.Set.of(); }
+        for (var profile : content.rewards().values()) { if (profile.version().equals(payload.version())) { return profile.chanceItems(payload.choice()); } }
+        return java.util.Set.of();
+    }
     private CompoundTag snapshot(ServerPlayer player, String notice) {
         boolean showRewards = rewardOpen.contains(player.getUUID());
         CompoundTag root = new CompoundTag(); root.putBoolean("open_rewards", showRewards); root.putString("notice", notice); root.putBoolean("operator", player.hasPermissions(2));
@@ -261,12 +267,15 @@ public final class UiSyncService {
             CompoundTag offer = new CompoundTag(); offer.putUUID("id", operation.id()); offer.putUUID("run", operation.runId());
             offer.putString("kind", operation.kind().name()); offer.putString("state", operation.state().name()); offer.putLong("revision", operation.revision());
             offer.putString("selected", operation.selected()); ListTag choices = new ListTag();
+            var offerContent = run != null && run.snapshot != null && operation.runId().equals(run.record.id) ? run.snapshot : instances.content();
             for (var payload : operation.choices().values().stream().sorted(Comparator.comparing(cn.saodg.domain.reward.RewardPayload::choice)).toList()) {
+                var rare = chanceItems(offerContent, payload);
                 CompoundTag choice = new CompoundTag(); choice.putString("id", payload.choice()); choice.putLong("xp", payload.dungeonXp()); choice.putLong("kol", payload.kolDelta());
                 ListTag items = new ListTag();
                 for (var item : payload.items()) {
                     CompoundTag entry = new CompoundTag(); entry.putString("item", item.id()); entry.putInt("count", item.count());
                     entry.putBoolean("bound", item.boundTo() != null);
+                    if (rare.contains(item.id())) { entry.putBoolean("rare", true); } // display only: came from a chance roll
                     if (item.tag().length() > 1024) { choice.putBoolean("requires_command_preview", true); }
                     else { entry.putString("tag", item.tag()); }
                     items.add(entry);

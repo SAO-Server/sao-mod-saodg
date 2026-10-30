@@ -15,6 +15,8 @@ import java.util.List;
 public final class RewardOpening {
     private RewardOpening() {}
 
+    /** Rare finds (items that only drop by chance) fly in last, after a held beat, and take 1.5x a normal item's flight and pop. */
+    public static final int HOLD = 250, RFLY = 390, RPOP = 300, RGAP = 220, GOLD = 0xFFF4B731, GOLD_RIM = 0xFF7A4E00;
     public static final int OUT = 150, LIFT = 350, CHARGE = 900, SPLIT = 1000, ITEMS = 1200, FLY = 260, POP = 200, SUM = 300, FADE = 320;
     /** Window close-in: from the claim screen's height to the result's own height. */
     public static final int CLOSE_FROM = 60, CLOSE_TIME = 560;
@@ -27,7 +29,8 @@ public final class RewardOpening {
      * height when 确认领取 was pressed.
      */
     public record Spec(Card card, List<Card> others, float left, float top, float width, float startHeight,
-                       List<float[]> wells, List<String> chips, List<RewardChestPaint.Chip> kinds, boolean reduced, List<float[]> fromWells) {
+                       List<float[]> wells, List<String> chips, List<RewardChestPaint.Chip> kinds, boolean reduced, List<float[]> fromWells, List<Boolean> rare) {
+        public boolean rare(int i) { return i < rare.size() && rare.get(i); }
         public String tier() { return card.tier(); }
         public float cx() { return left + width / 2; }
         public float bandY() { return top + RewardChestPaint.HEADER + 6; }
@@ -44,11 +47,16 @@ public final class RewardOpening {
     /** Builds the spec, moving the claim screen's wells (keeping their rows and columns) under the emblem. */
     public static Spec compose(Card card, List<Card> others, float left, float top, float width, float startHeight,
                                List<float[]> screenWells, List<String> chips, List<RewardChestPaint.Chip> kinds, boolean reduced) {
+        return compose(card, others, left, top, width, startHeight, screenWells, chips, kinds, reduced, List.of());
+    }
+    /** As above; {@code rare} flags the wells whose item only drops by chance (the payload's "rare"). */
+    public static Spec compose(Card card, List<Card> others, float left, float top, float width, float startHeight,
+                               List<float[]> screenWells, List<String> chips, List<RewardChestPaint.Chip> kinds, boolean reduced, List<Boolean> rare) {
         float min = Float.MAX_VALUE; for (float[] w : screenWells) { min = Math.min(min, w[1]); }
-        var probe = new Spec(card, others, left, top, width, startHeight, List.of(), chips, kinds, reduced, List.of());
+        var probe = new Spec(card, others, left, top, width, startHeight, List.of(), chips, kinds, reduced, List.of(), List.of());
         float dy = probe.cy() + 44 - min; var wells = new ArrayList<float[]>();
         for (float[] w : screenWells) { wells.add(new float[] {w[0], w[1] + dy}); }
-        return new Spec(card, List.copyOf(others), left, top, width, startHeight, wells, chips, kinds, reduced, List.copyOf(screenWells));
+        return new Spec(card, List.copyOf(others), left, top, width, startHeight, wells, chips, kinds, reduced, List.copyOf(screenWells), List.copyOf(rare));
     }
 
     public static int windowHeight(Spec spec, long t) {
@@ -57,7 +65,25 @@ public final class RewardOpening {
     }
     public static int stagger(int items) { return Math.max(30, Math.min(110, 650 / Math.max(1, items))); }
     public static long summaryAt(int items) { return ITEMS + (long) Math.max(0, items - 1) * stagger(items) + FLY + 60; }
-    public static long end(Spec spec) { return spec.reduced() ? FADE : summaryAt(spec.wells().size()) + SUM; }
+    static int normals(Spec spec) { int m = 0; for (int i = 0; i < spec.wells().size(); i++) { if (!spec.rare(i)) { m++; } } return m; }
+    /** When the rare finds start: the last normal item has landed, then a held beat. */
+    public static long rareStart(Spec spec) { int m = normals(spec); return (m == 0 ? ITEMS : ITEMS + (long) (m - 1) * stagger(m) + FLY) + HOLD; }
+    /** Launch time of item {@code i}: normal items in order first, rare finds after them. */
+    public static long launch(Spec spec, int i) {
+        int rank = 0; boolean rare = spec.rare(i);
+        for (int j = 0; j < i; j++) { if (spec.rare(j) == rare) { rank++; } }
+        return rare ? rareStart(spec) + (long) rank * RGAP : ITEMS + (long) rank * stagger(normals(spec));
+    }
+    public static long flight(Spec spec, int i) { return spec.rare(i) ? RFLY : FLY; }
+    /** Landing times of the rare finds (the screen plays its sound cue there). */
+    public static List<Long> rareLandings(Spec spec) {
+        var out = new ArrayList<Long>(); for (int i = 0; i < spec.wells().size(); i++) { if (spec.rare(i)) { out.add(launch(spec, i) + RFLY); } } return out;
+    }
+    public static long summaryAt(Spec spec) {
+        int n = spec.wells().size(); if (normals(spec) == n) { return summaryAt(n); }
+        long last = 0; for (long l : rareLandings(spec)) { last = Math.max(last, l); } return last + RPOP;
+    }
+    public static long end(Spec spec) { return spec.reduced() ? FADE : summaryAt(spec) + SUM; }
 
     public static List<Sprite> paint(SaoSurface s, SaoPalette p, Spec spec, long t, long now) {
         var sprites = new ArrayList<Sprite>(); int accent = RewardChestPaint.glow(spec.tier()); int n = spec.wells().size();
@@ -148,28 +174,33 @@ public final class RewardOpening {
         if (t > 1100 && n > 0) { tray(s, p, spec, accent); }
         float emblemO = clamp((t - 1150) / 300F);
         if (emblemO > 0) { emblem(s, p, spec, accent, emblemO, now, sprites); }
-        int stagger = stagger(n);
+        long rs = rareStart(spec);
+        if (normals(spec) < n && t > rs - HOLD && t < rs + 120) { rareCharge(s, p, cx, cy, (t - (rs - HOLD)) / (float) (HOLD + 120)); }
         for (int i = 0; i < n; i++) {
-            float[] wl = spec.wells().get(i); long start = ITEMS + (long) i * stagger, arrive = start + FLY;
-            float ringO = clamp((t - 1100) / 200F);
-            if (t < arrive) { if (ringO > 0) { SaoPainter.ring(s, wl[0] + 8, wl[1] + 8, 8.5F, .6F, SaoPalette.alpha(p.wellRing(), ringO)); } }
-            else { RewardChestPaint.well(s, p, wl[0], wl[1], clamp((t - arrive) / (float) POP), false, accent); }
+            float[] wl = spec.wells().get(i); boolean rare = spec.rare(i);
+            long start = launch(spec, i), fly = flight(spec, i), arrive = start + fly, popTime = rare ? RPOP : POP;
+            float ringO = clamp((t - 1100) / 200F), wx = wl[0] + 8, wy = wl[1] + 8;
+            if (t < arrive) { if (ringO > 0) { SaoPainter.ring(s, wx, wy, 8.5F, .6F, SaoPalette.alpha(p.wellRing(), ringO)); } }
+            else { RewardChestPaint.well(s, p, wl[0], wl[1], clamp((t - arrive) / (float) popTime), false, accent); }
             if (t < start) { continue; }
+            int trail = rare ? GOLD : tone; float arc = rare ? 34 : 26;
             if (t < arrive) {
-                float q = (t - start) / (float) FLY, e = RewardChestPaint.ease(q);
-                float x = lerp(cx, wl[0] + 8, e), y = lerp(cy, wl[1] + 8, e) - 26 * (float) Math.sin(Math.PI * e);
-                for (int j = 1; j <= 3; j++) {
+                float q = (t - start) / (float) fly, e = RewardChestPaint.ease(q);
+                float x = lerp(cx, wx, e), y = lerp(cy, wy, e) - arc * (float) Math.sin(Math.PI * e);
+                if (rare) { glow(s, x, y, 12, GOLD, .5F); }
+                for (int j = 1; j <= (rare ? 5 : 3); j++) {
                     float e2 = RewardChestPaint.ease(Math.max(0, q - j * .07F));
-                    float tx = lerp(cx, wl[0] + 8, e2), ty = lerp(cy, wl[1] + 8, e2) - 26 * (float) Math.sin(Math.PI * e2);
-                    SaoPainter.diamond(s, tx, ty, 2.2F - j * .45F, SaoPalette.alpha(tone, .8F - j * .2F));
+                    float tx = lerp(cx, wx, e2), ty = lerp(cy, wy, e2) - arc * (float) Math.sin(Math.PI * e2);
+                    SaoPainter.diamond(s, tx, ty, Math.max(.6F, (rare ? 2.8F : 2.2F) - j * .45F), SaoPalette.alpha(trail, Math.max(.15F, .8F - j * (rare ? .13F : .2F))));
                 }
-                sprites.add(new Sprite(i, x, y, .55F + .55F * e, false));
+                sprites.add(new Sprite(i, x, y, rare ? .6F + .4F * e + .35F * (float) Math.sin(Math.PI * e) : .55F + .55F * e, false));
             } else {
-                float pop = clamp((t - arrive) / (float) POP);
-                sprites.add(new Sprite(i, wl[0] + 8, wl[1] + 8, 1 + .28F * (float) Math.sin(Math.PI * pop), pop >= .5F));
+                float pop = clamp((t - arrive) / (float) popTime);
+                if (rare) { rareLand(s, p, wx, wy, pop); }
+                sprites.add(new Sprite(i, wx, wy, 1 + (rare ? .4F : .28F) * (float) Math.sin(Math.PI * pop), pop >= .5F));
             }
         }
-        float sumO = clamp((t - summaryAt(n)) / (float) SUM);
+        float sumO = clamp((t - summaryAt(spec)) / (float) SUM);
         if (sumO > 0) { RewardChestPaint.summary(s, p, spec.chips(), spec.kinds(), cx, spec.chipY() + 5 * (1 - sumO), sumO); }
         return sprites;
     }
@@ -183,7 +214,7 @@ public final class RewardOpening {
         for (int i = 0; i < spec.wells().size(); i++) {
             float[] wl = spec.wells().get(i);
             if (o < 1) { SaoPainter.ring(s, wl[0] + 8, wl[1] + 8, 8.5F, .6F, SaoPalette.alpha(p.wellRing(), o)); }
-            if (o >= .5F) { RewardChestPaint.well(s, p, wl[0], wl[1], 1, false, accent); sprites.add(new Sprite(i, wl[0] + 8, wl[1] + 8, 1, true)); }
+            if (o >= .5F) { RewardChestPaint.well(s, p, wl[0], wl[1], 1, false, accent); if (spec.rare(i)) { goldRim(s, p, wl[0] + 8, wl[1] + 8, o); } sprites.add(new Sprite(i, wl[0] + 8, wl[1] + 8, 1, true)); }
         }
         RewardChestPaint.summary(s, p, spec.chips(), spec.kinds(), spec.cx(), spec.chipY(), o);
     }
@@ -224,6 +255,34 @@ public final class RewardOpening {
     static void glow(SaoSurface s, float x, float y, float r, int color, float a) {
         if (a <= .004F || r <= 0) { return; } int n = 20;
         for (int i = 0; i < n; i++) { float k = 1 - i / (float) n; SaoPainter.disk(s, x, y, r * k, SaoPalette.alpha(color, a / n)); }
+    }
+    /** The held beat before a rare find: a gold ring closes on the emblem and its light gathers. */
+    static void rareCharge(SaoSurface s, SaoPalette p, float cx, float cy, float q) {
+        float k = RewardChestPaint.ease(clamp(q)), fade = q > .8F ? 1 - (q - .8F) / .2F : 1;
+        glow(s, cx, cy, 30, GOLD, .45F * k * fade);
+        float r = 40 - 14 * k;
+        if (!p.dark()) { SaoPainter.ring(s, cx, cy, r + .6F, 2.6F, SaoPalette.alpha(GOLD_RIM, .7F * k * fade)); }
+        SaoPainter.ring(s, cx, cy, r, 1.4F, SaoPalette.alpha(GOLD, k * fade));
+        for (int i = 0; i < 4; i++) { double a = i * Math.PI / 2 + Math.PI / 4; SaoPainter.diamond(s, cx + (float) Math.cos(a) * r, cy + (float) Math.sin(a) * r, 2.2F, SaoPalette.alpha(GOLD, k * fade)); }
+    }
+    /** A rare find landing: white-gold flash, an expanding gold ring, then the gold rim that stays on its well. */
+    static void rareLand(SaoSurface s, SaoPalette p, float x, float y, float q) {
+        float e = RewardChestPaint.ease(q);
+        glow(s, x, y, 22, GOLD, .7F * (1 - q));
+        if (q < .3F) { glow(s, x, y, 12, 0xFFFFFFFF, .9F * (1 - q / .3F)); }
+        float r = 10 + 20 * e, w = 2.4F * (1 - e) + .4F;
+        if (!p.dark()) { SaoPainter.ring(s, x, y, r + .6F, w + 1.2F, SaoPalette.alpha(GOLD_RIM, .75F * (1 - q))); }
+        SaoPainter.ring(s, x, y, r, w, SaoPalette.alpha(GOLD, 1 - q));
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4; float len = 6 + 16 * e, ri = 10 + 4 * e;
+            float ax = (float) Math.cos(a), ay = (float) Math.sin(a), nx = -ay * 1.1F * (1 - e), ny = ax * 1.1F * (1 - e);
+            s.poly(SaoPalette.alpha(GOLD, .9F * (1 - q)), x + ax * ri + nx, y + ay * ri + ny, x + ax * (ri + len), y + ay * (ri + len), x + ax * ri - nx, y + ay * ri - ny);
+        }
+        goldRim(s, p, x, y, clamp(q * 2));
+    }
+    static void goldRim(SaoSurface s, SaoPalette p, float x, float y, float o) {
+        if (!p.dark()) { SaoPainter.ring(s, x, y, 10.3F, 2F, SaoPalette.alpha(GOLD_RIM, .6F * o)); }
+        SaoPainter.ring(s, x, y, 10, 1.2F, SaoPalette.alpha(GOLD, o));
     }
     static void arc(SaoSurface s, int c, float x, float y, double a0, double a1, float r0, float r1) {
         s.poly(c, x + (float) Math.cos(a0) * r0, y + (float) Math.sin(a0) * r0, x + (float) Math.cos(a1) * r0, y + (float) Math.sin(a1) * r0,
