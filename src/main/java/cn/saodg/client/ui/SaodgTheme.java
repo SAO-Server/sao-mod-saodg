@@ -23,6 +23,10 @@ public final class SaodgTheme {
     private static boolean present;
     private static String mode = "dark";
     private static boolean autoDark = true;
+    private static boolean stillMotion;
+
+    /** The pack's 窗口动效 set to off (motionStyle=off) or 动效幅度 0: SAODG plays its animations as short fades. */
+    public static boolean reducedMotion() { refresh(); return present && stillMotion; }
 
     private SaodgTheme() {}
 
@@ -47,6 +51,8 @@ public final class SaodgTheme {
             if (stamp >= 0) { try (var in = Files.newInputStream(prefs)) { properties.load(in); } }
             String value = properties.getProperty("theme", "auto").trim();
             mode = value.equals("light") || value.equals("dark") ? value : "auto";
+            String motion = properties.getProperty("motionStyle", "").trim(), amount = properties.getProperty("motionAmount", "100").trim();
+            stillMotion = motion.equals("off") || amount.equals("0");
         } catch (Exception | LinkageError ignored) { present = false; }
     }
 
