@@ -92,7 +92,7 @@ public final class RewardOpening {
         if (t < SPLIT + 40) {
             float o = t < SPLIT ? 1 : 1 - (t - SPLIT) / 40F;
             if (k > 0) {
-                SaoPainter.disk(s, ccx, ccy, Math.max(w, h) * .62F, SaoPalette.alpha(accent, (p.dark() ? .12F : .2F) * k * o));
+                glow(s, ccx, ccy, Math.max(w, h) * .6F, accent, (p.dark() ? .2F : .3F) * k * o);
                 float r = Math.max(w, h) * .62F; int segs = 48, lit = Math.round(segs * k);
                 for (int i = 0; i < lit; i++) {
                     double a0 = -Math.PI / 2 + i * 2 * Math.PI / segs, a1 = a0 + 2 * Math.PI / segs * .8;
@@ -111,15 +111,10 @@ public final class RewardOpening {
                 sprites.add(new Sprite(-1, ccx, ccy - h / 2 + (h - 11 * sc) / 2F - 2, 2 * sc * pump * .82F, false));
             }
         }
-        if (t >= SPLIT && t < SPLIT + 320) {
-            float q = RewardChestPaint.ease((t - SPLIT) / 320F), o = (1 - q) * (1 - q) * (1 - q), half = w / 2, d = 60 * q;
-            int fill = SaoPalette.mix(p.dark() ? 0xFF2E3850 : 0xFFF4F6F8, accent, .2F);
-            s.fill(ccx - half - d, ccy - h / 2, ccx - d, ccy + h / 2, SaoPalette.alpha(fill, o));
-            s.fill(ccx - d - .75F, ccy - h / 2, ccx - d, ccy + h / 2, SaoPalette.alpha(p.dark() ? 0xFFFFFFFF : tone, o));
-            s.fill(ccx + d, ccy - h / 2, ccx + half + d, ccy + h / 2, SaoPalette.alpha(fill, o));
-            s.fill(ccx + d, ccy - h / 2, ccx + d + .75F, ccy + h / 2, SaoPalette.alpha(p.dark() ? 0xFFFFFFFF : tone, o));
-            s.fill(ccx - half - d, ccy - h / 2, ccx - d, ccy - h / 2 + 2.2F, SaoPalette.alpha(accent, o));
-            s.fill(ccx + d, ccy - h / 2, ccx + half + d, ccy - h / 2 + 2.2F, SaoPalette.alpha(accent, o));
+        if (t >= SPLIT && t < SPLIT + 360) {
+            // the card dissolves into light: a soft radial bloom, no straight edges
+            float q = (t - SPLIT) / 360F;
+            glow(s, cx, cy, 40 + 24 * RewardChestPaint.ease(q), tone, (p.dark() ? .35F : .45F) * (1 - q) * (1 - q));
         }
         // ---- burst: a brief white flash, then light in the tier colour ----
         if (t >= CHARGE - 30 && t < CHARGE + 420) {
@@ -127,7 +122,7 @@ public final class RewardOpening {
             float peak = p.dark() ? .5F : .3F, decay = p.dark() ? 180 : 110;
             float flash = t < CHARGE ? pre * peak : peak * (1 - clamp((t - CHARGE) / decay));
             if (flash > 0) { s.fill(bx, by, bx + bw, by + bh, SaoPalette.alpha(0xFFFFFFFF, flash)); }
-            SaoPainter.disk(s, cx, cy, 18 + 38 * ef, SaoPalette.alpha(tone, (1 - f) * (p.dark() ? .3F : .42F)));
+            glow(s, cx, cy, 24 + 40 * ef, tone, (1 - f) * (p.dark() ? .45F : .6F));
             for (int i = 0; i < 14; i++) {
                 double a = i * Math.PI * 2 / 14 + t / 900.0; float len = 22 + 92 * ef, wid = 4.5F * (1 - f) + .6F;
                 float ex = cx + (float) Math.cos(a) * len, ey = cy + (float) Math.sin(a) * len * .5F;
@@ -135,7 +130,7 @@ public final class RewardOpening {
                 int col = p.dark() ? (i % 2 == 0 ? accent : 0xFFFFFFFF) : tone; float a0 = p.dark() ? .85F : (i % 2 == 0 ? .95F : .6F);
                 s.poly(SaoPalette.alpha(col, (1 - f) * a0), cx + nx, cy + ny, ex, ey, cx - nx, cy - ny);
             }
-            SaoPainter.disk(s, cx, cy, p.dark() ? 8 + 40 * ef : 5 + 18 * ef, SaoPalette.alpha(0xFFFFFFFF, (1 - f) * .9F));
+            glow(s, cx, cy, p.dark() ? 12 + 40 * ef : 8 + 20 * ef, 0xFFFFFFFF, (1 - f) * .95F);
             SaoPainter.ring(s, cx, cy, 16 + 44 * ef, 2.8F * (1 - f) + .4F, SaoPalette.alpha(tone, 1 - f));
         }
         // ---- result band, emblem, wells, flying items, chips ----
@@ -215,6 +210,11 @@ public final class RewardOpening {
         float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
         for (float[] w : spec.wells()) { x0 = Math.min(x0, w[0] - 5); y0 = Math.min(y0, w[1] - 5); x1 = Math.max(x1, w[0] + 21); y1 = Math.max(y1, w[1] + 21); }
         RewardChestPaint.tray(s, p, x0 - 4, y0 + 1, x1 + 4, y1 - 1, accent);
+    }
+    /** Soft radial light: stacked faint disks, so it fades to nothing at its rim. {@code a} is the centre's opacity. */
+    static void glow(SaoSurface s, float x, float y, float r, int color, float a) {
+        if (a <= .004F || r <= 0) { return; } int n = 20;
+        for (int i = 0; i < n; i++) { float k = 1 - i / (float) n; SaoPainter.disk(s, x, y, r * k, SaoPalette.alpha(color, a / n)); }
     }
     static float clamp(float v) { return Math.max(0, Math.min(1, v)); }
     static float lerp(float a, float b, float t) { return a + (b - a) * t; }
