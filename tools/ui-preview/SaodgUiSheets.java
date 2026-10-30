@@ -588,6 +588,7 @@ public final class SaodgUiSheets {
             var t2 = s.g.getTransform(); s.g.translate(sprite.cx(), sprite.cy()); s.g.scale(sprite.scale(), sprite.scale()); s.item(id, -8, -8); s.g.setTransform(t2);
             if (sprite.count() && !WELL_ITEMS.get(sprite.item())[1].equals("1")) { var w = spec.wells().get(sprite.item()); String c = WELL_ITEMS.get(sprite.item())[1]; s.draw(c, w[0] + 17 - s.textWidth(c), w[1] + 9, 0xFFFFFFFF, true); }
         }
+        RewardOpening.over(s, p, spec, t, now);
     }
 
     static void anim(Path out, Path frames) throws Exception {

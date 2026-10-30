@@ -359,6 +359,8 @@ public final class RewardChestScreen extends Screen {
             graphics.renderItem(stack, -8, -8); graphics.pose().popPose();
             if (sprite.count()) { var origin = spec.wells().get(sprite.item()); graphics.renderItemDecorations(font, stack, (int) origin[0], (int) origin[1]); }
         }
+        // the flash's white-out over the chest, in front of the 3D model, hides the closed-to-open swap
+        graphics.pose().pushPose(); graphics.pose().translate(0, 0, 400); RewardOpening.over(surface, palette, spec, t, now); surface.flush(); graphics.pose().popPose();
         graphics.pose().popPose();
     }
 

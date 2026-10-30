@@ -138,6 +138,39 @@ class RewardOpeningTest {
         }
     }
 
+    /** The frames either side of the lid swap and the swap frame itself sit under a white-out of at least .85 over the whole chest. */
+    @Test void theLidSwapHidesUnderTheFlash() {
+        for (var sp : new RewardOpening.Spec[] {spec(9, false), spec(9, false).quick(false), rareSpec(6, 1)}) for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) {
+            long swap = -1; // the first 30 fps frame that shows the open model
+            for (long f = 0; swap < 0; f++) {
+                long t = f * 1000 / 30;
+                if (RewardOpening.paint(new Recorder(), pal, sp, t, 0).stream().anyMatch(x -> x.item() == RewardOpening.OPEN_CHEST)) { swap = f; }
+            }
+            for (long f = swap - 1; f <= swap + 1; f++) {
+                long t = f * 1000 / 30; var rec = new Recorder();
+                var c = RewardOpening.paint(new Recorder(), pal, sp, t, 0).stream().filter(x -> x.item() == -1 || x.item() == RewardOpening.OPEN_CHEST).findFirst().orElseThrow();
+                RewardOpening.over(rec, pal, sp, t, 0);
+                float h = 9 * c.scale(); // the model's bounds round its centre
+                for (float[] pt : new float[][] {{c.cx(), c.cy()}, {c.cx() - h, c.cy() - h}, {c.cx() + h, c.cy() - h}, {c.cx() - h, c.cy() + h}, {c.cx() + h, c.cy() + h}}) {
+                    double clear = 1;
+                    for (int i = 0; i < rec.polys.size(); i++) {
+                        int col = rec.polyColors.get(i); if ((col & 0xFFFFFF) != 0xFFFFFF) { continue; }
+                        if (inside(rec.polys.get(i), pt[0], pt[1])) { clear *= 1 - (col >>> 24) / 255.0; }
+                    }
+                    assertTrue(1 - clear >= .85, "frame " + f + " (swap " + swap + ") white-out " + (1 - clear) + " at " + java.util.Arrays.toString(pt));
+                }
+            }
+        }
+    }
+    private static boolean inside(float[] xy, float x, float y) {
+        boolean in = false; int n = xy.length / 2;
+        for (int i = 0, j = n - 1; i < n; j = i++) {
+            float xi = xy[2 * i], yi = xy[2 * i + 1], xj = xy[2 * j], yj = xy[2 * j + 1];
+            if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) { in = !in; }
+        }
+        return in;
+    }
+
     @Test void wellsLightInTurn() {
         assertEquals(0, RewardChestPaint.wellLight(0, 0));
         assertTrue(RewardChestPaint.wellLight(0, 300) > RewardChestPaint.wellLight(3, 300));
@@ -146,10 +179,10 @@ class RewardOpeningTest {
 
     private static final class Recorder implements SaoSurface {
         final List<float[]> marks = new ArrayList<>(), fills = new ArrayList<>();
-        final List<Integer> colors = new ArrayList<>();
+        final List<Integer> colors = new ArrayList<>(), polyColors = new ArrayList<>(); final List<float[]> polys = new ArrayList<>();
         @Override public void fill(float x0, float y0, float x1, float y1, int argb) { if ((argb >>> 24) > 2 && x1 > x0 && y1 > y0) { marks.add(new float[] {x0, y0, x1, y1}); colors.add(argb); fills.add(new float[] {x0, y0, x1, y1}); } }
         @Override public void poly(int argb, float... xy) {
-            if ((argb >>> 24) <= 2) { return; } colors.add(argb);
+            if ((argb >>> 24) <= 2) { return; } colors.add(argb); polys.add(xy.clone()); polyColors.add(argb);
             float a = 1e9F, b = 1e9F, c = -1e9F, d = -1e9F;
             for (int i = 0; i + 1 < xy.length; i += 2) { a = Math.min(a, xy[i]); c = Math.max(c, xy[i]); b = Math.min(b, xy[i + 1]); d = Math.max(d, xy[i + 1]); }
             marks.add(new float[] {a, b, c, d});
