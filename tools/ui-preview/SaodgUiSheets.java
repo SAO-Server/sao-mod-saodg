@@ -4,6 +4,7 @@ import cn.saodg.client.ui.DungeonHudPainter;
 import cn.saodg.client.ui.RewardChestPaint;
 import cn.saodg.client.ui.RewardOpening;
 import cn.saodg.client.ui.HoldToOpen;
+import cn.saodg.client.ui.OpeningClock;
 import cn.saodg.client.HudSettingsLayout;
 import cn.saodg.client.MapPanelLayout;
 import cn.saodg.client.RewardPanelLayout;
@@ -532,6 +533,7 @@ public final class SaodgUiSheets {
     /** -Dstaged: 选择 clicked at CLICK, the card lifts and waits (WAIT), the pointer holds the chest from PRESS for 1 s, the grant follows PENDING later. */
     static final long IDLE = 1300, HOLD = HoldToOpen.HOLD, PENDING = STAGED ? 120 : 200, CLICK = IDLE, WAIT = 1300, PRESS = CLICK + RewardOpening.LIFT + WAIT,
             START = STAGED ? PRESS + HOLD + PENDING : IDLE + HOLD + PENDING; static boolean STRIP_ONLY = Boolean.getBoolean("stripOnly"), RARE = Boolean.getBoolean("rare"), QUICK = Boolean.getBoolean("quick"), REOPEN = Boolean.getBoolean("reopen");
+    static final long SKIP_AT = Long.getLong("skipAt", -1); static final boolean CONFIRM = Boolean.getBoolean("confirmAgain"); static long AGAIN_AT = Long.MAX_VALUE;
     static float HOLD_K, AGAIN_K; static RewardOpening.Spec PRIOR; static List<String[]> PRIOR_ITEMS = List.of(); static long XP_BEFORE = 12_360; static int ROUND = 1;
     static float held(long ms) { float r = Math.max(0, Math.min(1, ms / (float) HOLD)); return RewardChestPaint.ease(r); }
 
@@ -551,19 +553,32 @@ public final class SaodgUiSheets {
         } else {
             long t = ms - START;
             chest(s, p, "confirm-idle"); var first = spec(160, 28, 304).staged(STAGED); long end = RewardOpening.end(first);
-            long again = end + 600, second = again + HOLD + PENDING;
+            if (SKIP_AT >= 0 && !QUICK) { var c = new OpeningClock(first); c.skip(SKIP_AT); end = c.end() - c.time(0); }
+            // -DconfirmAgain: 跳过动画 on, so 再开一次 is a click → confirm → click 开启 (ACT ms later) instead of the 1 s hold
+            long act = CONFIRM ? 900 : HOLD, again = end + 600, second = again + act + PENDING; AGAIN_AT = again;
             if (REOPEN && t >= second) {
                 // the round-1 result the second opening carries on from (its layout, before the round-2 relayout)
                 int ph0 = 304; PRIOR = spec((GW - 320) / 2, (GH - ph0) / 2, ph0).staged(STAGED); PRIOR_ITEMS = new ArrayList<>(WELL_ITEMS);
                 ROUND = 2; XP_BEFORE += RARE ? 240 : 120; chest(s, p, "confirm-idle"); t -= second;
             }
-            else if (REOPEN && t >= again) { AGAIN_K = t < again + HOLD ? held(t - again) : 1; }
+            else if (REOPEN && t >= again) { AGAIN_K = CONFIRM ? 0 : t < again + HOLD ? held(t - again) : 1; }
             g.dispose(); img = new BufferedImage(GW * scale, GH * scale, BufferedImage.TYPE_INT_RGB); g = img.createGraphics(); hints(g); g.scale(scale, scale); world(g); s = new J2D(g);
             opening(s, p, t, ms);
             if (REOPEN && ROUND == 1 && t >= again - 400) {
                 int ph = 304, left = (GW - 320) / 2, top = (GH - ph) / 2; var sp = spec(left, top, ph);
-                int ex = Math.round(sp.cx()), ey = Math.round(sp.cy() + 4); pointer(s, t < again ? ex + (int) ((again - t) / 8) : ex, ey);
-                if (t >= again && t < again + HOLD) { pressed(s, ex, ey); }
+                int ex = Math.round(sp.cx()), ey = Math.round(sp.cy() + 4);
+                if (CONFIRM && t >= again) { // over to 开启, click it
+                    var ok = RewardOpening.confirmBox(sp).ok(); int ox = Math.round(ok[0] + ok[2] / 2), oy = Math.round(ok[1] + ok[3] / 2);
+                    float k = RewardChestPaint.ease((t - again - 200) / 400F); int x = Math.round(ex + (ox - ex) * k), y = Math.round(ey + (oy - ey) * k);
+                    pointer(s, x, y); if (t < again + 90 || t >= again + act - 90 && t < again + act) { pressed(s, x, y); }
+                } else {
+                    pointer(s, t < again ? ex + (int) ((again - t) / 8) : ex, ey);
+                    if (t >= again && t < again + act) { pressed(s, ex, ey); }
+                }
+            }
+            if (SKIP_AT >= 0 && ROUND == 1 && t >= SKIP_AT - 500 && t < SKIP_AT + 200) { // the pointer ticks 跳过动画 mid-opening
+                int ph = 304, left = (GW - 320) / 2, top = (GH - ph) / 2, tx = left + 14, ty = top + 15;
+                pointer(s, t < SKIP_AT - 150 ? tx + (int) ((SKIP_AT - 150 - t) / 5) : tx, ty); if (Math.abs(t - SKIP_AT) < 90) { pressed(s, tx, ty); }
             }
         }
         s.draw("item icons: preview stand-ins · chests: Angry's models redrawn", 6, GH - 12, 0xD0FFFFFF, true);
@@ -620,17 +635,25 @@ public final class SaodgUiSheets {
         SaoPainter.backdrop(s, p, GW, GH, 1);
         int ph = 304, left = (GW - 320) / 2, top = (GH - ph) / 2, center = left + 160; String title = t("saodg.reward.chest_title");
         boolean again = ROUND == 2 && PRIOR != null;
-        var spec = again ? spec(left, top, ph).again(PRIOR.finalHeight()) : spec(left, top, ph).staged(STAGED && ROUND == 1); int wh = RewardOpening.windowHeight(spec, t);
+        var spec = again ? spec(left, top, ph).again(PRIOR.finalHeight()) : spec(left, top, ph).staged(STAGED && ROUND == 1);
+        boolean ticked = QUICK || CONFIRM && (SKIP_AT < 0 || ROUND == 2); long since = t; var clock = new OpeningClock(spec);
+        if (SKIP_AT >= 0 && ROUND == 1 && !QUICK && t >= SKIP_AT) { clock.skip(SKIP_AT); spec = clock.spec(); t = clock.time(t); ticked = true; } // -DskipAt: 跳过动画 ticked mid-opening
+        if (ROUND == 2 && (SKIP_AT >= 0 || CONFIRM)) { spec = spec.quick(true); ticked = true; clock = new OpeningClock(spec); }
+        int wh = RewardOpening.windowHeight(spec, t);
         RewardChestPaint.window(s, p, left, top, 320, wh, top + wh, 10_000, now);
-        RewardChestPaint.tick(s, p, left + 10, top + 11, QUICK, false); s.text(t("saodg.reward.skip_anim"), left + 23, top + 12, p.muted()); // 跳过动画 stays
+        RewardChestPaint.tick(s, p, left + 10, top + 11, ticked, false); s.text(t("saodg.reward.skip_anim"), left + 23, top + 12, p.muted()); // 跳过动画 stays
         List<RewardOpening.Sprite> handed = again ? RewardOpening.handover(s, p, PRIOR, spec, t, now) : List.of();
         if (!again) { RewardOpening.footer(s, p, spec, t, ph, t("saodg.reward.chest_back"), t("saodg.reward.close")); }
         RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title)); s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
-        long gain = RARE ? 240 : 120; float count = RewardChestPaint.ease((t - RewardOpening.summaryAtReal(spec)) / 700F);
+        long gain = RARE ? 240 : 120; float count = RewardChestPaint.ease(clock.count(since));
         RewardChestPaint.balance(s, p, left + 320 - 8, top + 8, List.of(String.format("%,d", Math.round(XP_BEFORE + gain * (double) count))), List.of(RewardChestPaint.Chip.XP));
         var sprites = new ArrayList<>(RewardOpening.paint(s, p, spec, t, now));
         if (again && RewardOpening.priorChest(spec, t)) { sprites.removeIf(x -> x.item() == -1); }
-        if (REOPEN && ROUND == 1 && t >= RewardOpening.end(spec)) { RewardOpening.reopen(s, p, spec, AGAIN_K >= 1 ? "" : t("saodg.reward.open_again"), AGAIN_K, now); }
+        if (REOPEN && ROUND == 1 && t >= RewardOpening.end(spec)) {
+            boolean confirming = CONFIRM && since >= AGAIN_AT;
+            RewardOpening.reopen(s, p, spec, AGAIN_K >= 1 || confirming ? "" : t(CONFIRM ? "saodg.reward.open_again_click" : "saodg.reward.open_again"), AGAIN_K, now);
+            if (confirming && since < AGAIN_AT + 900) { RewardOpening.confirm(s, p, spec, t("saodg.reward.again_title"), t("saodg.reward.again_cost", 150), t("saodg.reward.again_ok"), t("saodg.reward.again_cancel"), since >= AGAIN_AT + 600, false, now); }
+        }
         for (var sprite : handed) {
             if (sprite.item() < 0) { Chest3D.draw(s.g, PRIOR.tier(), true, sprite.cx(), sprite.cy(), 16 * sprite.scale(), 0); continue; }
             var t2 = s.g.getTransform(); s.g.translate(sprite.cx(), sprite.cy()); s.g.scale(sprite.scale(), sprite.scale()); s.item(PRIOR_ITEMS.get(sprite.item())[0], -8, -8); s.g.setTransform(t2);

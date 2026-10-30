@@ -396,6 +396,33 @@ public final class RewardOpening {
         s.text(hint, hx + 1, hy, SaoPalette.alpha(p.title(), .55F + .3F * SaoPainter.pulse(now, 1400)));
     }
 
+    /** The 再开一次 confirm beside the result's chest: its box and its 开启 / 取消 buttons (x, y, w, h). */
+    public record Confirm(float[] box, float[] ok, float[] cancel) {
+        static boolean in(float[] r, double x, double y) { return x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]; }
+        public boolean onOk(double x, double y) { return in(ok, x, y); }
+        public boolean onCancel(double x, double y) { return in(cancel, x, y); }
+        public boolean inside(double x, double y) { return in(box, x, y); }
+    }
+    public static Confirm confirmBox(Spec spec) {
+        float w = 104, h = 52, x = spec.cx() + 46, y = spec.cy() - h / 2, bw = 46, bh = 14, by = y + h - bh - 6;
+        return new Confirm(new float[] {x, y, w, h}, new float[] {x + 5, by, bw, bh}, new float[] {x + w - 5 - bw, by, bw, bh});
+    }
+    /**
+     * 跳过动画 on: clicking the result's chest shows this small confirm beside it instead of the long press: "◆ 再开一次", the
+     * cost when known, 开启 / 取消. Paint only; {@link ReopenGate} holds the state.
+     */
+    public static void confirm(SaoSurface s, SaoPalette p, Spec spec, String title, String cost, String ok, String cancel, boolean okHover, boolean cancelHover, long now) {
+        var c = confirmBox(spec); float[] b = c.box(); int ink = RewardChestPaint.ink(spec.tier(), p);
+        SaoPainter.window(s, p, b[0], b[1], b[2], b[3], 0, 0);
+        s.fill(b[0], b[1], b[0] + b[2], b[1] + 1, SaoPalette.alpha(ink, .9F));
+        SaoPainter.diamond(s, b[0] + 8, b[1] + 10, 2, SaoPalette.alpha(ink, .95F));
+        s.text(title, b[0] + 14, b[1] + 6, p.title());
+        if (cost != null && !cost.isEmpty()) { s.text(cost, b[0] + 14, b[1] + 17, p.muted()); }
+        float[] o = c.ok(), n = c.cancel();
+        SaoPainter.button(s, p, o[0], o[1], o[2], o[3], ok, SaoPainter.Role.PRIMARY, true, okHover, false, false);
+        SaoPainter.button(s, p, n[0], n[1], n[2], n[3], cancel, SaoPainter.Role.CLOSE, true, cancelHover, false, false);
+    }
+
     /** "◆ 精良档 ◆" result band (the anime's ◆ BONUS ITEM ◆ sheet header) under the title. */
     static void band(SaoSurface s, SaoPalette p, Spec spec, float o, int accent) {
         accent = RewardChestPaint.ink(spec.tier(), p);

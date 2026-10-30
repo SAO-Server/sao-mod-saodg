@@ -301,6 +301,55 @@ class RewardOpeningTest {
         }
     }
 
+    /** 跳过动画 ticked mid-opening: straight on at quick speed from where it stands, never a beat back, no step outside the flash, sooner to the result. */
+    @Test void tickingSkipMidOpeningHasNoStep() {
+        var plain = spec(9, false);
+        for (var base : new RewardOpening.Spec[] {plain.staged(true).quick(false), rareSpec(6, 1).staged(true).quick(false), plain.again(plain.finalHeight()).quick(false)}) {
+            long items = RewardOpening.real(base, RewardOpening.launch(base, 2) + 60), summary = RewardOpening.summaryAtReal(base) + 100;
+            for (long tick : new long[] {30, 100, items, summary}) {
+                var clock = new OpeningClock(base); long lastQ = -1; int lastH = -1; float lastCount = -1e9F; RewardOpening.Sprite lastChest = null;
+                var lastItems = new java.util.HashMap<Integer, RewardOpening.Sprite>(); boolean done = false; long since = 0;
+                for (; since < 20_000 && !done; since += 16) {
+                    if (since >= tick && !clock.skipped()) { assertTrue(clock.skip(since), "skip at " + tick); }
+                    var sp = clock.spec(); long t = clock.time(since), q = RewardOpening.quickTime(sp, t);
+                    assertTrue(q >= lastQ, "tick " + tick + ": never a beat back (" + lastQ + " -> " + q + ")"); lastQ = q;
+                    int h = RewardOpening.windowHeight(sp, t); if (lastH >= 0) { assertTrue(Math.abs(h - lastH) <= 14, "tick " + tick + ": height step at " + since); } lastH = h;
+                    float c = clock.count(since); assertTrue(c >= lastCount - 1e-4F, "tick " + tick + ": the count never steps back"); lastCount = c;
+                    var sprites = RewardOpening.paint(new Recorder(), SaoPalette.DARK, sp, t, since);
+                    var chest = sprites.stream().filter(x -> x.item() == -1 || x.item() == RewardOpening.OPEN_CHEST).findFirst().orElseThrow();
+                    boolean flash = RewardOpening.coverAlpha(sp, q) >= .85F;
+                    if (lastChest != null && !flash) {
+                        assertTrue(Math.hypot(chest.cx() - lastChest.cx(), chest.cy() - lastChest.cy()) < 14 && Math.abs(chest.scale() - lastChest.scale()) < .25F, "tick " + tick + ": chest jumps at " + since);
+                    }
+                    lastChest = chest;
+                    var now = new java.util.HashMap<Integer, RewardOpening.Sprite>();
+                    for (var x : sprites) { if (x.item() >= 0) { now.put(x.item(), x); var was = lastItems.get(x.item()); if (was != null) { assertTrue(Math.hypot(x.cx() - was.cx(), x.cy() - was.cy()) < 20, "tick " + tick + ": item " + x.item() + " jumps at " + since); } } }
+                    lastItems = now; done = t >= clock.end();
+                }
+                assertTrue(done, "reaches the result");
+                assertTrue(since <= RewardOpening.end(base) + 32, "and no later than without the tick");
+                var last = RewardOpening.paint(new Recorder(), SaoPalette.DARK, clock.spec(), clock.end(), 0);
+                assertEquals(base.wells().size(), last.stream().filter(x -> x.item() >= 0 && x.count() && x.scale() == 1F).count(), "every item settled");
+            }
+            // ticked before the flash: the white-out over the chest is full within the lead-in
+            var early = new OpeningClock(base); early.skip(20); boolean white = false;
+            for (long since = 20; since <= 20 + RewardOpening.LEAD_REAL; since += 8) { white |= RewardOpening.coverAlpha(early.spec(), RewardOpening.quickTime(early.spec(), early.time(since))) >= .85F; }
+            assertTrue(white, "跳过动画 before the flash: the flash comes at once");
+        }
+        var quick = new OpeningClock(plain.staged(true)); assertFalse(quick.skip(100), "already quick: nothing changes (unticking never reaches here)");
+        var over = new OpeningClock(plain.staged(true).quick(false)); assertFalse(over.skip(over.end() + 10), "after the result: nothing changes");
+    }
+
+    @Test void theAgainConfirmSitsBesideTheChestInsideTheWindow() {
+        for (int n : new int[] {1, 9, 21}) for (var pal : new SaoPalette[] {SaoPalette.DARK, SaoPalette.LIGHT}) {
+            var sp = spec(n, false); var rec = new Recorder(); var c = RewardOpening.confirmBox(sp);
+            RewardOpening.confirm(rec, pal, sp, "再开一次", "150 珂尔", "开启", "取消", true, false, 0);
+            for (var m : rec.marks) { assertTrue(m[0] >= LEFT && m[2] <= LEFT + W && m[1] >= TOP + 24 && m[3] <= TOP + sp.finalHeight(), n + " items: confirm mark " + java.util.Arrays.toString(m)); }
+            assertTrue(c.box()[0] > sp.cx() + 38, "beside the chest, clear of its ring");
+            assertTrue(c.onOk(c.ok()[0] + 2, c.ok()[1] + 2) && !c.onCancel(c.ok()[0] + 2, c.ok()[1] + 2) && c.inside(c.cancel()[0] + 2, c.cancel()[1] + 2));
+        }
+    }
+
     @Test void wellsLightInTurn() {
         assertEquals(0, RewardChestPaint.wellLight(0, 0));
         assertTrue(RewardChestPaint.wellLight(0, 300) > RewardChestPaint.wellLight(3, 300));

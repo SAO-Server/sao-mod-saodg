@@ -5,7 +5,9 @@ import cn.saodg.platform.forge.network.ClientAction;
 import cn.saodg.client.ui.ChestStage;
 import cn.saodg.client.ui.GuiSurface;
 import cn.saodg.client.ui.HoldToOpen;
+import cn.saodg.client.ui.OpeningClock;
 import cn.saodg.client.ui.OpeningPreference;
+import cn.saodg.client.ui.ReopenGate;
 import cn.saodg.client.ui.RewardChestPaint;
 import cn.saodg.client.ui.RewardOpening;
 import cn.saodg.client.ui.SaoHint;
@@ -38,7 +40,8 @@ public final class RewardChestScreen extends Screen {
     /** What the staged card will open: captured on 选择 from the tier cards and wells, sent nothing yet. */
     private Armed staging;
     /** 长按再开一次 on the settled result's emblem. */
-    private final HoldToOpen again = new HoldToOpen();
+    /** 再开一次: the 1 s long press, or with 跳过动画 on a click and a confirm. */
+    private final ReopenGate again = new ReopenGate();
     /** 跳过动画, saved in SAODG's client config. */
     private static final OpeningPreference SKIP = new OpeningPreference(ClientOptions.QUICK_OPENING::get, value -> { ClientOptions.QUICK_OPENING.set(value); ClientOptions.SPEC.save(); });
     private long opened;
@@ -188,6 +191,23 @@ public final class RewardChestScreen extends Screen {
         }
         return null;
     }
+    /** The next chest's cost for the confirm ("150 珂尔"), or its free label; empty when unknown. */
+    private String againCost(CompoundTag next, String tier) {
+        for (Tag c : next.getList("choices", Tag.TAG_COMPOUND)) {
+            var tag = (CompoundTag) c; if (!tag.getString("id").equals(tier)) { continue; }
+            return tag.getLong("kol") < 0 ? Component.translatable("saodg.reward.again_cost", -tag.getLong("kol")).getString() : Component.translatable("saodg.reward.chest_free").getString();
+        }
+        return "";
+    }
+    /** Pointer in screen pixels, for the confirm's hover. */
+    private final double[] mouseXY = new double[2];
+    @Override public void mouseMoved(double x, double y) { mouseXY[0] = x; mouseXY[1] = y; super.mouseMoved(x / scale, y / scale); }
+    /** 开启 on the 再开一次 confirm (or Enter): the same request as the completed hold. */
+    private void confirmAgain() {
+        if (!again.confirm() || opening == null) { return; }
+        var next = reopenOffer(opening.clock().spec().tier());
+        if (next != null) { reopen(next, opening.clock().spec().tier()); }
+    }
     /**
      * 长按再开一次 completed: the next chest of the same tier, claimed exactly like the first. The finished result stays up
      * (ring full) while the request is out; the grant carries on from it at its height, the old result fading over the burst.
@@ -258,7 +278,7 @@ public final class RewardChestScreen extends Screen {
     private Opening opening;
     private record Armed(RewardOpening.Spec spec, List<ItemStack> items, ItemStack chest, List<ItemStack> otherChests, float scale, int left, int top, int height, boolean[] sawWaiting, long[] ackAt, long kolBefore, long xpBefore) {}
     /** {@code prior}: the result this opening carries on from (长按再开一次), else null. */
-    private record Opening(Armed armed, long start, long[] skipTo, long[] heard, Armed prior) {}
+    private record Opening(Armed armed, long start, long[] skipTo, long[] heard, Armed prior, OpeningClock clock) {}
 
     private List<String> chipLines(CompoundTag payload, List<RewardChestPaint.Chip> kinds) {
         var chips = new ArrayList<String>(); chips.add(cost(payload).getString()); kinds.add(RewardChestPaint.Chip.COST);
@@ -296,17 +316,29 @@ public final class RewardChestScreen extends Screen {
         if (ClientState.waiting()) { armed.sawWaiting()[0] = true; return; }
         if (!armed.sawWaiting()[0]) { armed = null; dropPending(); return; }
         long now = net.minecraft.Util.getMillis(); String notice = root().getString("notice");
-        if (notice.equals("saodg.reward.applied")) { opening = new Opening(armed, now, new long[] {-1}, new long[] {0}, pendingPrior); armed = null; pendingPrior = null; stage.reset(); staging = null; rebuild(); return; }
+        if (notice.equals("saodg.reward.applied")) { var granted = armed.spec().quick(SKIP.quick()); // ticked while staged or pending: the preference holds from the grant
+            opening = new Opening(armed, now, new long[] {-1}, new long[] {0}, pendingPrior, new OpeningClock(granted)); armed = null; pendingPrior = null; stage.reset(); staging = null; rebuild(); return; }
         if (!notice.isEmpty()) { armed = null; dropPending(); return; }
         if (armed.ackAt()[0] < 0) { armed.ackAt()[0] = now; } else if (now - armed.ackAt()[0] > 1500) { armed = null; dropPending(); }
     }
-    private long openingTime(long now) { return opening.skipTo()[0] >= 0 ? opening.skipTo()[0] : now - opening.start(); }
+    private long openingTime(long now) { return opening.skipTo()[0] >= 0 ? opening.skipTo()[0] : opening.clock().time(now - opening.start()); }
+    /** 跳过动画 clicked during the opening: saved as always; ticked on, the opening in progress goes to the flash and the quick clock at once. */
+    private void toggleSkipDuringOpening() {
+        SKIP.toggle();
+        if (!SKIP.quick() || opening == null || opening.skipTo()[0] >= 0) { return; } // unticking changes nothing for this opening
+        long since = net.minecraft.Util.getMillis() - opening.start();
+        if (opening.clock().skip(since)) { opening.heard()[0] = opening.clock().time(since); }
+    }
     /** Click / Esc: skip to the result, then close the result. */
     private void advanceOpening() {
-        long end = RewardOpening.end(opening.armed().spec()), t = openingTime(net.minecraft.Util.getMillis());
+        long end = opening.clock().end(), t = openingTime(net.minecraft.Util.getMillis());
         if (t < end) { opening.skipTo()[0] = end; } else { opening = null; wellsAt = -1; }
     }
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (opening != null && again.confirming()) { // the 再开一次 confirm: Enter = 开启, Esc = 取消
+            if (key == 257 || key == 335) { confirmAgain(); return true; }
+            if (key == 256) { again.cancel(); return true; }
+        }
         if (opening != null && (key == 256 || key == 257 || key == 32)) { if (pendingPrior == null) { advanceOpening(); } return true; }
         if (staged()) {
             if (key == 256) { stageBack(); return true; } // Esc while staged is 返回 (and does nothing once the request is out)
@@ -428,7 +460,7 @@ public final class RewardChestScreen extends Screen {
 
     /** The opening, drawn in the window as it stood when 确认领取 was pressed; his widgets wait underneath until it is closed. */
     private void renderOpening(GuiGraphics graphics, GuiSurface surface, cn.saodg.client.ui.SaoPalette palette, long now) {
-        var a = opening.armed(); var spec = a.spec(); long t = openingTime(now);
+        var a = opening.armed(); var spec = opening.clock().spec(); long t = openingTime(now); // spec and t on the opening's clock (quick after a skip)
         // a rare find lands: vanilla chime as the UI cue (SAODG ships no sounds of its own); skipped past, it stays quiet
         if (opening.skipTo()[0] < 0 && !spec.reduced()) {
             for (long land : RewardOpening.rareLandings(spec)) {
@@ -448,7 +480,7 @@ public final class RewardChestScreen extends Screen {
         RewardChestPaint.tick(surface, palette, a.left() + 10, a.top() + 11, SKIP.quick(), false); surface.flush();
         graphics.drawString(font, Component.translatable("saodg.reward.skip_anim"), a.left() + 23, a.top() + 12, palette.muted(), false);
         balanceChips(surface, palette, a.left(), a.top(), a.kolBefore(), a.xpBefore(),
-                spec.reduced() ? 1 : RewardChestPaint.ease((t - RewardOpening.summaryAtReal(spec)) / 700F));
+                spec.reduced() || opening.skipTo()[0] >= 0 ? 1 : RewardChestPaint.ease(opening.clock().count(now - opening.start())));
         var handed = List.<RewardOpening.Sprite>of();
         if (opening.prior() != null) { handed = RewardOpening.handover(surface, palette, opening.prior().spec(), spec, t, now); } // 再开一次: the old result fades out
         // staged: 返回 / 关闭 and their band fade out over the burst instead of vanishing at the grant
@@ -458,7 +490,14 @@ public final class RewardChestScreen extends Screen {
         var next = t >= RewardOpening.end(spec) ? reopenOffer(spec.tier()) : null;
         if (pendingPrior != null) { RewardOpening.reopen(surface, palette, spec, "", 1, now); } // the request is out: ring full, waiting for the grant
         else if (next != null) {
-            RewardOpening.reopen(surface, palette, spec, Component.translatable("saodg.reward.open_again").getString(), again.progress(now), now);
+            boolean quick = SKIP.quick();
+            String hint = again.confirming() ? "" : Component.translatable(quick ? "saodg.reward.open_again_click" : "saodg.reward.open_again").getString();
+            RewardOpening.reopen(surface, palette, spec, hint, again.progress(now), now);
+            if (again.confirming()) {
+                var box = RewardOpening.confirmBox(spec); float mx = (float) (mouseXY[0] / a.scale()), my = (float) (mouseXY[1] / a.scale());
+                RewardOpening.confirm(surface, palette, spec, Component.translatable("saodg.reward.again_title").getString(), againCost(next, spec.tier()),
+                        Component.translatable("saodg.reward.again_ok").getString(), Component.translatable("saodg.reward.again_cancel").getString(), box.onOk(mx, my), box.onCancel(mx, my), now);
+            }
             if (again.update(now)) { surface.flush(); graphics.pose().popPose(); reopen(next, spec.tier()); return; }
         } else { again.cancel(); }
         surface.flush();
@@ -471,13 +510,18 @@ public final class RewardChestScreen extends Screen {
 
     @Override public boolean mouseClicked(double x, double y, int button) {
         if (opening != null) {
-            var spec = opening.armed().spec(); float sx = (float) (x / opening.armed().scale()), sy = (float) (y / opening.armed().scale());
+            var spec = opening.clock().spec(); float sx = (float) (x / opening.armed().scale()), sy = (float) (y / opening.armed().scale());
             float ax = opening.armed().left(), ay = opening.armed().top();
-            if (button == 0 && sx >= ax + 10 && sx < ax + 64 && sy >= ay + 10 && sy < ay + 21) { SKIP.toggle(); return true; } // 跳过动画
+            if (button == 0 && sx >= ax + 10 && sx < ax + 64 && sy >= ay + 10 && sy < ay + 21) { toggleSkipDuringOpening(); return true; } // 跳过动画
             if (pendingPrior != null) { return true; }
+            if (again.confirming()) { // 开启 sends; 取消 or a click anywhere else closes it, sending nothing
+                var box = RewardOpening.confirmBox(spec);
+                if (button == 0 && box.onOk(sx, sy)) { confirmAgain(); } else if (button != 0 || !box.inside(sx, sy) || box.onCancel(sx, sy)) { again.cancel(); }
+                return true;
+            }
             boolean onEmblem = Math.hypot(sx - spec.cx(), sy - spec.cy()) < 38;
-            if (button == 0 && onEmblem && openingTime(net.minecraft.Util.getMillis()) >= RewardOpening.end(spec) && reopenOffer(spec.tier()) != null) {
-                again.press(net.minecraft.Util.getMillis()); return true;
+            if (button == 0 && onEmblem && openingTime(net.minecraft.Util.getMillis()) >= opening.clock().end() && reopenOffer(spec.tier()) != null) {
+                again.press(net.minecraft.Util.getMillis(), SKIP.quick()); return true; // 跳过动画 on: a click opens the confirm
             }
             advanceOpening(); return true;
         }
@@ -493,7 +537,6 @@ public final class RewardChestScreen extends Screen {
         if (button == 0) { stage.release(net.minecraft.Util.getMillis()); again.release(net.minecraft.Util.getMillis()); }
         return super.mouseReleased(x / scale, y / scale, button);
     }
-    @Override public void mouseMoved(double x, double y) { super.mouseMoved(x / scale, y / scale); }
 
     /** 跳过动画: a small SAO tick in the title bar; on, the opening plays the quick version. Saved per player in the client config. */
     private final class SkipTick extends AbstractButton {
