@@ -21,6 +21,47 @@ import java.util.UUID;
 @GameTestHolder("saodg_spacing")
 @PrefixGameTestTemplate(false)
 public final class RoomSpacingGameTest {
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void refinedRoomsKeepFullHeightSeamsAndNoInternalDoorFrames(GameTestHelper helper) {
+        var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
+        var snapshot = Saodg.CONTENT.snapshot(); int verified = 0;
+        for (String id : List.of("saodg:refined/crescent_drydock", "saodg:refined/folded_sword_viaduct")) {
+            var definition = snapshot.rooms().get(id); helper.assertTrue(definition != null, "Actual refined room required");
+            for (int turn = 0; turn < 4; turn++) {
+                int rotation = turn;
+                var room = new Layout.PlacedRoom(0, id, definition.kind(), new Cell(0, 0), turn, definition.shape().rotate(turn),
+                        definition.ports().stream().map(p -> p.rotate(definition.shape(), rotation, 48)).toList());
+                var writes = StructurePlacer.prepare(level, 0, new Layout(0, "seam-test", List.of(room), List.of()), snapshot);
+                var edge = new java.util.HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+                for (var write : writes) {
+                    int x = write.position().getX(), z = write.position().getZ();
+                    helper.assertTrue(room.shape().cells().contains(new Cell(Math.floorDiv(x, 49), Math.floorDiv(z, 49))), "Seam must not spill into a missing L-room cell");
+                    if (Math.floorMod(x, 49) >= 47 || Math.floorMod(z, 49) >= 47) { edge.put(write.position(), write.state()); }
+                }
+                for (var cell : room.shape().cells()) {
+                    for (var facing : List.of(Facing.EAST, Facing.SOUTH)) {
+                        if (!room.shape().cells().contains(cell.add(facing.dx, facing.dz))) { continue; }
+                        for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
+                            for (int tangent = 0; tangent < 48; tangent++) {
+                                var gap = facing == Facing.EAST ? new BlockPos(cell.x() * 49 + 48, y, cell.z() * 49 + tangent)
+                                        : new BlockPos(cell.x() * 49 + tangent, y, cell.z() * 49 + 48);
+                                var authored = gap.offset(-facing.dx, 0, -facing.dz);
+                                helper.assertTrue(edge.containsKey(gap) && edge.get(gap).equals(edge.get(authored)), "Entire seam, including roof and open interior, must extend the actual template edge");
+                                verified++;
+                            }
+                        }
+                    }
+                    if (room.shape().cells().contains(cell.add(1, 0)) && room.shape().cells().contains(cell.add(0, 1))) {
+                        for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
+                            var gap = new BlockPos(cell.x() * 49 + 48, y, cell.z() * 49 + 48);
+                            helper.assertTrue(edge.containsKey(gap) && edge.get(gap).equals(edge.get(gap.offset(-1, 0, -1))), "Cross junction cannot leave a roof pinhole or add a floating frame");
+                        }
+                    }
+                }
+            }
+        }
+        helper.assertTrue(verified > 1000, "Full-height four-rotation template checks must actually run"); helper.succeed();
+    }
     /** Called by the full combat driver after real production placement, before any gate is opened. */
     static void verifyGenerated(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run) {
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
@@ -51,8 +92,10 @@ public final class RoomSpacingGameTest {
                     if (!room.shape().cells().contains(cell.add(facing.dx, facing.dz))) { continue; }
                     var middle = facing.dx != 0 ? base.offset(cell.x() * 49 + 48, 2, cell.z() * 49 + 23)
                             : base.offset(cell.x() * 49 + 23, 2, cell.z() * 49 + 48);
-                    helper.assertTrue(level.getBlockState(middle).isAir() && level.getBlockState(middle.below()).is(Blocks.STONE_BRICKS),
-                            "Internal multi-cell seams must remain walkable and have no key door");
+                    var authored = middle.offset(-facing.dx, 0, -facing.dz);
+                    helper.assertTrue(level.getBlockState(middle).equals(level.getBlockState(authored))
+                                    && level.getBlockState(middle.below()).equals(level.getBlockState(authored.below())),
+                            "Internal seams must continue authored geometry without adding a gate or generic floor");
                     internal++;
                 }
             }

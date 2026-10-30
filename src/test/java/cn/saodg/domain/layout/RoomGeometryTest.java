@@ -5,6 +5,25 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RoomGeometryTest {
+    @Test void internalSeamsExtendTemplateStatesWithoutCreatingDoorGeometry() {
+        var square = new RoomShape(2, 2, Set.of(new Cell(0, 0), new Cell(1, 0), new Cell(0, 1), new Cell(1, 1)));
+        assertEquals(Set.of(new Point(1, 0, 0), new Point(0, 0, 1), new Point(1, 0, 1)), Set.copyOf(RoomGeometry.internalSeamOffsets(square, new Point(47, 30, 47))));
+        assertTrue(RoomGeometry.internalSeamOffsets(square, new Point(95, 7, 23)).isEmpty());
+        assertTrue(RoomGeometry.internalSeamOffsets(square, new Point(23, 7, 23)).isEmpty());
+        var l = new RoomShape(2, 2, Set.of(new Cell(0, 0), new Cell(1, 0), new Cell(0, 1)));
+        for (int rotation = 0; rotation < 4; rotation++) {
+            var shape = l.rotate(rotation);
+            for (var cell : shape.cells()) {
+                for (int dx : new int[]{0, 47}) { for (int dz : new int[]{0, 47}) {
+                    var local = new Point(cell.x() * 48 + dx, 20, cell.z() * 48 + dz);
+                    for (var gap : RoomGeometry.internalSeamOffsets(shape, local)) {
+                        var physical = RoomGeometry.expand(local).add(gap);
+                        assertTrue(shape.cells().contains(new Cell(physical.x() / 49, physical.z() / 49)), "Gap writes must remain inside saved cleanup regions");
+                    }
+                } }
+            }
+        }
+    }
     @Test void detachedArenaFitsTheDocumentedSlotEnvelopeWithABufferFromExploration() {
         int stride = RoomGeometry.CELL_STRIDE;
         assertTrue(Layout.BOSS_ARENA_ORIGIN.x() * stride >= 6 * stride + stride);

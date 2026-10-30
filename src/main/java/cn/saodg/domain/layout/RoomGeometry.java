@@ -9,6 +9,16 @@ public final class RoomGeometry {
         return Math.floorDiv(coordinate, TEMPLATE_SIZE) * CELL_STRIDE + Math.floorMod(coordinate, TEMPLATE_SIZE);
     }
     public static Point expand(Point point) { return new Point(expand(point.x()), point.y(), expand(point.z())); }
+    /** Extend an authored edge through the inserted gap inside the same logical room. */
+    public static java.util.List<Point> internalSeamOffsets(RoomShape shape, Point rotated) {
+        int x = Math.floorDiv(rotated.x(), TEMPLATE_SIZE), z = Math.floorDiv(rotated.z(), TEMPLATE_SIZE);
+        boolean east = Math.floorMod(rotated.x(), TEMPLATE_SIZE) == TEMPLATE_SIZE - 1 && shape.cells().contains(new Cell(x + 1, z));
+        boolean south = Math.floorMod(rotated.z(), TEMPLATE_SIZE) == TEMPLATE_SIZE - 1 && shape.cells().contains(new Cell(x, z + 1));
+        if (east && south) { return java.util.List.of(new Point(1, 0, 0), new Point(0, 0, 1), new Point(1, 0, 1)); }
+        if (east) { return java.util.List.of(new Point(1, 0, 0)); }
+        if (south) { return java.util.List.of(new Point(0, 0, 1)); }
+        return java.util.List.of();
+    }
     public static Port port(Port template) {
         return new Port(template.id(), expand(template.min()), expand(template.max()), template.facing());
     }

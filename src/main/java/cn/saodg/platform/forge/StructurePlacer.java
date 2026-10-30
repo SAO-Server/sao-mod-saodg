@@ -146,23 +146,17 @@ public final class StructurePlacer implements AutoCloseable {
                     CompoundTag block = (CompoundTag) value;
                     var pos = block.getList("pos", Tag.TAG_INT);
                     Point local = part.offset().add(new Point(pos.getInt(0), pos.getInt(1), pos.getInt(2)));
-                    result.add(new Write(world(slot, room, definition, local), palette.get(block.getInt("state"))));
+                    BlockPos position = world(slot, room, definition, local);
+                    BlockState state = palette.get(block.getInt("state"));
+                    result.add(new Write(position, state));
+                    Point rotated = definition.shape().rotatePoint(local, room.rotation(), RoomGeometry.TEMPLATE_SIZE);
+                    for (Point gap : RoomGeometry.internalSeamOffsets(room.shape(), rotated)) {
+                        result.add(new Write(position.offset(gap.x(), 0, gap.z()), state));
+                    }
                 }
             }
         }
-        // Restore the short passages between cells of a single multi-cell room.
-        for (var room : layout.rooms()) {
-            for (var cell : room.shape().cells()) {
-                for (var facing : List.of(cn.saodg.domain.layout.Facing.EAST, cn.saodg.domain.layout.Facing.SOUTH)) {
-                    if (!room.shape().cells().contains(cell.add(facing.dx, facing.dz))) { continue; }
-                    int x = cell.x() * RoomGeometry.CELL_STRIDE, z = cell.z() * RoomGeometry.CELL_STRIDE;
-                    var port = facing.dx != 0
-                            ? new Port("internal", new Point(x + 47, 2, z + 21), new Point(x + 47, 6, z + 26), facing)
-                            : new Port("internal", new Point(x + 21, 2, z + 47), new Point(x + 26, 6, z + 47), facing);
-                    bridge(result, origin(slot, room), port);
-                }
-            }
-        }
+        // Door corridors belong only to graph links between different logical rooms.
         for (var link : layout.links()) {
             if (link.portal()) { continue; }
             var room = layout.rooms().get(link.a());
