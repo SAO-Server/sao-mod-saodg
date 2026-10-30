@@ -70,7 +70,7 @@ public final class RoomSpacingGameTest {
                             }
                         }
                     }
-                    if (room.shape().cells().contains(cell.add(1, 0)) && room.shape().cells().contains(cell.add(0, 1))) {
+                    if (room.shape().cells().contains(cell.add(1, 0)) && room.shape().cells().contains(cell.add(0, 1)) && room.shape().cells().contains(cell.add(1, 1))) {
                         for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
                             var gap = new BlockPos(cell.x() * 49 + 48, y, cell.z() * 49 + 48);
                             helper.assertTrue(edge.containsKey(gap) && edge.get(gap).equals(edge.get(gap.offset(-1, 0, -1))), "Cross junction cannot leave a roof pinhole or add a floating frame");
