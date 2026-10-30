@@ -159,6 +159,7 @@ final class NativePointsCleanupProbe {
         allocator(runtime).transition(lease.slot(), id, SlotAllocator.State.QUARANTINED);
         world = server.getLevel(InstanceServiceDimension.KEY); require(world != null, "Missing dungeon level");
         var region = record.regions.get(0); floor = new BlockPos(record.slot * 1024 + region.cell().x() * region.stride() + 5, 65, region.cell().z() * region.stride() + 5);
+        var chunk = new net.minecraft.world.level.ChunkPos(floor); world.setChunkForced(chunk.x, chunk.z, true);
         world.getChunkAt(floor); world.setBlock(floor, Blocks.STONE.defaultBlockState(), 3);
         require(Boolean.TRUE.equals(SaoAreaHooks.invokeNative("local.sao.points.PointsOrb", "drop",
                 new Class<?>[]{ServerLevel.class, double.class, double.class, double.class, int.class, UUID.class},
@@ -200,6 +201,7 @@ final class NativePointsCleanupProbe {
     }
     private static void require(boolean condition, String message) { if (!condition) { throw new IllegalStateException(message); } }
     private void finish(MinecraftServer server, boolean passed) {
+        if (world != null && floor != null) { var chunk = new net.minecraft.world.level.ChunkPos(floor); world.setChunkForced(chunk.x, chunk.z, false); }
         done = true; report.put("passed", passed); report.put("phase", phase);
         for (var value : new NativeOwnerProbe.Actor[]{actor, reference}) {
             if (value != null) { try { server.getPlayerList().remove(value.player()); } finally { value.channel().finishAndReleaseAll(); } }
