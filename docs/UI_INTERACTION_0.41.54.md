@@ -17,3 +17,7 @@
 启动脚本已实际创建客户端进程，日志记录本次游戏启动完成。Computer Use 两次截图分别返回 `FrameArrived timed out`、`window capture timed out`，因此没有盲点创建世界按钮。
 
 已在客户端 `saves/SAODG-flat-test-20261030-4154` 新建独立存档元数据，显示名称为“SAODG 0.41.54 超平坦测试”。主世界为一层基岩、两层泥土、一层草方块；普通难度、生存模式、允许测试命令。仅复用同一客户端已有的注册表、版本、数据包列表和维度定义，未复制玩家、区块、实体、副本日志或旧世界进度。新存档尚待首次载入验证。原世界的 `level.dat` 在操作前后字节一致。完整本地记录在忽略目录 `logs/ui-interaction-installation-20261030.json` 和 `logs/superflat-test-world-20261030.json`。
+
+后续运行证据：用户反馈“可以正常进入了”；日志记录本局 `fd84ec8d-bbda-405a-bd09-d38296827b4b` 于 12:45:07 预留场地、12:45:20 成功入场，生成耗时 253 tick（约 12.7 秒）。该存档首次载入后四个场地均为 FREE。开局恢复已获运行证据，全部页面布局和多人交互仍未据此认定通过。
+
+超平坦验收发现问题：初版存档的 `level.dat_old` 保留 flat 生成器，载入后的 `level.dat` 却序列化为 noise。整合包中的 `Terralith_1.20.x_v2.5.4.jar` 提供 `data/minecraft/dimension/overworld.json`，会覆盖主世界维度定义。因此另建 `saves/SAODG-flat-test-20261030-4154-v2`，名称“SAODG 0.41.54 超平坦测试（已修正）”，并在这个新存档内启用末位加载的数据包 `file/SAODG-Flat-Test`，覆盖同一路径为 flat 生成器。未改全局模组或数据包，也未改正在测试的首个新世界。修正版尚待首次载入和实际地形确认，记录在 `logs/superflat-test-world-v2-20261030.json`。
