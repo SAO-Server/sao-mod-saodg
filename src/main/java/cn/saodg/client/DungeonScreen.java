@@ -9,6 +9,9 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
+import java.util.List;
+import cn.saodg.client.ui.RoomColumnPainter;
 import java.util.Locale;
 import java.util.UUID;
 import cn.saodg.client.DungeonMenuContext.Tab;
@@ -403,49 +406,64 @@ public final class DungeonScreen extends Screen {
         }
         if (room.isEmpty()) { wrapped(graphics, Component.translatable(run().getBoolean("read_only") ? "saodg.ui.spectating" : "saodg.ui.room_unavailable"), x + 12, y + 65, panelWidth - 24, 3, 0xDCEAF0); return; }
         line(graphics, Component.translatable("saodg.ui.room_heading", room.getInt("id") + 1, Component.translatable("saodg.room.kind." + room.getString("kind").toLowerCase(Locale.ROOT))), x + 12, y + 60, panelWidth - 24, 0x8DD9F2);
-        wrapped(graphics, objective(room), x + 12, y + 80, panelWidth - 24, 2, 0xDCEAF0);
-        line(graphics, Component.translatable("saodg.ui.room_secrets", room.getInt("secrets_found"), room.getInt("secrets_total")), x + 12, y + 102, panelWidth - 24, 0xEED490);
-        if (room.contains("puzzle")) {
-            int width = Math.max(80, panelWidth / 2 - 24);
-            Component status = room.getString("puzzle").equals("circuit") && room.getBoolean("puzzle_completed") ? objective(room)
-                    : room.getBoolean("puzzle_failed") ? Component.translatable("saodg.puzzle.short_failed") : switch (room.getString("puzzle")) {
-                case "light" -> Component.translatable(room.getBoolean("puzzle_completed") ? "saodg.ui.light_connected" : "saodg.ui.light_adjust");
-                case "balance" -> Component.translatable(room.getBoolean("puzzle_completed") ? "saodg.puzzle.completed" : "saodg.ui.balance_adjust");
-                case "flow" -> Component.translatable("saodg.ui.flow_matched", room.getInt("progress"));
-                case "circuit" -> Component.translatable("saodg.ui.circuit_connected", room.getInt("progress"));
-                default -> Component.translatable("saodg.ui.puzzle_progress", room.getInt("progress"));
-            };
-            line(graphics, status, x + 12, y + 116, width, 0xDCEAF0);
-            line(graphics, Component.translatable("saodg.ui.puzzle_failures", room.getBoolean("failure_recorded") ? 1 : 0), x + 12, y + 136, panelWidth - 24, 0xEFB978);
-            if (room.getString("puzzle").equals("seals")) {
-                wrapped(graphics, room.getBoolean("solo") ? Component.translatable("saodg.ui.puzzle_solo")
-                        : Component.translatable("saodg.ui.puzzle_actors", room.getInt("actors"), room.getInt("required_actors")), x + 12, y + 157, width, 2, 0xDCEAF0);
-                if (!room.getBoolean("solo")) { line(graphics, Component.translatable("saodg.ui.puzzle_window", String.format(Locale.ROOT, "%.1f", room.getLong("window") / 20.0)), x + 12, y + 186, panelWidth - 24, 0x8BE3AF); }
+        // One grid: the objective, the room's counts as chips and the in-world hint on the left; the board on the right.
+        String objectiveText = objective(room).getString();
+        var stats = new ArrayList<RoomColumnPainter.Stat>();
+        stats.addAll(stats("saodg.ui.room_secrets", RoomColumnPainter.Tone.SECRET, room.getInt("secrets_found"), room.getInt("secrets_total")));
+        boolean puzzle = room.contains("puzzle");
+        String hint; int boardBottom = y + BODY_Y, columnWidth = puzzle ? panelWidth / 2 - 24 : panelWidth - 24;
+        if (puzzle) {
+            String kind = room.getString("puzzle"); boolean completed = room.getBoolean("puzzle_completed");
+            if (kind.equals("circuit") && completed) { stats.add(new RoomColumnPainter.Stat(objectiveText, "", "", RoomColumnPainter.Tone.GOOD)); }
+            else if (room.getBoolean("puzzle_failed")) { stats.addAll(stats("saodg.puzzle.short_failed", RoomColumnPainter.Tone.WARN)); }
+            else switch (kind) {
+                case "light" -> stats.addAll(stats(completed ? "saodg.ui.light_connected" : "saodg.ui.light_adjust", completed ? RoomColumnPainter.Tone.GOOD : RoomColumnPainter.Tone.PLAIN));
+                case "balance" -> stats.addAll(stats(completed ? "saodg.puzzle.completed" : "saodg.ui.balance_adjust", completed ? RoomColumnPainter.Tone.GOOD : RoomColumnPainter.Tone.PLAIN));
+                case "flow" -> stats.addAll(stats("saodg.ui.flow_matched", RoomColumnPainter.Tone.PLAIN, room.getInt("progress")));
+                case "circuit" -> stats.addAll(stats("saodg.ui.circuit_connected", RoomColumnPainter.Tone.PLAIN, room.getInt("progress")));
+                default -> stats.addAll(stats("saodg.ui.puzzle_progress", RoomColumnPainter.Tone.PLAIN, room.getInt("progress")));
             }
-            wrapped(graphics, Component.translatable("saodg.ui.puzzle_in_world"), x + 12, y + 212, width, 3, 0x93ACBD);
-            // The board fills its half of the panel, top-aligned with the left column's body.
+            stats.addAll(stats("saodg.ui.puzzle_failures", RoomColumnPainter.Tone.WARN, room.getBoolean("failure_recorded") ? 1 : 0));
+            if (kind.equals("seals")) {
+                if (room.getBoolean("solo")) { stats.addAll(stats("saodg.ui.puzzle_solo", RoomColumnPainter.Tone.PLAIN)); }
+                else {
+                    stats.addAll(stats("saodg.ui.puzzle_actors", RoomColumnPainter.Tone.PLAIN, room.getInt("actors"), room.getInt("required_actors")));
+                    stats.addAll(stats("saodg.ui.puzzle_window", RoomColumnPainter.Tone.GOOD, String.format(Locale.ROOT, "%.1f", room.getLong("window") / 20.0)));
+                }
+            }
+            hint = Component.translatable("saodg.ui.puzzle_in_world").getString();
             int bx = x + panelWidth / 2 + 8, bw = panelWidth / 2 - 20, by = y + BODY_Y;
-            if (room.getString("puzzle").equals("light")) {
-                int cell = Math.max(7, Math.min(20, bw / 7)); drawLightBoard(graphics, room, bx + (bw - cell * 7) / 2, by, cell);
-            }
-            else if (room.getString("puzzle").equals("circuit")) { drawWiringBoard(graphics, room, bx, by, bw); }
-            else if (java.util.Set.of("balance", "flow").contains(room.getString("puzzle"))) { drawReadout(graphics, room, bx, by, bw); }
+            if (kind.equals("light")) {
+                int cell = Math.max(7, Math.min(20, bw / 7)); drawLightBoard(graphics, room, bx + (bw - cell * 7) / 2, by, cell); boardBottom = by + cell * 7;
+            } else if (kind.equals("circuit")) { drawWiringBoard(graphics, room, bx, by, bw); boardBottom = by + cn.saodg.client.ui.PuzzleBoardPainter.WIRING_H; }
+            else if (kind.equals("balance") || kind.equals("flow")) { drawReadout(graphics, room, bx, by, bw); boardBottom = by + cn.saodg.client.ui.PuzzleBoardPainter.READOUT_H; }
             else {
                 boolean[] lit = new boolean[3];
                 for (int value : room.getIntArray("active")) { if (value >= 0 && value < 3) { lit[value] = true; } }
                 var seals = new GuiSurface(graphics);
                 cn.saodg.client.ui.PuzzleBoardPainter.sealsBoard(seals, palette, bx, by, bw, lit, net.minecraft.Util.getMillis()); seals.flush();
+                boardBottom = by + cn.saodg.client.ui.PuzzleBoardPainter.SEALS_H;
                 String owned = java.util.Arrays.stream(room.getIntArray("owned")).mapToObj(value -> Integer.toString(value + 1)).collect(java.util.stream.Collectors.joining(" / "));
-                if (!owned.isEmpty()) { wrapped(graphics, Component.translatable("saodg.ui.puzzle_owned", owned), bx + 4, by + cn.saodg.client.ui.PuzzleBoardPainter.SEALS_H + 6, bw - 8, 2, 0x8BE3AF); }
+                if (!owned.isEmpty()) { wrapped(graphics, Component.translatable("saodg.ui.puzzle_owned", owned), bx + 4, by + cn.saodg.client.ui.PuzzleBoardPainter.SEALS_H + 6, bw - 8, 2, 0x8BE3AF); boardBottom += 26; }
             }
         } else {
             boolean nativeBoss = room.getString("boss_phase").equals("NATIVE");
-            if (room.contains("boss_phase") && !nativeBoss) { line(graphics, Component.translatable("saodg.ui.boss_mechanism", room.getInt("boss_seals"), room.getInt("guards")), x + 12, y + 122, panelWidth - 24, 0xEED490); }
-            String hint = room.contains("boss_phase") ? nativeBoss ? "saodg.ui.boss_native_hint" : "saodg.ui.boss_seals_hint"
+            if (room.contains("boss_phase") && !nativeBoss) { stats.addAll(stats("saodg.ui.boss_mechanism", RoomColumnPainter.Tone.SECRET, room.getInt("boss_seals"), room.getInt("guards"))); }
+            hint = Component.translatable(room.contains("boss_phase") ? nativeBoss ? "saodg.ui.boss_native_hint" : "saodg.ui.boss_seals_hint"
                     : room.getString("kind").equals("OUTPOST") ? room.getBoolean("completed") ? "saodg.ui.blood_exit_hint" : "saodg.ui.blood_wave_hint"
-                    : room.getString("kind").equals("SAFE") ? "saodg.ui.safe_room_hint" : "saodg.ui.combat_room_hint";
-            wrapped(graphics, Component.translatable(hint), x + 12, y + 164, panelWidth - 24, 4, 0x93ACBD);
+                    : room.getString("kind").equals("SAFE") ? "saodg.ui.safe_room_hint" : "saodg.ui.combat_room_hint").getString();
         }
+        var column = new GuiSurface(graphics);
+        RoomColumnPainter.column(column, palette, x + 12, y + BODY_Y, columnWidth, objectiveText, stats, hint, boardBottom);
+        column.flush();
+    }
+    /** A formatted count line as chips: its arguments become the large counts; " · " parts become separate chips. */
+    private static List<RoomColumnPainter.Stat> stats(String key, RoomColumnPainter.Tone tone, Object... args) {
+        Object[] marked = new Object[args.length];
+        for (int i = 0; i < args.length; i++) { marked[i] = "\u0001" + args[i] + "\u0002"; }
+        var out = new ArrayList<RoomColumnPainter.Stat>();
+        for (String part : Component.translatable(key, marked).getString().split(" · ")) { out.add(RoomColumnPainter.stat(part, tone)); }
+        return out;
     }
     /** Star-delta terminal board as an SAO plate: open wires amber, the solved state green, a short in the sheet's red. */
     private void drawWiringBoard(GuiGraphics graphics, CompoundTag room, int x, int y, int width) {

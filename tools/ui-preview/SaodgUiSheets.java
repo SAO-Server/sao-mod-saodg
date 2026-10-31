@@ -6,6 +6,7 @@ import cn.saodg.client.ui.RewardOpening;
 import cn.saodg.client.ui.HoldToOpen;
 import cn.saodg.client.ui.ChestStage;
 import cn.saodg.client.ui.PuzzleBoardPainter;
+import cn.saodg.client.ui.RoomColumnPainter;
 import cn.saodg.client.HudSettingsLayout;
 import cn.saodg.client.MapPanelLayout;
 import cn.saodg.client.RewardPanelLayout;
@@ -332,18 +333,42 @@ public final class SaodgUiSheets {
         if (ph < 340) { uiLine(s, p, t("saodg.ui.room_scroll"), x + 12, y + 48, pw - 24, 0x93ACBD); }
         s.g.clipRect(x + 10, y + 58, pw - 20, Math.max(1, ph - 148));
         uiLine(s, p, t("saodg.ui.room_heading", 7, t("saodg.room.kind.puzzle")), x + 12, y + 60, pw - 24, 0x8DD9F2);
-        String objective = shorted ? t("saodg.objective.puzzle_failed") : t("saodg.objective.puzzle", t("saodg.puzzle.type." + puzzle));
-        wrapped(s, p, objective, x + 12, y + 80, pw - 24, 2, 0xDCEAF0);
-        uiLine(s, p, t("saodg.ui.room_secrets", 1, 2), x + 12, y + 102, pw - 24, 0xEED490);
+        boolean ydone = kind.equals("circuit-y"), delta = kind.equals("circuit-delta");
+        String objective = shorted ? t("saodg.objective.puzzle_failed") : motor ? t("saodg.ui.motor_running") : ydone ? t("saodg.ui.motor_ready") : delta ? t("saodg.ui.motor_bonus_done")
+                : t("saodg.objective.puzzle", t("saodg.puzzle.type." + puzzle));
         int width = Math.max(80, pw / 2 - 24);
-        String status = shorted ? t("saodg.puzzle.short_failed") : switch (puzzle) {
-            case "light" -> t("saodg.ui.light_adjust"); case "balance" -> t("saodg.ui.balance_adjust");
-            case "flow" -> t("saodg.ui.flow_matched", 1); case "circuit" -> motor ? t("saodg.ui.motor_running") : t("saodg.ui.circuit_connected", 2);
-            default -> t("saodg.ui.puzzle_progress", 2); };
-        uiLine(s, p, status, x + 12, y + 116, width, 0xDCEAF0);
-        uiLine(s, p, t("saodg.ui.puzzle_failures", shorted ? 1 : 0), x + 12, y + 136, pw - 24, 0xEFB978);
-        if (puzzle.equals("seals")) { wrapped(s, p, t("saodg.ui.puzzle_actors", 2, 3), x + 12, y + 157, width, 2, 0xDCEAF0); uiLine(s, p, t("saodg.ui.puzzle_window", "4.5"), x + 12, y + 186, pw - 24, 0x8BE3AF); }
-        boolean cut = wrapped(s, p, t("saodg.ui.puzzle_in_world"), x + 12, y + 212, width, 3, 0x93ACBD);
+        boolean cut = false;
+        if (p == null) {
+            // BEFORE: the 0.8e column, as the clip shows it (status repeats the objective once the circuit is cleared).
+            wrapped(s, p, objective, x + 12, y + 80, pw - 24, 2, 0xDCEAF0);
+            uiLine(s, p, t("saodg.ui.room_secrets", 1, 2), x + 12, y + 102, pw - 24, 0xEED490);
+            String status = shorted ? t("saodg.puzzle.short_failed") : motor || ydone || delta ? objective : switch (puzzle) {
+                case "light" -> t("saodg.ui.light_adjust"); case "balance" -> t("saodg.ui.balance_adjust");
+                case "flow" -> t("saodg.ui.flow_matched", 1); case "circuit" -> t("saodg.ui.circuit_connected", 2);
+                default -> t("saodg.ui.puzzle_progress", 2); };
+            uiLine(s, p, status, x + 12, y + 116, width, 0xDCEAF0);
+            uiLine(s, p, t("saodg.ui.puzzle_failures", shorted ? 1 : 0), x + 12, y + 136, pw - 24, 0xEFB978);
+            if (puzzle.equals("seals")) { wrapped(s, p, t("saodg.ui.puzzle_actors", 2, 3), x + 12, y + 157, width, 2, 0xDCEAF0); uiLine(s, p, t("saodg.ui.puzzle_window", "4.5"), x + 12, y + 186, pw - 24, 0x8BE3AF); }
+            cut = wrapped(s, p, t("saodg.ui.puzzle_in_world"), x + 12, y + 212, width, 3, 0x93ACBD);
+        } else {
+            var stats = new ArrayList<RoomColumnPainter.Stat>();
+            stats.addAll(stats("saodg.ui.room_secrets", RoomColumnPainter.Tone.SECRET, 1, 2));
+            if (motor || ydone || delta) { stats.add(new RoomColumnPainter.Stat(objective, "", "", RoomColumnPainter.Tone.GOOD)); }
+            else if (shorted) { stats.addAll(stats("saodg.puzzle.short_failed", RoomColumnPainter.Tone.WARN)); }
+            else switch (puzzle) {
+                case "light" -> stats.addAll(stats("saodg.ui.light_adjust", RoomColumnPainter.Tone.PLAIN));
+                case "balance" -> stats.addAll(stats("saodg.ui.balance_adjust", RoomColumnPainter.Tone.PLAIN));
+                case "flow" -> stats.addAll(stats("saodg.ui.flow_matched", RoomColumnPainter.Tone.PLAIN, 1));
+                case "circuit" -> stats.addAll(stats("saodg.ui.circuit_connected", RoomColumnPainter.Tone.PLAIN, 2));
+                default -> stats.addAll(stats("saodg.ui.puzzle_progress", RoomColumnPainter.Tone.PLAIN, 2));
+            }
+            stats.addAll(stats("saodg.ui.puzzle_failures", RoomColumnPainter.Tone.WARN, shorted ? 1 : 0));
+            if (puzzle.equals("seals")) { stats.addAll(stats("saodg.ui.puzzle_actors", RoomColumnPainter.Tone.PLAIN, 2, 3)); stats.addAll(stats("saodg.ui.puzzle_window", RoomColumnPainter.Tone.GOOD, "4.5")); }
+            int boardW = pw / 2 - 20, boardBottom = y + 78 + switch (puzzle) {
+                case "light" -> Math.max(7, Math.min(20, boardW / 7)) * 7; case "circuit" -> PuzzleBoardPainter.WIRING_H;
+                case "balance", "flow" -> PuzzleBoardPainter.READOUT_H; default -> PuzzleBoardPainter.SEALS_H + 26; };
+            RoomColumnPainter.column(s, p, x + 12, y + 78, width, objective, stats, t("saodg.ui.puzzle_in_world"), boardBottom);
+        }
         int bx = x + pw / 2 + 10;
         if (p != null) { roomBoard(s, p, puzzle, kind, x + pw / 2 + 8, y + 78, pw / 2 - 20, now); }
         else switch (puzzle) {
@@ -366,6 +391,10 @@ public final class SaodgUiSheets {
             if (p == null) { vanillaTooltip(s, tip, mx, my); } else { hint(s, p, tip, mx, my); }
             pointer(s, mx, my);
         }
+    }
+    static List<RoomColumnPainter.Stat> stats(String key, RoomColumnPainter.Tone tone, Object... args) {
+        Object[] marked = new Object[args.length]; for (int i = 0; i < args.length; i++) { marked[i] = "\u0001" + args[i] + "\u0002"; }
+        var out = new ArrayList<RoomColumnPainter.Stat>(); for (String part : t(key, marked).split(" · ")) { out.add(RoomColumnPainter.stat(part, tone)); } return out;
     }
     /** The room tab's board as the game draws it: the board's half of the panel, top on the body grid. */
     static void roomBoard(J2D s, SaoPalette p, String puzzle, String kind, int bx, int by, int bw, long now) {

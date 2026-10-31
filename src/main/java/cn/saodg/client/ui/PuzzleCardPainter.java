@@ -117,14 +117,19 @@ public final class PuzzleCardPainter {
 
     /** Paints one page of rows from {@code top}; {@code rise} eases a turned page's rows up into place. */
     public static void paint(SaoSurface s, SaoPalette p, List<Row> rows, float width, float top, float opacity, float rise) {
+        paint(s, p, rows, 0, width, top, opacity, rise);
+    }
+    /** As above, with the card's left edge at {@code left}. */
+    public static void paint(SaoSurface s, SaoPalette p, List<Row> rows, float left, float width, float top, float opacity, float rise) {
+        if (left != 0) { var shifted = new ArrayList<Row>(); for (var r : rows) { var moved = new ArrayList<Piece>(); for (var c : r.pieces()) { moved.add(new Piece(c.kind(), c.text(), c.tone(), c.x() + left, c.w())); } shifted.add(new Row(r.tone(), r.first(), r.last(), r.y(), moved)); } rows = shifted; }
         for (var row : rows) {
             float y = top + row.y() + rise;
             if (row.tone() != Tone.TEXT) {
                 int c = 0xFF000000 | toneColor(p, row.tone());
-                s.fill(4, y - (row.first() ? 0 : 1), width - 4, y + ROW - 1, SaoPalette.alpha(c, .16F * opacity));
-                s.fill(4, y - (row.first() ? 0 : 1), 5.5F, y + ROW - 1, SaoPalette.alpha(c, opacity));
+                s.fill(left + 4, y - (row.first() ? 0 : 1), left + width - 4, y + ROW - 1, SaoPalette.alpha(c, .16F * opacity));
+                s.fill(left + 4, y - (row.first() ? 0 : 1), left + 5.5F, y + ROW - 1, SaoPalette.alpha(c, opacity));
             } else if (row.first()) {
-                SaoPainter.diamond(s, 7, y + 5.5F, 1.9F, SaoPalette.alpha(p.rule(), opacity));
+                SaoPainter.diamond(s, left + 7, y + 5.5F, 1.9F, SaoPalette.alpha(p.rule(), opacity));
             }
             for (var piece : row.pieces()) {
                 switch (piece.kind()) {
