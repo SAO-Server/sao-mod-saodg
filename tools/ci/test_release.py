@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import zipfile
 
-from tools.ci.release import prepare, release_notes, validate_tag
+from tools.ci.release import is_prerelease, prepare, properties, release_notes, validate_tag
 
 
 class ReleaseTest(unittest.TestCase):
@@ -71,6 +71,18 @@ class ReleaseTest(unittest.TestCase):
         self.assertNotIn("Old behavior", notes)
         with self.assertRaisesRegex(ValueError, "Missing"):
             release_notes(self.root, "1.2.3")
+
+    def test_compact_beta_tag_is_validated_as_prerelease(self):
+        path = self.root / "gradle.properties"
+        path.write_text(path.read_text().replace("1.2.3-dev", "0.5beta"), encoding="utf-8")
+        self.assertEqual(properties(self.root)["mod_version"], "0.5beta")
+        self.repository()
+        self.git("-c", "tag.gpgSign=false", "tag", "-a", "v0.5beta", "-m", "fixture")
+        self.assertEqual(validate_tag(self.root, "v0.5beta")["prerelease"], "true")
+        for version, expected in [("1.2.3", False), ("1.2.3+build-meta", False),
+                                  ("1.2.3-beta.1", True), ("0.5beta", True)]:
+            with self.subTest(version=version):
+                self.assertEqual(is_prerelease(version), expected)
 
     def test_package_selects_primary_and_reports_optional_skips(self):
         self.repository()

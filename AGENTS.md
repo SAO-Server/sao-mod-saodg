@@ -42,9 +42,11 @@ Prioritize room reachability, key ordering, concurrent-instance isolation, confi
 
 Validation is version-specific. The 0.41.63-dev build used `build -x test` plus separately recorded focused JUnit/GameTest runs; existing wallet-isolation test failures are documented. Do not report the default full suite as green or reuse older test counts as current results. See `docs/validation/BOSS_SHRINE_RUNE_0.41.63_2026-10-30.md`.
 
+The 0.5beta snapshot passed an unfiltered build (176 JUnit cases: 174 passed, two optional native-binary cases skipped), 72 default core GameTests, 18 feature GameTests, and 34 Python tool tests. These are this snapshot's results, not evidence of production or real-client acceptance; see `docs/validation/RELEASE_0.5beta_2026-10-31.md`.
+
 0.41.64-dev retires only the 15 simple `ruins/combat_*` prototypes. Keep refined/latest/selected rooms and functional rooms. Historical generators export to `build/legacy_room_fixtures`, not production resources. Latest scoped validation is in `docs/validation/SIMPLE_COMBAT_RETIREMENT_0.41.64_2026-10-30.md`; never run a whole-project `clean` against authoring assets under `build/` without accounting for them.
 
-Cleanup removes only proven obsolete fixtures, exact duplicate copies with a retained original, and old logs. Preserve unique unselected authoring models as well as selected/refined models. Production content audit must retain the 79 active rooms and the five inactive functional definitions; `python tools/verification/content_audit.py --check` checks all 338 referenced production templates. CI uses the full unfiltered Gradle build; local scoped runs and optional-component skips must still be reported accurately.
+Cleanup removes only proven obsolete fixtures, exact duplicate copies with a retained original, and old logs. Preserve unique unselected authoring models as well as selected/refined models. As of 0.5beta, production content audit must retain the 80 active rooms (including the math challenge) and the five inactive functional definitions; `python tools/verification/content_audit.py --check` checks all 340 referenced production templates. CI uses the full unfiltered Gradle build; local scoped runs and optional-component skips must still be reported accurately.
 
 ## Commit & Pull Request Guidelines
 

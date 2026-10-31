@@ -12,7 +12,11 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z.-]+)?\Z")
+VERSION = re.compile(r"(?:[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z.-]+)?|[0-9]+\.[0-9]+beta)\Z")
+
+
+def is_prerelease(version):
+    return "-" in version.split("+", 1)[0] or version.endswith("beta")
 
 
 def properties(root):
@@ -40,7 +44,7 @@ def validate_tag(root, tag):
     if sha != git("rev-parse", "HEAD"):
         raise ValueError("Checkout does not match the release tag")
     return {"tag": tag, "version": version, "sha": sha,
-            "prerelease": "true" if "-" in version else "false"}
+            "prerelease": "true" if is_prerelease(version) else "false"}
 
 
 def release_notes(root, version):
@@ -108,7 +112,7 @@ def prepare(root, output, build_dir=None):
     report = {"version": version, "source_commit": sha, "minecraft": props["minecraft_version"],
               "forge": props["forge_version"], "sha256": digest, "bytes": jar.stat().st_size,
               "templates": len(actual), "junit": junit, "runtime_tests": "separate CI jobs",
-              "release_status": "development_only" if "-" in version else "not_production_acceptance"}
+              "release_status": "development_only" if is_prerelease(version) else "not_production_acceptance"}
     output.mkdir(parents=True, exist_ok=False)
     shutil.copyfile(jar, output / jar.name)
     (output / "SHA256SUMS.txt").write_text(f"{digest}  {jar.name}\n", encoding="utf-8")
