@@ -8,7 +8,7 @@
 
 ```text
 build/nbt_models/<任务名>/
-  scripts/                 本次任务的生成脚本、参数；共享工具放 tool/ 或 skill/scripts/
+  scripts/                 本次任务的生成脚本、参数；共享工具放 tools/structures/ 或 skill/scripts/
   master/                  完整未切割主模型、全局墙 mask、冻结快照
   coordinates.json         总尺寸、局部原点、关键地板/平台 Y、door_y 与端口（适用时）
   runtime/parts/            完整含空气的运行模板及分片偏移清单
@@ -31,24 +31,24 @@ build/nbt_models/<任务名>/
 
 ## 创建制作世界
 
-可复用工具位于 `tool/`，独立于 `.agents/` 中的 skill；不依赖原机器盘符。先安装依赖：
+可复用工具位于 `tools/structures/`，独立于 `.agents/` 中的 skill；不依赖原机器盘符。先安装依赖：
 
 ```powershell
-python -m pip install -r tool/requirements.txt
+python -m pip install -r tools/requirements.txt
 ```
 
 单个完整结构直接创建：
 
 ```powershell
-python tool/structure_world.py create --template build/nbt_models/my_room/runtime/parts/p00.nbt --output build/nbt_models/my_room/world
+python tools/structures/structure_world.py create --template build/nbt_models/my_room/runtime/parts/p00.nbt --output build/nbt_models/my_room/world
 ```
 
 不指定 `--output` 时，默认写 `build/nbt_models/<输入文件名>/world`。单模板默认原点为 `0,64,0`，可用 `--origin=-32,64,-32` 修改。每轴支持 1～48 格，大模型先按原有整体建模流程机械切片。
 
-主体/墙层、多格整体或多个模型使用布局 JSON；[可直接运行的仓库示例](../tool/examples/structure_layout.json) 引用现有房间：
+主体/墙层、多格整体或多个模型使用布局 JSON；[可直接运行的仓库示例](../tools/structures/examples/structure_layout.json) 引用现有房间：
 
 ```powershell
-python tool/structure_world.py create --layout tool/examples/structure_layout.json --output build/nbt_models/flat_example/world
+python tools/structures/structure_world.py create --layout tools/structures/examples/structure_layout.json --output build/nbt_models/flat_example/world
 ```
 
 布局格式：
@@ -92,13 +92,13 @@ python tool/structure_world.py create --layout tool/examples/structure_layout.js
 把生成的 `world/` 整目录复制到 Minecraft 1.20.1 的 `saves/`，保留 `structure_map.json`。游戏中编辑后退出世界，再对实际编辑过的存档执行：
 
 ```powershell
-python tool/structure_world.py export --world 'D:/Minecraft/.minecraft/saves/my_room' --output build/nbt_models/my_room/exports/r01
+python tools/structures/structure_world.py export --world 'D:/Minecraft/.minecraft/saves/my_room' --output build/nbt_models/my_room/exports/r01
 ```
 
 也可对未安装的制作世界直接往返转换：
 
 ```powershell
-python tool/structure_world.py export --world build/nbt_models/flat_example/world --output build/nbt_models/flat_example/exports/r01
+python tools/structures/structure_world.py export --world build/nbt_models/flat_example/world --output build/nbt_models/flat_example/exports/r01
 ```
 
 未指定输出时，回导到世界同级的 `exports/<时间戳>/`；规范任务中建议显式指定上述 `build/` 路径。映射另存时用 `--map <文件>`。所有创建、回导目录必须尚不存在；不提供覆盖已有存档的参数。回导结果不得写入源世界内部。
@@ -116,10 +116,10 @@ python tool/structure_world.py export --world build/nbt_models/flat_example/worl
 ## 工具检查
 
 ```powershell
-python tool/structure_world.py --help
-python tool/structure_world.py create --help
-python tool/structure_world.py export --help
-python -m unittest discover -s tool -p 'test_*.py' -v
+python tools/structures/structure_world.py --help
+python tools/structures/structure_world.py create --help
+python tools/structures/structure_world.py export --help
+python -m unittest discover -s tools -t . -p 'test_*.py' -v
 ```
 
 这是独立 Python 文件转换工具；修改它无需构建模组或运行历史建筑生成器。
