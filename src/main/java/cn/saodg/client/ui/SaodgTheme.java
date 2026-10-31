@@ -40,8 +40,11 @@ public final class SaodgTheme {
         return switch (mode) { case "light" -> false; case "dark" -> true; default -> auto(); };
     }
 
+    /** At most one look per second; the first look always runs (now - MIN_VALUE would overflow negative). */
+    static boolean due(long checkedAt, long now) { return checkedAt == Long.MIN_VALUE || now - checkedAt >= 1000; }
+
     private static void refresh() {
-        long now = System.currentTimeMillis(); if (now - checkedAt < 1000) { return; } checkedAt = now;
+        long now = System.currentTimeMillis(); if (!due(checkedAt, now)) { return; } checkedAt = now;
         try {
             present = false;
             for (String id : PACK_MODS) {
