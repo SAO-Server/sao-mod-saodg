@@ -1,6 +1,6 @@
 # 房间模型初稿
 
-执行 `python tools/generate_room_models.py`，输出到忽略的 `build/room_models/`。需要 Pillow；生成器为原创，不读取参考仓库或 beta 素材。
+执行 `python tools/legacy/generate_room_models.py`，输出到忽略的 `build/room_models/`。需要 Pillow；生成器为原创，不读取参考仓库或 beta 素材。
 
 这批是方块对齐的程序化建模初稿，同一几何数据导出 OBJ 和 NBT，不经过有损网格拟合。OBJ 为 Y 向上、1 单位=1 方块；在 Blender 导入时选择 Y 为上轴并保留单位比例。材质来自同目录 materials.mtl，为纯色预览，没有 Minecraft 纹理。
 

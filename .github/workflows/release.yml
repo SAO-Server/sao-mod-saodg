@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing annotated tag matching gradle.properties (CI-enabled snapshots only)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.metadata.outputs.tag }}
+      version: ${{ steps.metadata.outputs.version }}
+      sha: ${{ steps.metadata.outputs.sha }}
+      prerelease: ${{ steps.metadata.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - id: metadata
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          [[ -f tools/ci/release.py ]] || { echo 'This historical tag predates CI support; do not rewrite it.'; exit 1; }
+          python tools/ci/release.py validate-tag --tag "$RELEASE_TAG" --github-output "$GITHUB_OUTPUT"
+
+  verify:
+    needs: metadata
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.metadata.outputs.sha }}
+    permissions:
+      contents: read
+
+  publish:
+    needs: [metadata, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: saodg-build
+          path: release-artifacts
+      - name: Verify checksums
+        working-directory: release-artifacts
+        run: sha256sum --check SHA256SUMS.txt
+      - name: Verify artifact provenance
+        working-directory: release-artifacts
+        env:
+          SOURCE_SHA: ${{ needs.metadata.outputs.sha }}
+          MOD_VERSION: ${{ needs.metadata.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          report = json.loads(Path('verification.json').read_text(encoding='utf-8'))
+          jar = Path('saodg-' + os.environ['MOD_VERSION'] + '.jar')
+          if report['source_commit'] != os.environ['SOURCE_SHA'] or report['version'] != os.environ['MOD_VERSION']:
+              raise SystemExit('Artifact source/version does not match the validated tag')
+          if report['sha256'] != hashlib.sha256(jar.read_bytes()).hexdigest():
+              raise SystemExit('Artifact digest does not match its verification metadata')
+          PY
+      - name: Publish complete artifact set
+        working-directory: release-artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.metadata.outputs.tag }}
+          MOD_VERSION: ${{ needs.metadata.outputs.version }}
+          SOURCE_SHA: ${{ needs.metadata.outputs.sha }}
+          IS_PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
+        run: |
+          actual=$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)
+          [[ "$actual" == "$SOURCE_SHA" ]] || { echo 'Tag moved after validation'; exit 1; }
+          shopt -s nullglob
+          jars=( *.jar )
+          [[ ${#jars[@]} == 1 && "${jars[0]}" == "saodg-$MOD_VERSION.jar" ]] || { echo 'Unexpected primary artifacts'; exit 1; }
+          args=(--verify-tag --target "$SOURCE_SHA" --title "SAODG $MOD_VERSION" --notes-file RELEASE_NOTES.md --draft)
+          if [[ "$IS_PRERELEASE" == true ]]; then args+=(--prerelease --latest=false); fi
+          gh release create "$RELEASE_TAG" "${args[@]}" "${jars[0]}" SHA256SUMS.txt verification.json
+          gh release edit "$RELEASE_TAG" --draft=false

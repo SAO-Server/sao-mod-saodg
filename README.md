@@ -1,5 +1,7 @@
 # SAODG
 
+[持续集成](https://github.com/Try2findwhoasked/SAODG/actions/workflows/ci.yml) · [CI/CD说明](docs/CI_CD.md) · [工具分类](tools/README.md)
+
 当前源码版本为 **`0.41.66-dev`**，面向 Minecraft 1.20.1 / Forge 47.4.10 / Java 17，网络协议 **24**，客户端与服务端需同步更新。接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。
 
 当前活动房池 **79 间**：替换入口、精英与旧谜题房，新增配平、分流及星三角接线；保留精选/精修建筑和功能房。制作文件、超平坦展览世界与转换工具独立于生产房池。

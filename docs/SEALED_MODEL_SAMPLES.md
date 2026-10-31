@@ -1,6 +1,6 @@
 # 复杂密闭结构初稿
 
-运行 `python tools/generate_sealed_models.py`，需要 Pillow。原创程序化几何，不使用参考仓库素材；复用 generate_room_models.py 的 Java 1.20.1 NBT 写入器。输出位于忽略的 build/sealed_models/，不写世界、不注册活动房间池。
+运行 `python tools/legacy/generate_sealed_models.py`，需要 Pillow。原创程序化几何，不使用参考仓库素材；复用 generate_room_models.py 的 Java 1.20.1 NBT 写入器。输出位于忽略的 build/sealed_models/，不写世界、不注册活动房间池。
 
 | NBT | 尺寸 X×Y×Z | 保存局部 Y | 实体建筑局部 Y | 主要地板/平台 Y |
 | --- | --- | --- | --- | --- |

@@ -7,9 +7,9 @@
 仅对项目内已准备且已停止的私有验收副本使用：
 
 ```powershell
-python tools/install_legacy_ui.py --target run/pack-acceptance-实际目录
-python tools/install_legacy_ui.py --target run/pack-acceptance-实际目录 --mode apply
-python tools/install_legacy_ui.py --target run/pack-acceptance-实际目录 --mode rollback --receipt legacy-ui-实际事务ID/receipt.json
+python tools/compat/install_legacy_ui.py --target run/pack-acceptance-实际目录
+python tools/compat/install_legacy_ui.py --target run/pack-acceptance-实际目录 --mode apply
+python tools/compat/install_legacy_ui.py --target run/pack-acceptance-实际目录 --mode rollback --receipt legacy-ui-实际事务ID/receipt.json
 ```
 
 默认仅计划。安装核对 NPC 基线、提供器散列、目标不存在和 Node 语法；拒绝覆盖现有 UI，先写 PREPARED 回执，再独占创建这一个文件并 fsync，完成后写 APPLIED。不改既有脚本、配置、JAR、EULA 或玩家文件。非多文件事务，也不声称断电写入天然原子；不完整文件保留等待人工核对。回滚仅删除回执对应的新增文件，散列不一致时保留人工修改并拒绝，回执始终保留。

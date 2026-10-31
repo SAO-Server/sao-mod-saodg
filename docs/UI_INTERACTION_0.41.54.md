@@ -8,7 +8,7 @@
 
 2026-10-30 只读检查发现，原客户端测试世界的四个场地都因 `preflight_foreign_content` 隔离，存档中还有旧副本实体与未标记的 SAO 经验实体。没有修改该世界。用户已选择使用新的独立超平坦测试存档。
 
-新增 `tools/start_sao_client.ps1`，复用 PCL 自己生成的 SAO-0.8 启动缓存。运行前检查实例、目录、JVM 修复参数及重复 Java 进程。脚本不复制或输出启动缓存中的账号参数。缓存不存在、指向其他实例或过期时，应先通过 PCL 启动刷新。可用 `powershell -NoProfile -File tools/start_sao_client.ps1 -CheckOnly` 仅检查。
+新增 `tools/launch/start_sao_client.ps1`，复用 PCL 自己生成的 SAO-0.8 启动缓存。运行前检查实例、目录、JVM 修复参数及重复 Java 进程。脚本不复制或输出启动缓存中的账号参数。缓存不存在、指向其他实例或过期时，应先通过 PCL 启动刷新。可用 `powershell -NoProfile -File tools/launch/start_sao_client.ps1 -CheckOnly` 仅检查。
 
 验证范围：定向单元测试覆盖重复提交、旧回执、超时、相同错误的回执同步与隔离容量判断；实际菜单布局、开局及整合包体验仍需新测试存档验收。未据此声称多人交互已验证。
 
