@@ -86,7 +86,7 @@ public final class HudSettingsScreen extends Screen {
         SaoPainter.window(surface, palette, left, top, panelWidth, panelHeight, layout.header(), layout.footer()); surface.flush();
         var heading = title.getVisualOrderText();
         graphics.drawString(font, heading, left + panelWidth / 2 - font.width(heading) / 2, top + 11, palette.title(), false);
-        if (visibleRows == ROWS && panelHeight >= 230) {
+        if (layout.showHint()) {
             int line = 0;
             for (var part : font.split(Component.translatable("saodg.display.local_hint"), panelWidth - 24)) { graphics.drawString(font, part, left + 12, layout.hintY() + line++ * 9, palette.muted(), false); }
         }

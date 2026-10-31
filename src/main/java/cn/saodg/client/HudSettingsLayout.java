@@ -7,10 +7,13 @@ public record HudSettingsLayout(int screenWidth, int screenHeight) {
     public int panelHeight() { return Math.min(268, screenHeight - 12); }
     public int left() { return (screenWidth - panelWidth()) / 2; }
     public int top() { return (screenHeight - panelHeight()) / 2; }
-    public int visibleRows() { return Math.max(0, Math.min(ROWS, (panelHeight() - 92) / 23)); }
+    /** Every row that fits above the footer; the local note never takes a row's place (it hides instead). */
+    public int visibleRows() { return Math.max(0, Math.min(ROWS, (panelHeight() - 60) / 23)); }
     public int rowY(int visibleIndex) { return top() + 35 + visibleIndex * 23; }
     /** The local-only note, just above the footer (upstream 0.41.66 moved it off the rows). */
     public int hintY() { return top() + panelHeight() - 56; }
+    /** The note shows when all rows are on and its line clears the last row (1080p GUI 3: yes; 720p GUI 3: no). */
+    public boolean showHint() { return visibleRows() == ROWS && hintY() >= rowY(ROWS - 1) + 24; }
     public int buttonY() { return top() + panelHeight() - 28; }
     public int buttonWidth() { return (panelWidth() - 28) / 2; }
     public int header() { return 30; }
