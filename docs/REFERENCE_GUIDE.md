@@ -1,8 +1,8 @@
-# SAODG 地牢实现参考
+# SAODG 迷宫区实现参考
 
-记录日期：2026-10-27。目标为 Minecraft 1.20.1 / Forge / Java 17 的独立地牢模组，接入现有 SAO 核心与服务器 KubeJS；不依赖已归档的 SAO 重写版。
+记录日期：2026-10-27。目标为 Minecraft 1.20.1 / Forge / Java 17 的独立迷宫区模组，接入现有 SAO 核心与服务器 KubeJS；不依赖已归档的 SAO 重写版。
 
-完整设计已整理到[地牢方案](DUNGEON_DESIGN.md)、[集成契约](INTEGRATION_SPEC.md)和[验收计划](ACCEPTANCE_PLAN.md)。下文的实现边界是初始参考记录，具体范围与阶段出口以完整设计为准。
+完整设计已整理到[迷宫区方案](DUNGEON_DESIGN.md)、[集成契约](INTEGRATION_SPEC.md)和[验收计划](ACCEPTANCE_PLAN.md)。下文的实现边界是初始参考记录，具体范围与阶段出口以完整设计为准。
 
 ## 上游源码快照
 
@@ -34,7 +34,7 @@
 - `references/DimDungeons/src/main/java/com/catastrophe573/dimdungeons/structure/DungeonRoom.java`：房间布局数据。
 - `references/DimDungeons/src/main/java/com/catastrophe573/dimdungeons/structure/DungeonPlacement.java`：把布局与模板放置到世界。
 - `references/DimDungeons/src/main/java/com/catastrophe573/dimdungeons/dimension/DungeonData.java`：维度相关持久状态。
-- `references/DimDungeons/src/main/java/com/catastrophe573/dimdungeons/PlayerDungeonEvents.java`：玩家与地牢交互规则。
+- `references/DimDungeons/src/main/java/com/catastrophe573/dimdungeons/PlayerDungeonEvents.java`：玩家与迷宫区交互规则。
 
 参考“房间图生成”和“世界放置”分离的设计，自行实现 SAODG 的主路、支路、钥匙门、秘密点及可达性验证。此仓库的许可标注有冲突，当前仅作为设计阅读参考。
 
@@ -59,7 +59,7 @@
 
 ## SAODG 的实现边界与开发顺序
 
-以下为计划，尚未实现。以 Hypixel SkyBlock 地牢的玩法循环为参考，自行制作地图、素材和代码，不把这三个上游模组作为强制运行依赖。
+以下为计划，尚未实现。以 Hypixel SkyBlock 迷宫区的玩法循环为参考，自行制作地图、素材和代码，不把这三个上游模组作为强制运行依赖。
 
 1. 独立 Forge 工程与副本生命周期：准备、生成、探索、Boss、结算、失败、回收。首个版本使用一个固定维度内的多个隔离区域，保存实例 UUID、成员、返回位置及占用状态；区域间的传送、伤害、实体和交互权限由实例规则约束。
 2. 固定地图闭环：清怪开门、Boss、个人领奖、离开与重置。先验证两个队伍并发、断线重连、服务器重启恢复与回程。
@@ -68,6 +68,6 @@
 5. 评分与个人奖励：探索、目标、耗时和死亡记录进入可配置评分；奖励按稳定领取编号保存与恢复，背包满时待领。具体分值和数值以服务器测试为准。
 6. 客户端地图、目标、计时和结算展示，随后扩充职业协作与 Boss 阶段。
 
-现有 SAO 仅通过隔离的兼容层接入队伍、等级、职业和濒死状态；地牢核心不散布 SAO 内部类引用。KubeJS 接入入口 NPC、开放条件、珂尔钱包与 FTB 任务。开本时冻结参战 UUID 名单，结算不依赖后来变化的社交队伍。
+现有 SAO 仅通过隔离的兼容层接入队伍、等级、职业和濒死状态；迷宫区核心不散布 SAO 内部类引用。KubeJS 接入入口 NPC、开放条件、珂尔钱包与 FTB 任务。开本时冻结参战 UUID 名单，结算不依赖后来变化的社交队伍。
 
-需要明确调整现有 KubeJS 的 Boss 调血、击杀收入和护甲掉落规则，使其能识别 SAODG 管理实体。第一版优先保留已有 SAO 击杀经验，独立结算地牢经验和通关奖励；原生 Boss 奖励若发生重复，再通过限定范围的兼容入口处理，避免两套系统同时发放同一收益。
+需要明确调整现有 KubeJS 的 Boss 调血、击杀收入和护甲掉落规则，使其能识别 SAODG 管理实体。第一版优先保留已有 SAO 击杀经验，独立结算攻略经验和通关奖励；原生 Boss 奖励若发生重复，再通过限定范围的兼容入口处理，避免两套系统同时发放同一收益。

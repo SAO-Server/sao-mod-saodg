@@ -1,5 +1,7 @@
 # 完整整合包首次独立加载与实际冲突
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 用户明确同意 Minecraft EULA 并授权仅启动 `run/pack-acceptance-20261028-081137-fd148a65` 的本机测试服。仅在该副本写入 eula=true，授权记录保留在 `user-consent.json`；未更改原服务端或原玩家数据。
 Java 17、Forge 47.4.10、原包 121 个模组 JAR 加已验证 SAODG 0.41.1，仅绑定 127.0.0.1:25579，SAO_SERVER 预设，开本/奖励继续关闭。
 
@@ -23,5 +25,5 @@ Java 17、Forge 47.4.10、原包 121 个模组 JAR 加已验证 SAODG 0.41.1，�
 仅在已停服的授权副本中把旧 SAODG JAR 移入 validation-history 留存，复制上述新包，其余 121 个模组未删改。原玩家世界和原服务端仍未写入。
 第二轮 `logs/pack-acceptance-tacz-signature-20261028-081137-fd148a65.log`：16:24:29 Done（准备 3.534 秒），无 TaczBulletMixin 签名异常；实际诊断 EntityKineticBullet=HOOKS_APPLIED_UNVERIFIED，证明该钩子已装配而不是仅有二进制匹配。
 TTY 会话可正常输入，执行 `saodg admin status`、`saodg admin validate`、`stop`。16:24:47 Stopping server 与 All dimensions are saved，进程退出 0、端口释放；私有目录另保存 runtime-run-0.41.2.json。
-第二轮仍出现三条治疗 Redirect 冲突，以及 sao_npc.js:177 的 registerPage 未定义等原脚本错误，没有将它们当成已解决。KubeJS 地牢桥尚未安装，状态仍阻断。
+第二轮仍出现三条治疗 Redirect 冲突，以及 sao_npc.js:177 的 registerPage 未定义等原脚本错误，没有将它们当成已解决。KubeJS 迷宫区桥尚未安装，状态仍阻断。
 实际射击命中/取消、治疗效果、多人和完整资产矩阵均未验收；“HOOKS_APPLIED”不等于“技能已验证兼容”。

@@ -1,5 +1,7 @@
 # 原生符文记忆与多人封印：0.41.41
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 生产包仍为 `654fa74e2c35` 的0.41.41，SHA256 `c6ecad77e04a64a1fcb223791800656fcc73b8abb4da999155e3d64418d6616f`。本轮只扩展packTest，没有修改生产规则、模板或原客户端/原服。沿用[光路完整探索](NATIVE_FULL_EXPLORATION_0.41.41_2026-10-29.md)的实际方块交互包、传送确认及受控位置/高伤害驱动。
 
 ## 一次进程覆盖两类谜题
@@ -21,7 +23,7 @@
 
 多人封印先让同一实际成员依次按完三个按钮，三处已激活但distinctActors=1，仍不完成。再发送实际PRESS_SHIFT_KEY命令、交互物理重置块、发送RELEASE_SHIFT_KEY，确认进度和参与者清空。之后两名实际ServerPlayer交替完成，requiredActors=distinctActors=2，完成才登记。两条潜行状态包不计入表中28个方块使用包。
 
-两队均完成血房全队转场、独立首领、19次确认死亡/原生XP链接、实际人物文件0/480点经验、独立战绩/回程/清理；各47次传送确认。探索不改变另一队的完成/秘密事实，先清理第一队保留第二队进度。未开放成功奖励，也未发放个人宝箱。
+两队均完成封印大厅全队转场、独立首领、19次确认死亡/原生XP链接、实际人物文件0/480点经验、独立战绩/回程/清理；各47次传送确认。探索不改变另一队的完成/秘密事实，先清理第一队保留第二队进度。未开放成功奖励，也未发放个人宝箱。
 
 最终 `logs/native-dual-trial-probe-bd81f989-b8bd-4d5b-851a-438df5b0afbb.json` 为true，SHA256 `cb6a1ba0e409ac8d21e72fc1f60eb003215b08ab90cb0de6b07902c7b2f464d0`。两条独立明细为 `logs/native-exploration-probe-5076aa3b-914e-472c-a2e7-a0085e83ad65.json`、`logs/native-exploration-probe-c183c59b-d407-4c8d-a6ba-b96d90ab74a7.json`。停服后从真实data/saodg/state.nbt核对两条规范结果均为300/S+、10个完成房间（含首领）、6处秘密，见 `logs/native-exploration-matrix-0576b00-disk-preservation-20261029.json`。
 

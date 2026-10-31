@@ -104,7 +104,7 @@
 <div class="shape"><svg viewBox="0 0 76 65" aria-label="T形房"><path d="M7 12H70V33H49V54H28V33H7Z" fill="#8aab82"/></svg><span>T 形</span></div>
 </div>
 <p>每片仍是48×48。多格可以连成一个大厅，<strong>内部不用加隔墙</strong>。导出时按作者的 48 格网格分片，偏移仍为 0、48、96；引擎在世界展开为 49 格间距并连通接缝。L形只存三片，缺角不存；同房所有分片共用高度和 door_y。</p>
-<p class="small">不要在模板里保存真实怪物、掉落物或刷怪笼。敌人由服务端按定义生成，普通房固定一批，精英房和血房分轮。</p>
+<p class="small">不要在模板里保存真实怪物、掉落物或刷怪笼。敌人由服务端按定义生成，普通房固定一批，精英房和封印大厅分轮。</p>
 </div>
 </section>
 <section>
@@ -112,7 +112,7 @@
 <div class="card">
 <ol class="steps">
 <li>将模板放入 <code>data/saodg/structures/...</code>，定义放入 <code>data/saodg/rooms/...</code>。</li>
-<li>把房间 ID 加入地牢定义的 <code>layout.room_pool</code>。仅放文件不会自动加入目录。</li>
+<li>把房间 ID 加入迷宫区定义的 <code>layout.room_pool</code>。仅放文件不会自动加入目录。</li>
 <li>在独立制作世界执行 <code>/reload</code>，用 OP 2 权限检查：</li>
 </ol>
 <pre>/saodg admin validate

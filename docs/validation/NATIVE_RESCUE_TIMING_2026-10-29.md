@@ -1,5 +1,7 @@
 # 原生救援真实计时、跨实例过滤和贡献
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 2026-10-29，在已授权私有测试服 `run/pack-acceptance-20261028-081137-fd148a65`，仅运行显式开关 `-Dsaodg.packNativeRescueAcceptance=true` 的一次定向夹具。运行时仍为 `saodg-0.41.16-dev.jar`，SHA256 `92e327bfbfdd19d0506c1c8a57a9e9b490d248728dbd3856493444e178d07471`；没有替换用户客户端/原服或重新打包运行时。
 
 夹具最终源码 `5216120`（含 `a7a9867` 的双槽位修正），使用既有独立导出 `.gradle/native-rescue-4fe7d1c060d8` 仅重编译/重混淆 packTestJar。其全部 Java 与资源文本和最终提交一致，两份资源仅工作树 CRLF/导出 LF 不同。夹具文件 `saodg-0.41.20-dev-pack-acceptance.jar`，SHA256 `bc737988029fdc8771680e7ff6e77d03a2516debd6ca4bfd41ffbaa357700afc`。版本名不表示使用了 0.41.20 运行时。此轮没有 JUnit、全套 GameTest 或完整原生副本回归。
@@ -13,9 +15,9 @@ EmbeddedChannel 没有真实 socket 监听器，因此不会自动执行网络�
 - 原生 `tryDown` 接受后人物仍存活、不能行动，两个实例死亡数均为 0、无人淘汰。
 - 同社交队但属于另一实例的唯一潜行者临时靠近，实际原生候选循环拒绝该人物，进度保持 0、rescuer 为空。这个负对照显式调用一次原生 tickDowned，记录 `negative_control_handler_calls=1`；正向计时不直接调用该方法。
 - 正确同局队友潜行 20 个实际 tick，进度恰好为 20；松开后下一 tick 清零，尚无救援贡献。
-- 重新潜行持续 60 个实际 tick 后原生恢复至 6 点生命；没有地牢确认死亡。真实 success 分支钩子状态为 `SUCCESS_BRANCH_OBSERVED_UNVERIFIED`，保留原诊断状态，不把单例成功冒充整个适配器验收完成。
+- 重新潜行持续 60 个实际 tick 后原生恢复至 6 点生命；没有迷宫区确认死亡。真实 success 分支钩子状态为 `SUCCESS_BRANCH_OBSERVED_UNVERIFIED`，保留原诊断状态，不把单例成功冒充整个适配器验收完成。
 - 生产 `confirmParticipation` 次 tick 确认 `rescue:6a6246b9-abaa-4131-be6b-57e9f1a01a0a`，救援者行为数为 1；10 次重复候选通知及后续 tick 后仍为 1。
-- 三人的库存和原生 XP 保持基线；只有原生救援者获得 SocialSystem 自身的一枚币，夹具和地牢未另发币。实际人物保存屏障通过。
+- 三人的库存和原生 XP 保持基线；只有原生救援者获得 SocialSystem 自身的一枚币，夹具和迷宫区未另发币。实际人物保存屏障通过。
 - 通过生产回程/中止/清理释放两局；最终无人在线，runs/lobbies/pendingReturns/tickets 全部为 0，四槽 FREE，正常停服退出 0，127.0.0.1:25579 已释放。
 
 人物 UUID：倒地者 `6a6246b9-abaa-4131-be6b-57e9f1a01a0a`、救援者 `d997db0a-f31a-469c-8ec9-4fefbf619a50`、另一局同队者 `73934796-fac1-40a3-aec1-a2a838a208c1`。实例 `e32bc79a-612f-42f6-8721-d3235667e620` 与 `1052a271-e6fe-4398-91aa-066a6ef6822d`。

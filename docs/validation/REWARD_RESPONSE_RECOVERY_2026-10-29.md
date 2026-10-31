@@ -1,10 +1,12 @@
 # 领奖回应丢失、立即断线后的恢复
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 对应奖励故障矩阵 T08 的一次独立原生零费用场景。测试源提交 `db448cac1ace`（初版 `6e23b16c5ce4`），仍为 0.41.15 / protocol 20；没有改生产代码、配置或产物。
 
 ## 实际请求与故障
 
-使用生产大厅、生成、星标清房、血房传送与首领流程通关。由真实 PlayerList 中的非 OP 人物通过 Brigadier 执行 `/saodg claim <operation> <choice> <revision>`，领取本局固定 CHEST 方案。
+使用生产大厅、生成、星标清房、封印大厅传送与首领流程通关。由真实 PlayerList 中的非 OP 人物通过 Brigadier 执行 `/saodg claim <operation> <choice> <revision>`，领取本局固定 CHEST 方案。
 
 在该人物的 EmbeddedChannel 加入测试出站处理器，仅截获并丢弃实际 `ClientboundSystemChatPacket` 中键为 `saodg.reward.applied` 的成功消息。断言命令正常完成、恰好丢弃一条成功消息，世界 CONFIRMED、玩家回执 MATCH、完整库存/成长为独立预期、资产锁已释放。不是只忽略 Java 返回值或手工标记“已领取”。
 
@@ -44,4 +46,4 @@ SHA256：crash `1021ff3e0b0b454f576477b2ccc0ce76915969e286447e184c7b29df84035597
 
 首次导出 `.gradle/reward-response-6e23b16c5ce4` 的 `20261029-031118-6f339a45` 实验在编译测试时发现 Connection.channel 为私有字段，未启动服务或到达故障边界；改为测试内只读反射获取原隔离传输，保留原失败日志，在新目录重跑通过。
 
-该测试覆盖真实命令/出站成功包、服务端人物注销与跨进程重新登录；传输为 EmbeddedChannel，不是远程 TCP、多客户端网络丢包或客户端按钮渲染。仅验证原生免费 token/地牢 XP，不覆盖 SAO 钱包、付费箱或全部故障矩阵。未重跑其他 checkpoint、全量 JUnit 或默认套件；正式开本保持关闭。
+该测试覆盖真实命令/出站成功包、服务端人物注销与跨进程重新登录；传输为 EmbeddedChannel，不是远程 TCP、多客户端网络丢包或客户端按钮渲染。仅验证原生免费 token/迷宫区 XP，不覆盖 SAO 钱包、付费箱或全部故障矩阵。未重跑其他 checkpoint、全量 JUnit 或默认套件；正式开本保持关闭。

@@ -1,5 +1,7 @@
 # 原生经验回调与人物保存边界
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 仅在已授权的私有整合包副本运行 0.41.9-dev，使用提交 9ebf0cc 的独立 packTest 夹具和 JVM 开关 saodg.packNativeXpAcceptance=true。原服、原账号与开发客户端未改；正式入场和奖励始终关闭，市场所有者仍为原来的 UNKNOWN，未伪造 CLEAR。
 
 日志 logs/pack-native-xp-20261029.log，结果 native-xp-probe-6ed5d876-c843-4098-a0ef-4272b26810a0.json：passed=true，无清理错误。临时人物 UUID 74b84a2c-1b34-452b-82c9-64c290379540，实际经验所有者 saodg:sao_xp_curve_v2_1731657。运行 JAR 与散列见 [0.41.9 产物](DEVELOPMENT_PACKAGE_0.41.9.md)。
@@ -19,7 +21,7 @@
 - 使用实际 PlayerData.get 初始化并校验当前曲线，保存原生人物基线文件。
 - 在事务租约内打开真实 ChestMenu，apply 返回 close_container，经验/回执均不变；恢复库存菜单后实际 PlayerData.xp 将 0 增到 13。
 - 回执为 MATCH，saveAndConfirm 从真实人物文件核对 UUID、SaoProgress.xp、回执和库存，返回 CONFIRMED；再次确认仍通过。
-- 重复 apply 返回 native_xp.conflict，仍为 13，没有重复加经验；原 7 个带自定义 NBT 的铁锭保留，地牢成长及其他奖励数据不变。
+- 重复 apply 返回 native_xp.conflict，仍为 13，没有重复加经验；原 7 个带自定义 NBT 的铁锭保留，迷宫区成长及其他奖励数据不变。
 
 该下层端口请求与回执只属于私有临时人物，保留作审计，不作为真实副本通关/经验归属凭证。没有覆盖跨级治疗/体力、经验上限、原生未打补丁曲线、完整服务发放链、晚取消/复活、真实客户端多人及全部崩溃边界。
 

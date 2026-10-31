@@ -1,5 +1,7 @@
 # 双实例实局隔离与槽位复用
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 新增 ConcurrentInstanceGameTest：四名实际 PlayerList 成员、每队两人；先让第一局进入，再生成第二局，遵守引擎一次只生成一张图的限制。两局探索阶段重叠，默认并发上限仍为 2。
 
 ## 已实际证明
@@ -22,6 +24,6 @@
 修复为保持 UUID 登记及其检查点在入场前，战斗控制器在实际 addFreshEntity 成功后注册；随后设置星标名称，保留自有角色名与普通敌人的隐藏名称规则。严格实际对象校验保留，不退回仅凭 UUID/NBT 授权。
 
 最终命令 `gradlew.bat build runGameTestServer -PgameTestRunDirectory=run/gameTestServer-concurrent-verified-2026-10-28 --offline --console=plain`；`logs/concurrent-verified-2026-10-28.log` 完整构建成功，90 项 JUnit、41 项 required GameTest 全部通过，退出 0，2 分 44 秒。
-验证时版本标记仍为 0.40.1；随后仅把产物版本提升为 `0.40.2-dev` 再构建，以区分已在运行的旧客户端。内容仍 `ruins-dev-17`、协议 14，未改变安全房门、血房多轮或独立首领场地。
+验证时版本标记仍为 0.40.1；随后仅把产物版本提升为 `0.40.2-dev` 再构建，以区分已在运行的旧客户端。内容仍 `ruins-dev-17`、协议 14，未改变安全房门、封印大厅多轮或独立首领场地。
 版本提升后的 `gradlew.bat build --offline --console=plain` 也成功，`logs/concurrent-package-0.40.2-2026-10-28.log`，耗时 54 秒；90 项单测重新执行通过。没有把这次仅构建表述为另一次运行 41 项 GameTest。
 当前用户客户端保持其明确授权启动的 0.40.1，不因后台测试强制重启；正式 SAO、真实多人、完整故障/性能矩阵及正式开本仍未验收，付费奖励保持关闭。

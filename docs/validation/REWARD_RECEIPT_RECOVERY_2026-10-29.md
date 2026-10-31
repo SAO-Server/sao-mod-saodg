@@ -1,10 +1,12 @@
 # 奖励玩家文件已确认、世界确认前的进程中断
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 对应验收矩阵 T07 的独立零费用原生奖励边界。源提交 `7a868e96c387`，源码仍为 0.41.15，协议 20。只增加显式测试和 runner，不改生产领奖代码、配置或模组包。
 
 ## 真实故障点
 
-专用 `reward_receipt` checkpoint 复用生产大厅、实际地图生成/战斗/血房转场/首领通关。到达 SETTLING 且奖励箱存在后，选择该局实际个人 CHEST 方案的固定选项，通过生产 `RewardService.claim` 领取。
+专用 `reward_receipt` checkpoint 复用生产大厅、实际地图生成/战斗/封印大厅转场/首领通关。到达 SETTLING 且奖励箱存在后，选择该局实际个人 CHEST 方案的固定选项，通过生产 `RewardService.claim` 领取。
 
 夹具仅在测试源集中用反射装饰实例的 `RewardService.Barrier`。第一次 INTENT 保存完整委托原生产检查点；第二次已通过原生端口 `saveAndConfirm`，即将写世界 CONFIRMED 时截断，不调用第二次世界保存。不改 phase、不构造成功战绩，也不手改玩家文件。
 
@@ -12,7 +14,7 @@
 
 - 权威世界日志仍为该 operation 的 INTENT，原选择与整个固定选项集合保持；该操作的 committed fact 还没落盘。
 - 玩家文件已经有相同 operation/run/payload hash/choice 的实际回执，库存与内存相同；原生端口识别 MATCH。
-- 实际已发 1 个本次固定 trial_token，地牢经验增加恰好是该 payload 的数值；原三颗钻石和测试钱包字段仍保留。
+- 实际已发 1 个本次固定 trial_token，攻略经验增加恰好是该 payload 的数值；原三颗钻石和测试钱包字段仍保留。
 - 该人物的资产锁仍归同一个操作所有。
 - 将检查结果、原区域清单、成功战绩、完整玩家库存/成长/回执和原 operation 保存为夹具，然后 `Runtime.halt(73)`，不执行正常停服或回程。
 

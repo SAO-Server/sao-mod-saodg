@@ -19,4 +19,4 @@ preview.png 为剖视示意，隐藏顶板、前墙及部分高墙；完整 OBJ/
 
 生成时已检查完整体积数量、门洞空气、落点及刷怪点三格净空、四门至落点的地面四邻接连通。尚未在 Forge 中加载、验证四方向旋转或多人运行；这些是设计素材初稿，不是完成运行验收的正式房间。
 
-没有修改活动房间池。接入时按 ROOM_BUILDING_GUIDE.md 将对应 data 文件复制到资源目录，并在当前完整地牢定义的 layout.room_pool 中添加 `saodg:models/<name>`，随后在隔离世界完成目录加载和四方向预览验收。输出不含 pack.mcmeta，不能直接当作可启用的数据包。
+没有修改活动房间池。接入时按 ROOM_BUILDING_GUIDE.md 将对应 data 文件复制到资源目录，并在当前完整迷宫区定义的 layout.room_pool 中添加 `saodg:models/<name>`，随后在隔离世界完成目录加载和四方向预览验收。输出不含 pack.mcmeta，不能直接当作可启用的数据包。

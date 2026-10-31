@@ -1,5 +1,7 @@
 # 已选房间接入验证（2026-10-30）
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 ## 结果与来源
 
 `build/选择/选择清单.json` 的63个图册条目，对应62座独立建筑；49/50是同一转角走廊。53座通过本次检查，其中17座沿用 `saodg:latest/...` 原ID、模板、刷怪点及遭遇配置，只增加识别信息；36座新增为 `saodg:selected/<形状>/<原目录>`。未通过的9座不进入生成池，原始交付文件保持原样。完整逐房目录、失败原因和235个生产NBT文件的来源/SHA256见[导入记录](SELECTED_ROOM_IMPORT_2026-10-30.md)及其JSON。
@@ -14,7 +16,7 @@
 .\gradlew.bat runGameTestServer '-PgameTestNamespaces=saodg_selected,saodg_spacing' -PgameTestRunDirectory=run/selected-room-final-20261030 --console=plain
 ```
 
-5项必需GameTest全部通过。实际ContentCatalog加载91个唯一房间ID、1个地牢；其中53个房间带本次精选识别信息。最终目录SHA256为 `86e8549a318ed036c48a4f5e449f931bf8cec3d0715d446559de3fcd0cf95430`。
+5项必需GameTest全部通过。实际ContentCatalog加载91个唯一房间ID、1个迷宫区；其中53个房间带本次精选识别信息。最终目录SHA256为 `86e8549a318ed036c48a4f5e449f931bf8cec3d0715d446559de3fcd0cf95430`。
 
 - 53间全部通过当前StructurePlacer最终49格写入计划检查：注册表/方块属性、封闭外门后的六邻接空气洪水、实际Minecraft碰撞形状下的玩家落点/出口/刷怪点通路。
 - 53间的逐房通过结果见[最终运行时记录](SELECTED_ROOM_RUNTIME_2026-10-30.json)。运行日志为 `logs/selected-rooms-runtime-final.log`。
@@ -41,7 +43,7 @@
 
 随后单独复核新增识别测试的最终版本，3项全部通过，覆盖旧定义兼容、补零编号查询、重复编号与非法来源拒绝、形状/出口标签匹配，以及稀疏T形和非T形的区分。同一命令复现了钱包隔离3项失败，日志为 `logs/selected-rooms-identity-and-wallet-tests.log`；钱包生产代码与测试文件均未修改。
 
-保留原功能房、旧ID和历史模板资源。地牢 `content_version` 更新为 `ruins-selected-20261030`；分类信息为可选 `identity`，旧房间可省略。现有房间的玩法规则不因建筑主题自动改变。新增管理员命令 `/saodg admin rooms [筛选条件]`，支持原图册编号（含补零）、形状、主题、出口类型及玩法类型；点击条目填写详情命令，`roominfo` 增加ID补全。识别信息只供管理员查询，没有增加未探索内容的客户端投影。
+保留原功能房、旧ID和历史模板资源。迷宫区 `content_version` 更新为 `ruins-selected-20261030`；分类信息为可选 `identity`，旧房间可省略。现有房间的玩法规则不因建筑主题自动改变。新增管理员命令 `/saodg admin rooms [筛选条件]`，支持原图册编号（含补零）、形状、主题、出口类型及玩法类型；点击条目填写详情命令，`roominfo` 增加ID补全。识别信息只供管理员查询，没有增加未探索内容的客户端投影。
 
 未逐房进行真人通行、全部旋转、动态液体、怪物寻路、双客户端、断线重连或存档重启验收；没有因此打开正式副本准入。
 
