@@ -48,6 +48,7 @@ public final class InstanceService {
     private final ProgressionService progression;
     private final RunReviewLedger reviews;
     private final cn.saodg.platform.forge.UiSyncService ui;
+    private final AdminConfigService adminConfig;
     private final cn.saodg.integration.sao.SaoProviders profiles;
     private final CompanionService companions;
     private final ProjectileService projectiles;
@@ -149,6 +150,7 @@ public final class InstanceService {
                 () -> cn.saodg.integration.kubejs.BridgeRegistry.factsReady(server));
         this.rewards.factContext(player -> cn.saodg.integration.kubejs.BridgeRegistry.factContext(server, player));
         this.ui = new cn.saodg.platform.forge.UiSyncService(server, this);
+        this.adminConfig = new AdminConfigService(server, this);
         for (Tag value : data.state().getList("slots", Tag.TAG_COMPOUND)) {
             CompoundTag slot = (CompoundTag) value;
             try {
@@ -257,6 +259,8 @@ public final class InstanceService {
     public ProgressionService progression() { return progression; }
     public DungeonContent.Snapshot content() { return catalog.snapshot(); }
     public cn.saodg.platform.forge.UiSyncService ui() { return ui; }
+    public AdminConfigService adminConfig() { return adminConfig; }
+    public boolean configurationBusy() { return !runs.isEmpty() || !lobbies.isEmpty() || authoring != null && !authoring.views().isEmpty(); }
     public cn.saodg.integration.sao.SaoProviders profiles() { return profiles; }
     public CompanionService companions() { return companions; }
     public ProjectileService projectiles() { return projectiles; }
@@ -496,7 +500,7 @@ public final class InstanceService {
                 var definition = run.snapshot.dungeons().get(run.record.dungeonId);
                 try {
                     rewards.prepareCompletionForPort(new RewardService.Completion(run.record.id, run.record.dungeonId, run.record.difficulty,
-                            run.record.contentHash, score.total(), run.record.elapsed, evidence, run.record.circuitBonuses.size(), run.record.mathBonuses()), run.snapshot.rewards().get(run.record.rewardProfile.isEmpty() ? definition.rewardProfile() : run.record.rewardProfile), run.record.rewardPort, false);
+                            run.record.contentHash, score.total(), run.record.elapsed, evidence, run.record.circuitBonuses.size(), run.record.mathBonuses(), run.record.rewardTuning), run.snapshot.rewards().get(run.record.rewardProfile.isEmpty() ? definition.rewardProfile() : run.record.rewardProfile), run.record.rewardPort, false);
                 } catch (Exception error) { throw new IOException("reward plan preparation failed", error); }
             }
             results.add(result);
@@ -782,6 +786,7 @@ public final class InstanceService {
         var lease = allocator.reserve(runId, SaodgConfig.MAX_CONCURRENT_RUNS.get());
         RunRecord record = new RunRecord(runId, lease.slot(), roster.members(), layout, snapshot, definition, roster.selection().difficulty());
         record.rewardsEnabled = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
+        record.rewardTuning = SaodgConfig.rewardTuning();
         record.vanillaEnemies = SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get();
         record.nativeEntities = nativeEntities;
         record.legacyKillObjectives = SaodgConfig.ALLOW_LEGACY_KILL_OBJECTIVES.get();
@@ -1037,6 +1042,7 @@ public final class InstanceService {
 
     public void loggedOut(ServerPlayer player) {
         ui.remove(player.getUUID());
+        adminConfig.remove(player.getUUID());
         UUID member = player.getUUID(); RuntimeRun run = runs.get(playerRuns.get(member));
         if (run != null && !run.record.eliminated.contains(member)) {
             reconnectUntil.putIfAbsent(member, ticks + SaodgConfig.RECONNECT_WINDOW_TICKS.get());
@@ -1142,7 +1148,7 @@ public final class InstanceService {
             });
         }
         boolean cleaned; long cleanupStarted = System.nanoTime();
-        try { cleaned = run.cleanup.tick(SaodgConfig.BLOCK_BUDGET.get()); }
+        try { cleaned = run.cleanup.tick(SaodgConfig.cleanupBudget()); }
         finally { recordTiming(TimingPhase.CLEANUP_JOB, System.nanoTime() - cleanupStarted); }
         if (cleaned && pointsExperience != null && !pointsExperience.settled(run.record.id)) {
             throw new CleanupJob.AssetPendingException("saodg.points.cleanup_wait");

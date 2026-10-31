@@ -50,11 +50,14 @@ public record RewardProfile(String version, List<Drop> base, List<Chest> chests)
         return base(difficulty, score, random, player, circuitBonuses, 0);
     }
     public RewardPayload base(String difficulty, int score, RandomGenerator random, UUID player, int circuitBonuses, int mathBonuses) {
+        return base(difficulty, score, random, player, circuitBonuses, mathBonuses, RewardTuning.DEFAULT);
+    }
+    public RewardPayload base(String difficulty, int score, RandomGenerator random, UUID player, int circuitBonuses, int mathBonuses, RewardTuning tuning) {
         if (score < 0 || score > 300) { throw new IllegalArgumentException("invalid reward score"); }
         if (circuitBonuses < 0 || circuitBonuses > 36) { throw new IllegalArgumentException("invalid circuit bonus count"); }
         if (mathBonuses < 0 || mathBonuses > 72) { throw new IllegalArgumentException("invalid math bonus count"); }
-        int maximum = switch (difficulty) { case "trial" -> 120; case "standard" -> 240; case "elite" -> 420; default -> throw new IllegalArgumentException("unknown difficulty"); };
-        long xp = (long) maximum * (300 + score) / 600 + (long) circuitBonuses * CIRCUIT_BONUS_XP + (long) mathBonuses * MATH_BONUS_XP;
+        int maximum = tuning.maximum(difficulty);
+        long xp = (long) maximum * (300 + score) / 600 + (long) circuitBonuses * tuning.circuitBonus() + (long) mathBonuses * tuning.mathBonus();
         return new RewardPayload(version, "base", base.stream().flatMap(drop -> drop.roll(random, difficulty, player).stream()).toList(), xp, 0);
     }
     public Map<String, RewardPayload> chests(int score, RandomGenerator random) {

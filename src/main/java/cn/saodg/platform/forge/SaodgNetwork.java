@@ -14,10 +14,11 @@ import java.util.function.Consumer;
 
 /** Mandatory protocol with bounded intent packets and per-player snapshot/delta projections. */
 public final class SaodgNetwork {
-    public static final String PROTOCOL_VERSION = "24";
+    public static final String PROTOCOL_VERSION = "25";
     private static SimpleChannel channel;
     private static Consumer<StateUpdate> clientReceiver = ignored -> {};
     private static Consumer<DungeonNotice> noticeReceiver = ignored -> {};
+    private static Consumer<cn.saodg.platform.forge.network.AdminConfigView> configReceiver = ignored -> {};
 
     public static synchronized void register() {
         if (channel == null) {
@@ -35,6 +36,18 @@ public final class SaodgNetwork {
                     }).add();
             channel.messageBuilder(DungeonNotice.class, 2, NetworkDirection.PLAY_TO_CLIENT).encoder(DungeonNotice::encode).decoder(DungeonNotice::decode)
                     .consumerMainThread((packet, context) -> noticeReceiver.accept(packet)).add();
+            channel.messageBuilder(cn.saodg.platform.forge.network.AdminConfigRequest.class, 3, NetworkDirection.PLAY_TO_SERVER)
+                    .encoder(cn.saodg.platform.forge.network.AdminConfigRequest::encode).decoder(cn.saodg.platform.forge.network.AdminConfigRequest::decode)
+                    .consumerMainThread((packet, context) -> {
+                        var player = context.get().getSender();
+                        if (player != null) {
+                            var service = cn.saodg.application.InstanceService.find(player.server);
+                            if (service != null) { service.adminConfig().handle(player, packet); }
+                        }
+                    }).add();
+            channel.messageBuilder(cn.saodg.platform.forge.network.AdminConfigView.class, 4, NetworkDirection.PLAY_TO_CLIENT)
+                    .encoder(cn.saodg.platform.forge.network.AdminConfigView::encode).decoder(cn.saodg.platform.forge.network.AdminConfigView::decode)
+                    .consumerMainThread((packet, context) -> configReceiver.accept(packet)).add();
         }
     }
 
@@ -43,10 +56,13 @@ public final class SaodgNetwork {
     }
     public static void clientReceiver(Consumer<StateUpdate> receiver) { clientReceiver = receiver; }
     public static void noticeReceiver(Consumer<DungeonNotice> receiver) { noticeReceiver = receiver; }
+    public static void configReceiver(Consumer<cn.saodg.platform.forge.network.AdminConfigView> receiver) { configReceiver = receiver; }
+    public static void request(cn.saodg.platform.forge.network.AdminConfigRequest request) { channel.sendToServer(request); }
     public static void request(ClientAction action) { channel.sendToServer(action); }
     public static boolean remotePresent(ServerPlayer player) { return player.connection != null && channel.isRemotePresent(player.connection.connection); }
     public static void send(ServerPlayer player, StateUpdate update) { channel.send(PacketDistributor.PLAYER.with(() -> player), update); }
     public static void send(ServerPlayer player, DungeonNotice notice) { channel.send(PacketDistributor.PLAYER.with(() -> player), notice); }
+    public static void send(ServerPlayer player, cn.saodg.platform.forge.network.AdminConfigView view) { channel.send(PacketDistributor.PLAYER.with(() -> player), view); }
 
     private SaodgNetwork() {}
 }

@@ -194,7 +194,7 @@ public final class RoomInteractionService {
         int next = path.get(1); var link = scope.run().layout.links().stream().filter(edge -> edge.a() == scope.placed().index() && edge.b() == next || edge.b() == scope.placed().index() && edge.a() == next).findFirst().orElseThrow();
         var port = cn.saodg.domain.layout.RoomGeometry.doorway(Layout.port(scope.placed(), link.a() == scope.placed().index() ? link.portA() : link.portB()), link.portal());
         BlockPos door = StructurePlacer.origin(scope.run().record.slot, scope.placed()).offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
-        waypoints.put(new Member(scope.run().record.id, player.getUUID()), new Waypoint(scope.placed().index(), next, door, server.getTickCount() + 100L));
+        waypoints.put(new Member(scope.run().record.id, player.getUUID()), new Waypoint(scope.placed().index(), next, door, (long) server.getTickCount() + cn.saodg.platform.forge.SaodgConfig.WAYPOINT_DURATION_TICKS.get()));
         player.sendSystemMessage(Component.translatable("saodg.ui.exit_step", Component.translatable("saodg.direction." + port.facing().name().toLowerCase(java.util.Locale.ROOT)), next + 1));
     }
     public void tick(InstanceService.RuntimeRun run) {

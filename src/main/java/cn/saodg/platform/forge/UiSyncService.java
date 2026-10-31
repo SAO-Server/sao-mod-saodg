@@ -26,7 +26,7 @@ public final class UiSyncService {
     public UiSyncService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; }
     public void remove(UUID player) { sessions.remove(player); }
     public void tick() {
-        if (server.getTickCount() % 10 != 0) { return; }
+        if (server.getTickCount() % SaodgConfig.UI_SYNC_INTERVAL_TICKS.get() != 0) { return; }
         for (var player : server.getPlayerList().getPlayers()) {
             if (SaodgNetwork.remotePresent(player)) {
                 var session = sessions.computeIfAbsent(player.getUUID(), ignored -> new Session());

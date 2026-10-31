@@ -73,14 +73,15 @@ public final class MathChallengeService {
         if (placed == null || !run.record.discovered.contains(placed.index())) { return null; }
         var state = run.record.mathChallenges.get(placed.index()); var id = npcs.get(new RoomKey(run.record.id, placed.index()));
         if (state == null || id == null || !(player.serverLevel().getEntity(id) instanceof DungeonMathNpc npc) || !owns(npc)
-                || player.distanceToSqr(npc) > 36 || !player.hasLineOfSight(npc)) { return null; }
+                || player.distanceToSqr(npc) > Math.pow(cn.saodg.platform.forge.SaodgConfig.MATH_INTERACTION_DISTANCE.get(), 2) || !player.hasLineOfSight(npc)) { return null; }
         return new Context(run, placed, state, npc);
     }
     public boolean talk(ServerPlayer player, DungeonMathNpc npc) {
         var context = context(player);
         if (context == null || context.npc() != npc) { return false; }
         int tick = server.getTickCount();
-        if (tick - lastTalk.getOrDefault(player.getUUID(), tick - 10) < 5) { return true; }
+        int cooldown = cn.saodg.platform.forge.SaodgConfig.MATH_TALK_COOLDOWN_TICKS.get();
+        if (tick - lastTalk.getOrDefault(player.getUUID(), tick - cooldown) < cooldown) { return true; }
         lastTalk.put(player.getUUID(), tick); show(player, context); return true;
     }
     public void action(ServerPlayer player, UUID runId, int room, long revision, String choice) throws IOException {
@@ -96,7 +97,7 @@ public final class MathChallengeService {
             player.sendSystemMessage(Component.translatable(result.correct() ? "saodg.math.correct" : question < 3 ? "saodg.math.wrong_retry" : "saodg.math.wrong_bonus"));
             if (result.cleared()) { encounters.completeRoom(context.run(), room); }
             if (result.bonus()) {
-                instances.notifyRun(context.run(), "saodg.math.bonus", question+1, RewardProfile.MATH_BONUS_XP);
+                instances.notifyRun(context.run(), "saodg.math.bonus", question+1, context.run().record.rewardTuning.mathBonus());
             }
         }
         var diagnostic = new net.minecraft.nbt.CompoundTag();
@@ -113,10 +114,10 @@ public final class MathChallengeService {
     private void show(ServerPlayer player, Context context) {
         var state = context.state();
         if (state.finished()) {
-            player.sendSystemMessage(Component.translatable("saodg.math.finished", state.bonuses(), state.bonuses()*RewardProfile.MATH_BONUS_XP)); return;
+            player.sendSystemMessage(Component.translatable("saodg.math.finished", state.bonuses(), state.bonuses()*context.run().record.rewardTuning.mathBonus())); return;
         }
         if (state.awaitingBonus()) {
-            player.sendSystemMessage(Component.translatable("saodg.math.base_done"));
+            player.sendSystemMessage(Component.translatable("saodg.math.base_done", context.run().record.rewardTuning.mathBonus()));
             player.sendSystemMessage(link(context,"continue",Component.translatable("saodg.math.continue"))
                     .copy().append("  ").append(link(context,"skip",Component.translatable("saodg.math.skip")))); return;
         }

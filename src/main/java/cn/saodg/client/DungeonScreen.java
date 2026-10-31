@@ -101,6 +101,7 @@ public final class DungeonScreen extends Screen {
         if (!resetRun.equals(ClientState.uuid(run(), "id")) || resetRoom != room().getInt("id") || resetRevision != room().getLong("puzzle_revision") || !room().getBoolean("reset_available")) { resetRevision = -1; }
         clearWidgets(); mutationButtons.clear(); int tabWidth = (panelWidth - 16) / Tab.values().length;
         button("saodg.display.open", x + panelWidth - 78, y + 3, 70, () -> minecraft.setScreen(new HudSettingsScreen(this)));
+        if (root().getBoolean("operator")) { button("saodg.config.open", x + panelWidth - 156, y + 3, 74, AdminConfigClient::open); }
         for (Tab value : Tab.values()) {
             var tabButton = button("saodg.ui.tab." + value.name().toLowerCase(Locale.ROOT), x + 8 + value.ordinal() * tabWidth, y + 26, tabWidth - 3,
                     () -> { tab = value; page = 0; resultId = ClientState.EMPTY; resultScroll = 0; confirmLeave = false; resetRevision = -1; rebuild(); });

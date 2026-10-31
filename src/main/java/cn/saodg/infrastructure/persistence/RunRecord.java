@@ -56,6 +56,7 @@ public final class RunRecord {
     }
     public boolean bossGateOpened;
     public boolean rewardsEnabled;
+    public cn.saodg.domain.reward.RewardTuning rewardTuning = cn.saodg.domain.reward.RewardTuning.DEFAULT;
     public boolean vanillaEnemies;
     public boolean nativeEntities;
     public boolean legacyKillObjectives = true;
@@ -146,6 +147,7 @@ public final class RunRecord {
         tag.put("pending_keys", keyList);
         tag.putBoolean("boss_gate_opened", bossGateOpened);
         tag.putBoolean("rewards_enabled", rewardsEnabled);
+        tag.put("reward_tuning", RewardTuningCodec.save(rewardTuning));
         tag.putBoolean("vanilla_enemies", vanillaEnemies);
         tag.putBoolean("native_entities", nativeEntities);
         tag.putBoolean("legacy_kill_objectives", legacyKillObjectives);
@@ -254,6 +256,10 @@ public final class RunRecord {
             } else if (tag.contains("opened_route_doors")) { throw new IllegalArgumentException("route doors require an explicit policy"); }
             run.bossGateOpened = tag.getBoolean("boss_gate_opened"); run.encounterDiagnostics = tag.getCompound("encounters").copy();
             run.rewardsEnabled = tag.getBoolean("rewards_enabled");
+            if (tag.contains("reward_tuning")) {
+                if (!tag.contains("reward_tuning", Tag.TAG_COMPOUND)) { throw new IllegalArgumentException("invalid reward tuning"); }
+                run.rewardTuning = RewardTuningCodec.load(tag.getCompound("reward_tuning"));
+            }
             if (tag.contains("vanilla_enemies") && (!tag.contains("vanilla_enemies", Tag.TAG_BYTE)
                     || tag.getByte("vanilla_enemies") < 0 || tag.getByte("vanilla_enemies") > 1)) { throw new IllegalArgumentException("invalid frozen vanilla enemy policy"); }
             run.vanillaEnemies = tag.getBoolean("vanilla_enemies");

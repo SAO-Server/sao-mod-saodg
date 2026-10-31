@@ -81,6 +81,7 @@ public final class SaodgCommands {
                                     ctx.getSource().sendSuccess(() -> Component.translatable(result.reason()), false);
                                 }))))))
                 .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
+                        .then(adminConfigCommand())
                         .then(Commands.literal("metrics").executes(c -> execute(c, ctx -> metrics(ctx.getSource()))))
                         .then(Commands.literal("member").then(Commands.argument("player", EntityArgument.player())
                                 .executes(c -> execute(c, ctx -> memberStatus(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))))
@@ -176,6 +177,23 @@ public final class SaodgCommands {
                 .then(Commands.argument("difficulty", StringArgumentType.word()).suggests((c, b) -> {
                     b.suggest("trial").suggest("standard").suggest("elite"); return b.buildFuture();
                 }).executes(c -> create(c, StringArgumentType.getString(c, "difficulty"))));
+    }
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> adminConfigCommand() {
+        return Commands.literal("config").executes(c -> execute(c, ctx -> runtime(ctx).adminConfig().open(ctx.getSource().getPlayerOrException())))
+                .then(Commands.literal("list").executes(c -> execute(c, ctx -> {
+                    var service = runtime(ctx).adminConfig(); service.revision(ctx.getSource());
+                    for (var entry : AdminConfigCatalog.entries()) {
+                        ctx.getSource().sendSuccess(() -> Component.translatable("saodg.config.command_entry", entry.key(), entry.text(), entry.defaultText()), false);
+                    }
+                })))
+                .then(Commands.literal("set").then(Commands.argument("key", StringArgumentType.word()).suggests((c, b) -> {
+                    AdminConfigCatalog.entries().forEach(entry -> b.suggest(entry.key())); return b.buildFuture();
+                }).then(Commands.argument("value", StringArgumentType.greedyString()).executes(c -> execute(c, ctx -> {
+                    var service = runtime(ctx).adminConfig();
+                    String result = service.apply(ctx.getSource(), service.revision(ctx.getSource()), java.util.Map.of(
+                            StringArgumentType.getString(ctx, "key"), StringArgumentType.getString(ctx, "value")));
+                    ctx.getSource().sendSuccess(() -> Component.translatable(result), true);
+                })))));
     }
     private static int create(CommandContext<CommandSourceStack> context, String difficulty) {
         return execute(context, ctx -> {

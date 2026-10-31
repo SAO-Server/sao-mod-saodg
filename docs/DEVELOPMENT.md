@@ -2,7 +2,7 @@
 
 CI/CD、完整单测与两组运行套件、标签发布守卫见 [CI/CD说明](CI_CD.md)。工具已统一到分类的 `tools/`，当前入口见 [工具目录](../tools/README.md)及[迁移映射](TOOLS_MIGRATION_2026-10-31.md)。本机清理仅涉及确认废弃的夹具、保留原件的字节副本和旧日志，不清理整个build；[记录](validation/CI_TOOLS_CLEANUP_2026-10-31.md)。
 
-当前版本 `0.5beta`、协议24、80间活动房间、340份生产模板；新增数学 NPC 挑战及维度制作工具。本版验证见 [发布记录](validation/RELEASE_0.5beta_2026-10-31.md)。`0.41.66-dev` 的实例聊天与通知隔离见 [历史记录](validation/MESSAGE_ISOLATION_MERGE_0.41.66_2026-10-31.md)，前版集成归档见 [维护记录](validation/GIT_MAINTENANCE_0.41.65_2026-10-31.md)。下列分版本记录保留各自范围，不累计为一次默认完整套件验收。
+当前开发版 `0.5.1-dev`、协议25、80间活动房间、340份生产模板。新增六类36项管理员配置与开局奖励参数快照，[使用说明](SERVER_CONFIGURATION.md)及[本轮定向验证](validation/ADMIN_CONFIGURATION_2026-10-31.md)。上个 `0.5beta` 快照见 [发布记录](validation/RELEASE_0.5beta_2026-10-31.md)。`0.41.66-dev` 的实例聊天与通知隔离见 [历史记录](validation/MESSAGE_ISOLATION_MERGE_0.41.66_2026-10-31.md)。下列分版本记录保留各自范围，不累计为一次默认完整套件验收。
 
 继电机房现支持 Y 形立即清房，随后可选启动电动机并改接 Δ，通关基础个人奖励额外 +60 副本经验/房。追加失败保留清房结果；22 项定向 JUnit 与 5 项独立 Forge GameTest 通过，未进行完整默认套件或真人联机验收。见[继电机房追加挑战验证](validation/CIRCUIT_MOTOR_BONUS_2026-10-31.md)。
 
