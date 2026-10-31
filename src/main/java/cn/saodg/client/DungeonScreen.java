@@ -75,7 +75,7 @@ public final class DungeonScreen extends Screen {
         var label = Component.translatable(key);
         var widget = addRenderableWidget(new SaoButton(bx, by, w, 20, label, ignored -> action.run(), role));
         // A caption the SAO row has to cut short keeps its full text as the SAO hint (the O / X rows give up room to the icon).
-        int room = role == Role.PRIMARY || role == Role.CLOSE ? w - 29 : w - 8;
+        int room = role == Role.PRIMARY || role == Role.CLOSE || role == Role.DONE ? w - 29 : w - 8;
         if (role != Role.ARROW_LEFT && role != Role.ARROW_RIGHT && font.width(label) > room) { widget.setTooltip(net.minecraft.client.gui.components.Tooltip.create(label)); }
         return widget;
     }
@@ -124,7 +124,7 @@ public final class DungeonScreen extends Screen {
                     () -> { tab = value; page = 0; resultId = ClientState.EMPTY; resultScroll = 0; confirmLeave = false; resetRevision = -1; rebuild(); }, Role.TAB);
             tabButton.active = value != tab;
         }
-        button("gui.done", x + panelWidth - 82, y + panelHeight - 25, 74, this::onClose, Role.CLOSE);
+        button("gui.done", x + panelWidth - 82, y + panelHeight - 25, 74, this::onClose, Role.DONE);
         if (tab == Tab.GUIDE) { guideButtons(); }
         if (tab == Tab.LOBBY) { lobbyButtons(); }
         if (tab == Tab.ROOM) { roomButtons(); }

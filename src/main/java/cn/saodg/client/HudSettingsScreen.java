@@ -54,7 +54,7 @@ public final class HudSettingsScreen extends Screen {
             ClientOptions.SCALE.set(ClientOptions.SCALE.getDefault()); ClientOptions.X.set(ClientOptions.X.getDefault()); ClientOptions.Y.set(ClientOptions.Y.getDefault());
             rowScroll = 0; rebuildWidgets();
         }, Role.PLAIN));
-        addRenderableWidget(new SaoButton(left + 16 + buttonWidth, top + panelHeight - 28, buttonWidth, 20, Component.translatable("gui.done"), button -> onClose(), Role.CLOSE));
+        addRenderableWidget(new SaoButton(left + 16 + buttonWidth, top + panelHeight - 28, buttonWidth, 20, Component.translatable("gui.done"), button -> onClose(), Role.DONE));
     }
 
     private SaoButton sao(Component message, Button.OnPress press) { return new SaoButton(left + 12, 0, panelWidth - 24, 20, message, press, Role.PLAIN); }

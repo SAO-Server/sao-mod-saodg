@@ -200,7 +200,7 @@ public final class SaodgUiSheets {
         buttons.add(new Btn(x + pw - 78, y + 3, 70, 20, t("saodg.display.open"), Role.PLAIN, true));
         String[] tabs = {"guide", "lobby", "map", "room", "rewards", "results"}; int tabWidth = (pw - 16) / tabs.length;
         for (int i = 0; i < tabs.length; i++) { buttons.add(new Btn(x + 8 + i * tabWidth, y + 26, tabWidth - 3, 20, t("saodg.ui.tab." + tabs[i]), Role.TAB, !tabs[i].equals(tab.equals("reward") ? "rewards" : tab))); }
-        buttons.add(new Btn(x + pw - 82, y + ph - 25, 74, 20, t("gui.done"), Role.CLOSE, true));
+        buttons.add(new Btn(x + pw - 82, y + ph - 25, 74, 20, t("gui.done"), Role.DONE, true));
         int mx = -100, my = -100;
         if (p == null) { s.fill(x, y, x + pw, y + ph, 0xEE111B29); s.fill(x, y, x + pw, y + 1, 0xFF4D8CAB); s.fill(x, y + ph - 1, x + pw, y + ph, 0xFF4D8CAB); s.fill(x, y, x + 1, y + ph, 0xFF4D8CAB); s.fill(x + pw - 1, y, x + pw, y + ph, 0xFF4D8CAB);
             String title = t("saodg.ui.title"); s.draw(title, x + pw / 2F - s.textWidth(title) / 2F, y + 9, 0xFFEAF8FF, true); s.draw("0.41.57-dev", x + 10, y + 9, 0xFF93ACBD, true);
@@ -316,7 +316,7 @@ public final class SaodgUiSheets {
         buttons.add(new Btn(x + pw - 78, y + 3, 70, 20, t("saodg.display.open"), Role.PLAIN, true));
         String[] tabs = {"guide", "lobby", "map", "room", "rewards", "results"}; int tabWidth = (pw - 16) / tabs.length;
         for (int i = 0; i < tabs.length; i++) { buttons.add(new Btn(x + 8 + i * tabWidth, y + 26, tabWidth - 3, 20, t("saodg.ui.tab." + tabs[i]), Role.TAB, !tabs[i].equals("room"))); }
-        buttons.add(new Btn(x + pw - 82, y + ph - 25, 74, 20, t("gui.done"), Role.CLOSE, true));
+        buttons.add(new Btn(x + pw - 82, y + ph - 25, 74, 20, t("gui.done"), Role.DONE, true));
         String puzzle = kind.startsWith("circuit") ? "circuit" : kind; boolean shorted = kind.equals("circuit-short"), motor = kind.equals("circuit-motor");
         int bw = Math.min(120, Math.max(40, (pw - 36) / 3)), by0 = y + ph - 50;
         buttons.add(new Btn(x + 12, by0, bw, 20, t("saodg.ui.puzzle_hint"), Role.PLAIN, true));
@@ -491,7 +491,7 @@ public final class SaodgUiSheets {
             }
             if (layout.showHint()) { int line = 0; for (String l : s.wrap(t("saodg.display.local_hint"), pw - 24)) { s.text(l, left + 12, layout.hintY() + line++ * 9, p.muted()); } }
             SaoPainter.button(s, p, left + 12, layout.buttonY(), layout.buttonWidth(), 20, t("saodg.display.reset"), Role.PLAIN, true, false, false, false);
-            SaoPainter.button(s, p, left + 16 + layout.buttonWidth(), layout.buttonY(), layout.buttonWidth(), 20, t("gui.done"), Role.CLOSE, true, false, false, false);
+            SaoPainter.button(s, p, left + 16 + layout.buttonWidth(), layout.buttonY(), layout.buttonWidth(), 20, t("gui.done"), Role.DONE, true, false, false, false);
         }
         pointer(s, mx, my);
     }

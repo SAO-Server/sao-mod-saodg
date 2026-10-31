@@ -9,7 +9,11 @@ package cn.saodg.client.ui;
 public final class SaoPainter {
     private SaoPainter() {}
 
-    public enum Role { PLAIN, PRIMARY, CLOSE, TAB, SELECT, ARROW_LEFT, ARROW_RIGHT }
+    /**
+     * PRIMARY confirms (blue O), DONE finishes a window (完成: the same blue O, never lit as a choice), CLOSE closes or
+     * cancels (red X: 关闭, 取消).
+     */
+    public enum Role { PLAIN, PRIMARY, CLOSE, TAB, SELECT, ARROW_LEFT, ARROW_RIGHT, DONE }
 
     /** Heading bands: the dungeon HUD plate (phase line at +7) and the notice card (title at +8, body from +23). */
     public static final int HUD_HEADER = 18, NOTICE_HEADER = 19;
@@ -133,16 +137,17 @@ public final class SaoPainter {
         }
         float left = x, room = w;
         if (role == Role.SELECT && chosen) { s.poly(p.onAmber(), x + 2.5F, y + h * .3F, x + 2.5F + h * .2F, y + h * .5F, x + 2.5F, y + h * .7F); }
-        if (role == Role.PRIMARY || role == Role.CLOSE) {
+        if (role == Role.PRIMARY || role == Role.CLOSE || role == Role.DONE) {
             // The O / X sits just before its caption; the pair is centred in the row.
             float r = Math.min(h * .34F, 7), cy = y + h / 2F;
             float words = next == null ? s.textWidth(label) : Math.max(s.textWidth(label), s.textWidth(next));
             float group = 2 * r + 5 + Math.min(words, w - 2 * r - 15), cx = Math.max(x + 4, x + (w - group) / 2F) + r;
-            int tone = role == Role.PRIMARY ? (active ? p.ok() : 0xFFA9C5DD) : (active ? p.no() : 0xFFF0ACBE);
+            boolean confirm = role != Role.CLOSE;
+            int tone = confirm ? (active ? p.ok() : 0xFFA9C5DD) : (active ? p.no() : 0xFFF0ACBE);
             if (lit) { tone = 0xFFFFFFFF; }
             disk(s, cx, cy, r, tone);
             int glyph = lit ? p.amber() : 0xFFFFFFFF;
-            if (role == Role.PRIMARY) { ring(s, cx, cy, r * .55F, r * .26F, glyph); }
+            if (confirm) { ring(s, cx, cy, r * .55F, r * .26F, glyph); }
             else { float arm = r * .42F; line(s, cx - arm, cy - arm, cx + arm, cy + arm, r * .3F, glyph); line(s, cx - arm, cy + arm, cx + arm, cy - arm, r * .3F, glyph); }
             left = cx + r + 3; room = x + w - left - 3;
             int inkTone = lit ? p.onAmber() : active ? p.ink() : SaoPalette.alpha(p.muted(), .6F);
