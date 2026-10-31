@@ -1,0 +1,12 @@
+{
+    "schema_version": 1,
+    "categories": {
+        "spawn": {"label": "普通刷怪点（怪物脚部）", "block": "minecraft:red_concrete", "replace": "minecraft:air"},
+        "elite_spawn": {"label": "精英刷怪点（怪物脚部）", "block": "minecraft:orange_concrete", "replace": "minecraft:air"},
+        "boss_spawn": {"label": "首领刷怪点（怪物脚部）", "block": "minecraft:purple_concrete", "replace": "minecraft:air"},
+        "breakable_wall": {"label": "道具可破坏墙（逐块标记）", "block": "minecraft:yellow_concrete", "replace": "minecraft:cracked_stone_bricks", "required_item": "TODO"},
+        "secret": {"label": "秘密交互点", "block": "minecraft:lime_concrete", "replace": "minecraft:stone_bricks"},
+        "control": {"label": "机关控制点", "block": "minecraft:cyan_concrete", "replace": "minecraft:stone_bricks"},
+        "arrival": {"label": "玩家落点（脚部，仅一个）", "block": "minecraft:blue_concrete", "replace": "minecraft:air"}
+    }
+}
