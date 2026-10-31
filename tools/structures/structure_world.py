@@ -22,7 +22,7 @@ import re
 import tempfile
 
 from tools.structures.nbt_world import (AIR_NAMES, DATA_VERSION, WorldReader, make_chunk, read_structure,
-                       write_level, write_region, write_structure, xyz)
+                       write_level, write_region, write_structure, xyz, dimension_directory)
 
 ROOT = Path(__file__).resolve().parents[2]
 IDENTIFIER = re.compile(r'[a-z0-9][a-z0-9_-]*\Z')
@@ -77,8 +77,7 @@ def bounds(part):
 def validate_map(mapping):
     if mapping.get('format_version') != 1 or mapping.get('data_version') != DATA_VERSION:
         raise ValueError('Unsupported structure map format/version')
-    if mapping.get('dimension') != 'minecraft:overworld':
-        raise ValueError('Only overworld maps are supported')
+    dimension_directory(Path('.'), mapping.get('dimension'))
     parts = mapping['parts']
     if not parts:
         raise ValueError('Map must contain at least one part')
@@ -227,20 +226,23 @@ def create_world(layout, base, output, max_chunks=MAX_CHUNKS, progress=None):
     return Path(output).resolve()
 
 
-def export_world(world, output, map_path=None, structure_ids=None):
+def export_world(world, output, map_path=None, structure_ids=None, dimension=None):
     world, output = Path(world).resolve(), Path(output).resolve()
     if output == world or world in output.parents:
         raise ValueError('Export output must be outside the source world')
-    mapping_path = Path(map_path).resolve() if map_path else world / 'structure_map.json'
+    mapping_path = (Path(map_path).resolve() if map_path else
+                    dimension_directory(world, dimension or 'minecraft:overworld') / 'structure_map.json')
     mapping = read_json(mapping_path)
     validate_map(mapping)
+    if dimension is not None and dimension != mapping['dimension']:
+        raise ValueError('Requested dimension does not match the structure map')
     if structure_ids:
         selected = set(structure_ids)
         available = {p['structure_id'] for p in mapping['parts']}
         if selected - available:
             raise ValueError(f'Unknown structure IDs: {sorted(selected - available)}')
         mapping = {**mapping, 'parts': [p for p in mapping['parts'] if p['structure_id'] in selected]}
-    reader = WorldReader(world)
+    reader = WorldReader(world, dimension=mapping['dimension'])
     with new_directory(output) as stage:
         exported_layout = {'format_version': 1, 'name': '回导结构', 'structures': []}
         groups = {}
@@ -279,6 +281,7 @@ def export_world(world, output, map_path=None, structure_ids=None):
         write_json(stage / 'coordinates.json', mapping)
         write_json(stage / 'validation.json', {
             'source_world': str(world), 'source_map_sha256': sha256(mapping_path),
+            'source_dimension': mapping['dimension'],
             'parts': exported, 'structure_readback_equal': True,
             'layer_reconstruction_equal_for_non_air': True,
             'not_run': ['Minecraft loading', 'sealing', 'ports', 'player collision/routes',
@@ -305,6 +308,7 @@ def main():
     export.add_argument('--map', type=Path, help='Default: <world>/structure_map.json')
     export.add_argument('--output', type=Path, help='NEW directory (default: beside world, exports/<timestamp>)')
     export.add_argument('--structure', action='append', help='Export only this structure ID; may be repeated')
+    export.add_argument('--dimension', help='Dimension ID; defaults to the root map, or the dimension in --map')
     args = parser.parse_args()
     try:
         if args.command == 'create':
@@ -324,7 +328,8 @@ def main():
         else:
             stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
             output = args.output or args.world.resolve().parent / 'exports' / stamp
-            result = export_world(args.world, output, args.map, structure_ids=args.structure)
+            result = export_world(args.world, output, args.map, structure_ids=args.structure,
+                                  dimension=args.dimension)
         print(json.dumps({'output': str(result), 'command': args.command}, ensure_ascii=False))
     except (ValueError, KeyError, TypeError, OSError, EOFError) as error:
         parser.exit(2, f'error: {error}\n')

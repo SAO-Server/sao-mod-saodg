@@ -19,6 +19,19 @@ AIR_NAMES = {'minecraft:air', 'minecraft:cave_air', 'minecraft:void_air'}
 RESOURCE = re.compile(r'[a-z0-9_.-]+:[a-z0-9_./-]+\Z')
 
 
+def dimension_directory(world, dimension='minecraft:overworld'):
+    """Resolve Java save dimension storage without permitting path traversal."""
+    if not isinstance(dimension, str) or not RESOURCE.fullmatch(dimension):
+        raise ValueError(f'Invalid dimension ID: {dimension!r}')
+    namespace, location = dimension.split(':', 1)
+    if namespace in {'.', '..'} or any(p in {'', '.', '..'} for p in location.split('/')):
+        raise ValueError(f'Unsafe dimension ID: {dimension!r}')
+    world = Path(world)
+    vanilla = {'minecraft:overworld': world, 'minecraft:the_nether': world / 'DIM-1',
+               'minecraft:the_end': world / 'DIM1'}
+    return vanilla.get(dimension, world / 'dimensions' / namespace / location)
+
+
 def xyz(value, label='coordinate'):
     if not isinstance(value, (list, tuple)) or len(value) != 3 or any(type(v) is not int for v in value):
         raise ValueError(f'{label} must contain three integers (X/Y/Z)')
@@ -236,18 +249,22 @@ def write_region(path, chunks):
 
 
 class WorldReader:
-    def __init__(self, world):
+    def __init__(self, world, dimension='minecraft:overworld', *, region_root=None):
         self.world = Path(world)
+        self.dimension = dimension
+        self.region_root = dimension_directory(self.world, dimension) / 'region'
+        if region_root is not None:
+            self.region_root = Path(region_root)
         self.cache = OrderedDict()
         level = nbt.load(self.world / 'level.dat')['Data']
         if int(level.get('DataVersion', -1)) != DATA_VERSION:
-            raise ValueError('Only Java 1.20.1 overworld saves are supported')
+            raise ValueError('Only Java 1.20.1 saves are supported')
 
     def chunk(self, cx, cz):
         if (cx, cz) in self.cache:
             self.cache.move_to_end((cx, cz))
             return self.cache[(cx, cz)]
-        path = self.world / 'region' / f'r.{cx // 32}.{cz // 32}.mca'
+        path = self.region_root / f'r.{cx // 32}.{cz // 32}.mca'
         with path.open('rb') as f:
             f.seek(((cx % 32) + (cz % 32) * 32) * 4)
             location = f.read(4)
