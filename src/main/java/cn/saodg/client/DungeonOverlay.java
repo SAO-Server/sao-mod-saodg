@@ -17,13 +17,17 @@ public final class DungeonOverlay {
     private static final DungeonHudPainter.Motion MOTION = new DungeonHudPainter.Motion();
 
     public static void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int width, int height) {
-        var notice = DungeonNotifications.frame(width, height);
         var minecraft = Minecraft.getInstance(); var run = ClientState.data().getCompound("run");
         double guiScale = minecraft.getWindow().getGuiScale();
-        if (minecraft.player == null || width <= 0 || height <= 0 || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen
-                || minecraft.screen instanceof HudSettingsScreen || run.isEmpty() || run.getBoolean("read_only") || !ClientOptions.HUD.get()) {
-            // No HUD on screen: the SYSTEM card keeps the dock's top left.
-            if (notice != null) { DungeonNotifications.paint(graphics, notice, HudDock.card(width, height, guiScale, DungeonHudPainter.NOTICE_W, notice.height(), ClientOptions.SCALE.get())); }
+        boolean hud = !(minecraft.player == null || width <= 0 || height <= 0 || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen
+                || minecraft.screen instanceof HudSettingsScreen || run.isEmpty() || run.getBoolean("read_only") || !ClientOptions.HUD.get());
+        if (!hud) {
+            // No HUD on screen: the SYSTEM card takes the HUD's spot.
+            var notice = DungeonNotifications.frame(width, height, DungeonHudPainter.NOTICE_W);
+            if (notice != null) {
+                DungeonNotifications.paint(graphics, notice, HudDock.card(width, height, guiScale, DungeonHudPainter.NOTICE_W, notice.height(),
+                        ClientOptions.SCALE.get(), ClientOptions.X.get(), ClientOptions.Y.get()));
+            }
             return;
         }
         var data = data(run, ClientOptions.MINIMAP.get(), ClientOptions.TEAM.get());
@@ -31,11 +35,13 @@ public final class DungeonOverlay {
         var place = HudDock.place(width, height, guiScale,
                 DungeonHudPainter.size(data.map(), members, false), DungeonHudPainter.size(data.map(), members, true),
                 ClientOptions.SCALE.get(), ClientOptions.X.get(), ClientOptions.Y.get());
+        int[] size = DungeonHudPainter.size(data.map(), members, place.horizontal());
+        // The card is one more block of the HUD column: the HUD's width, left edge, scale and gap.
+        var notice = DungeonNotifications.frame(width, height, size[0]);
         HudDock.Card card = null;
         if (notice != null) {
-            // The card stacks with the HUD instead of covering it.
-            var stack = HudDock.stack(width, height, guiScale, place, DungeonHudPainter.size(data.map(), members, place.horizontal()),
-                    DungeonHudPainter.NOTICE_W, notice.height(), ClientOptions.SCALE.get(), HudDock.docked(ClientOptions.X.get(), ClientOptions.Y.get()));
+            var stack = HudDock.stack(width, height, guiScale, place, size, notice.height(), ClientOptions.SCALE.get(),
+                    HudDock.docked(ClientOptions.X.get(), ClientOptions.Y.get()));
             place = stack.hud(); card = stack.card();
         }
         long now = Util.getMillis(); MOTION.update(data, now);

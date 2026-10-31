@@ -125,29 +125,54 @@ public final class DungeonHudPainter {
     }
 
     // ---- the notice card in the dock ----
-    public static final int NOTICE_W = 132;
-    public static int noticeHeight(int lines) { return 29 + lines * 10; }
-    /** The SYSTEM card: slides in from the left edge while it fades in. */
+    /** The card's default width: the HUD card's. Under a drawn HUD the card takes the HUD's own width. */
+    public static final int NOTICE_W = CARD_W;
+    /** Body inset and line pitch of the card. */
+    public static final int NOTICE_PAD = 6, NOTICE_LINE = 10;
+    public static int noticeHeight(int lines) { return noticeHeightFor(lines * NOTICE_LINE); }
+    /** The card's height for a body of {@code body} units. */
+    public static int noticeHeightFor(int body) { return HEADER + 4 + body + 3; }
+    /** Units the card drops from while it fades in (it eases down from under the HUD's bottom edge). */
+    public static final float NOTICE_DROP = 3;
+    public static float noticeDrop(long age) { return (1 - Math.min(1, age / 180F)) * -NOTICE_DROP; }
+
+    /** The SYSTEM card: one more block of the HUD column. */
     public static void notice(SaoSurface s, SaoPalette p, String heading, List<String> lines, int accent, float opacity, long age) {
-        notice(s, p, heading, lines, accent, opacity, age, 0, 1, age);
+        notice(s, p, NOTICE_W, heading, lines, accent, opacity, age, 0, 1, age);
     }
     /**
      * A long notice turns its pages over the card's life: one small diamond per page on the band's right end, the
      * current one in amber; a turned page's lines ease up into place ({@code pageAge}: ms since this page began).
      */
-    public static void notice(SaoSurface s, SaoPalette p, String heading, List<String> lines, int accent, float opacity, long age, int page, int pages, long pageAge) {
-        float slide = (1 - Math.min(1, age / 180F)) * -8, h = noticeHeight(lines.size());
-        SaoPainter.notice(s, p, slide, 0, NOTICE_W, h, SaoPainter.NOTICE_HEADER, accent, opacity);
-        float glow = SaoPainter.pulse(age, 900);
-        SaoPainter.diamond(s, slide + 6, 9.5F, 2.6F + glow * .6F, SaoPalette.alpha(0xFF000000 | p.text(accent), opacity));
-        float marks = pages > 1 ? pages * 7 + 2 : 0;
-        s.text(SaoPainter.fit(s, heading, NOTICE_W - 16 - marks), slide + 12, 6, SaoPalette.alpha(p.title(), Math.max(.02F, opacity)));
-        for (int i = 0; pages > 1 && i < pages; i++) {
-            float mx = slide + NOTICE_W - 6 - (pages - 1 - i) * 7;
-            SaoPainter.diamond(s, mx, 9.5F, i == page ? 2.6F : 1.9F, SaoPalette.alpha(i == page ? p.amber() : p.rule(), opacity * (i == page ? 1 : .7F)));
-        }
+    public static void notice(SaoSurface s, SaoPalette p, float width, String heading, List<String> lines, int accent, float opacity, long age, int page, int pages, long pageAge) {
+        float top = noticeFrame(s, p, width, noticeHeight(lines.size()), heading, accent, opacity, age, page, pages);
         float rise = page > 0 ? Math.max(0, 1 - pageAge / 160F) * 3 : 0;
         float lineAlpha = Math.max(.02F, opacity * (1 - rise / 4));
-        for (int i = 0; i < lines.size(); i++) { s.text(lines.get(i), slide + 8, 23 + i * 10 + rise, SaoPalette.alpha(p.ink(), lineAlpha)); }
+        for (int i = 0; i < lines.size(); i++) {
+            s.text(lines.get(i), NOTICE_PAD, top + HEADER + 4 + i * NOTICE_LINE + rise, SaoPalette.alpha(p.hudText(0xDCEAF0), lineAlpha));
+        }
+    }
+    /**
+     * The card's plate in the HUD's own make: the HUD band and body, the band's left tick and header rule in the
+     * notice's accent, the heading in HUD ink, page diamonds on the band's right. Returns the top of the plate (it
+     * eases down from under the HUD while it fades in).
+     */
+    public static float noticeFrame(SaoSurface s, SaoPalette p, float width, float h, String heading, int accent, float opacity, long age, int page, int pages) {
+        float top = noticeDrop(age);
+        int tick = 0xFF000000 | accent;
+        s.fill(-1, top, width + 1, top + h + 1.2F, SaoPalette.alpha(0x18000000, opacity));
+        s.fill(0, top, width, top + HEADER, SaoPalette.alpha(p.hudBand(), opacity));
+        s.fill(0, top + HEADER, width, top + h, SaoPalette.alpha(p.hudBody(), opacity));
+        s.fill(0, top + HEADER, width, top + HEADER + .75F, SaoPalette.alpha(tick, .55F * opacity));
+        float glow = SaoPainter.pulse(age, 900);
+        s.fill(0, top, 1.5F, top + HEADER, SaoPalette.alpha(tick, opacity * (.75F + .25F * glow)));
+        s.fill(0, top, width, top + .5F, SaoPalette.alpha(0xFFFFFFFF, (p.dark() ? .2F : .9F) * opacity));
+        float marks = pages > 1 ? pages * 7 + 2 : 0;
+        s.text(SaoPainter.fit(s, heading, width - 12 - marks), 6, top + 3, SaoPalette.alpha(p.hudInk(), Math.max(.02F, opacity)));
+        for (int i = 0; pages > 1 && i < pages; i++) {
+            float mx = width - 6 - (pages - 1 - i) * 7;
+            SaoPainter.diamond(s, mx, top + 6.5F, i == page ? 2.4F : 1.8F, SaoPalette.alpha(i == page ? p.amber() : p.rule(), opacity * (i == page ? 1 : .7F)));
+        }
+        return top;
     }
 }

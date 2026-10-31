@@ -64,13 +64,13 @@ public final class DungeonNotifications {
         int height() { return cn.saodg.client.ui.DungeonHudPainter.noticeHeight(lines.size()); }
     }
 
-    /** The card to draw this frame, or null. */
-    static Frame frame(int width, int height) {
+    /** The card to draw this frame at {@code cardWidth} units wide (the HUD's width under a drawn HUD), or null. */
+    static Frame frame(int width, int height, int cardWidth) {
         var minecraft = Minecraft.getInstance();
         if (minecraft.player == null || !ClientOptions.HUD.get()) { clear(); return null; }
         if (minecraft.options.hideGui || width < 120 || height < 90) { return null; }
         var active = QUEUE.active(Util.getMillis()); if (active == null) { return null; }
-        var card = active.notice().value(); int textWidth = cn.saodg.client.ui.DungeonHudPainter.NOTICE_W - 16;
+        var card = active.notice().value(); int textWidth = cardWidth - 2 * cn.saodg.client.ui.DungeonHudPainter.NOTICE_PAD;
         if (card.width != textWidth || card.font != minecraft.font) {
             card.width = textWidth; card.font = minecraft.font;
             card.heading = Component.translatable("saodg.notice.title." + card.policy.title()).getString();
@@ -93,11 +93,11 @@ public final class DungeonNotifications {
         return new Frame(card.heading, List.copyOf(lines), card.policy.color(), opacity, active.age(), page, pages, pageAge);
     }
 
-    /** Draws the card at its place, above the HUD (Z 300). */
+    /** Draws the card at its place in the HUD column, above the HUD (Z 300). */
     static void paint(GuiGraphics graphics, Frame frame, HudDock.Card place) {
         graphics.pose().pushPose(); graphics.pose().translate(place.x(), place.y(), 300); graphics.pose().scale((float) place.scale(), (float) place.scale(), 1);
         var surface = new cn.saodg.client.ui.GuiSurface(graphics);
-        cn.saodg.client.ui.DungeonHudPainter.notice(surface, cn.saodg.client.ui.SaodgTheme.palette(), frame.heading(), frame.lines(), frame.accent(),
+        cn.saodg.client.ui.DungeonHudPainter.notice(surface, cn.saodg.client.ui.SaodgTheme.palette(), place.width(), frame.heading(), frame.lines(), frame.accent(),
                 frame.opacity(), frame.age(), frame.page(), frame.pages(), frame.pageAge());
         surface.flush(); graphics.pose().popPose();
     }

@@ -60,67 +60,50 @@ public record HudDock(int x0, int y0, int x1, int y1) {
         boolean horizontal = b > a + 1e-6;
         return new Placement(zone.x0(), zone.y0(), Math.max(horizontal ? b : a, Math.min(cap, readable(guiScale))), horizontal);
     }
-    /** Where a SYSTEM card goes and how large it is drawn. */
-    public record Card(double x, double y, double scale) {}
-    /** The HUD and the card placed together so they never overlap. */
+    /** Where a SYSTEM card goes, how large it is drawn and how wide it is (in card units). */
+    public record Card(double x, double y, double scale, int width) {}
+    /** The HUD and the card placed together as one column. */
     public record Stack(Placement hud, Card card) {}
-    /** Card units the card slides in from the left; a card beside the HUD keeps this much extra room. */
-    static final int SLIDE = 8;
-    /** HUD units between the HUD's blocks, and between the HUD and a stacked card. */
+    /** HUD units between the HUD's blocks, and between the HUD and the card under it. */
     static final int GAP = 4;
+    /** Units the card eases down from while it fades in (DungeonHudPainter.NOTICE_DROP). */
+    static final double DROP = 3;
 
-    /** Today's card on its own: the dock's top left, as large as the pocket allows, never below {@link #readable}. */
-    public static Card card(int width, int height, double guiScale, int cardW, int cardH, double preferred) {
-        double cap = Double.isFinite(preferred) && preferred > 0 ? preferred : .85;
-        var zone = zone(width, height);
-        double scale = Math.min(cap, Math.min(zone.width() / (double) cardW, zone.height() / (double) cardH));
-        return new Card(zone.x0(), zone.y0(), Math.max(scale, Math.min(cap, readable(guiScale))));
+    /** No HUD on screen: the card takes the HUD's own spot, docked or moved, at the HUD card's width. */
+    public static Card card(int width, int height, double guiScale, int cardW, int cardH, double preferred, double anchorX, double anchorY) {
+        int[] size = {cardW, cardH};
+        var place = place(width, height, guiScale, size, size, preferred, anchorX, anchorY);
+        return new Card(place.x(), place.y(), place.scale(), cardW);
     }
 
     /**
-     * The card and the drawn HUD together. Docked: stacked in the pocket, card under the HUD with the HUD's gap at the
-     * HUD's scale; both shrink together (never under {@link #readable}) when the stack is too tall; beside the HUD when
-     * even that does not fit; then below or beside it on the screen. Moved: today's card, unless it would cover the HUD,
-     * in which case it goes under the HUD, else above, else both shrink, else beside it. The HUD is never hidden.
+     * The HUD and the card as one column: the card is the HUD's width, on its left edge, at its scale, under it with
+     * the HUD's gap. Docked, the column stays in the pocket and both shrink together when it is too tall (never under
+     * {@link #readable}); if the pocket is too small even then, the card goes under the HUD on the screen. A moved
+     * HUD: under it, else above it, else both shrink. The HUD is never hidden.
      */
-    public static Stack stack(int width, int height, double guiScale, Placement hud, int[] hudSize, int cardW, int cardH,
+    public static Stack stack(int width, int height, double guiScale, Placement hud, int[] hudSize, int cardH,
                               double preferred, boolean docked) {
         double cap = Double.isFinite(preferred) && preferred > 0 ? preferred : .85, floor = Math.min(cap, readable(guiScale));
-        double s = hud.scale(), hw = hudSize[0] * s, hh = hudSize[1] * s;
-        var alone = card(width, height, guiScale, cardW, cardH, preferred);
-        if (!docked && !overlaps(hud.x(), hud.y(), hw, hh, alone, cardW, cardH)) { return new Stack(hud, alone); }
-        int x0, y0, x1, y1;
-        if (docked) { var zone = zone(width, height); x0 = zone.x0(); y0 = zone.y0(); x1 = zone.x1(); y1 = zone.y1(); }
-        else { x0 = MARGIN - 1; y0 = MARGIN - 1; x1 = width - MARGIN + 1; y1 = height - MARGIN + 1; }
-        // Under the HUD, at the HUD's scale.
-        double below = hud.y() + hh + GAP * s;
-        if (below + cardH * s <= y1) { return new Stack(hud, new Card(cardX(hud.x(), cardW * s, x0, width), below, s)); }
-        // Above it.
-        double above = hud.y() - GAP * s - cardH * s;
-        if (!docked && above >= y0) { return new Stack(hud, new Card(cardX(hud.x(), cardW * s, x0, width), above, s)); }
-        // Both shrink together, the HUD keeping its top left.
+        double s = hud.scale(), hh = hudSize[1] * s; int cw = hudSize[0];
+        int y0, y1;
+        if (docked) { var zone = zone(width, height); y0 = zone.y0(); y1 = zone.y1(); }
+        else { y0 = MARGIN - 1; y1 = height - MARGIN + 1; }
+        int bottom = height - MARGIN + 1;
+        double below = hud.y() + hh + GAP * s, above = hud.y() - (GAP + cardH) * s;
+        if (below + cardH * s <= y1) { return new Stack(hud, new Card(hud.x(), below, s, cw)); }
+        if (!docked && above - DROP * s >= y0) { return new Stack(hud, new Card(hud.x(), above, s, cw)); }
         double shrunk = Math.min(s, (y1 - hud.y()) / (double) (hudSize[1] + GAP + cardH));
         if (shrunk >= floor - 1e-9) {
             var small = new Placement(hud.x(), hud.y(), shrunk, hud.horizontal());
-            return new Stack(small, new Card(cardX(hud.x(), cardW * shrunk, x0, width), hud.y() + (hudSize[1] + GAP) * shrunk, shrunk));
+            return new Stack(small, new Card(hud.x(), hud.y() + (hudSize[1] + GAP) * shrunk, shrunk, cw));
         }
-        // Beside it, room left for the slide-in.
-        double right = hud.x() + hw + (GAP + SLIDE) * s;
-        if (right + cardW * s <= x1) { return new Stack(hud, new Card(right, hud.y(), s)); }
-        double left = hud.x() - (GAP + cardW) * s;
-        if (!docked && left - SLIDE * s >= x0) { return new Stack(hud, new Card(left, hud.y(), s)); }
-        // The pocket is too small even at the readable size: the nearest free spot on the screen.
-        int bottom = height - MARGIN + 1;
-        if (below + cardH * s <= bottom) { return new Stack(hud, new Card(cardX(hud.x(), cardW * s, x0, width), below, s)); }
-        if (above >= MARGIN - 1) { return new Stack(hud, new Card(cardX(hud.x(), cardW * s, x0, width), above, s)); }
-        return new Stack(hud, new Card(Math.min(right, width - cardW * s - 1), hud.y(), s));
-    }
-    private static double cardX(int hudX, double cardWidth, int left, int width) {
-        return Math.max(left, Math.min(hudX, width - MARGIN + 1 - cardWidth));
-    }
-    private static boolean overlaps(double x, double y, double w, double h, Card card, int cardW, int cardH) {
-        double cx0 = card.x() - SLIDE * card.scale(), cx1 = card.x() + cardW * card.scale(), cy1 = card.y() + cardH * card.scale();
-        return cx0 < x + w && x < cx1 && card.y() < y + h && y < cy1;
+        // The pocket is too small even at the readable size: under the HUD on the screen, else above it.
+        if (below + cardH * s <= bottom) { return new Stack(hud, new Card(hud.x(), below, s, cw)); }
+        if (above - DROP * s >= MARGIN - 1) { return new Stack(hud, new Card(hud.x(), above, s, cw)); }
+        double fit = Math.max(floor, (bottom - hud.y()) / (double) (hudSize[1] + GAP + cardH));
+        var small = new Placement(hud.x(), hud.y(), fit, hud.horizontal());
+        return new Stack(small, new Card(hud.x(), hud.y() + (hudSize[1] + GAP) * fit, fit, cw));
     }
 
     private static double fit(HudDock zone, int[] size, double cap) {
