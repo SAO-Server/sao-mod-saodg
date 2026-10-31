@@ -67,6 +67,76 @@ class HudDockTest {
         }
     }
 
+    /** 1080p GUI 3, 720p GUI 3, 720p GUI 4. */
+    private static final int[][] STACK_SCREENS = {{640, 360, 3}, {427, 240, 3}, {320, 180, 4}};
+
+    private static void assertStacked(int w, int h, int gs, boolean map, int members, int lines, double ax, double ay) {
+        var place = HudDock.place(w, h, gs, DungeonHudPainter.size(map, members, false), DungeonHudPainter.size(map, members, true), .85, ax, ay);
+        int[] size = DungeonHudPainter.size(map, members, place.horizontal());
+        int ch = DungeonHudPainter.noticeHeight(lines);
+        var stack = HudDock.stack(w, h, gs, place, size, DungeonHudPainter.NOTICE_W, ch, .85, HudDock.docked(ax, ay));
+        var hp = stack.hud(); var c = stack.card();
+        String where = w + "x" + h + " GUI" + gs + (map ? " map" : "") + " team " + members + " " + lines + "-line @" + ax + "," + ay;
+        var hud = new Box(hp.x(), hp.y(), hp.x() + size[0] * hp.scale(), hp.y() + size[1] * hp.scale());
+        // The card's whole sweep, from the slide-in start to its resting place.
+        var card = new Box(c.x() - 8 * c.scale(), c.y(), c.x() + DungeonHudPainter.NOTICE_W * c.scale(), c.y() + ch * c.scale());
+        assertFalse(hud.overlaps(card), where + ": card " + card + " covers HUD " + hud);
+        assertEquals(place.horizontal(), hp.horizontal(), where + " arrangement");
+        double floor = Math.min(.85, HudDock.readable(gs));
+        assertTrue(hp.scale() >= floor - 1e-9 && c.scale() >= floor - 1e-9, where + " readable: hud " + hp.scale() + " card " + c.scale());
+        // At rest the card is on screen (its slide-in starts a few pixels off the left edge, as before).
+        assertTrue(c.x() >= 0 && card.y0 >= 0 && card.x1 <= w && card.y1 <= h, where + " card on screen " + card);
+    }
+
+    @Test void noticeCardStacksWithTheDockedHud() {
+        for (int[] screen : STACK_SCREENS) {
+            for (boolean map : new boolean[] {true, false}) {
+                for (int members = 0; members <= 4; members++) {
+                    for (int lines : new int[] {1, 3}) { assertStacked(screen[0], screen[1], screen[2], map, members, lines, HudDock.DEFAULT_X, HudDock.DEFAULT_Y); }
+                }
+            }
+        }
+    }
+
+    @Test void noticeCardStacksWithAMovedHudItWouldCover() {
+        for (int[] screen : STACK_SCREENS) {
+            for (boolean map : new boolean[] {true, false}) {
+                for (int members = 0; members <= 4; members++) {
+                    for (int lines : new int[] {1, 3}) {
+                        for (double[] anchor : new double[][] {{0, 0}, {0, .3}, {0, 1}, {.2, .45}, {1, .32}}) {
+                            assertStacked(screen[0], screen[1], screen[2], map, members, lines, anchor[0], anchor[1]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test void noticeCardKeepsItsPlaceWhenTheHudIsAwayOrOff() {
+        for (int[] screen : STACK_SCREENS) {
+            int w = screen[0], h = screen[1], ch = DungeonHudPainter.noticeHeight(3);
+            var alone = HudDock.card(w, h, screen[2], DungeonHudPainter.NOTICE_W, ch, .85);
+            var zone = HudDock.zone(w, h);
+            assertEquals(zone.x0(), alone.x()); assertEquals(zone.y0(), alone.y());
+            var place = HudDock.place(w, h, screen[2], DungeonHudPainter.size(true, 2, false), DungeonHudPainter.size(true, 2, true), .85, 1, .5);
+            var stack = HudDock.stack(w, h, screen[2], place, DungeonHudPainter.size(true, 2, place.horizontal()), DungeonHudPainter.NOTICE_W, ch, .85, false);
+            assertEquals(alone, stack.card(), w + "x" + h + " moved-away HUD leaves the card alone");
+            assertEquals(place, stack.hud());
+        }
+    }
+
+    @Test void dockedStackKeepsTheHudOnTopAndTheCardUnderIt() {
+        var place = HudDock.place(640, 360, 3, DungeonHudPainter.size(false, 0, false), DungeonHudPainter.size(false, 0, true), .85, HudDock.DEFAULT_X, HudDock.DEFAULT_Y);
+        int[] size = DungeonHudPainter.size(false, 0, place.horizontal());
+        var stack = HudDock.stack(640, 360, 3, place, size, DungeonHudPainter.NOTICE_W, DungeonHudPainter.noticeHeight(3), .85, true);
+        var zone = HudDock.zone(640, 360);
+        assertEquals(zone.y0(), stack.hud().y());
+        assertEquals(stack.hud().x(), (int) stack.card().x());
+        assertEquals(stack.hud().scale(), stack.card().scale(), 1e-9);
+        assertEquals(stack.hud().y() + (size[1] + 4) * stack.hud().scale(), stack.card().y(), 1e-6);
+        assertTrue(stack.card().y() + DungeonHudPainter.noticeHeight(3) * stack.card().scale() <= zone.y1() + 1e-6);
+    }
+
     @Test void movedHudKeepsTheFreePlacement() {
         var place = HudDock.place(640, 360, 3, DungeonHudPainter.size(true, 0, false), DungeonHudPainter.size(true, 0, true), .85, 1, .32);
         assertFalse(place.horizontal());

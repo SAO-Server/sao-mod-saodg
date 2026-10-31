@@ -50,6 +50,7 @@ public final class SaodgUiSheets {
         lang.put("gui.done", "完成"); lang.put("options.on", "开"); lang.put("options.off", "关");
         if (args.length > 2 && args[2].equals("anim")) { anim(out, Path.of(args[3])); return; }
         if (args.length > 2 && args[2].equals("chest2")) { chestSheets(Path.of(args[3]), out); return; }
+        if (args.length > 2 && args[2].equals("d1")) { d1Sheets(out); return; }
         String[] scenes = args.length > 2 ? args[2].split(",") : new String[] {"reward", "reward-locked", "map", "settings", "hud", "notice",
                 "chest-tier", "chest-confirm", "chest-pending", "chest-base", "chest-empty"};
         for (String scene : scenes) {
@@ -507,17 +508,68 @@ public final class SaodgUiSheets {
             }
             return;
         }
-        var data = hudData();
-        var place = HudDock.place(GW, GH, 3, DungeonHudPainter.size(true, 0, false), DungeonHudPainter.size(true, 0, true), .85, HudDock.DEFAULT_X, HudDock.DEFAULT_Y);
+        var lines = s.wrap(body, DungeonHudPainter.NOTICE_W - 16); if (lines.size() > 3) { lines = lines.subList(0, 3); }
+        hudAndNotice(s, p, hudData(), 3, notice ? lines : null, heading, accent, 0, 1, true);
+    }
+
+    /**
+     * The docked HUD with a SYSTEM card: {@code stacked} places them as the game does now (HudDock.stack); otherwise
+     * the card sits at the dock's top left over the HUD, as in 0.8e.
+     */
+    static void hudAndNotice(J2D s, SaoPalette p, DungeonHudPainter.Data data, int guiScale, List<String> lines, String heading, int accent,
+                             int page, int pages, boolean stacked) {
+        int members = Math.min(4, data.team().size());
+        var place = HudDock.place(GW, GH, guiScale, DungeonHudPainter.size(data.map(), members, false), DungeonHudPainter.size(data.map(), members, true), .85, HudDock.DEFAULT_X, HudDock.DEFAULT_Y);
+        HudDock.Card card = null;
+        if (lines != null) {
+            int ch = DungeonHudPainter.noticeHeight(lines.size());
+            if (stacked) {
+                var stack = HudDock.stack(GW, GH, guiScale, place, DungeonHudPainter.size(data.map(), members, place.horizontal()), DungeonHudPainter.NOTICE_W, ch, .85, true);
+                place = stack.hud(); card = stack.card();
+            } else { card = HudDock.card(GW, GH, guiScale, DungeonHudPainter.NOTICE_W, ch, .85); }
+        }
         var g = s.g; var saved = g.getTransform(); g.translate(place.x(), place.y()); g.scale(place.scale(), place.scale());
         int[] at = DungeonHudPainter.paint(s, p, data, DungeonHudPainter.Motion.still(data), place.horizontal(), 900);
-        map(s, at[0], at[1], DungeonHudPainter.MAP_CELL); g.setTransform(saved);
-        if (notice) {
-            var zone = HudDock.zone(GW, GH); var lines = s.wrap(body, DungeonHudPainter.NOTICE_W - 16); if (lines.size() > 3) { lines = lines.subList(0, 3); }
-            int ch = DungeonHudPainter.noticeHeight(lines.size());
-            double scale = Math.max(Math.min(.85, Math.min(zone.width() / (double) DungeonHudPainter.NOTICE_W, zone.height() / (double) ch)), Math.min(.85, HudDock.readable(3)));
-            g.translate(zone.x0(), zone.y0()); g.scale(scale, scale);
-            DungeonHudPainter.notice(s, p, heading, lines, accent, 1, 2000); g.setTransform(saved);
+        if (at != null) { map(s, at[0], at[1], DungeonHudPainter.MAP_CELL); }
+        g.setTransform(saved);
+        if (card != null) {
+            g.translate(card.x(), card.y()); g.scale(card.scale(), card.scale());
+            DungeonHudPainter.notice(s, p, heading, lines, accent, 1, 2000, page, pages, 1000); g.setTransform(saved);
+        }
+    }
+
+    /** D1: the SYSTEM card over the docked HUD (0.8e) and stacked under it (0.8f), at 1080p GUI 3, 720p GUI 3 and GUI 4. */
+    static void d1Sheets(Path out) throws Exception {
+        int[][] views = {{640, 360, 3, 3}, {427, 240, 3, 3}, {320, 180, 4, 4}};
+        String heading = t("saodg.notice.title.system"), body = t("saodg.puzzle.circuit", "U2→STAR · V2→STAR · W2→V1"); int accent = 0x8DD9F2;
+        var base = hudData();
+        var team = List.of(new DungeonHudPainter.Member("Kirito", "18/20", 0x8FE388, .9F, true), new DungeonHudPainter.Member("Asuna", "12/20", 0xE5B477, .6F, true));
+        var data = new DungeonHudPainter.Data(base.phase(), base.alert(), base.progress(), base.roomShare(), base.seconds(), base.keys(), base.deaths(),
+                base.deathCount(), base.objective(), base.focus(), true, team);
+        for (boolean dark : new boolean[] {false, true}) {
+            for (int[] view : views) {
+                GW = view[0]; GH = view[1]; int scale = view[2], gs = view[3];
+                var all = new J2D(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics()).wrap(body, DungeonHudPainter.NOTICE_W - 16);
+                int visible = Math.min(3, all.size()), pages = (all.size() + visible - 1) / visible, page = Math.min(1, pages - 1);
+                var lines = new ArrayList<String>(); for (int i = page * visible; i < page * visible + visible; i++) { lines.add(i < all.size() ? all.get(i) : ""); }
+                BufferedImage[] sides = new BufferedImage[2];
+                for (int k = 0; k < 2; k++) {
+                    sides[k] = new BufferedImage(GW * scale, GH * scale, BufferedImage.TYPE_INT_RGB);
+                    Graphics2D g = sides[k].createGraphics(); hints(g); g.scale(scale, scale); world(g); J2D s = new J2D(g);
+                    pack(s, GW, GH); hudAndNotice(s, SaoPalette.of(dark), data, gs, lines, heading, accent, page, pages, k == 1); g.dispose();
+                }
+                int w = sides[0].getWidth(), h = sides[0].getHeight(), label = 18 * scale, gap = 8 * scale;
+                BufferedImage sheet = new BufferedImage(w * 2 + gap, h + label, BufferedImage.TYPE_INT_RGB);
+                Graphics2D g = sheet.createGraphics(); hints(g);
+                String res = GH == 360 ? "1080p-gui3" : GH == 240 ? "720p-gui3" : "720p-gui4", resLabel = GH == 360 ? "1080p GUI 3" : GH == 240 ? "720p GUI 3" : "720p GUI 4";
+                g.setColor(new Color(0x1B1F24)); g.fillRect(0, 0, sheet.getWidth(), sheet.getHeight());
+                g.setColor(Color.WHITE); g.setFont(new Font("PingFang SC", Font.BOLD, 11 * scale));
+                g.drawString("BEFORE (0.8e) · card covers HUD", 6 * scale, 13 * scale);
+                g.drawString("AFTER · " + (dark ? "Dark" : "Light") + " · " + resLabel + " · stacked", w + gap + 6 * scale, 13 * scale);
+                g.drawImage(sides[0], 0, label, null); g.drawImage(sides[1], w + gap, label, null); g.dispose();
+                String name = "d1-" + res + "-" + (dark ? "dark" : "light") + ".png";
+                ImageIO.write(sheet, "png", out.resolve(name).toFile()); System.out.println("wrote " + name);
+            }
         }
     }
 

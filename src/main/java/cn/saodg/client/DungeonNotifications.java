@@ -59,11 +59,17 @@ public final class DungeonNotifications {
 
     public static void clear() { QUEUE.clear(); }
 
-    public static void render(GuiGraphics graphics, int width, int height) {
+    /** One frame of the active card: its text page, fade and paging state. */
+    record Frame(String heading, List<String> lines, int accent, float opacity, long age, int page, int pages, long pageAge) {
+        int height() { return cn.saodg.client.ui.DungeonHudPainter.noticeHeight(lines.size()); }
+    }
+
+    /** The card to draw this frame, or null. */
+    static Frame frame(int width, int height) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || !ClientOptions.HUD.get()) { clear(); return; }
-        if (minecraft.options.hideGui || width < 120 || height < 90) { return; }
-        var active = QUEUE.active(Util.getMillis()); if (active == null) { return; }
+        if (minecraft.player == null || !ClientOptions.HUD.get()) { clear(); return null; }
+        if (minecraft.options.hideGui || width < 120 || height < 90) { return null; }
+        var active = QUEUE.active(Util.getMillis()); if (active == null) { return null; }
         var card = active.notice().value(); int textWidth = cn.saodg.client.ui.DungeonHudPainter.NOTICE_W - 16;
         if (card.width != textWidth || card.font != minecraft.font) {
             card.width = textWidth; card.font = minecraft.font;
@@ -71,27 +77,28 @@ public final class DungeonNotifications {
             card.lines = List.copyOf(card.font.split(card.body, textWidth));
         }
         float opacity = Math.min(1, Math.min(active.age() / 140f, (active.notice().duration() - active.age()) / 400f));
-        if (opacity * 255 < 4) { return; }
+        if (opacity * 255 < 4) { return null; }
         // A long notice keeps every line: the card shows PAGE_LINES at a time and turns the page over the notice's life.
         int visibleLines = Math.max(1, Math.min(PAGE_LINES, card.lines.size()));
         int pages = Math.max(1, (card.lines.size() + visibleLines - 1) / visibleLines);
         long span = Math.max(1, active.notice().duration() - 400);
         int page = (int) Math.min(pages - 1, active.age() * pages / span), firstLine = page * visibleLines;
         long pageAge = active.age() - page * span / pages;
-        // The SYSTEM card sits in the HUD's dock (left pocket under the pack's party rows), clear of the boss bar and Jade.
-        var zone = HudDock.zone(width, height); int cardHeight = cn.saodg.client.ui.DungeonHudPainter.noticeHeight(visibleLines);
-        double cap = ClientOptions.SCALE.get();
-        double scale = Math.min(cap, Math.min(zone.width() / (double) cn.saodg.client.ui.DungeonHudPainter.NOTICE_W, zone.height() / (double) cardHeight));
-        scale = Math.max(scale, Math.min(cap, HudDock.readable(minecraft.getWindow().getGuiScale())));
         var lines = new java.util.ArrayList<String>();
         for (int i = firstLine; i < firstLine + visibleLines; i++) {
             // The last page keeps the card's height; its spare rows stay empty.
             if (i >= card.lines.size()) { lines.add(""); continue; }
             var text = new StringBuilder(); card.lines.get(i).accept((index, style, codePoint) -> { text.appendCodePoint(codePoint); return true; }); lines.add(text.toString());
         }
-        graphics.pose().pushPose(); graphics.pose().translate(zone.x0(), zone.y0(), 300); graphics.pose().scale((float) scale, (float) scale, 1);
+        return new Frame(card.heading, List.copyOf(lines), card.policy.color(), opacity, active.age(), page, pages, pageAge);
+    }
+
+    /** Draws the card at its place, above the HUD (Z 300). */
+    static void paint(GuiGraphics graphics, Frame frame, HudDock.Card place) {
+        graphics.pose().pushPose(); graphics.pose().translate(place.x(), place.y(), 300); graphics.pose().scale((float) place.scale(), (float) place.scale(), 1);
         var surface = new cn.saodg.client.ui.GuiSurface(graphics);
-        cn.saodg.client.ui.DungeonHudPainter.notice(surface, cn.saodg.client.ui.SaodgTheme.palette(), card.heading, lines, card.policy.color(), opacity, active.age(), page, pages, pageAge);
+        cn.saodg.client.ui.DungeonHudPainter.notice(surface, cn.saodg.client.ui.SaodgTheme.palette(), frame.heading(), frame.lines(), frame.accent(),
+                frame.opacity(), frame.age(), frame.page(), frame.pages(), frame.pageAge());
         surface.flush(); graphics.pose().popPose();
     }
 

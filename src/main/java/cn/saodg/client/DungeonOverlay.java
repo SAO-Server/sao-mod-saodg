@@ -17,15 +17,27 @@ public final class DungeonOverlay {
     private static final DungeonHudPainter.Motion MOTION = new DungeonHudPainter.Motion();
 
     public static void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int width, int height) {
-        DungeonNotifications.render(graphics, width, height);
+        var notice = DungeonNotifications.frame(width, height);
         var minecraft = Minecraft.getInstance(); var run = ClientState.data().getCompound("run");
+        double guiScale = minecraft.getWindow().getGuiScale();
         if (minecraft.player == null || width <= 0 || height <= 0 || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen
-                || minecraft.screen instanceof HudSettingsScreen || run.isEmpty() || run.getBoolean("read_only") || !ClientOptions.HUD.get()) { return; }
+                || minecraft.screen instanceof HudSettingsScreen || run.isEmpty() || run.getBoolean("read_only") || !ClientOptions.HUD.get()) {
+            // No HUD on screen: the SYSTEM card keeps the dock's top left.
+            if (notice != null) { DungeonNotifications.paint(graphics, notice, HudDock.card(width, height, guiScale, DungeonHudPainter.NOTICE_W, notice.height(), ClientOptions.SCALE.get())); }
+            return;
+        }
         var data = data(run, ClientOptions.MINIMAP.get(), ClientOptions.TEAM.get());
         int members = Math.min(4, data.team().size());
-        var place = HudDock.place(width, height, minecraft.getWindow().getGuiScale(),
+        var place = HudDock.place(width, height, guiScale,
                 DungeonHudPainter.size(data.map(), members, false), DungeonHudPainter.size(data.map(), members, true),
                 ClientOptions.SCALE.get(), ClientOptions.X.get(), ClientOptions.Y.get());
+        HudDock.Card card = null;
+        if (notice != null) {
+            // The card stacks with the HUD instead of covering it.
+            var stack = HudDock.stack(width, height, guiScale, place, DungeonHudPainter.size(data.map(), members, place.horizontal()),
+                    DungeonHudPainter.NOTICE_W, notice.height(), ClientOptions.SCALE.get(), HudDock.docked(ClientOptions.X.get(), ClientOptions.Y.get()));
+            place = stack.hud(); card = stack.card();
+        }
         long now = Util.getMillis(); MOTION.update(data, now);
         graphics.pose().pushPose(); graphics.pose().translate(place.x(), place.y(), 0); graphics.pose().scale((float) place.scale(), (float) place.scale(), 1);
         var surface = new GuiSurface(graphics);
@@ -33,6 +45,7 @@ public final class DungeonOverlay {
         surface.flush();
         if (map != null) { DungeonScreen.drawMap(graphics, run, map[0], map[1], DungeonHudPainter.MAP_CELL); }
         graphics.pose().popPose();
+        if (card != null) { DungeonNotifications.paint(graphics, notice, card); }
     }
 
     /** The HUD's own lines, as before: phase, progress and clock, keys and secrets, deaths, objective, focus, team. */
