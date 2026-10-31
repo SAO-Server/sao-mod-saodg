@@ -759,6 +759,10 @@
     "saodg.ui.motor_start": "启动电动机（可选）",
     "saodg.ui.motor_ready": "Y 形清房完成 · 可选启动电动机",
     "saodg.ui.motor_running": "清房已完成 · 可选改接 Δ 获取额外奖励",
+    "saodg.ui.wiring.star": "星点",
+    "saodg.ui.wiring.y": "Y 形",
+    "saodg.ui.wiring.motor": "电动机",
+    "saodg.ui.wiring.delta": "Δ 形",
     "saodg.ui.motor_bonus_done": "清房已完成 · Δ 额外奖励已记录",
     "saodg.ui.motor_failed": "清房已完成 · 追加挑战短路失败",
     "subtitles.saodg.rune_portal_open": "符文传送门风啸开启"

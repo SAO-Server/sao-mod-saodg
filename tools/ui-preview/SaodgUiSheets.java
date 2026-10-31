@@ -345,30 +345,18 @@ public final class SaodgUiSheets {
         if (puzzle.equals("seals")) { wrapped(s, p, t("saodg.ui.puzzle_actors", 2, 3), x + 12, y + 157, width, 2, 0xDCEAF0); uiLine(s, p, t("saodg.ui.puzzle_window", "4.5"), x + 12, y + 186, pw - 24, 0x8BE3AF); }
         boolean cut = wrapped(s, p, t("saodg.ui.puzzle_in_world"), x + 12, y + 212, width, 3, 0x93ACBD);
         int bx = x + pw / 2 + 10;
-        switch (puzzle) {
-            case "light" -> { int cell = Math.max(7, Math.min(20, (pw / 2 - 24) / 7)); int[] mirrors = {0, 1, 0};
-                if (p == null) { oldLight(s, bx, y + 107, cell, mirrors); } else { PuzzleBoardPainter.light(s, p, bx, y + 107, cell, mirrors, now); } }
+        if (p != null) { roomBoard(s, p, puzzle, kind, x + pw / 2 + 8, y + 78, pw / 2 - 20, now); }
+        else switch (puzzle) {
+            case "light" -> { int cell = Math.max(7, Math.min(20, (pw / 2 - 24) / 7)); oldLight(s, bx, y + 107, cell, new int[] {0, 1, 0}); }
             case "circuit" -> { int[] controls = shorted ? new int[] {3, 1, 1} : motor ? new int[] {0, 0, 2} : new int[] {2, 2, 0};
-                int state = shorted ? 2 : motor ? 0 : 0;
-                if (p == null) { oldWiring(s, x + pw / 2 + 8, y + 110, pw / 2 - 20, controls, shorted ? 0xFFE35247 : 0xFFE6BA4C); }
-                else { PuzzleBoardPainter.wiring(s, p, x + pw / 2 + 8, y + 110, pw / 2 - 20, controls, state, now); } }
+                oldWiring(s, x + pw / 2 + 8, y + 110, pw / 2 - 20, controls, shorted ? 0xFFE35247 : 0xFFE6BA4C); }
             case "balance", "flow" -> { int w = pw / 2 - 22;
                 int[] controls = puzzle.equals("balance") ? new int[] {1, 0, 2} : new int[] {0, 2, 1};
                 int[] values = puzzle.equals("balance") ? new int[] {12} : new int[] {3, 1, 2}, targets = puzzle.equals("balance") ? new int[] {13} : new int[] {3, 2, 1};
-                if (p == null) {
-                    wrapped(s, null, t("saodg.ui." + puzzle + "_controls", Arrays.toString(controls)), bx, y + 115, w, 3, 0xDCEAF0);
-                    wrapped(s, null, t("saodg.ui.puzzle_values", Arrays.toString(values), Arrays.toString(targets)), bx, y + 160, w, 4, 0xEED490);
-                } else {
-                    String[] control = t("saodg.ui." + puzzle + "_controls", "\u0001").split("\u0001", -1);
-                    String[] parts = t("saodg.ui.puzzle_values", "\u0001", "\u0002").split("[\u0001\u0002]", -1);
-                    SaoPainter.line(s, control[0].trim(), bx, y + 115, w, p.ink());
-                    float used = PuzzleBoardPainter.chips(s, p, bx, y + 128, w, controls);
-                    if (control.length > 1 && !control[1].isBlank()) { SaoPainter.line(s, control[1].trim(), bx + used + 5, y + 131, Math.max(1, w - used - 5), p.muted()); }
-                    PuzzleBoardPainter.compare(s, p, bx, y + 151, w, parts[0].trim(), parts.length > 1 ? parts[1].replaceAll("^[；;,，\\s]+", "").trim() : "", values, targets);
-                } }
+                wrapped(s, null, t("saodg.ui." + puzzle + "_controls", Arrays.toString(controls)), bx, y + 115, w, 3, 0xDCEAF0);
+                wrapped(s, null, t("saodg.ui.puzzle_values", Arrays.toString(values), Arrays.toString(targets)), bx, y + 160, w, 4, 0xEED490); }
             default -> { boolean[] lit = {true, false, true}; int[] old = {0xFF9F4C50, 0xFF346F53, 0xFF426CA0};
-                if (p == null) { for (int c = 0; c < 3; c++) { int sx = x + pw / 2 + 12 + c * 44; s.fill(sx, y + 119, sx + 34, y + 153, lit[c] ? 0xFF57B67D : old[c]); s.draw(Integer.toString(c + 1), sx + 14, y + 131, 0xFFFFFFFF, true); } }
-                else { PuzzleBoardPainter.seals(s, p, x + pw / 2 + 12, y + 119, lit, now); }
+                for (int c = 0; c < 3; c++) { int sx = x + pw / 2 + 12 + c * 44; s.fill(sx, y + 119, sx + 34, y + 153, lit[c] ? 0xFF57B67D : old[c]); s.draw(Integer.toString(c + 1), sx + 14, y + 131, 0xFFFFFFFF, true); }
                 wrapped(s, p, t("saodg.ui.puzzle_owned", "1 / 3"), x + pw / 2 + 12, y + 166, pw / 2 - 24, 2, 0x8BE3AF); }
         }
         s.g.setClip(clip);
@@ -377,6 +365,28 @@ public final class SaodgUiSheets {
             int mx = x + 60, my = y + 220; List<String> tip = s.wrap(t("saodg.ui.puzzle_in_world"), Math.max(80, Math.min(360, GW - 24)));
             if (p == null) { vanillaTooltip(s, tip, mx, my); } else { hint(s, p, tip, mx, my); }
             pointer(s, mx, my);
+        }
+    }
+    /** The room tab's board as the game draws it: the board's half of the panel, top on the body grid. */
+    static void roomBoard(J2D s, SaoPalette p, String puzzle, String kind, int bx, int by, int bw, long now) {
+        boolean shorted = kind.equals("circuit-short"), motor = kind.equals("circuit-motor"), ydone = kind.equals("circuit-y"), delta = kind.equals("circuit-delta");
+        switch (puzzle) {
+            case "light" -> { int cell = Math.max(7, Math.min(20, bw / 7)); PuzzleBoardPainter.light(s, p, bx + (bw - cell * 7) / 2, by, cell, new int[] {0, 1, 0}, now); }
+            case "circuit" -> {
+                int[] controls = shorted ? new int[] {3, 1, 1} : motor ? new int[] {0, 1, 2} : delta ? new int[] {0, 0, 0} : ydone ? new int[] {2, 2, 2} : new int[] {2, 2, 0};
+                int state = shorted ? 2 : ydone || delta ? 1 : 0, stage = delta ? 3 : motor ? 2 : ydone ? 1 : 0;
+                PuzzleBoardPainter.wiring(s, p, bx, by, bw, controls, state, stage,
+                        new PuzzleBoardPainter.WiringLabels(t("saodg.ui.wiring.star"), t("saodg.ui.wiring.y"), t("saodg.ui.wiring.motor"), t("saodg.ui.wiring.delta")), now); }
+            case "balance", "flow" -> {
+                int[] controls = puzzle.equals("balance") ? new int[] {1, 0, 2} : new int[] {0, 2, 1};
+                int[] values = puzzle.equals("balance") ? new int[] {12} : new int[] {3, 1, 2}, targets = puzzle.equals("balance") ? new int[] {13} : new int[] {3, 2, 1};
+                String[] control = t("saodg.ui." + puzzle + "_controls", "\u0001").split("\u0001", -1);
+                String[] parts = t("saodg.ui.puzzle_values", "\u0001", "\u0002").split("[\u0001\u0002]", -1);
+                PuzzleBoardPainter.readout(s, p, bx, by, bw, control[0].trim(), control.length > 1 ? control[1].trim() : "", controls,
+                        parts[0].trim(), parts.length > 1 ? parts[1].replaceAll("^[；;,，\\s]+", "").trim() : "", values, targets, now); }
+            default -> {
+                PuzzleBoardPainter.sealsBoard(s, p, bx, by, bw, new boolean[] {true, false, true}, now);
+                wrapped(s, p, t("saodg.ui.puzzle_owned", "1 / 3"), bx + 4, by + PuzzleBoardPainter.SEALS_H + 6, bw - 8, 2, 0x8BE3AF); }
         }
     }
     static void oldLight(J2D s, int bx, int by, int cell, int[] mirrors) {

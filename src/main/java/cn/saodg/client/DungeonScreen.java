@@ -423,16 +423,20 @@ public final class DungeonScreen extends Screen {
                 if (!room.getBoolean("solo")) { line(graphics, Component.translatable("saodg.ui.puzzle_window", String.format(Locale.ROOT, "%.1f", room.getLong("window") / 20.0)), x + 12, y + 186, panelWidth - 24, 0x8BE3AF); }
             }
             wrapped(graphics, Component.translatable("saodg.ui.puzzle_in_world"), x + 12, y + 212, width, 3, 0x93ACBD);
-            if (room.getString("puzzle").equals("light")) { drawLightBoard(graphics, room, x + panelWidth / 2 + 10, y + 107, Math.max(7, Math.min(20, (panelWidth / 2 - 24) / 7))); }
-            else if (room.getString("puzzle").equals("circuit")) { drawWiringBoard(graphics, room, x + panelWidth / 2 + 8, y + 110, panelWidth / 2 - 20); }
-            else if (java.util.Set.of("balance", "flow").contains(room.getString("puzzle"))) { drawReadout(graphics, room, x + panelWidth / 2 + 10, y + 115, panelWidth / 2 - 22); }
+            // The board fills its half of the panel, top-aligned with the left column's body.
+            int bx = x + panelWidth / 2 + 8, bw = panelWidth / 2 - 20, by = y + BODY_Y;
+            if (room.getString("puzzle").equals("light")) {
+                int cell = Math.max(7, Math.min(20, bw / 7)); drawLightBoard(graphics, room, bx + (bw - cell * 7) / 2, by, cell);
+            }
+            else if (room.getString("puzzle").equals("circuit")) { drawWiringBoard(graphics, room, bx, by, bw); }
+            else if (java.util.Set.of("balance", "flow").contains(room.getString("puzzle"))) { drawReadout(graphics, room, bx, by, bw); }
             else {
                 boolean[] lit = new boolean[3];
                 for (int value : room.getIntArray("active")) { if (value >= 0 && value < 3) { lit[value] = true; } }
                 var seals = new GuiSurface(graphics);
-                cn.saodg.client.ui.PuzzleBoardPainter.seals(seals, palette, x + panelWidth / 2 + 12, y + 119, lit, net.minecraft.Util.getMillis()); seals.flush();
+                cn.saodg.client.ui.PuzzleBoardPainter.sealsBoard(seals, palette, bx, by, bw, lit, net.minecraft.Util.getMillis()); seals.flush();
                 String owned = java.util.Arrays.stream(room.getIntArray("owned")).mapToObj(value -> Integer.toString(value + 1)).collect(java.util.stream.Collectors.joining(" / "));
-                if (!owned.isEmpty()) { wrapped(graphics, Component.translatable("saodg.ui.puzzle_owned", owned), x + panelWidth / 2 + 12, y + 166, panelWidth / 2 - 24, 2, 0x8BE3AF); }
+                if (!owned.isEmpty()) { wrapped(graphics, Component.translatable("saodg.ui.puzzle_owned", owned), bx + 4, by + cn.saodg.client.ui.PuzzleBoardPainter.SEALS_H + 6, bw - 8, 2, 0x8BE3AF); }
             }
         } else {
             boolean nativeBoss = room.getString("boss_phase").equals("NATIVE");
@@ -447,10 +451,17 @@ public final class DungeonScreen extends Screen {
     private void drawWiringBoard(GuiGraphics graphics, CompoundTag room, int x, int y, int width) {
         int state = room.getBoolean("puzzle_failed") ? 2
                 : (room.getBoolean("motor_started") ? room.getBoolean("circuit_bonus_completed") : room.getBoolean("puzzle_completed")) ? 1 : 0;
+        int stage = wiringStage(room.getBoolean("puzzle_completed"), room.getBoolean("motor_started"), room.getBoolean("circuit_bonus_completed"));
+        var labels = new cn.saodg.client.ui.PuzzleBoardPainter.WiringLabels(Component.translatable("saodg.ui.wiring.star").getString(),
+                Component.translatable("saodg.ui.wiring.y").getString(), Component.translatable("saodg.ui.wiring.motor").getString(), Component.translatable("saodg.ui.wiring.delta").getString());
         var surface = new GuiSurface(graphics);
-        cn.saodg.client.ui.PuzzleBoardPainter.wiring(surface, palette, x, y, width, room.getIntArray("controls"), state, net.minecraft.Util.getMillis());
+        cn.saodg.client.ui.PuzzleBoardPainter.wiring(surface, palette, x, y, width, room.getIntArray("controls"), state, stage, labels, net.minecraft.Util.getMillis());
         surface.flush();
     }
+    /** Y → motor → delta: 0 wiring Y, 1 Y done, 2 motor running, 3 delta done. */
+    static int wiringStage(boolean completed, boolean motor, boolean bonus) { return !completed ? 0 : !motor ? 1 : bonus ? 3 : 2; }
+    /** The room tab's body grid: the left column's body and the board share this top. */
+    static final int BODY_Y = 78;
     private void drawLightBoard(GuiGraphics graphics, CompoundTag room, int bx, int by, int cell) {
         var surface = new GuiSurface(graphics);
         cn.saodg.client.ui.PuzzleBoardPainter.light(surface, palette, bx, by, cell, room.getIntArray("mirrors"), net.minecraft.Util.getMillis());
@@ -465,11 +476,8 @@ public final class DungeonScreen extends Screen {
         String[] values = Component.translatable("saodg.ui.puzzle_values", "\u0001", "\u0002").getString().split("[\u0001\u0002]", -1);
         String current = values[0].trim(), target = values.length > 1 ? values[1].replaceAll("^[；;,，\\s]+", "").trim() : "";
         var surface = new GuiSurface(graphics);
-        SaoPainter.line(surface, control[0].trim(), bx, by, w, palette.ink());
-        float used = cn.saodg.client.ui.PuzzleBoardPainter.chips(surface, palette, bx, by + 13, w, room.getIntArray("controls"));
-        String note = control.length > 1 ? control[1].trim() : "";
-        if (!note.isEmpty()) { SaoPainter.line(surface, note, bx + used + 5, by + 16, Math.max(1, w - used - 5), palette.muted()); }
-        cn.saodg.client.ui.PuzzleBoardPainter.compare(surface, palette, bx, by + 36, w, current, target, room.getIntArray("values"), room.getIntArray("targets"));
+        cn.saodg.client.ui.PuzzleBoardPainter.readout(surface, palette, bx, by, w, control[0].trim(), control.length > 1 ? control[1].trim() : "",
+                room.getIntArray("controls"), current, target, room.getIntArray("values"), room.getIntArray("targets"), net.minecraft.Util.getMillis());
         surface.flush();
     }
     private RewardPanelLayout rewardLayout() { return new RewardPanelLayout(panelWidth, panelHeight); }

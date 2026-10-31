@@ -30,17 +30,46 @@ public final class PuzzleBoardPainter {
     }
 
     // ---- star-delta terminal board ----
-    public static final int WIRING_H = 137;
-    /** 0 open, 1 solved, 2 shorted. */
-    public static int[][] wiringPoints(float x, float y, float width) {
-        int gap = (int) Math.max(24, Math.min(42, (width - 24) / 2)), x0 = Math.round(x), y0 = Math.round(y);
-        // Top U1/V1/W1; bottom W2/U2/V2 follows the physical terminal board; STAR under them.
-        return new int[][] {{x0 + 12, y0 + 16}, {x0 + 12 + gap, y0 + 16}, {x0 + 12 + 2 * gap, y0 + 16},
-                {x0 + 12 + gap, y0 + 70}, {x0 + 12 + 2 * gap, y0 + 70}, {x0 + 12, y0 + 70}, {x0 + 12 + gap, y0 + 113}};
+    public static final int WIRING_H = 142;
+    /** The board's own words: the star point's name and the three stages (Y, motor, delta). */
+    public record WiringLabels(String star, String y, String motor, String delta) {
+        public static final WiringLabels PLAIN = new WiringLabels("STAR", "Y", "M", "D");
     }
+    /**
+     * Terminals spread across the whole plate: U1 / V1 / W1 on top, W2 / U2 / V2 under them (the physical terminal
+     * board), the star point centred under the middle column. Columns sit at 1/6, 1/2 and 5/6 of the plate.
+     */
+    public static int[][] wiringPoints(float x, float y, float width) {
+        int x0 = Math.round(x + width / 6F), x1 = Math.round(x + width / 2F), x2 = Math.round(x + width * 5 / 6F), top = Math.round(y + 44), low = Math.round(y + 92);
+        return new int[][] {{x0, top}, {x1, top}, {x2, top}, {x1, low}, {x2, low}, {x0, low}, {x1, Math.round(y + 124)}};
+    }
+    /**
+     * Where a terminal's name goes so no wire can touch it: wires only run from the lower ends (U2 / V2 / W2) up to
+     * the top row or down to the star, so top names sit above their terminal, lower names below and outward, and the
+     * star's name under the star.
+     */
+    public static float[] wiringLabel(DeltaStarWiring.Terminal terminal, int[][] points, int textWidth) {
+        var at = points[terminal.ordinal()]; float cx = at[0] + .5F, cy = at[1] + .5F;
+        return switch (terminal) {
+            case U1, V1, W1 -> new float[] {cx - textWidth / 2F, cy - 15, cx + textWidth / 2F, cy - 7};
+            case W2, U2 -> new float[] {cx - 7 - textWidth, cy + 3, cx - 7, cy + 11};
+            case V2 -> new float[] {cx + 7, cy + 3, cx + 7 + textWidth, cy + 11};
+            case STAR -> new float[] {cx - textWidth / 2F, cy + 8, cx + textWidth / 2F, cy + 16};
+        };
+    }
+    /** Back-compatible: no stage strip names. */
     public static void wiring(SaoSurface s, SaoPalette p, float x, float y, float width, int[] controls, int state, long now) {
+        wiring(s, p, x, y, width, controls, state, state == 1 ? 1 : 0, WiringLabels.PLAIN, now);
+    }
+    /**
+     * {@code state}: 0 open, 1 solved, 2 shorted. {@code stage}: 0 wiring Y, 1 Y done, 2 motor running (wiring delta),
+     * 3 delta done. The stage strip on the plate reads Y → motor → delta: done stages green with a tick, the current one
+     * amber (red when it shorted), later ones quiet.
+     */
+    public static void wiring(SaoSurface s, SaoPalette p, float x, float y, float width, int[] controls, int state, int stage, WiringLabels labels, long now) {
         if (controls.length != 3 || Arrays.stream(controls).anyMatch(v -> v < 0 || v > 3)) { return; }
         plate(s, p, x, y, width, WIRING_H, now);
+        stages(s, p, x + 8, y + 7, new String[] {labels.y(), labels.motor(), labels.delta()}, stage, state == 2);
         int[][] points = wiringPoints(x, y, width);
         int wire = state == 2 ? failed(p) : state == 1 ? solved(p) : pending(p);
         for (var bridge : DeltaStarWiring.bridges(Arrays.stream(controls).boxed().toList())) {
@@ -50,17 +79,42 @@ public final class PuzzleBoardPainter {
         }
         for (var terminal : DeltaStarWiring.Terminal.values()) {
             var at = points[terminal.ordinal()]; float cx = at[0] + .5F, cy = at[1] + .5F;
+            String name = terminal == DeltaStarWiring.Terminal.STAR ? labels.star() : terminal.name();
             if (terminal == DeltaStarWiring.Terminal.STAR) {
-                SaoPainter.diamond(s, cx, cy, 5, p.amber());
-                SaoPainter.diamond(s, cx, cy, 2.2F, p.onAmber());
+                // The star point: a ring and a diamond, so the shared node reads at a glance.
+                float glow = SaoPainter.pulse(now, 1800);
+                SaoPainter.ring(s, cx, cy, 6.5F + glow * .8F, .7F, SaoPalette.alpha(p.amber(), .45F + .3F * glow));
+                SaoPainter.diamond(s, cx, cy, 4.6F, p.amber());
+                SaoPainter.diamond(s, cx, cy, 2, p.onAmber());
             } else {
                 SaoPainter.disk(s, cx, cy, 3.6F, p.row());
                 SaoPainter.ring(s, cx, cy, 3.6F, .8F, p.dark() ? 0xFF8A95AC : p.rule());
                 SaoPainter.disk(s, cx, cy, 1.3F, wire);
             }
-            String name = terminal.name();
-            s.text(name, cx - s.textWidth(name) / 2F, cy + 6.5F, p.muted());
+            float[] box = wiringLabel(terminal, points, s.textWidth(name));
+            s.text(name, box[0], box[1], terminal == DeltaStarWiring.Terminal.STAR ? p.ink() : p.muted());
         }
+    }
+    /** The stage strip: chips joined by arrows. Returns its width. */
+    public static float stages(SaoSurface s, SaoPalette p, float x, float y, String[] names, int stage, boolean failed) {
+        float at = x;
+        for (int i = 0; i < names.length; i++) {
+            if (i > 0) { PuzzleCardPainter.arrow(s, p, at + 4.5F, y + SaoPainter.CHIP_H / 2F, 1); at += 10; }
+            boolean done = i < stage, current = i == stage;
+            int tick = done ? solved(p) : current ? (failed ? failed(p) : p.amber()) : SaoPalette.alpha(p.rule(), .8F);
+            float w = s.textWidth(names[i]) + 8 + (done ? 8 : 0);
+            int plate = current ? SaoPalette.alpha(tick, .22F) : done ? SaoPalette.alpha(tick, .16F) : p.dark() ? 0x26FFFFFF : 0x66FFFFFF;
+            s.fill(at, y, at + w, y + SaoPainter.CHIP_H, plate);
+            s.fill(at, y, at + 1.5F, y + SaoPainter.CHIP_H, tick);
+            s.text(names[i], at + 5, y + 2, current || done ? p.ink() : p.muted());
+            if (done) {
+                // A drawn tick (no glyph): short stroke down, long stroke up.
+                float tx = at + w - 7, ty = y + 6;
+                SaoPainter.line(s, tx, ty, tx + 1.6F, ty + 1.8F, 1.1F, tick); SaoPainter.line(s, tx + 1.6F, ty + 1.8F, tx + 4.6F, ty - 2.2F, 1.1F, tick);
+            }
+            at += w;
+        }
+        return at - x;
     }
     // ---- light board ----
     /** The 7x7 light board at {@code cell}: source, three mirrors drawn at their angle, the goal, and the beam. */
@@ -95,8 +149,13 @@ public final class PuzzleBoardPainter {
             if (mirrors[i] == 0) { SaoPainter.line(s, cx - m, cy + m, cx + m, cy - m, 1.4F, p.ink()); }
             else { SaoPainter.line(s, cx - m, cy - m, cx + m, cy + m, 1.4F, p.ink()); }
             String n = Integer.toString(i + 1);
-            if (cell >= 12) { s.text(n, cx + r + 1.5F, cy - r - 1, p.muted()); }
+            if (cell >= 12) { float[] box = mirrorLabel(cx, cy, r, s.textWidth(n)); s.text(n, box[0], box[1], p.muted()); }
         }
+    }
+
+    /** A mirror's number: above and right of its tile, clear of the beam lanes through the tile's centre. */
+    public static float[] mirrorLabel(float cx, float cy, float r, int textWidth) {
+        return new float[] {cx + r + 1.5F, cy - r - 9, cx + r + 1.5F + textWidth, cy - r - 1};
     }
 
     // ---- seals ----
@@ -121,8 +180,33 @@ public final class PuzzleBoardPainter {
         }
     }
 
+    public static final int SEALS_H = SEAL + 20;
+    /** The seals on a plate across the board: three tiles spread evenly. */
+    public static void sealsBoard(SaoSurface s, SaoPalette p, float x, float y, float width, boolean[] active, long now) {
+        plate(s, p, x, y, width, SEALS_H, now);
+        float pitch = Math.max(SEAL_PITCH, Math.min(width / 3F, 90)), left = x + (width - 2 * pitch - SEAL) / 2F;
+        for (int i = 0; i < 3; i++) {
+            boolean[] one = new boolean[3]; one[i] = i < active.length && active[i];
+            seal(s, p, left + i * pitch, y + 10, i, one[i], now);
+        }
+    }
+    private static void seal(SaoSurface s, SaoPalette p, float bx, float y, int i, boolean lit, long now) {
+        s.fill(bx - .5F, y + .5F, bx + SEAL + .5F, y + SEAL + 1.5F, 0x18000000);
+        s.fill(bx, y, bx + SEAL, y + SEAL, lit ? p.amber() : p.row());
+        if (!lit) {
+            SaoPainter.outline(s, bx, y, SEAL, SEAL, .5F, SaoPalette.alpha(p.rule(), .5F));
+            s.fill(bx, y + SEAL - 3, bx + SEAL, y + SEAL, SEAL_ACCENTS[i]);
+        } else {
+            float glow = SaoPainter.pulse(now + i * 300L, 1400);
+            SaoPainter.outline(s, bx - 1 - glow, y - 1 - glow, SEAL + 2 + 2 * glow, SEAL + 2 + 2 * glow, .6F, SaoPalette.alpha(p.amber(), .7F - .4F * glow));
+        }
+        SaoPainter.diamond(s, bx + SEAL / 2F, y + 11, 3, lit ? p.onAmber() : SEAL_ACCENTS[i]);
+        String n = Integer.toString(i + 1);
+        s.text(n, bx + (SEAL - s.textWidth(n)) / 2F, y + 17, lit ? p.onAmber() : p.ink());
+    }
+
     // ---- balance / flow readout ----
-    public static final int CELL_W = 26, CELL_H = 14;
+    public static final int CELL_W = 40, CELL_H = 14;
     /**
      * Current against target, one column per value: the two rows of value cells under their labels; a column whose
      * value meets its target turns green. Returns the height used.
@@ -141,6 +225,17 @@ public final class PuzzleBoardPainter {
             cell(s, p, cx, y + CELL_H + 3, cellW, i < targets.length ? Integer.toString(targets[i]) : "", accent, false);
         }
         return 2 * CELL_H + 3;
+    }
+    public static final int READOUT_H = 84;
+    /** Balance / flow on a plate across the board: the controls line, its value chips, then current against target. */
+    public static void readout(SaoSurface s, SaoPalette p, float x, float y, float width, String controls, String note, int[] settings,
+                               String currentLabel, String targetLabel, int[] values, int[] targets, long now) {
+        plate(s, p, x, y, width, READOUT_H, now);
+        float inner = width - 16;
+        SaoPainter.line(s, controls, x + 8, y + 8, inner, p.ink());
+        float used = chips(s, p, x + 8, y + 21, inner, settings);
+        if (!note.isEmpty()) { SaoPainter.line(s, note, x + 8 + used + 5, y + 24, Math.max(1, inner - used - 5), p.muted()); }
+        compare(s, p, x + 8, y + 44, inner, currentLabel, targetLabel, values, targets);
     }
     /** The settings row: one value chip per control. Returns the width used. */
     public static float chips(SaoSurface s, SaoPalette p, float x, float y, float width, int[] values) {

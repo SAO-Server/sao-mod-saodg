@@ -109,6 +109,12 @@ public final class PuzzleCardPainter {
         return switch (tone) { case WARN -> p.no(); case REWARD -> p.amber(); case DONE -> SaoPainter.HP_GREEN; default -> p.amber(); };
     }
 
+    /** A small amber arrow pointing right, centred on (cx, cy). */
+    public static void arrow(SaoSurface s, SaoPalette p, float cx, float cy, float opacity) {
+        s.fill(cx - 3, cy - .4F, cx + 1, cy + .4F, SaoPalette.alpha(p.amber(), opacity));
+        s.poly(SaoPalette.alpha(p.amber(), opacity), cx + 3, cy, cx, cy - 2.2F, cx, cy + 2.2F);
+    }
+
     /** Paints one page of rows from {@code top}; {@code rise} eases a turned page's rows up into place. */
     public static void paint(SaoSurface s, SaoPalette p, List<Row> rows, float width, float top, float opacity, float rise) {
         for (var row : rows) {
@@ -130,11 +136,7 @@ public final class PuzzleCardPainter {
                         String text = SaoPainter.fit(s, piece.text(), Math.max(1, Math.round(piece.w() - 2 * CHIP_PAD - 1.5F)));
                         s.text(text, piece.x() + 1.5F + CHIP_PAD, y + 2, SaoPalette.alpha(p.hudInk(), Math.max(.02F, opacity)));
                     }
-                    case ARROW -> {
-                        float cx = piece.x() + piece.w() / 2F, cy = y + SaoPainter.CHIP_H / 2F;
-                        s.fill(cx - 3, cy - .4F, cx + 1, cy + .4F, SaoPalette.alpha(p.amber(), opacity));
-                        s.poly(SaoPalette.alpha(p.amber(), opacity), cx + 3, cy, cx, cy - 2.2F, cx, cy + 2.2F);
-                    }
+                    case ARROW -> arrow(s, p, piece.x() + piece.w() / 2F, y + SaoPainter.CHIP_H / 2F, opacity);
                     case LABEL -> s.text(piece.text(), piece.x(), y + 2, SaoPalette.alpha(p.hudQuiet(), Math.max(.02F, opacity)));
                     default -> s.text(piece.text(), piece.x(), y + 2, SaoPalette.alpha(row.tone() == Tone.TEXT ? p.hudText(0xDCEAF0) : p.hudInk(), Math.max(.02F, opacity)));
                 }
