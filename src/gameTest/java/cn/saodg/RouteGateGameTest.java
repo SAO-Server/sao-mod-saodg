@@ -39,6 +39,8 @@ public final class RouteGateGameTest {
         var finalStates = new java.util.HashMap<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState>();
         writes.forEach(write -> finalStates.put(write.position(), write.state()));
         for (var room : layout.rooms()) { for (var port : room.ports()) {
+            // Portal arrivals are graph endpoints, not physical doorway/cap volumes.
+            if (port.id().equals("portal_arrival") && snapshot.rooms().get(room.definitionId()).portalOnly()) { continue; }
             if (port.id().equals("boss_portal") && snapshot.rooms().get(room.definitionId()).portalScene() != null) { continue; }
             var physical = cn.saodg.domain.layout.RoomGeometry.port(port);
             var origin = StructurePlacer.origin(0, room);

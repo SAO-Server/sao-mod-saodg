@@ -227,7 +227,10 @@ public final class CombatGameTest {
                 }
                 if (run.record.phase == RunPhase.SETTLING) {
                     if (settlementRecovery) { ProcessRecoveryGameTest.haltSettlement(helper, run, player); return; }
-                    helper.assertTrue(run.rewardChest != null && level.getBlockState(run.rewardChest).is(cn.saodg.platform.forge.SaodgRegistries.REWARD_CHEST.get())
+                    helper.assertTrue(run.rewardChest != null && run.rewardChestEntity != null
+                                    && level.getEntity(run.rewardChestEntity) instanceof cn.saodg.platform.forge.entity.DungeonRewardChest chest
+                                    && !chest.isRemoved() && run.record.id.equals(chest.runId())
+                                    && chest.blockPosition().equals(run.rewardChest) && level.getBlockState(run.rewardChest).isAir()
                                     && level.getBlockEntity(run.rewardChest) == null && player.level() == level,
                             "A completed run must retain the party and generate a reward chest with no shared inventory");
                     if (settlementObserved[0] < 0) { settlementObserved[0] = server.getTickCount(); return; }
@@ -237,7 +240,8 @@ public final class CombatGameTest {
                     runtime.completePrototype(run, runtime.encounters().score(run));
                     helper.assertTrue(runtime.prototypeResults().size() == resultCount && runtime.rewards().offers(player.getUUID()).size() == offerCount,
                             "Repeated completion during reward viewing must not reroll offers or duplicate the result");
-                    var chest = run.rewardChest; player.setPos(chest.getX() + .5, chest.getY(), chest.getZ() + 2);
+                    var chest = (cn.saodg.platform.forge.entity.DungeonRewardChest) level.getEntity(run.rewardChestEntity);
+                    player.setPos(chest.getX(), chest.getY(), chest.getZ() + 3);
                     helper.assertTrue(runtime.settlement().interact(player, chest), "A real nearby member must open their personal reward entrance");
                     var fake = new ServerPlayer(server, level, new com.mojang.authlib.GameProfile(player.getUUID(), "reward_copy")); fake.setPos(player.position());
                     helper.assertTrue(!runtime.settlement().interact(fake, chest), "A copied UUID object must not open the settlement entrance");
