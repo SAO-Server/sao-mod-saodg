@@ -45,6 +45,8 @@ public final class RewardChestScreen extends Screen {
     /** 再开一次: the 1 s long press, or with 跳过动画 on a click and a confirm. */
     private final ReopenGate again = new ReopenGate();
     /** 跳过动画, saved in SAODG's client config. */
+    /** The main button's share of 开启 (跳过动画 on) against 选择, and when it was last eased. */
+    private float openMix = -1; private long mixAt = -1;
     private static final OpeningPreference SKIP = new OpeningPreference(ClientOptions.QUICK_OPENING::get, value -> { ClientOptions.QUICK_OPENING.set(value); ClientOptions.SPEC.save(); });
     private long opened;
     private float scale;
@@ -239,7 +241,7 @@ public final class RewardChestScreen extends Screen {
         var tabs = new ArrayList<String>(); int tab = -1;
         for (var child : children()) { if (child instanceof RewardButton b && b.key().startsWith("saodg.reward.kind.")) { if (b.selected) { tab = tabs.size(); } tabs.add(b.getMessage().getString()); } }
         String subtitle = offers().size() == 1 ? Component.translatable(chest() ? "saodg.reward.choose_tier" : "saodg.reward.kind.base").getString() : null;
-        return new RewardOpening.Leaving(tabs, tab, subtitle, Component.translatable("saodg.reward.preview").getString(), Component.translatable("saodg.reward.chest_select").getString(),
+        return new RewardOpening.Leaving(tabs, tab, subtitle, Component.translatable("saodg.reward.preview").getString(), Component.translatable(ChestStage.selectKey(SKIP.quick())).getString(),
                 Component.translatable("saodg.reward.close").getString(), lastLines, panelHeight);
     }
     /** The claim request, exactly as the old 确认领取所选档位 sent it. */
@@ -659,7 +661,13 @@ public final class RewardChestScreen extends Screen {
                 SaoPainter.Role role = label.equals("‹") ? SaoPainter.Role.ARROW_LEFT : label.equals("›") ? SaoPainter.Role.ARROW_RIGHT
                         : kind == Kind.CLAIM ? SaoPainter.Role.PRIMARY : kind == Kind.CLOSE ? SaoPainter.Role.CLOSE : SaoPainter.Role.TAB;
                 boolean keyboard = isFocused() && minecraft != null && minecraft.getLastInputType().isKeyboard();
-                SaoPainter.button(surface, palette, getX(), getY(), width, height, label, role, active, hover && active, keyboard, selected);
+                if (key().equals("saodg.reward.chest_select")) {
+                    // 跳过动画 ticked: one click opens, so 选择 cross-fades to 开启 (and back when unticked).
+                    long t = net.minecraft.Util.getMillis();
+                    openMix = openMix < 0 ? (SKIP.quick() ? 1 : 0) : ChestStage.labelMix(openMix, SKIP.quick(), t - mixAt); mixAt = t;
+                    SaoPainter.button(surface, palette, getX(), getY(), width, height, label, role, active, hover && active, keyboard, selected,
+                            Component.translatable(ChestStage.selectKey(true)).getString(), openMix);
+                } else { SaoPainter.button(surface, palette, getX(), getY(), width, height, label, role, active, hover && active, keyboard, selected); }
                 if (selected && role == SaoPainter.Role.PRIMARY) { RewardChestPaint.confirmHalo(surface, palette, getX(), getY(), width, height, now); }
                 surface.flush(); return;
             }

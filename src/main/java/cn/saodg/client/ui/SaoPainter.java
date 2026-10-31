@@ -106,6 +106,16 @@ public final class SaoPainter {
     /** A row control: white, amber at once under the pointer or when chosen, faint when unavailable. */
     public static void button(SaoSurface s, SaoPalette p, float x, float y, float w, float h, String label, Role role,
                               boolean active, boolean hovered, boolean focused, boolean selected) {
+        button(s, p, x, y, w, h, label, role, active, hovered, focused, selected, null, 0);
+    }
+    /**
+     * As above, with the caption cross-fading from {@code label} to {@code next} ({@code mix} 0..1): same plate, same
+     * O / X, the pair placed for the wider of the two words so nothing moves while they swap.
+     */
+    public static void button(SaoSurface s, SaoPalette p, float x, float y, float w, float h, String label, Role role,
+                              boolean active, boolean hovered, boolean focused, boolean selected, String next, float mix) {
+        if (next == null || mix <= 0) { next = null; mix = 0; }
+        if (mix >= 1) { label = next; next = null; mix = 0; }
         boolean chosen = selected && (role == Role.TAB || role == Role.SELECT || role == Role.PRIMARY && active);
         // Chosen (current tab, current offer) and keyboard focus are the full amber; the pointer's hover is the pale
         // amber, so a hovered tab never reads as a second current tab.
@@ -126,7 +136,8 @@ public final class SaoPainter {
         if (role == Role.PRIMARY || role == Role.CLOSE) {
             // The O / X sits just before its caption; the pair is centred in the row.
             float r = Math.min(h * .34F, 7), cy = y + h / 2F;
-            float group = 2 * r + 5 + Math.min(s.textWidth(label), w - 2 * r - 15), cx = Math.max(x + 4, x + (w - group) / 2F) + r;
+            float words = next == null ? s.textWidth(label) : Math.max(s.textWidth(label), s.textWidth(next));
+            float group = 2 * r + 5 + Math.min(words, w - 2 * r - 15), cx = Math.max(x + 4, x + (w - group) / 2F) + r;
             int tone = role == Role.PRIMARY ? (active ? p.ok() : 0xFFA9C5DD) : (active ? p.no() : 0xFFF0ACBE);
             if (lit) { tone = 0xFFFFFFFF; }
             disk(s, cx, cy, r, tone);
@@ -136,7 +147,9 @@ public final class SaoPainter {
             left = cx + r + 3; room = x + w - left - 3;
             int inkTone = lit ? p.onAmber() : active ? p.ink() : SaoPalette.alpha(p.muted(), .6F);
             String fittedLabel = fit(s, label, Math.max(4, room));
-            s.text(fittedLabel, Math.round(left + 2), Math.round(y + (h - 7) / 2F), inkTone);
+            if (next == null) { s.text(fittedLabel, Math.round(left + 2), Math.round(y + (h - 7) / 2F), inkTone); return; }
+            s.text(fittedLabel, Math.round(left + 2), Math.round(y + (h - 7) / 2F), SaoPalette.alpha(inkTone, 1 - mix));
+            s.text(fit(s, next, Math.max(4, room)), Math.round(left + 2), Math.round(y + (h - 7) / 2F), SaoPalette.alpha(inkTone, mix));
             return;
         }
         if (role == Role.ARROW_LEFT || role == Role.ARROW_RIGHT) {

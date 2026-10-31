@@ -35,6 +35,18 @@ public final class ChestStage {
     public static boolean claimNoticeShown(boolean directSent, boolean waiting, boolean timedOut) {
         return !(directSent && waiting && !timedOut);
     }
+    /**
+     * The claim screen's main button: 跳过动画 on, one click opens the chest, so it reads 开启 (the reopen confirm's own
+     * word); off, it stays 选择 (choose, then hold to open).
+     */
+    public static String selectKey(boolean skip) { return skip ? "saodg.reward.again_ok" : "saodg.reward.chest_select"; }
+    /** How long the two words cross-fade when 跳过动画 is ticked or unticked. */
+    public static final long LABEL_FADE = 160;
+    /** The share of 开启 in the cross-fade, eased toward {@code skip} by {@code dt} ms. */
+    public static float labelMix(float mix, boolean skip, long dt) {
+        float step = Math.max(0, dt) / (float) LABEL_FADE;
+        return skip ? Math.min(1, mix + step) : Math.max(0, mix - step);
+    }
     /** Staged, including while the card is going back. */
     public boolean staged() { return chosen >= 0; }
     public boolean returning() { return back >= 0; }

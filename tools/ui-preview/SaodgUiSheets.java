@@ -811,7 +811,7 @@ public final class SaodgUiSheets {
             String cost = kol < 0 ? t("saodg.reward.chest_cost", -kol) : t("saodg.reward.chest_free"), xpLine = t("saodg.reward.chest_xp", xp);
             if (p == null) { String line = cost + " · " + xpLine; s.draw(line, center - s.textWidth(line) / 2F, top + panelHeight - 80, 0xFFD8BE86, true); }
             else { RewardChestPaint.summary(s, p, List.of(cost, xpLine), List.of(RewardChestPaint.Chip.COST, RewardChestPaint.Chip.XP), center, top + panelHeight - 84, 1); }
-            String action = chest ? t("saodg.reward.chest_select") : confirm || waiting ? t("saodg.ui.confirm_claim") : t("saodg.reward.claim_base");
+            String action = chest ? t(ChestStage.selectKey(QUICK)) : confirm || waiting ? t("saodg.ui.confirm_claim") : t("saodg.reward.claim_base");
             add.accept(new Btn(left + 46, top + panelHeight - 60, 140, 24, action, Role.PRIMARY, !waiting), confirm && !chest);
             add.accept(new Btn(left + 198, top + panelHeight - 60, 76, 24, t("saodg.reward.close"), Role.CLOSE, true), false);
         } else {
@@ -975,7 +975,7 @@ public final class SaodgUiSheets {
         List<RewardOpening.Sprite> handed = again ? RewardOpening.handover(s, p, PRIOR, spec, t, CONFIRM ? 0 : 1, now) : List.of(); // click + 开启 had no hold ring
         boolean direct = SKIP && ROUND == 1; // -Dskip: the claim screen (pending) fades out under the flash
         if (direct) { handed = RewardOpening.leave(s, p, spec, new RewardOpening.Leaving(List.of(t("saodg.reward.kind.base"), t("saodg.reward.kind.chest")), 1, null, t("saodg.reward.preview"),
-                t("saodg.reward.chest_select"), t("saodg.reward.close"), List.of(), ph), t, now); }
+                t(ChestStage.selectKey(true)), t("saodg.reward.close"), List.of(), ph), t, now); }
         else if (!again) { RewardOpening.footer(s, p, spec, t, ph, t("saodg.reward.chest_back"), t("saodg.reward.close")); }
         RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title)); s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
         long gain = RARE ? 240 : 120; float count = RewardChestPaint.ease((t - RewardOpening.summaryAtReal(spec)) / 700F);
