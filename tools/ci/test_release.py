@@ -96,6 +96,14 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "new directory"):
             prepare(self.root, out)
 
+    def test_patch_beta_tag_is_validated_as_prerelease(self):
+        path = self.root / "gradle.properties"
+        path.write_text(path.read_text().replace("1.2.3-dev", "0.5.1beta"), encoding="utf-8")
+        self.assertEqual(properties(self.root)["mod_version"], "0.5.1beta")
+        self.repository()
+        self.git("-c", "tag.gpgSign=false", "tag", "-a", "v0.5.1beta", "-m", "fixture")
+        self.assertEqual(validate_tag(self.root, "v0.5.1beta")["prerelease"], "true")
+
     def test_package_rejects_version_fixtures_and_language_drift_before_writing(self):
         for options, error in [({"version": "0.0.0"}, "version"), ({"fixture": True}, "fixtures"),
                                ({"fallback": '{"changed":true}'}, "language")]:

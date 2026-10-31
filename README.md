@@ -2,7 +2,7 @@
 
 [持续集成](https://github.com/Try2findwhoasked/SAODG/actions/workflows/ci.yml) · [CI/CD说明](docs/CI_CD.md) · [工具分类](tools/README.md)
 
-当前开发版为 **`0.5.1-dev`**，上个发布标签为 **`v0.5beta`**，面向 Minecraft 1.20.1 / Forge 47.4.10 / Java 17，网络协议 **25**，客户端与服务端需同步更新。接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。
+当前测试版为 **`0.5.1beta`**，发布标签为 **`v0.5.1beta`**，面向 Minecraft 1.20.1 / Forge 47.4.10 / Java 17，网络协议 **25**，客户端与服务端需同步更新。接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。
 
 当前活动房池 **80 间**，引用 **340 份**生产模板：替换入口、精英与旧谜题房，新增配平、分流、星三角接线及数学挑战；保留精选/精修建筑和功能房。制作文件、超平坦展览世界与转换工具独立于生产房池。
 
@@ -16,7 +16,7 @@
 - 普通聊天与迷宫区通知按当前准入实例隔离，回程或更换实例清除旧提示，控制台公告保持原路径。
 - OP使用 `/saodg admin config` 或副本菜单的「服务器配置」，管理六类36项服务端配置；新增生成/回收、交互提示、结算时间和经验参数，奖励在开局冻结。[配置清单与操作](docs/SERVER_CONFIGURATION.md)。
 
-本轮管理员配置的定向检查和界面预览见[验证记录](docs/validation/ADMIN_CONFIGURATION_2026-10-31.md)，不沿用旧版全套通过统计。上个发布版的维护和验证见[0.5beta 发布记录](docs/validation/RELEASE_0.5beta_2026-10-31.md)。此前消息隔离合并见[合并记录](docs/validation/MESSAGE_ISOLATION_MERGE_0.41.66_2026-10-31.md)。真人双客户端、完整 SAO/灾变整合包及生产经济仍待验收。
+本次发布检查见[0.5.1beta记录](docs/validation/RELEASE_0.5.1beta_2026-10-31.md)。管理员配置的定向检查和界面预览见[验证记录](docs/validation/ADMIN_CONFIGURATION_2026-10-31.md)，不沿用旧版全套通过统计。上个发布版的维护和验证见[0.5beta 发布记录](docs/validation/RELEASE_0.5beta_2026-10-31.md)。此前消息隔离合并见[合并记录](docs/validation/MESSAGE_ISOLATION_MERGE_0.41.66_2026-10-31.md)。真人双客户端、完整 SAO/灾变整合包及生产经济仍待验收。
 
 [版本变更](CHANGELOG.md) · [房间替换](docs/validation/SPECIAL_ROOMS_INTEGRATION_2026-10-31.md) · [实体奖励箱](docs/validation/REWARD_CHEST_ENTITY_2026-10-31.md) · [原生怪物数值](docs/validation/NATIVE_COMBAT_STATS_2026-10-31.md)
 

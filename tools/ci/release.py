@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = re.compile(r"(?:[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z.-]+)?|[0-9]+\.[0-9]+beta)\Z")
+VERSION = re.compile(r"(?:[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z.-]+)?|[0-9]+\.[0-9]+(?:\.[0-9]+)?beta)\Z")
 
 
 def is_prerelease(version):
