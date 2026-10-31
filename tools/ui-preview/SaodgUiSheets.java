@@ -558,7 +558,7 @@ public final class SaodgUiSheets {
             SaoPainter.outline(s, left, top, panelWidth, panelHeight, 1, 0xFF446376); s.fill(left + 18, top + 1, left + panelWidth - 18, top + 2, 0xFF7DD9F0);
             s.draw(title, center - s.textWidth(title) / 2F, top + 16, 0xFFEAFBFF, true);
         } else {
-            int windowHeight = panelHeight - (state.startsWith("pending") ? 10 : RewardChestPaint.TRIM);
+            int windowHeight = panelHeight - (state.equals("notice-long") ? 0 : state.startsWith("pending") ? 10 : RewardChestPaint.TRIM);
             RewardChestPaint.window(s, p, left, top, panelWidth, windowHeight, top + panelHeight - 66, AGE, NOW);
             RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title));
             s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
@@ -640,6 +640,18 @@ public final class SaodgUiSheets {
             add.accept(new Btn(left + 110, top + panelHeight - 60, 100, 24, t("saodg.reward.close"), Role.CLOSE, true), false);
         }
         String notice = waiting ? t("saodg.ui.action_pending") : "";
+        // A notice longer than two lines (stand-in text: no server notice is that long today): cut with "…", whole in the hint.
+        if (state.equals("notice-long")) {
+            String text = t("saodg.guide.reward_flow"); var all = s.wrap(text, panelWidth - 48); var two = new ArrayList<>(all.subList(0, Math.min(2, all.size())));
+            int nx = left + 60, ny = top + panelHeight - 24;
+            if (p == null) { for (int i = 0; i < two.size(); i++) { s.draw(two.get(i), center - s.textWidth(two.get(i)) / 2F, top + panelHeight - 30 + i * 10, 0xFFE7CA80, true); } s.draw("…", left + panelWidth - 20, top + panelHeight - 20, 0xFFE7CA80, true); }
+            else { String last = two.get(1); while (!last.isEmpty() && s.textWidth(last + "…") > panelWidth - 48) { last = last.substring(0, last.length() - 1); } two.set(1, last + "…"); RewardChestPaint.notice(s, p, two, center, top + panelHeight - 30, false, NOW); }
+            for (int i = 0; i < buttons.size(); i++) { Btn b = buttons.get(i); if (p == null) { s.fill(b.x(), b.y(), b.x() + b.w(), b.y() + b.h(), 0xB00A1724); SaoPainter.outline(s, b.x(), b.y(), b.w(), b.h(), 1, 0xFF344E61); s.draw(b.label(), b.x() + b.w() / 2F - s.textWidth(b.label()) / 2F, b.y() + (b.h() - 8) / 2F, 0xFFEAFBFF, true); } else { SaoPainter.button(s, p, b.x(), b.y(), b.w(), b.h(), b.label(), b.role(), b.active(), false, false, false); } }
+            g.setTransform(saved);
+            int sx = Math.round(nx * scale), sy = Math.round(ny * scale); List<String> tip = s.wrap(text, Math.max(80, Math.min(360, GW - 24)));
+            if (p == null) { vanillaTooltip(s, tip, sx, sy); } else { hint(s, p, tip, sx, sy); }
+            pointer(s, sx, sy); return;
+        }
         for (int i = 0; i < buttons.size(); i++) {
             Btn b = buttons.get(i); boolean sel = selected.get(i);
             if (p == null) {
