@@ -184,6 +184,18 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             if (sceneMarkers.size() != (scene.emitter() == null ? 2 : 4) + scene.indicators().size() + scene.terminals().size()) { throw new IllegalArgumentException(id + ": overlapping puzzle scene markers"); }
         }
         Map<Point, String> sceneExpected = new HashMap<>(sceneMarkers);
+        if (json.has("math_npc")) {
+            for (var coordinate : json.getAsJsonArray("math_npc")) {
+                if (!coordinate.isJsonPrimitive() || !coordinate.getAsJsonPrimitive().isNumber()) { throw new IllegalArgumentException(id + ": math NPC coordinates must be integers"); }
+                coordinate.getAsBigDecimal().intValueExact();
+            }
+        }
+        Point mathNpc = json.has("math_npc") ? point(json.getAsJsonArray("math_npc")) : null;
+        if (puzzle.equals("math") != (mathNpc != null)
+                || mathNpc != null && (roomSchema != 5 || scene != null)) { throw new IllegalArgumentException(id + ": math requires schema 5 and its own NPC marker"); }
+        if (mathNpc != null) {
+            for (int y = 0; y < 3; y++) { sceneExpected.put(mathNpc.add(new Point(0, y, 0)), "minecraft:air"); }
+        }
         if (Set.of("balance", "flow", "circuit").contains(puzzle) && scene != null) {
             var authoredControls = points(json.getAsJsonArray("puzzle_controls"));
             if (authoredControls.size() != 3) { throw new IllegalArgumentException(id + ": three state puzzle controls required"); }
@@ -401,18 +413,23 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             throw new IllegalArgumentException(id + ": empty ports require a schema 5 portal-only boss arena");
         }
         if (kind == Layout.Kind.BOSS && !secrets.isEmpty()) { throw new IllegalArgumentException(id + ": exploration secrets cannot be placed in a locked boss room"); }
-        if (kind == Layout.Kind.PUZZLE && !cn.saodg.domain.puzzle.PuzzleProgress.TYPES.contains(puzzle)) {
+        if (kind == Layout.Kind.PUZZLE && !puzzle.equals("math") && !cn.saodg.domain.puzzle.PuzzleProgress.TYPES.contains(puzzle)) {
             throw new IllegalArgumentException(id + ": unknown puzzle type");
         }
         List<Point> controls = json.has("puzzle_controls") ? points(json.getAsJsonArray("puzzle_controls")) : List.of();
         List<Point> seals = json.has("boss_seals") ? points(json.getAsJsonArray("boss_seals")) : List.of();
-        if ((kind == Layout.Kind.PUZZLE && controls.size() != 3) || (kind == Layout.Kind.BOSS && seals.size() != 2)
+        if ((kind == Layout.Kind.PUZZLE && controls.size() != (puzzle.equals("math") ? 0 : 3)) || (kind == Layout.Kind.BOSS && seals.size() != 2)
                 || (Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.OUTPOST, Layout.Kind.BOSS).contains(kind) && enemies < 1)
                 || new HashSet<>(controls).size() != controls.size() || new HashSet<>(seals).size() != seals.size()) {
             throw new IllegalArgumentException(id + ": invalid puzzle/boss controls or empty required encounter");
         }
         for (Point p : java.util.stream.Stream.concat(controls.stream(), seals.stream()).toList()) {
             if (!shape.contains(p, 48, height)) { throw new IllegalArgumentException(id + ": control outside occupied cells"); }
+        }
+        if (mathNpc != null && (kind != Layout.Kind.PUZZLE || !shape.contains(mathNpc, 48, height)
+                || !shape.contains(mathNpc.add(new Point(0, 2, 0)), 48, height) || mathNpc.y() < 1
+                || arrival.equals(mathNpc) || spawns.contains(mathNpc) || secrets.contains(mathNpc))) {
+            throw new IllegalArgumentException(id + ": unsafe math NPC marker");
         }
         if (scene != null) {
             if (kind != Layout.Kind.PUZZLE) { throw new IllegalArgumentException(id + ": puzzle scene on non-puzzle room"); }

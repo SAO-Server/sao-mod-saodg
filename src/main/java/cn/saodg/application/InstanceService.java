@@ -496,7 +496,7 @@ public final class InstanceService {
                 var definition = run.snapshot.dungeons().get(run.record.dungeonId);
                 try {
                     rewards.prepareCompletionForPort(new RewardService.Completion(run.record.id, run.record.dungeonId, run.record.difficulty,
-                            run.record.contentHash, score.total(), run.record.elapsed, evidence, run.record.circuitBonuses.size()), run.snapshot.rewards().get(run.record.rewardProfile.isEmpty() ? definition.rewardProfile() : run.record.rewardProfile), run.record.rewardPort, false);
+                            run.record.contentHash, score.total(), run.record.elapsed, evidence, run.record.circuitBonuses.size(), run.record.mathBonuses()), run.snapshot.rewards().get(run.record.rewardProfile.isEmpty() ? definition.rewardProfile() : run.record.rewardProfile), run.record.rewardPort, false);
                 } catch (Exception error) { throw new IOException("reward plan preparation failed", error); }
             }
             results.add(result);
@@ -536,6 +536,7 @@ public final class InstanceService {
 
     public UUID ownerOf(Entity entity) {
         if (entity == null) { return null; }
+        if (entity instanceof cn.saodg.platform.forge.entity.DungeonMathNpc npc) { return encounters.math().owns(npc) ? npc.runId() : null; }
         if (entity instanceof ServerPlayer player && server.getPlayerList().getPlayer(player.getUUID()) != player) { return null; }
         if (entity instanceof net.minecraft.world.entity.projectile.Projectile) { return projectiles.runId(entity); }
         if (!entity.level().dimension().equals(InstanceServiceDimension.KEY)) { return entity instanceof ServerPlayer ? null : companions.runId(entity); }
@@ -1121,6 +1122,7 @@ public final class InstanceService {
         if (run.cleanup == null) {
             run.cleanup = new CleanupJob(dimension(), run.record, entity -> {
                 if (settlement().ownsChest(run, entity)) { return true; }
+                if (entity instanceof cn.saodg.platform.forge.entity.DungeonMathNpc npc && run.record.id.equals(npc.runId()) && encounters.math().owns(npc)) { return true; }
                 if (entity instanceof cn.saodg.platform.forge.entity.DungeonKey && run.record.pendingKeys.containsValue(entity.getUUID())) { return true; }
                 if (pointsExperience != null && pointsExperience.settleEntity(run.record, entity)) { return true; }
                 if (projectiles.canRemove(run, entity)) { return true; }

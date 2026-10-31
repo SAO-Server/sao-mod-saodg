@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "content_version": "ruins-special-room-drafts-20261031",
+    "content_version": "ruins-math-challenge-20261031",
     "display_name": "dungeon.saodg.ruins_01",
     "party": {
         "min": 1,
@@ -92,7 +92,8 @@
             "saodg:fixed/rune_blood_hall",
             "saodg:special/circuit",
             "saodg:special/balance",
-            "saodg:special/flow"
+            "saodg:special/flow",
+            "saodg:special/math_challenge"
         ]
     },
     "reward_profile": "saodg:ruins_01",

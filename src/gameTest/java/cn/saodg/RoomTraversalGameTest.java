@@ -87,6 +87,7 @@ public final class RoomTraversalGameTest {
         var arrival = StructurePlacer.world(slot, room, definition, definition.arrival()).subtract(base);
         var targets = new ArrayList<BlockPos>();
         for (Point spawn : definition.spawns()) { targets.add(StructurePlacer.world(slot, room, definition, spawn).subtract(base)); }
+        if (definition.mathNpc() != null) { targets.add(StructurePlacer.world(slot, room, definition, definition.mathNpc()).subtract(base)); }
         for (var authored : room.ports()) {
             var port = cn.saodg.domain.layout.RoomGeometry.port(authored);
             var origin = StructurePlacer.origin(slot, room);

@@ -90,6 +90,10 @@ public final class DungeonContent {
             var settings = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
             return kind == Layout.Kind.BOSS && ports.isEmpty() && settings.has("entry_mode") && settings.get("entry_mode").getAsString().equals("portal");
         }
+        public Point mathNpc() {
+            var settings = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+            return settings.has("math_npc") ? ContentCatalog.point(settings.getAsJsonArray("math_npc")) : null;
+        }
         public PortalScene portalScene() {
             return portalScene(com.google.gson.JsonParser.parseString(json).getAsJsonObject());
         }

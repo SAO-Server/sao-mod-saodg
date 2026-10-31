@@ -50,6 +50,7 @@ public final class EncounterService {
     private final SentinelCombatService sentinelCombat;
     private final RoomInteractionService roomInteraction;
     private final SecretService secrets;
+    private final MathChallengeService math;
     private final Map<UUID, Map<Integer, RoomRuntime>> rooms = new HashMap<>();
     private record MemberKey(UUID run, UUID player) {}
     private final Map<MemberKey, Integer> lastRoom = new HashMap<>();
@@ -98,7 +99,8 @@ public final class EncounterService {
     private record DamageCandidate(UUID run, UUID actor, String proof, LivingDamageEvent event, float before, long due) {}
     private record RescueCandidate(UUID run, UUID actor, ServerPlayer rescued, long due) {}
 
-    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); sentinelCombat = new SentinelCombatService(server, instances, this); roomInteraction = new RoomInteractionService(server, instances, this); secrets = new SecretService(server, instances, this); }
+    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); sentinelCombat = new SentinelCombatService(server, instances, this); roomInteraction = new RoomInteractionService(server, instances, this); secrets = new SecretService(server, instances, this); math = new MathChallengeService(server, instances, this); }
+    public MathChallengeService math() { return math; }
     public RoomInteractionService roomInteraction() { return roomInteraction; }
     public SecretService secrets() { return secrets; }
     public Map<Integer, RoomRuntime> rooms(UUID runId) { return Map.copyOf(rooms.getOrDefault(runId, Map.of())); }
@@ -107,6 +109,7 @@ public final class EncounterService {
         enemyCombat.close(runId);
         roomInteraction.closed(runId);
         secrets.closed(runId);
+        math.closed(runId);
         rooms.getOrDefault(runId, Map.of()).values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } });
         rooms.remove(runId); lastRoom.keySet().removeIf(key -> key.run().equals(runId)); requestTicks.keySet().removeIf(key -> key.run().equals(runId));
         deaths.values().removeIf(candidate -> candidate.runId().equals(runId));
@@ -117,6 +120,7 @@ public final class EncounterService {
     }
     public void stopPresentation() {
         enemyCombat.stop();
+        math.stop();
         rooms.values().forEach(byRoom -> byRoom.values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } }));
     }
     /** Small public presentation state, restricted to participants actually in this boss room. */
@@ -225,6 +229,10 @@ public final class EncounterService {
         if (placed.kind() == Layout.Kind.BOSS) { return; }
         if (run.record.discovered.add(placed.index())) {
             player.sendSystemMessage(Component.translatable("saodg.room.discovered", placed.index() + 1, Component.translatable("saodg.room.kind." + placed.kind().name().toLowerCase(Locale.ROOT))));
+        }
+        var currentDefinition = run.snapshot.rooms().get(placed.definitionId());
+        if (placed.kind() == Layout.Kind.PUZZLE && currentDefinition.puzzle().equals("math")) {
+            math.observe(run, placed, currentDefinition); return;
         }
         if (run.record.completed.contains(placed.index()) || mutableRooms(run).containsKey(placed.index())) { return; }
         if (placed.kind() == Layout.Kind.ENTRANCE || placed.kind() == Layout.Kind.SAFE) {
@@ -529,7 +537,7 @@ public final class EncounterService {
         }
     }
 
-    private void completeRoom(InstanceService.RuntimeRun run, int index) throws IOException {
+    void completeRoom(InstanceService.RuntimeRun run, int index) throws IOException {
         completeRoom(run, index, null);
     }
 

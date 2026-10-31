@@ -24,6 +24,9 @@ public final class SaodgRegistries {
         return switch (choice) { case "fine" -> FINE_CHEST_ITEM.get(); case "treasured" -> TREASURED_CHEST_ITEM.get(); default -> REWARD_CHEST_ITEM.get(); };
     }
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, Saodg.MOD_ID);
+    public static final RegistryObject<EntityType<cn.saodg.platform.forge.entity.DungeonMathNpc>> MATH_NPC = ENTITIES.register("math_npc", () ->
+            EntityType.Builder.<cn.saodg.platform.forge.entity.DungeonMathNpc>of(cn.saodg.platform.forge.entity.DungeonMathNpc::new, MobCategory.MISC)
+                    .sized(.6F, 1.95F).clientTrackingRange(10).updateInterval(20).fireImmune().noSave().noSummon().build("saodg:math_npc"));
     public static final RegistryObject<EntityType<cn.saodg.platform.forge.entity.DungeonRewardChest>> REWARD_CHEST_ENTITY = ENTITIES.register("reward_chest", () ->
             EntityType.Builder.<cn.saodg.platform.forge.entity.DungeonRewardChest>of(cn.saodg.platform.forge.entity.DungeonRewardChest::new, MobCategory.MISC)
                     .sized(cn.saodg.platform.forge.entity.DungeonRewardChest.WIDTH, cn.saodg.platform.forge.entity.DungeonRewardChest.HEIGHT)
@@ -59,6 +62,8 @@ public final class SaodgRegistries {
         bus.addListener(SaodgRegistries::attributes);
     }
     private static void attributes(EntityAttributeCreationEvent event) {
+        event.put(MATH_NPC.get(), net.minecraft.world.entity.Mob.createMobAttributes()
+                .add(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, 0).build());
         event.put(ARCHER.get(), net.minecraft.world.entity.monster.Skeleton.createAttributes()
                 .add(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE, 40).build());
         event.put(BRUTE.get(), net.minecraft.world.entity.monster.Ravager.createAttributes().build());

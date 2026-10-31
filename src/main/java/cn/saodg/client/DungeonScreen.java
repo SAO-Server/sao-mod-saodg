@@ -392,6 +392,10 @@ public final class DungeonScreen extends Screen {
         wrapped(graphics, objective(room), x + 12, y + 80, panelWidth - 24, 2, 0xDCEAF0);
         UiText.line(graphics, font, Component.translatable("saodg.ui.room_secrets", room.getInt("secrets_found"), room.getInt("secrets_total")), x + 12, y + 102, panelWidth - 24, 0xEED490);
         if (room.contains("puzzle")) {
+            if (room.getString("puzzle").equals("math")) {
+                wrapped(graphics, Component.translatable("saodg.math.panel", room.getInt("progress"), room.getInt("math_bonuses")), x + 12, y + 122, panelWidth - 24, 5, 0xDCEAF0);
+                return;
+            }
             int width = Math.max(80, panelWidth / 2 - 24);
             Component status = room.getString("puzzle").equals("circuit") && room.getBoolean("puzzle_completed") ? objective(room)
                     : room.getBoolean("puzzle_failed") ? Component.translatable("saodg.puzzle.short_failed") : switch (room.getString("puzzle")) {

@@ -35,6 +35,9 @@ public final class RunRecord {
     public final Set<Integer> failedPuzzles = new HashSet<>();
     /** Optional motor-to-delta challenges, each sealed once independently of the Y room solve. */
     public final Set<Integer> circuitBonuses = new HashSet<>();
+    /** Exact versioned question/option seed and progress; bonuses derive from each room's two latched bits. */
+    public final Map<Integer, cn.saodg.domain.puzzle.MathChallenge> mathChallenges = new HashMap<>();
+    public int mathBonuses() { return mathChallenges.values().stream().mapToInt(cn.saodg.domain.puzzle.MathChallenge::bonuses).sum(); }
     public final Set<Integer> discovered = new HashSet<>();
     public final Set<String> secrets = new HashSet<>();
     public final Map<UUID, Integer> actions = new HashMap<>();
@@ -184,6 +187,11 @@ public final class RunRecord {
         tag.putIntArray("completed", completed.stream().mapToInt(Integer::intValue).sorted().toArray());
         tag.putIntArray("failed_puzzles", failedPuzzles.stream().mapToInt(Integer::intValue).sorted().toArray());
         tag.putIntArray("circuit_bonuses", circuitBonuses.stream().mapToInt(Integer::intValue).sorted().toArray());
+        ListTag math = new ListTag();
+        mathChallenges.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+            var value = MathChallengeCodec.save(entry.getValue()); value.putInt("room", entry.getKey()); math.add(value);
+        });
+        tag.put("math_challenges", math);
         tag.putIntArray("discovered", discovered.stream().mapToInt(Integer::intValue).sorted().toArray());
         ListTag secretList = new ListTag(); secrets.stream().sorted().forEach(s -> secretList.add(StringTag.valueOf(s))); tag.put("secrets", secretList);
         return tag;
@@ -324,6 +332,17 @@ public final class RunRecord {
                 for (int i : tag.getIntArray("circuit_bonuses")) {
                     if (!run.completed.contains(i) || run.failedPuzzles.contains(i) || regions.stream().noneMatch(region -> region.room() == i)
                             || !run.circuitBonuses.add(i)) { throw new IllegalArgumentException("invalid/duplicate circuit bonus room"); }
+                }
+            }
+            if (tag.contains("math_challenges")) {
+                RewardCodec.requireList(tag, "math_challenges");
+                if (tag.getList("math_challenges", Tag.TAG_COMPOUND).size() > 36) { throw new IllegalArgumentException("too many math rooms"); }
+                for (Tag value : tag.getList("math_challenges", Tag.TAG_COMPOUND)) {
+                    var entry = (CompoundTag) value;
+                    var challenge = MathChallengeCodec.load(entry); int room = entry.getInt("room");
+                    if (!entry.contains("room", Tag.TAG_INT) || regions.stream().noneMatch(region -> region.room() == room)
+                            || run.failedPuzzles.contains(room) || challenge.completed() != run.completed.contains(room)
+                            || run.mathChallenges.putIfAbsent(room, challenge) != null) { throw new IllegalArgumentException("invalid/duplicate math room"); }
                 }
             }
             if (tag.contains("pending_keys")) {

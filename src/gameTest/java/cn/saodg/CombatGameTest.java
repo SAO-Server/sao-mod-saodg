@@ -51,7 +51,7 @@ public final class CombatGameTest {
                         .allMatch(r -> InstanceService.require(helper.getLevel().getServer()).slots().get(r.record.slot).state() == cn.saodg.domain.instance.SlotAllocator.State.QUARANTINED),
                 "Waiting for retained recovery/cleanup jobs"))
                 .thenExecute(() -> {
-                    try { combatCycle(helper, 6, false); }
+                    try { combatCycle(helper, 7, false); }
                     catch (Exception error) { throw new GameTestAssertException("Combat fixture setup failed: " + error); }
                 });
     }
@@ -473,6 +473,12 @@ public final class CombatGameTest {
                         BlockPos marker = StructurePlacer.world(run.record.slot, current, roomDefinition, roomDefinition.secrets().get(i));
                         click(runtime, run, player, marker); return;
                     }
+                }
+                var math = run.record.mathChallenges.get(current.index());
+                if (math != null && !math.completed()) {
+                    var at = StructurePlacer.world(run.record.slot, current, roomDefinition, roomDefinition.mathNpc()).offset(0,0,2);
+                    player.teleportTo(level,at.getX()+.5,at.getY(),at.getZ()+.5,180,0); runtime.encounters().authorizedSkillLocation(run,player);
+                    runtime.encounters().math().action(player,run.record.id,current.index(),math.revision(),""+math.questions().get(math.question()).answer()); return;
                 }
                 if (roomState != null && roomState.puzzle != null && !roomState.puzzle.completed()) {
                     var puzzle = roomState.puzzle; int control;

@@ -61,6 +61,12 @@ public final class SaodgCommands {
                         .executes(c -> execute(c, ctx -> runtime(ctx).encounters().readyBoss(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
                 .then(Commands.literal("puzzlereset").executes(c -> execute(c, ctx -> runtime(ctx).encounters().resetPuzzle(ctx.getSource().getPlayerOrException()))))
                 .then(Commands.literal("puzzlehint").executes(c -> execute(c, ctx -> runtime(ctx).encounters().hintPuzzle(ctx.getSource().getPlayerOrException()))))
+                .then(Commands.literal("math").then(Commands.argument("run", StringArgumentType.word())
+                        .then(Commands.argument("room", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 35))
+                        .then(Commands.argument("revision", LongArgumentType.longArg(0))
+                        .then(Commands.argument("choice", StringArgumentType.word()).executes(c -> execute(c, ctx ->
+                                runtime(ctx).encounters().math().action(ctx.getSource().getPlayerOrException(), UUID.fromString(StringArgumentType.getString(ctx,"run")),
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx,"room"), LongArgumentType.getLong(ctx,"revision"), StringArgumentType.getString(ctx,"choice")))))))))
                 .then(Commands.literal("rewards").executes(c -> execute(c, ctx -> showRewards(ctx.getSource()))))
                 .then(Commands.literal("progression").executes(c -> execute(c, ctx -> showProgression(ctx.getSource()))))
                 .then(Commands.literal("history").executes(c -> execute(c, ctx -> showHistory(ctx.getSource()))))

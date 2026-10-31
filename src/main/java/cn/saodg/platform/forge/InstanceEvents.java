@@ -251,6 +251,11 @@ public final class InstanceEvents {
     }
     @SubscribeEvent
     public static void interactEntity(PlayerInteractEvent.EntityInteract event) {
+        if (event.getTarget() instanceof cn.saodg.platform.forge.entity.DungeonMathNpc npc) {
+            boolean accepted = !AssetGuard.frozen(event.getEntity()) && npc.talk(event.getEntity(), event.getHand()).consumesAction();
+            event.setCancellationResult(accepted ? net.minecraft.world.InteractionResult.SUCCESS : net.minecraft.world.InteractionResult.FAIL);
+            event.setCanceled(true); return;
+        }
         if (event.getTarget() instanceof cn.saodg.platform.forge.entity.DungeonRewardChest chest) {
             boolean accepted = !AssetGuard.frozen(event.getEntity()) && chest.interact(event.getEntity(), event.getHand()).consumesAction();
             event.setCancellationResult(accepted ? net.minecraft.world.InteractionResult.SUCCESS : net.minecraft.world.InteractionResult.FAIL);
@@ -260,6 +265,11 @@ public final class InstanceEvents {
     }
     @SubscribeEvent
     public static void interactEntityPart(PlayerInteractEvent.EntityInteractSpecific event) {
+        if (event.getTarget() instanceof cn.saodg.platform.forge.entity.DungeonMathNpc npc) {
+            boolean accepted = !AssetGuard.frozen(event.getEntity()) && npc.talk(event.getEntity(), event.getHand()).consumesAction();
+            event.setCancellationResult(accepted ? net.minecraft.world.InteractionResult.SUCCESS : net.minecraft.world.InteractionResult.FAIL);
+            event.setCanceled(true); return;
+        }
         if (event.getTarget() instanceof cn.saodg.platform.forge.entity.DungeonRewardChest chest) {
             boolean accepted = !AssetGuard.frozen(event.getEntity()) && chest.interact(event.getEntity(), event.getHand()).consumesAction();
             event.setCancellationResult(accepted ? net.minecraft.world.InteractionResult.SUCCESS : net.minecraft.world.InteractionResult.FAIL);

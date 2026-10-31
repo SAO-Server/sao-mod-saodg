@@ -104,6 +104,12 @@ public final class RoomInteractionService {
                         : puzzle.motorStarted() ? "saodg.ui.motor_running" : "saodg.ui.motor_ready";
             }
         }
+        var math = run.record.mathChallenges.get(placed.index());
+        if (math != null) {
+            objective = math.finished() ? "saodg.objective.completed" : math.completed() ? "saodg.math.objective_bonus" : "saodg.math.objective";
+            tag.putString("puzzle", "math"); tag.putInt("progress", Math.min(3, math.question()));
+            tag.putBoolean("puzzle_completed", math.completed()); tag.putInt("math_bonuses", math.bonuses());
+        }
         if (room != null && room.boss != null) {
             objective = "saodg.objective.boss"; tag.putString("boss_phase", room.boss.nativeBoss ? "NATIVE" : room.boss.stages.phase().name());
             tag.putInt("boss_seals", room.boss.stages.seals().size());
