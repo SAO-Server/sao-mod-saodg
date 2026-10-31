@@ -29,6 +29,11 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 public final class InstanceEvents {
     private static boolean dungeon(Level level) { return level.dimension().equals(InstanceServiceDimension.KEY); }
 
+    @SubscribeEvent
+    public static void mobGriefing(net.minecraftforge.event.entity.EntityMobGriefingEvent event) {
+        if (dungeon(event.getEntity().level())) { event.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY); }
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void dungeonSpawning(TickEvent.LevelTickEvent event) {
         if (event.phase == TickEvent.Phase.START && event.level instanceof net.minecraft.server.level.ServerLevel level && dungeon(level)) {
@@ -76,6 +81,9 @@ public final class InstanceEvents {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void attack(LivingAttackEvent event) {
         Entity target = event.getEntity();
+        if (event.getSource().getEntity() instanceof cn.saodg.platform.forge.entity.DungeonBrute && !(target instanceof ServerPlayer)) {
+            event.setCanceled(true); return;
+        }
         if (target instanceof ServerPlayer member && target.level() instanceof net.minecraft.server.level.ServerLevel world) {
             var service = InstanceService.find(world.getServer()); var run = service == null ? null : service.runForPlayer(member.getUUID());
             if (run != null && run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) { event.setCanceled(true); return; }
@@ -243,10 +251,20 @@ public final class InstanceEvents {
     }
     @SubscribeEvent
     public static void interactEntity(PlayerInteractEvent.EntityInteract event) {
+        if (event.getTarget() instanceof cn.saodg.platform.forge.entity.DungeonRewardChest chest) {
+            boolean accepted = !AssetGuard.frozen(event.getEntity()) && chest.interact(event.getEntity(), event.getHand()).consumesAction();
+            event.setCancellationResult(accepted ? net.minecraft.world.InteractionResult.SUCCESS : net.minecraft.world.InteractionResult.FAIL);
+            event.setCanceled(true); return;
+        }
         if (dungeon(event.getLevel()) || AssetGuard.frozen(event.getEntity())) { event.setCanceled(true); }
     }
     @SubscribeEvent
     public static void interactEntityPart(PlayerInteractEvent.EntityInteractSpecific event) {
+        if (event.getTarget() instanceof cn.saodg.platform.forge.entity.DungeonRewardChest chest) {
+            boolean accepted = !AssetGuard.frozen(event.getEntity()) && chest.interact(event.getEntity(), event.getHand()).consumesAction();
+            event.setCancellationResult(accepted ? net.minecraft.world.InteractionResult.SUCCESS : net.minecraft.world.InteractionResult.FAIL);
+            event.setCanceled(true); return;
+        }
         if (dungeon(event.getLevel()) || AssetGuard.frozen(event.getEntity())) { event.setCanceled(true); }
     }
     @SubscribeEvent

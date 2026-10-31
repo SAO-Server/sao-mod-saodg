@@ -156,17 +156,23 @@ public final class RewardChestScreen extends Screen {
             var summary = Component.empty().append(cost(payload));
             if (payload.getLong("xp") > 0) { summary.append(" · ").append(Component.translatable("saodg.reward.chest_xp", payload.getLong("xp"))); }
             if (payload.getLong("kol") > 0) { summary.append(" · ").append(Component.translatable("saodg.reward.chest_kol", payload.getLong("kol"))); }
-            graphics.drawCenteredString(font, summary, center, top + panelHeight - 80, 0xD8BE86);
+            UiText.centered(graphics, font, summary, center, top + panelHeight - 80, PANEL_WIDTH - 32, 0xD8BE86);
         }
         if (selected().isEmpty()) { graphics.drawCenteredString(font, Component.translatable("saodg.reward.chest_empty"), center, top + 110, 0xB9D6E2); }
         String notice = ClientState.waiting() ? ClientState.timedOut() ? "saodg.ui.action_timeout" : "saodg.ui.action_pending" : root().getString("notice");
         if (selected().getString("state").equals("QUARANTINED")) { notice = "saodg.reward.state.quarantined"; }
         else if (payload.getBoolean("requires_command_preview")) { notice = "saodg.ui.use_command_preview"; }
         int line = 0;
+        boolean longNotice = !notice.isEmpty() && font.split(Component.translatable(notice), PANEL_WIDTH - 48).size() > 2;
         if (!notice.isEmpty()) { for (var text : font.split(Component.translatable(notice), PANEL_WIDTH - 48)) {
             if (line == 2) { break; } graphics.drawCenteredString(font, text, center, top + panelHeight - 30 + line++ * 10, 0xE7CA80);
         } }
+        if (longNotice) { graphics.drawString(font, "…", left + PANEL_WIDTH - 20, top + panelHeight - 20, 0xE7CA80); }
         super.render(graphics, mx, my, partial); graphics.pose().popPose();
+        if (longNotice && mx >= left + 12 && mx < left + PANEL_WIDTH - 12
+                && my >= top + panelHeight - 30 && my < top + panelHeight - 4) {
+            graphics.renderTooltip(font, font.split(Component.translatable(notice), Math.max(80, Math.min(360, width - 24))), mouseX, mouseY);
+        }
         for (var child : children()) { if (child instanceof RewardButton button && !button.tooltip.isEmpty()
                 && mx >= button.getX() && mx < button.getX() + button.getWidth() && my >= button.getY() && my < button.getY() + button.getHeight()) {
             graphics.renderComponentTooltip(font, button.tooltip, mouseX, mouseY);
@@ -190,10 +196,10 @@ public final class RewardChestScreen extends Screen {
             int border = selected ? 0xFFE7CA80 : isHoveredOrFocused() ? 0xFF87DFF2 : 0xFF344E61;
             graphics.fill(getX(), getY(), getX() + width, getY() + height, selected ? 0x604C4230 : 0xB00A1724);
             graphics.renderOutline(getX(), getY(), width, height, border);
-            if (icon.isEmpty()) { graphics.drawCenteredString(font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2, active ? 0xEAFBFF : 0x637D8F); return; }
+            if (icon.isEmpty()) { UiText.centered(graphics, font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2, width - 10, active ? 0xEAFBFF : 0x637D8F); return; }
             if (tier) {
                 graphics.pose().pushPose(); graphics.pose().translate(getX() + (width - 32) / 2F, getY() + 4, 0); graphics.pose().scale(2, 2, 1);
-                graphics.renderItem(icon, 0, 0); graphics.pose().popPose(); graphics.drawCenteredString(font, getMessage(), getX() + width / 2, getY() + 43, selected ? 0xE7CA80 : 0xB9D6E2);
+                graphics.renderItem(icon, 0, 0); graphics.pose().popPose(); UiText.centered(graphics, font, getMessage(), getX() + width / 2, getY() + 43, width - 8, selected ? 0xE7CA80 : 0xB9D6E2);
             } else { graphics.renderItem(icon, getX() + 5, getY() + 5); graphics.renderItemDecorations(font, icon, getX() + 5, getY() + 5); }
         }
         @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }

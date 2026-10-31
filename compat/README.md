@@ -30,14 +30,14 @@
 | `kubejs/config/sao_dungeon_materials_zh_cn.json` | 同路径；材料交易拒绝提示的简体中文文本 |
 | `kubejs/server_scripts/sao_dungeon_asset_fence.js` | 同名服务端脚本；注册当前代际外部资产所有者检查 |
 | `kubejs/config/sao_dungeon_asset_fence.json` | 同路径；默认 owner=market，不能靠脚本缺失推断为没有市场 |
-| `kubejs/server_scripts/sao_dungeon_admission.js` | 同名服务端脚本；实际等级/地牢/难度和可选任务条件 |
+| `kubejs/server_scripts/sao_dungeon_admission.js` | 同名服务端脚本；实际等级/迷宫区/难度和可选任务条件 |
 | `kubejs/server_scripts/sao_dungeon_wallet.js` | 同名服务端脚本；钱包所有者回调与事务端口装配 |
 | `kubejs/server_scripts/sao_dungeon_quests.js` | 同名服务端脚本；FTB 事实接收器与前置条件装配 |
 | `kubejs/config/sao_dungeon.json` | 同路径；默认关闭，最低 SAO 等级必须来自实际开放方案 |
 | `kubejs/config/sao_dungeon_quests.json` | 同路径；默认关闭，只引用本工程新增任务 |
 | `config/ftbquests/quests/chapters/saodg_dungeons.snbt` | 同路径新增章节；无物品、珂尔或经验奖励 |
 | `FTB_CONTENT_IDS.json` | 本工程新增 chapter/quest/task ID 清单；保持稳定，不用现有 ID 替换 |
-| `patches/saodg-managed-entities.patch` | 合并到四个旧脚本；受管地牢怪跳过重复调血/狂暴/额外收益 |
+| `patches/saodg-managed-entities.patch` | 合并到四个旧脚本；受管迷宫区怪跳过重复调血/狂暴/额外收益 |
 | `patches/saodg-wallet-freeze.patch` | 合并到钱包所有者脚本；保存待确认时阻止其他钱包写入 |
 | `patches/saodg-wallet-transaction.patch` | 合并到同一钱包脚本；新增由钱包所有者负责的事务参与者 |
 | `patches/sao_wallet_dungeon_extension.js.inc` | 上一补丁的源码；须处于钱包模块作用域内，不能另存独立脚本 |
@@ -62,7 +62,7 @@
 
 钱包扩展在本轮脚本代际注册余额读取、额度、资产应用、存档余额读取和保存回调。
 Java 端预检完整物品/成长/余额方案，世界意图落盘后再调用所有者，回读玩家文件确认物品、成长、余额和同一操作回执。
-没有以旧 `saoWalletTransact` 或 NPC 领取标记冒充地牢回执；所有余额仍由旧钱包持有。
+没有以旧 `saoWalletTransact` 或 NPC 领取标记冒充迷宫区回执；所有余额仍由旧钱包持有。
 未确认保存期间不回滚、不重发，原生资产入口和旧钱包入口需共同遵守资产锁。
 市场及其他直接写入背包/余额的脚本仍需继续接入，当前补丁不宣称覆盖它们。
 
@@ -88,7 +88,7 @@ Java 端预检完整物品/成长/余额方案，世界意图落盘后再调用�
 
 资料未知时默认 `unknown_audience=keep_pending`，不把旧事实追记到玩家后来加入的队伍。
 明确选择 `personal_only` 可结束未知团队事实的投递，仅保留个人记录；它不为团队补算。
-改变地牢、章节或目标 ID 会触发路由不一致并停止接收，必须先制定显式迁移。
+改变迷宫区、章节或目标 ID 会触发路由不一致并停止接收，必须先制定显式迁移。
 日志容量均有上限，不自动删回执腾位；临近上限会拒绝新开局，待处理奖励继续保留。
 
 ## 后续统一验收范围
@@ -128,13 +128,13 @@ KubeJS 服务端绑定新增 isBoundMaterial(item)、mayUseBoundMaterial(player,
 领取遇到受限栈保留待领，未把材料记录标成已领取。异常历史必须另做可审计的原归属恢复，当前没有自动修复命令。
 安装前已确认转移、已经应用/带人物回执的旧市场意图不能由这些补丁追溯证明安全；需要一致备份与人工核对，不能删回执/重置旧意图试发。
 
-0.30 的补丁还没有地牢向市场查询的反向约束；0.31 源码与当前重新生成补丁增加下述检查。原市场的所有存盘故障模型和联合恢复仍未验收。
+0.30 的补丁还没有迷宫区向市场查询的反向约束；0.31 源码与当前重新生成补丁增加下述检查。原市场的所有存盘故障模型和联合恢复仍未验收。
 材料之外的其他直接库存写入、机器/ItemHandler、原生菜单仍需审计，不能据此宣称整合包经济隔离完成。
 `compat/tests/material_policy_test.cjs` 只写入未执行；它使用假的 Tag/Stack 检查策略逻辑，不证明真实 SNBT、Rhino 重映射、回购、市场保存或联机行为。
 
 ## 0.31 外部资产事务检查（源码，未安装/运行）
 
-新配置 `integration.requireExternalAssetFenceWithKubeJs=true`：KubeJS 存在时，三种地牢资产事务都要求当前代际的外部检查。
+新配置 `integration.requireExternalAssetFenceWithKubeJs=true`：KubeJS 存在时，三种迷宫区资产事务都要求当前代际的外部检查。
 SAO_SERVER 无条件要求；人物持有 `sao_market_receipt_v2` 时也要求，即使 KubeJS 被移除。不要把移除依赖/配置改 false 当作恢复方法。
 纯独立、无 KubeJS 且无市场人物回执可照旧处理原生免费奖励。注册钱包参与者也要求外部检查；注册过钱包/外部所有者后，本次服务器会话内重载仍保持要求，不能清空注册后自动放行。
 
@@ -146,8 +146,8 @@ SAO_SERVER 无条件要求；人物持有 `sao_market_receipt_v2` 时也要求�
 
 0.41.16 另提供显式 `owner=legacy_wallet`，仅供已核对无市场模块的精确旧 SAO 0.7 钱包包体。它检查当前代际的钱包标记、真实锁、已知市场文件与人物历史回执；默认仍为 market，不自动回退。配套材料及限制见 [旧钱包模式](legacy-wallet/README.md)。
 
-地牢在检查后持有自己的玩家锁，期间市场拒绝写入该人物；准备、应用、人物保存确认及世界 ACK 前检查注册代际。
-一次查询后使用代际校验，避免每个边界重复解析整份市场文件；市场临时构建和恢复阻止嵌套地牢基线捕获，钱包参与者公开原锁的只读 busy 状态。
+迷宫区在检查后持有自己的玩家锁，期间市场拒绝写入该人物；准备、应用、人物保存确认及世界 ACK 前检查注册代际。
+一次查询后使用代际校验，避免每个边界重复解析整份市场文件；市场临时构建和恢复阻止嵌套迷宫区基线捕获，钱包参与者公开原锁的只读 busy 状态。
 普通市场提交还核对开始时的真实库存完整 SNBT/余额，准备期间被其他回调改动则在持久意图前拒绝，不覆盖新资产。
 这些检查不为异常重叠旧意图选择赢家；双方已有未确认日志时保留日志/回执并等待一致备份核对，不能删锁、删回执或反复试发。
 

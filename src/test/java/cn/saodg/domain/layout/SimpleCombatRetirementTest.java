@@ -31,6 +31,8 @@ class SimpleCombatRetirementTest {
             var room = JsonParser.parseString(Files.readString(data.resolve("rooms/" + id.substring(6) + ".json"))).getAsJsonObject();
             kinds.merge(room.get("type").getAsString(), 1, Integer::sum);
         }
-        assertEquals(63, kinds.get("combat")); assertEquals(4, kinds.get("elite")); assertEquals(3, kinds.get("puzzle")); assertEquals(3, kinds.get("boss"));
+        assertEquals(63, kinds.get("combat")); assertEquals(4, kinds.get("elite")); assertEquals(6, kinds.get("puzzle")); assertEquals(3, kinds.get("boss"));
+        assertTrue(pool.containsAll(Set.of("saodg:ruins/puzzle_01", "saodg:ruins/puzzle_02", "saodg:ruins/puzzle_03",
+                "saodg:special/balance", "saodg:special/flow", "saodg:special/circuit")), "Keep the original puzzles and all three new state puzzles");
     }
 }

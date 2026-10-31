@@ -14,10 +14,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -30,12 +26,16 @@ public final class RoomTraversalGameTest {
     private record Case(DungeonContent.Room definition, int rotation) {}
     @GameTest(template = "empty", batch = "room_traversal", timeoutTicks = 40000)
     public static void everyRegisteredTemplateRotationConnectsArrivalExitsSpawnsAndControls(GameTestHelper helper) {
+        traverse(helper, room -> true);
+    }
+    static void traverse(GameTestHelper helper, java.util.function.Predicate<DungeonContent.Room> included) {
         var runtime = InstanceService.require(helper.getLevel().getServer());
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
+        var definitions = runtime.content().rooms().values().stream().filter(included).sorted(Comparator.comparing(DungeonContent.Room::id)).toList();
         var cases = new ArrayList<Case>();
-        runtime.content().rooms().values().stream().sorted(Comparator.comparing(DungeonContent.Room::id))
-                .forEach(room -> room.rotations().forEach(rotation -> cases.add(new Case(room, rotation))));
-        helper.assertTrue(cases.size() == 112, "The current 28-room catalog must provide all four template rotations");
+        definitions.forEach(room -> room.rotations().forEach(rotation -> cases.add(new Case(room, rotation))));
+        helper.assertTrue(!cases.isEmpty() && cases.size() == definitions.stream().mapToInt(room -> room.rotations().size()).sum(),
+                "The traversal fixture must include every declared rotation in its stated scope");
         final int slot = 32; // Dedicated test dimension area; never a production instance or authoring slot.
         int[] index = {0}; StructurePlacer[] placer = {null}; CleanupJob[] cleanup = {null}; Layout.PlacedRoom[] placed = {null};
         UUID[] identity = {null};
@@ -60,7 +60,8 @@ public final class RoomTraversalGameTest {
                         level.setBlock(at, net.minecraft.world.level.block.Blocks.AMETHYST_BLOCK.defaultBlockState(), 2);
                     }
                     inspect(helper, level, slot, placed[0], definition);
-                    var regions = placed[0].occupied().stream().map(cell -> new RunRecord.Region(0, cell, definition.height(), false, cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE)).toList();
+                    inspectWaveSpawns(helper, level, slot, placed[0], definition);
+                    var regions = placed[0].occupied().stream().map(cell -> new RunRecord.Region(0, cell, definition.height(), false, cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE, definition.baseY())).toList();
                     cleanup[0] = new CleanupJob(level, identity[0], slot, regions, entity -> false); return;
                 }
                 if (!cleanup[0].tick(8192)) { return; }
@@ -75,48 +76,53 @@ public final class RoomTraversalGameTest {
         });
     }
     private static void inspect(GameTestHelper helper, net.minecraft.server.level.ServerLevel level, int slot, Layout.PlacedRoom room, DungeonContent.Room definition) {
-        var arrival = StructurePlacer.world(slot, room, definition, definition.arrival());
-        helper.assertTrue(standable(level, arrival), "Arrival must support an upright 0.6 by 1.8 block player body: " + arrival);
-        var reached = new HashSet<BlockPos>(); var queue = new ArrayDeque<BlockPos>(); reached.add(arrival); queue.add(arrival);
-        while (!queue.isEmpty()) {
-            var current = queue.removeFirst();
-            for (var facing : cn.saodg.domain.layout.Facing.values()) {
-                var next = current.offset(facing.dx, 0, facing.dz);
-                var base = StructurePlacer.origin(slot, room);
-                var cell = new Cell(Math.floorDiv(next.getX() - base.getX(), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE), Math.floorDiv(next.getZ() - base.getZ(), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE));
-                if (!room.shape().cells().contains(cell) || reached.contains(next) || !standable(level, next)) { continue; }
-                reached.add(next); queue.add(next);
-            }
+        var base = StructurePlacer.origin(slot, room).offset(0, definition.baseY() - 64, 0);
+        int width = room.shape().width() * 49 - 1, depth = room.shape().depth() * 49 - 1;
+        var actual = new ArrayList<StructurePlacer.Write>();
+        for (var p : BlockPos.betweenClosed(base, base.offset(width - 1, definition.height() - 1, depth - 1))) {
+            var state = level.getBlockState(p);
+            if (!state.isAir()) { actual.add(new StructurePlacer.Write(p.immutable(), state)); }
         }
-        for (Point spawn : definition.spawns()) {
-            var at = StructurePlacer.world(slot, room, definition, spawn);
-            helper.assertTrue(reached.contains(at), "Every registered spawn must be reachable on the room floor: " + spawn);
-        }
-        var base = StructurePlacer.origin(slot, room);
-        for (var templatePort : room.ports()) {
-            var port = cn.saodg.domain.layout.RoomGeometry.port(templatePort);
-            var inner = base.offset((port.min().x() + port.max().x()) / 2 - port.facing().dx,
-                    port.min().y(), (port.min().z() + port.max().z()) / 2 - port.facing().dz);
-            helper.assertTrue(reached.contains(inner), "Arrival must reach the interior threshold of every declared exit: " + port.id());
+        var space = new SelectedRoomsGameTest.Space(definition, room.shape(), actual, base);
+        var arrival = StructurePlacer.world(slot, room, definition, definition.arrival()).subtract(base);
+        var targets = new ArrayList<BlockPos>();
+        for (Point spawn : definition.spawns()) { targets.add(StructurePlacer.world(slot, room, definition, spawn).subtract(base)); }
+        for (var authored : room.ports()) {
+            var port = cn.saodg.domain.layout.RoomGeometry.port(authored);
+            var origin = StructurePlacer.origin(slot, room);
+            targets.add(origin.offset((port.min().x() + port.max().x()) / 2 - port.facing().dx,
+                    port.min().y(), (port.min().z() + port.max().z()) / 2 - port.facing().dz).subtract(base));
         }
         var controls = new ArrayList<Point>(); controls.addAll(definition.secrets()); controls.addAll(definition.controls()); controls.addAll(definition.bossSeals());
         definition.secretScenes().forEach(scene -> controls.add(scene.clue()));
         if (definition.puzzleScene() != null) { controls.add(definition.puzzleScene().clue()); controls.add(definition.puzzleScene().reset()); }
-        for (var control : controls) {
-            var marker = StructurePlacer.world(slot, room, definition, control); boolean accessible = false;
-            for (var floor : reached) {
-                if (floor.distSqr(marker) > 36) { continue; }
-                var eye = new Vec3(floor.getX() + .5, floor.getY() + 1.62, floor.getZ() + .5);
-                var hit = level.clip(new ClipContext(eye, Vec3.atCenterOf(marker), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
-                if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(marker)) { accessible = true; break; }
-            }
-            helper.assertTrue(accessible, "Every secret/clue/control needs a reachable stand position with unobstructed interaction: " + control);
-        }
+        var markers = controls.stream().map(p -> StructurePlacer.world(slot, room, definition, p).subtract(base)).toList();
+        var errors = space.walk(arrival, targets, markers);
+        helper.assertTrue(errors.isEmpty(), "Actual placed blocks must support swept half-step walking and visible control approaches: " + errors);
     }
-    private static boolean standable(net.minecraft.server.level.ServerLevel level, BlockPos feet) {
-        if (!level.getFluidState(feet).isEmpty() || !level.getFluidState(feet.above()).isEmpty()) { return false; }
-        var floor = level.getBlockState(feet.below()).getCollisionShape(level, feet.below());
-        return !floor.isEmpty() && floor.max(net.minecraft.core.Direction.Axis.Y) >= 1
-                && level.noCollision(new AABB(feet.getX() + .2, feet.getY(), feet.getZ() + .2, feet.getX() + .8, feet.getY() + 1.8, feet.getZ() + .8));
+
+    private static void inspectWaveSpawns(GameTestHelper helper, net.minecraft.server.level.ServerLevel level, int slot,
+                                          Layout.PlacedRoom room, DungeonContent.Room definition) throws Exception {
+        if (definition.encounter().isEmpty()) { return; }
+        var encounter = InstanceService.require(level.getServer()).content().encounters().get(definition.encounter());
+        int count = encounter.waves().stream().mapToInt(cn.saodg.domain.encounter.EncounterDefinition.Wave::count).max().orElseThrow();
+        var roster = new ArrayList<>(cn.saodg.domain.encounter.RoomEnemyRoster.VANILLA);
+        roster.addAll(cn.saodg.domain.encounter.RoomEnemyRoster.CONSTRUCTS);
+        var origin = StructurePlacer.origin(slot, room);
+        for (String type : roster) {
+            var prepared = new ArrayList<net.minecraft.world.entity.Mob>(); var random = new Random(0x5A0D6L + room.rotation());
+            for (int i = 0; i < count; i++) {
+                var enemy = cn.saodg.platform.forge.RoomEnemyTypes.create(type, level);
+                var anchors = new ArrayList<BlockPos>();
+                for (int step = 0; step < definition.spawns().size(); step++) {
+                    anchors.add(StructurePlacer.world(slot, room, definition, definition.spawns().get((i + step) % definition.spawns().size())));
+                }
+                var at = cn.saodg.platform.forge.RoomSpawnPlacement.choose(level, enemy, anchors, random,
+                        p -> room.shape().cells().contains(new Cell(Math.floorDiv(p.getX() - origin.getX(), 49), Math.floorDiv(p.getZ() - origin.getZ(), 49))), prepared);
+                helper.assertTrue(at.getY() >= definition.baseY() && at.getY() < definition.baseY() + definition.height(),
+                        "Spawn search must stay inside the authored vertical extent");
+                prepared.add(enemy);
+            }
+        }
     }
 }

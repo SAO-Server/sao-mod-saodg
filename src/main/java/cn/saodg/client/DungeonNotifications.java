@@ -58,9 +58,13 @@ public final class DungeonNotifications {
         if (card.width != textWidth || card.font != minecraft.font) {
             card.width = textWidth; card.font = minecraft.font;
             card.heading = card.font.plainSubstrByWidth(Component.translatable("saodg.notice.title." + card.policy.title()).getString(), textWidth);
-            var lines = card.font.split(card.body, textWidth); card.lines = List.copyOf(lines.subList(0, Math.min(3, lines.size())));
+            card.lines = List.copyOf(card.font.split(card.body, textWidth));
         }
-        int panelHeight = 29 + card.lines.size() * 10, left = (width - panelWidth) / 2, top = Math.min(40, height / 5);
+        int top = Math.min(40, height / 5);
+        int visibleLines = Math.min(card.lines.size(), Math.max(1, (height - top - 37) / 10));
+        int pages = Math.max(1, (card.lines.size() + visibleLines - 1) / Math.max(1, visibleLines));
+        int firstLine = (int) Math.min(pages - 1, active.age() * pages / Math.max(1, active.notice().duration() - 400)) * visibleLines;
+        int panelHeight = 29 + Math.min(visibleLines, card.lines.size() - firstLine) * 10, left = (width - panelWidth) / 2;
         float opacity = Math.min(1, Math.min(active.age() / 140f, (active.notice().duration() - active.age()) / 400f));
         int alpha = Math.max(0, Math.min(255, (int) (255 * opacity)));
         if (alpha < 4) { return; }
@@ -69,8 +73,8 @@ public final class DungeonNotifications {
         graphics.fill(left, top, left + 2, top + panelHeight, accent);
         graphics.renderOutline(left, top, panelWidth, panelHeight, (int) (130 * opacity) << 24 | card.policy.color());
         graphics.drawString(card.font, card.heading, left + 12, top + 8, accent, false);
-        for (int i = 0; i < card.lines.size(); i++) {
-            graphics.drawString(card.font, card.lines.get(i), left + 12, top + 23 + i * 10, alpha << 24 | 0xE1EDF3, false);
+        for (int i = 0; i < visibleLines && firstLine + i < card.lines.size(); i++) {
+            graphics.drawString(card.font, card.lines.get(firstLine + i), left + 12, top + 23 + i * 10, alpha << 24 | 0xE1EDF3, false);
         }
     }
 

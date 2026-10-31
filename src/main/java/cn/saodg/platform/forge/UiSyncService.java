@@ -201,6 +201,7 @@ public final class UiSyncService {
                 boolean discovered = run.record.discovered.contains(placed.index());
                 CompoundTag room = new CompoundTag(); room.putInt("id", placed.index()); room.putString("kind", discovered ? placed.kind().name() : "UNKNOWN");
                 room.putBoolean("discovered", discovered); room.putBoolean("completed", discovered && run.record.completed.contains(placed.index()));
+                room.putBoolean("failed", discovered && run.record.failedPuzzles.contains(placed.index()));
                 room.putBoolean("main_route", run.bloodRoute.rooms().contains(placed.index()));
                 ListTag cells = new ListTag();
                 var shownCells = discovered ? placed.occupied() : Set.of(outlines.get(placed.index()));

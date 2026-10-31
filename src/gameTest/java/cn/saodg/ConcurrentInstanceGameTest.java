@@ -145,6 +145,8 @@ public final class ConcurrentInstanceGameTest {
                 }
                 case 2 -> {
                     if (!first.record.completed.contains(first.bloodRoute.rooms().get(1))) { return; }
+                    // Clearing creates a physical team key; the production pickup/auto-pickup tick makes it spendable.
+                    if (!first.record.availableKeyRooms().contains(first.bloodRoute.rooms().get(1))) { return; }
                     check(first.bloodRoute.keys(first.record.completed, first.record.openedRouteDoors) == 1
                             && second.bloodRoute.keys(second.record.completed, second.record.openedRouteDoors) == 0, "Clear keys must belong only to their own route");
                     openOwnCenteredDoor(first, second);
@@ -225,7 +227,9 @@ public final class ConcurrentInstanceGameTest {
             unchanged(foreignEnemy, () -> foreignEnemy.hurt(level.damageSources().playerAttack(player), 3), "Cross-instance melee must fail even when physically colocated");
             check(!cn.saodg.integration.sao.SaoBalancedDamageHooks.allowed(foreignEnemy, level.damageSources().playerAttack(player)), "The balance-owner guard must reject the physically colocated other-party source");
             check(!SaodgApi.canSupport(player, other) && !SaodgApi.canHarm(player, foreignEnemy), "Cross-instance support and skill filters must reject the colocated actor");
-            var placed = to.layout.rooms().get(to.bloodRoute.rooms().get(1)); var definition = to.snapshot.rooms().get(placed.definitionId());
+            var placed = to.layout.rooms().stream().filter(room -> !to.snapshot.rooms().get(room.definitionId()).secrets().isEmpty())
+                    .findFirst().orElseThrow(() -> new IllegalStateException("The isolation fixture requires an authored secret"));
+            var definition = to.snapshot.rooms().get(placed.definitionId());
             BlockPos secret = StructurePlacer.world(to.record.slot, placed, definition, definition.secrets().get(0));
             approach(player, secret);
             check(runtime.encounters().roomInteraction().reachable(player, secret) && !runtime.encounters().interact(player, secret), "A foreign actual player must not use a nearby visible secret");
@@ -268,9 +272,12 @@ public final class ConcurrentInstanceGameTest {
                             && runtime.encounters().legalPosition(run, player) && runtime.encounters().roomInteraction().reachable(player, marker),
                     "The valid key click must come from a safe legal point inside its discovered source room");
             var otherOpened = Set.copyOf(other.record.openedRouteDoors); long otherRevision = other.record.revision;
-            check(runtime.encounters().interact(player, marker) && run.record.openedRouteDoors.contains(gate)
+            boolean interacted = runtime.encounters().interact(player, marker);
+            check(interacted && run.record.openedRouteDoors.contains(gate)
                             && player.level().getBlockState(marker).isAir() && run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors) == 0,
-                    "An earned key must actually open its own centered coal door and consume exactly one route token");
+                    "An earned key must open its own centered coal door: accepted=" + interacted + ", opened=" + run.record.openedRouteDoors.contains(gate)
+                            + ", keys=" + run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors) + ", block=" + player.level().getBlockState(marker)
+                            + ", canAct=" + runtime.canAct(player.getUUID()) + ", tick=" + player.server.getTickCount());
             long revision = run.record.revision;
             runtime.encounters().interact(player, marker);
             check(run.record.revision == revision

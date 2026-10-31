@@ -110,7 +110,25 @@ public final class SelectedRoomsGameTest {
                 }
                 for (var spawn : definition.spawns()) { targets.add(StructurePlacer.world(0, placed, definition, spawn).subtract(base)); }
                 for (var seal : definition.bossSeals()) { targets.add(StructurePlacer.world(0, placed, definition, seal).subtract(base)); }
-                var route = space.walk(arrival, targets);
+                var upper = java.util.Map.ofEntries(
+                        java.util.Map.entry("saodg:ruins/entrance_01", List.of(new cn.saodg.domain.layout.Point(24, 6, 37), new cn.saodg.domain.layout.Point(10, 2, 18), new cn.saodg.domain.layout.Point(39, 2, 17), new cn.saodg.domain.layout.Point(8, 6, 38), new cn.saodg.domain.layout.Point(39, 6, 38))),
+                        java.util.Map.entry("saodg:ruins/elite_01", List.of(new cn.saodg.domain.layout.Point(18, 4, 11))),
+                        java.util.Map.entry("saodg:ruins/elite_02", List.of(new cn.saodg.domain.layout.Point(18, 4, 10))),
+                        java.util.Map.entry("saodg:ruins/elite_03", List.of(new cn.saodg.domain.layout.Point(14, 4, 14), new cn.saodg.domain.layout.Point(7, 6, 11))),
+                        java.util.Map.entry("saodg:ruins/elite_hall", List.of(new cn.saodg.domain.layout.Point(11, 8, 30), new cn.saodg.domain.layout.Point(84, 8, 65))),
+                        java.util.Map.entry("saodg:ruins/puzzle_02", List.of(new cn.saodg.domain.layout.Point(43, 6, 24))),
+                        java.util.Map.entry("saodg:special/balance", List.of(new cn.saodg.domain.layout.Point(24, 4, 13))),
+                        java.util.Map.entry("saodg:special/flow", List.of(new cn.saodg.domain.layout.Point(44, 6, 25))),
+                        java.util.Map.entry("saodg:special/circuit", List.of(new cn.saodg.domain.layout.Point(6, 6, 20))));
+                for (var p : upper.getOrDefault(definition.id(), List.of())) { targets.add(StructurePlacer.world(0, placed, definition, p).subtract(base)); }
+                var interactions = new ArrayList<cn.saodg.domain.layout.Point>(definition.controls());
+                interactions.addAll(definition.secrets());
+                definition.secretScenes().forEach(scene -> interactions.add(scene.clue()));
+                if (definition.puzzleScene() != null) {
+                    interactions.add(definition.puzzleScene().clue()); interactions.add(definition.puzzleScene().reset());
+                }
+                var markers = interactions.stream().map(p -> StructurePlacer.world(0, placed, definition, p).subtract(base)).toList();
+                var route = space.walk(arrival, targets, markers);
                 for (var error : route) { errors.add(error); }
                 row.addProperty("parts", definition.parts().size()); row.addProperty("ports", definition.ports().size());
                 row.addProperty("reachable_poses", space.reachable);
@@ -138,7 +156,7 @@ public final class SelectedRoomsGameTest {
         });
     }
 
-    private static final class Space implements BlockGetter {
+    static final class Space implements BlockGetter {
         private final DungeonContent.Room room;
         private final cn.saodg.domain.layout.RoomShape shape;
         private final int width, depth, height, sx, sz;
@@ -217,19 +235,40 @@ public final class SelectedRoomsGameTest {
             return true;
         }
         List<String> walk(BlockPos start, List<BlockPos> targets) {
+            return walk(start, targets, List.of());
+        }
+        List<String> walk(BlockPos start, List<BlockPos> targets, List<BlockPos> interactions) {
             var errors = new ArrayList<String>();
             int x = start.getX() * 2 + 1, y = start.getY() * 2, z = start.getZ() * 2 + 1;
             if (!stand(x, y, z)) { return List.of("到达点碰撞、缺乏支撑或含液体: " + start); }
-            var desired = new HashSet<Integer>();
+            var goals = new ArrayList<Set<Integer>>();
             for (var target : targets) {
                 int tx = target.getX() * 2 + 1, ty = target.getY() * 2, tz = target.getZ() * 2 + 1;
                 if (!stand(tx, ty, tz)) { errors.add("门口/刷怪点不安全: " + target); }
-                else { desired.add(node(tx, ty, tz)); }
+                else { goals.add(Set.of(node(tx, ty, tz))); }
             }
+            for (var marker : interactions) {
+                var choices = new HashSet<Integer>();
+                for (int dx = -3; dx <= 3; dx++) { for (int dz = -3; dz <= 3; dz++) { for (int dy = -1; dy <= 1; dy++) {
+                    int tx = (marker.getX() + dx) * 2 + 1, ty = (marker.getY() + dy) * 2, tz = (marker.getZ() + dz) * 2 + 1;
+                    if (!stand(tx, ty, tz)) { continue; }
+                    var eye = new net.minecraft.world.phys.Vec3(tx * .5, ty * .5 + 1.62, tz * .5);
+                    var hit = clip(new net.minecraft.world.level.ClipContext(eye, net.minecraft.world.phys.Vec3.atCenterOf(marker),
+                            net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, null));
+                    if (eye.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(marker)) <= 20.25
+                            && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && hit.getBlockPos().equals(marker)) { choices.add(node(tx, ty, tz)); }
+                } } }
+                if (choices.isEmpty()) { errors.add("机关没有安全可视交互站位: " + marker); }
+                else { goals.add(choices); }
+            }
+            var desired = new java.util.BitSet(goals.size()); desired.set(0, goals.size());
+            var goalNodes = new java.util.HashMap<Integer, List<Integer>>();
+            for (int i = 0; i < goals.size(); i++) { for (int at : goals.get(i)) { goalNodes.computeIfAbsent(at, ignored -> new ArrayList<>()).add(i); } }
             var queue = new IntArrayFIFOQueue(); var seen = new java.util.BitSet(standing.length);
             int first = node(x, y, z); queue.enqueue(first); seen.set(first);
             while (!queue.isEmpty() && !desired.isEmpty()) {
-                int current = queue.dequeueInt(); desired.remove(current);
+                int current = queue.dequeueInt();
+                for (int reached : goalNodes.getOrDefault(current, List.of())) { desired.clear(reached); }
                 int cx = current % sx, cz = current / sx % sz, cy = current / sx / sz;
                 for (int direction = 0; direction < 4; direction++) {
                     int nx = cx + (direction == 0 ? 1 : direction == 1 ? -1 : 0), nz = cz + (direction == 2 ? 1 : direction == 3 ? -1 : 0);
@@ -242,8 +281,8 @@ public final class SelectedRoomsGameTest {
                 }
             }
             reachable = seen.cardinality();
-            for (int missing : desired) {
-                errors.add("到达点无法步行到门口/刷怪点: " + (missing % sx * .5) + "," + (missing / sx / sz * .5) + "," + (missing / sx % sz * .5));
+            for (int missing = desired.nextSetBit(0); missing >= 0; missing = desired.nextSetBit(missing + 1)) {
+                errors.add("到达点无法步行到目标组: " + missing + " candidates=" + goals.get(missing).size());
             }
             return errors;
         }

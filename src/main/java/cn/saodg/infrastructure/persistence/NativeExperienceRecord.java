@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.util.UUID;
 import java.util.Set;
 
-/** A fixed original native kill-XP request. No completion XP or local level formula is stored here. */
+/** A fixed native XP request. The native owner retains its level curve and caps. */
 public final class NativeExperienceRecord {
     public enum State { WAITING_DEATH, READY, INTENT, APPLIED_UNCONFIRMED, CONFIRMED, CONFLICT, CANCELLED }
     public final UUID id, commit, run, enemy, encounter, player;
@@ -28,6 +28,7 @@ public final class NativeExperienceRecord {
         fingerprint = RewardPayload.sha256(run + "|" + enemy + "|" + encounter + "|" + player + "|" + amount + "|" + type + "|" + owner);
     }
     public static int maximumAmount(String type) {
+        if (cn.saodg.domain.reward.CompletionExperience.TYPE.equals(type)) { return cn.saodg.domain.reward.CompletionExperience.MAXIMUM; }
         // Pinned SaoMonster constructor caps mobLevel at45; its native award is12+3*mobLevel.
         return type != null && type.startsWith("mod_1cab0b39:") && cn.saodg.domain.encounter.NativeEncounterIds.approved(type) ? 147 : 120;
     }

@@ -8,6 +8,8 @@ SAODG 的领域规则、Forge 接线和空白 GameTest 结构均为本项目新�
 未复制 `references/` 中三个模组的代码或资源；DimDungeons 继续仅作设计参考。
 本文件不授予 SAODG 项目本身额外许可；当前模组元数据保留 `All Rights Reserved`。
 
+`tools/generate_event_sounds.py` 和 `assets/saodg/sounds/events/*.ogg` 为本项目原创程序合成的音效；未使用外部录音、第三方采样或其他模组音频。NumPy 与 FFmpeg 仅作为本地素材生成工具，不打包进模组。
+
 ## 可选本地结构预览工具
 
 `tools/structura-render/` 仅记录本项目本地编排脚本、依赖锁文件及下载包散列；上游 `structura-render` / `structura-core` 源码、wheel、虚拟环境和Minecraft资产包均不纳入Git或模组JAR。上游分发包没有随包提供许可声明，使用其工具或再分发前应核对上游条款；本仓库不为该依赖补授许可。本项不改变运行时模组的依赖和许可。

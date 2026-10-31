@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.random.RandomGenerator;
 
 public record RewardProfile(String version, List<Drop> base, List<Chest> chests) {
+    public static final int CIRCUIT_BONUS_XP = 60;
     public record Drop(String item, int minimum, int maximum, String tag, double chance, boolean bound, Set<String> difficulties) {
         public Drop(String item, int minimum, int maximum, String tag) { this(item, minimum, maximum, tag, 1, false, Set.of("trial", "standard", "elite")); }
         public Drop {
@@ -42,8 +43,13 @@ public record RewardProfile(String version, List<Drop> base, List<Chest> chests)
         return base(difficulty, score, random, null);
     }
     public RewardPayload base(String difficulty, int score, RandomGenerator random, UUID player) {
-        double multiplier = switch (difficulty) { case "trial" -> .5; case "standard" -> 1; case "elite" -> 1.5; default -> throw new IllegalArgumentException("unknown difficulty"); };
-        long xp = (long) Math.floor(100 * multiplier * (.5 + score / 300.0));
+        return base(difficulty, score, random, player, 0);
+    }
+    public RewardPayload base(String difficulty, int score, RandomGenerator random, UUID player, int circuitBonuses) {
+        if (score < 0 || score > 300) { throw new IllegalArgumentException("invalid reward score"); }
+        if (circuitBonuses < 0 || circuitBonuses > 36) { throw new IllegalArgumentException("invalid circuit bonus count"); }
+        int maximum = switch (difficulty) { case "trial" -> 120; case "standard" -> 240; case "elite" -> 420; default -> throw new IllegalArgumentException("unknown difficulty"); };
+        long xp = (long) maximum * (300 + score) / 600 + (long) circuitBonuses * CIRCUIT_BONUS_XP;
         return new RewardPayload(version, "base", base.stream().flatMap(drop -> drop.roll(random, difficulty, player).stream()).toList(), xp, 0);
     }
     public Map<String, RewardPayload> chests(int score, RandomGenerator random) {

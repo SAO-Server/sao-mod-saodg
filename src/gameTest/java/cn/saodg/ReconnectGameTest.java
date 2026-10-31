@@ -61,6 +61,7 @@ public final class ReconnectGameTest {
         final boolean oldEnabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get();
         final boolean oldRewards = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
         final boolean oldVanilla = SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get();
+        final boolean oldSkills = SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get();
         final int oldTimeout = SaodgConfig.GENERATION_TIMEOUT_TICKS.get();
         final int oldWindow = SaodgConfig.RECONNECT_WINDOW_TICKS.get();
         final boolean oldKeep;
@@ -93,7 +94,10 @@ public final class ReconnectGameTest {
             helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
             SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(true); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(false);
             SaodgConfig.GENERATION_TIMEOUT_TICKS.set(1800); SaodgConfig.RECONNECT_WINDOW_TICKS.set(bossMode ? 80 : 20);
-            if (bossMode) { SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(false); }
+            if (bossMode) {
+                SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(false);
+                SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.set(true);
+            }
             try {
                 home = bossMode ? new BlockPos(1000, 70, 1000) : helper.absolutePos(new BlockPos(1, 1, 1));
                 if (bossMode) {
@@ -327,6 +331,7 @@ public final class ReconnectGameTest {
             if (closed) { return; } closed = true;
             SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(oldEnabled); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(oldRewards);
             SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(oldVanilla);
+            SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.set(oldSkills);
             SaodgConfig.GENERATION_TIMEOUT_TICKS.set(oldTimeout); SaodgConfig.RECONNECT_WINDOW_TICKS.set(oldWindow);
             helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, helper.getLevel().getServer());
             for (var actor : actors) {

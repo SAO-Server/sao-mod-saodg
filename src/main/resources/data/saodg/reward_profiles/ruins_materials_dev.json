@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "content_version": "ruins-materials-dev-1",
+    "content_version": "ruins-materials-dev-2",
     "base": [
         {
             "item": "saodg:ruins_fragment",

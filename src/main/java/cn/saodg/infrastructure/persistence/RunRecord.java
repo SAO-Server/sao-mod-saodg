@@ -31,6 +31,10 @@ public final class RunRecord {
     public String reason = "";
     public final Set<UUID> eliminated = new HashSet<>();
     public final Set<Integer> completed = new HashSet<>();
+    /** Resolved failed puzzle rooms; never count these as solved. */
+    public final Set<Integer> failedPuzzles = new HashSet<>();
+    /** Optional motor-to-delta challenges, each sealed once independently of the Y room solve. */
+    public final Set<Integer> circuitBonuses = new HashSet<>();
     public final Set<Integer> discovered = new HashSet<>();
     public final Set<String> secrets = new HashSet<>();
     public final Map<UUID, Integer> actions = new HashMap<>();
@@ -69,7 +73,8 @@ public final class RunRecord {
         public ManagedEntity(UUID id, UUID encounterId, int room, String entityType, boolean boss) { this(id, encounterId, room, entityType, boss, true); }
         public ManagedEntity {
             Objects.requireNonNull(id); Objects.requireNonNull(encounterId);
-            if (equipmentHash == null || !equipmentHash.isEmpty() && (!equipmentHash.matches("[0-9a-f]{64}") || !cn.saodg.domain.encounter.NativeEncounterIds.approved(entityType))) { throw new IllegalArgumentException("invalid native birth equipment fingerprint"); }
+            if (equipmentHash == null || !equipmentHash.isEmpty() && (!equipmentHash.matches("[0-9a-f]{64}")
+                    || !cn.saodg.domain.encounter.NativeEncounterIds.approved(entityType) && !cn.saodg.domain.encounter.RoomEnemyRoster.SUPPORT.contains(entityType))) { throw new IllegalArgumentException("invalid birth equipment fingerprint"); }
             if (room < 0 || room >= 36 || boss && !required || miniboss && (boss || !required) || entityType == null || !(entityType.startsWith("saodg:") || !boss && cn.saodg.domain.encounter.RoomEnemyRoster.VANILLA.contains(entityType)
                     || cn.saodg.domain.encounter.NativeEncounterIds.approved(entityType) && boss == entityType.equals(cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS))) {
                 throw new IllegalArgumentException("invalid managed entity registration");
@@ -177,6 +182,8 @@ public final class RunRecord {
         }
         tag.put("regions", manifest);
         tag.putIntArray("completed", completed.stream().mapToInt(Integer::intValue).sorted().toArray());
+        tag.putIntArray("failed_puzzles", failedPuzzles.stream().mapToInt(Integer::intValue).sorted().toArray());
+        tag.putIntArray("circuit_bonuses", circuitBonuses.stream().mapToInt(Integer::intValue).sorted().toArray());
         tag.putIntArray("discovered", discovered.stream().mapToInt(Integer::intValue).sorted().toArray());
         ListTag secretList = new ListTag(); secrets.stream().sorted().forEach(s -> secretList.add(StringTag.valueOf(s))); tag.put("secrets", secretList);
         return tag;
@@ -305,6 +312,20 @@ public final class RunRecord {
                 if (member.contains("profile", Tag.TAG_COMPOUND)) { run.memberProfiles.put(id, member.getCompound("profile").copy()); }
             }
             for (int i : tag.getIntArray("completed")) { run.completed.add(i); }
+            if (tag.contains("failed_puzzles")) {
+                if (!tag.contains("failed_puzzles", Tag.TAG_INT_ARRAY)) { throw new IllegalArgumentException("invalid failed puzzles type"); }
+                for (int i : tag.getIntArray("failed_puzzles")) {
+                    if (!run.completed.contains(i) || regions.stream().noneMatch(region -> region.room() == i)
+                            || !run.failedPuzzles.add(i)) { throw new IllegalArgumentException("invalid/duplicate failed puzzle room"); }
+                }
+            }
+            if (tag.contains("circuit_bonuses")) {
+                if (!tag.contains("circuit_bonuses", Tag.TAG_INT_ARRAY)) { throw new IllegalArgumentException("invalid circuit bonuses type"); }
+                for (int i : tag.getIntArray("circuit_bonuses")) {
+                    if (!run.completed.contains(i) || run.failedPuzzles.contains(i) || regions.stream().noneMatch(region -> region.room() == i)
+                            || !run.circuitBonuses.add(i)) { throw new IllegalArgumentException("invalid/duplicate circuit bonus room"); }
+                }
+            }
             if (tag.contains("pending_keys")) {
                 RewardCodec.requireList(tag, "pending_keys");
                 for (Tag value : tag.getList("pending_keys", Tag.TAG_COMPOUND)) {

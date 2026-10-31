@@ -7,6 +7,7 @@ import java.util.Random;
 public final class RoomEnemyRoster {
     public static final List<String> VANILLA = List.of("minecraft:zombie", "minecraft:husk", "minecraft:spider", "minecraft:vindicator");
     public static final List<String> CONSTRUCTS = List.of("saodg:ruins_enemy", "saodg:ruins_duelist", "saodg:ruins_channeler");
+    public static final List<String> SUPPORT = List.of("saodg:ruins_archer", "saodg:ruins_brute");
 
     public static Random random(long seed, int room, int wave) {
         return new Random(seed ^ (room * 0x9E3779B97F4A7C15L) ^ (wave * 0xD1B54A32D192ED03L));

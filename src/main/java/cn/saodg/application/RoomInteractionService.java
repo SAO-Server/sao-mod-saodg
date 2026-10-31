@@ -35,6 +35,7 @@ public final class RoomInteractionService {
     private record Waypoint(int room, int next, BlockPos door, long expires) {}
     private static final DustParticleOptions BEAM = new DustParticleOptions(new Vector3f(.25F, .75F, 1), .8F);
     private static final DustParticleOptions CONNECTED = new DustParticleOptions(new Vector3f(.25F, 1, .4F), .8F);
+    private static final DustParticleOptions SHORT = new DustParticleOptions(new Vector3f(1, .12F, .08F), .8F);
     private final MinecraftServer server;
     private final InstanceService instances;
     private final EncounterService encounters;
@@ -82,14 +83,26 @@ public final class RoomInteractionService {
         if (room != null && room.puzzle != null) {
             var puzzle = room.puzzle; tag.putString("puzzle", puzzle.type()); tag.putLong("puzzle_revision", puzzle.revision());
             tag.putInt("progress", puzzle.progress()); tag.putBoolean("puzzle_completed", puzzle.completed()); tag.putBoolean("failure_recorded", puzzle.failureRecorded());
+            tag.putBoolean("puzzle_failed", puzzle.shortCircuited());
+            tag.putBoolean("motor_started", puzzle.motorStarted()); tag.putBoolean("circuit_bonus_completed", puzzle.circuitBonusCompleted());
             tag.putBoolean("solo", puzzle.solo()); tag.putInt("required_actors", puzzle.requiredActors()); tag.putInt("actors", puzzle.distinctActors());
             tag.putLong("window", puzzle.remainingTicks(server.getTickCount())); tag.putIntArray("active", puzzle.activeControls().stream().mapToInt(Integer::intValue).toArray());
             tag.putIntArray("owned", java.util.stream.IntStream.range(0, 3).filter(control -> puzzle.ownedControl(control, player.getUUID())).toArray());
             if (puzzle.type().equals("light")) { tag.putIntArray("mirrors", puzzle.mirrors().stream().mapToInt(Integer::intValue).toArray()); }
+            if (puzzle.statePuzzle()) {
+                tag.putIntArray("controls", puzzle.controlValues().stream().mapToInt(Integer::intValue).toArray());
+                tag.putIntArray("values", puzzle.displayValues().stream().mapToInt(Integer::intValue).toArray());
+                tag.putIntArray("targets", puzzle.targetValues().stream().mapToInt(Integer::intValue).toArray());
+            }
             var scene = scope.definition().puzzleScene();
             tag.putBoolean("hint_available", tag.getBoolean("can_act") && near(player, scope, scene == null ? null : scene.clue()));
-            tag.putBoolean("reset_available", tag.getBoolean("can_act") && !puzzle.completed() && near(player, scope, scene == null ? null : scene.reset()));
-            objective = puzzle.completed() ? "saodg.objective.completed" : "saodg.objective.puzzle";
+            tag.putBoolean("reset_available", tag.getBoolean("can_act") && !puzzle.completed() && !puzzle.shortCircuited() && near(player, scope, scene == null ? null : scene.reset()));
+            tag.putBoolean("motor_available", tag.getBoolean("can_act") && puzzle.canStartMotor() && near(player, scope, scene == null ? null : scene.reset()));
+            objective = puzzle.shortCircuited() ? "saodg.objective.puzzle_failed" : puzzle.completed() ? "saodg.objective.completed" : "saodg.objective.puzzle";
+            if (puzzle.type().equals("circuit") && puzzle.completed()) {
+                objective = puzzle.shortCircuited() ? "saodg.ui.motor_failed" : puzzle.circuitBonusCompleted() ? "saodg.ui.motor_bonus_done"
+                        : puzzle.motorStarted() ? "saodg.ui.motor_running" : "saodg.ui.motor_ready";
+            }
         }
         if (room != null && room.boss != null) {
             objective = "saodg.objective.boss"; tag.putString("boss_phase", room.boss.nativeBoss ? "NATIVE" : room.boss.stages.phase().name());
@@ -113,11 +126,15 @@ public final class RoomInteractionService {
         if (!secret.isEmpty()) { return secret; }
         var scene = scope.definition().puzzleScene();
         if (scene != null && target.equals(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), scene.clue()))) { tag.putString("label", "saodg.focus.clue"); return tag; }
-        if (scene != null && target.equals(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), scene.reset()))) { tag.putString("label", "saodg.focus.reset"); return tag; }
+        if (scene != null && target.equals(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), scene.reset()))) {
+            tag.putString("label", scope.room() != null && scope.room().puzzle != null && scope.room().puzzle.canStartMotor() ? "saodg.ui.motor_start" : "saodg.focus.reset"); return tag;
+        }
         if (scope.room() != null && scope.room().puzzle != null) {
             for (int control = 0; control < 3; control++) {
                 if (target.equals(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), scope.definition().controls().get(control)))) {
-                    tag.putString("label", "saodg.focus.control"); tag.putInt("number", control + 1); return tag;
+                    tag.putString("label", scope.room().puzzle.type().equals("circuit")
+                            ? "saodg.focus.circuit." + List.of("u2", "v2", "w2").get(control) : "saodg.focus.control");
+                    tag.putInt("number", control + 1); return tag;
                 }
             }
         }
@@ -135,7 +152,7 @@ public final class RoomInteractionService {
         var scope = scope(player);
         if (scope == null || !scope.run().record.id.equals(runId) || scope.run().record.revision != runRevision || !instances.canAct(player.getUUID())) { throw new IllegalStateException("saodg.ui.stale_context"); }
         String[] parts = choice.split(":", -1);
-        if (parts.length != 3 || !java.util.Set.of("hint", "reset", "exit").contains(parts[0]) || !parts[1].matches("[0-9]{1,2}") || !parts[2].matches("[0-9]{1,19}")) { throw new IllegalArgumentException("saodg.error.request"); }
+        if (parts.length != 3 || !java.util.Set.of("hint", "reset", "motor", "exit").contains(parts[0]) || !parts[1].matches("[0-9]{1,2}") || !parts[2].matches("[0-9]{1,19}")) { throw new IllegalArgumentException("saodg.error.request"); }
         if (Integer.parseInt(parts[1]) != scope.placed().index()) { throw new IllegalStateException("saodg.ui.stale_context"); }
         if (parts[0].equals("exit")) { showExit(player, scope); return; }
         if (scope.room() == null || scope.room().puzzle == null || scope.run().record.phase == cn.saodg.domain.run.RunPhase.BOSS_ACTIVE) { throw new IllegalStateException("saodg.error.puzzle_state"); }
@@ -145,6 +162,7 @@ public final class RoomInteractionService {
         var scene = scope.definition().puzzleScene();
         if (!near(player, scope, scene == null ? null : parts[0].equals("hint") ? scene.clue() : scene.reset())) { throw new IllegalStateException("saodg.ui.puzzle_approach"); }
         if (parts[0].equals("hint")) { encounters.hintPuzzle(player); }
+        else if (parts[0].equals("motor")) { encounters.startMotor(player); }
         else { encounters.resetPuzzle(player); }
     }
     private List<Integer> exitPath(Scope scope) {
@@ -191,11 +209,26 @@ public final class RoomInteractionService {
             }
         }
         for (var entry : encounters.rooms(run.record.id).entrySet()) {
-            var puzzle = entry.getValue().puzzle; if (puzzle == null || !puzzle.type().equals("light")) { continue; }
+            var puzzle = entry.getValue().puzzle; if (puzzle == null || !java.util.Set.of("light", "circuit").contains(puzzle.type())) { continue; }
             var placed = run.layout.rooms().get(entry.getKey()); var definition = run.snapshot.rooms().get(placed.definitionId()); if (definition.puzzleScene() == null) { continue; }
             for (UUID id : run.record.members) {
                 var viewer = server.getPlayerList().getPlayer(id); var scope = viewer == null ? null : scope(viewer);
-                if (scope != null && scope.placed().index() == placed.index()) { beam(viewer, scope, puzzle); }
+                if (scope != null && scope.placed().index() == placed.index()) {
+                    if (puzzle.type().equals("light")) { beam(viewer, scope, puzzle); } else { wiring(viewer, scope, puzzle); }
+                }
+            }
+        }
+    }
+    private void wiring(ServerPlayer viewer, Scope scope, PuzzleProgress puzzle) {
+        var terminals = scope.definition().puzzleScene().terminals(); if (terminals.size() != 7) { return; }
+        int emitted = 0;
+        for (var bridge : cn.saodg.domain.puzzle.DeltaStarWiring.bridges(puzzle.controlValues())) {
+            Vec3 from = Vec3.atCenterOf(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), terminals.get(bridge.from().ordinal()))).add(0, .65, 0);
+            Vec3 to = Vec3.atCenterOf(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), terminals.get(bridge.to().ordinal()))).add(0, .65, 0);
+            int samples = Math.max(1, (int) Math.ceil(from.distanceTo(to) / .65));
+            for (int step = 0; step <= samples && emitted < 96; step++, emitted++) {
+                Vec3 p = from.lerp(to, step / (double) samples);
+                ((ServerLevel) viewer.level()).sendParticles(viewer, puzzle.shortCircuited() ? SHORT : puzzle.motorStarted() ? puzzle.circuitBonusCompleted() ? CONNECTED : BEAM : puzzle.completed() ? CONNECTED : BEAM, false, p.x, p.y, p.z, 1, 0, 0, 0, 0);
             }
         }
     }

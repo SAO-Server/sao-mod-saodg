@@ -156,7 +156,8 @@ public final class RoomSpacingGameTest {
         helper.assertTrue(internal > 0, "The actual fixture must include a multi-cell room");
     }
 
-    @GameTest(template = "empty", timeoutTicks = 400)
+    // Keep chunk loading and sliced cleanup independent from the shared default batch's generation jobs.
+    @GameTest(template = "empty", batch = "spacing_cleanup", timeoutTicks = 4000)
     public static void oldAndNewCleanupUseTheirSavedExtent(GameTestHelper helper) throws Exception {
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
         var cell = new Cell(5, 5);

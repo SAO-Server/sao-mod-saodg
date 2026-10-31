@@ -19,26 +19,26 @@ public final class DungeonOverlay {
         graphics.fill(x, y, x + blockWidth, y + blockHeight, 0xB8101A25);
         graphics.renderOutline(x, y, blockWidth, blockHeight, 0xBD508DAB);
         var font = minecraft.font;
-        graphics.drawString(font, Component.translatable("saodg.ui.phase." + run.getString("phase").toLowerCase(java.util.Locale.ROOT)), x + 7, y + 7, 0x8DD9F2);
-        graphics.drawString(font, Component.translatable("saodg.ui.progress", run.getInt("completed"), run.getInt("total"), ClientState.time(run.getLong("elapsed"))), x + 7, y + 23, 0xE6F1F6);
-        graphics.drawString(font, Component.translatable("saodg.ui.route_keys_secrets", run.getInt("route_keys"), run.getInt("keys"), run.getInt("secrets")), x + 7, y + 39, 0xEED490);
-        graphics.drawString(font, Component.translatable("saodg.ui.hud_deaths", run.getInt("deaths")), x + 7, y + 55, 0xC8D6DE);
+        UiText.line(graphics, font, Component.translatable("saodg.ui.phase." + run.getString("phase").toLowerCase(java.util.Locale.ROOT)), x + 7, y + 7, blockWidth - 14, 0x8DD9F2);
+        UiText.line(graphics, font, Component.translatable("saodg.ui.progress", run.getInt("completed"), run.getInt("total"), ClientState.time(run.getLong("elapsed"))), x + 7, y + 23, blockWidth - 14, 0xE6F1F6);
+        UiText.line(graphics, font, Component.translatable("saodg.ui.route_keys_secrets", run.getInt("route_keys"), run.getInt("keys"), run.getInt("secrets")), x + 7, y + 39, blockWidth - 14, 0xEED490);
+        UiText.line(graphics, font, Component.translatable("saodg.ui.hud_deaths", run.getInt("deaths")), x + 7, y + 55, blockWidth - 14, 0xC8D6DE);
         var room = run.getCompound("room_objective");
         if (!room.isEmpty()) {
-            graphics.drawString(font, font.plainSubstrByWidth(DungeonScreen.objective(room).getString(), blockWidth - 14), x + 7, y + 71, 0xDCEAF0);
+            UiText.line(graphics, font, DungeonScreen.objective(room), x + 7, y + 71, blockWidth - 14, 0xDCEAF0);
             var focus = room.getCompound("focus");
-            if (!focus.getString("label").isEmpty()) { graphics.drawString(font, font.plainSubstrByWidth(Component.translatable(focus.getString("label"), focus.getInt("number")).getString(), blockWidth - 14), x + 7, y + 87, 0xF0D693); }
+            if (!focus.getString("label").isEmpty()) { UiText.line(graphics, font, Component.translatable(focus.getString("label"), focus.getInt("number")), x + 7, y + 87, blockWidth - 14, 0xF0D693); }
         }
         if (minimap) { DungeonScreen.drawMap(graphics, run, x + (showTeam ? 8 : 53), y + 108, 14); }
         int teamX = x + (minimap ? 102 : 8), teamWidth = minimap ? 81 : blockWidth - 16;
         var team = run.getList("team", Tag.TAG_COMPOUND);
         for (int i = 0; showTeam && i < Math.min(4, team.size()); i++) {
             var member = team.getCompound(i); var state = PartyMemberView.read(member); int row = y + 109 + i * 23;
-            String name = font.plainSubstrByWidth(member.getString("name"), teamWidth);
-            graphics.drawString(font, name, teamX, row, state.color());
+            String name = member.getString("name");
+            UiText.line(graphics, font, Component.literal(name), teamX, row, teamWidth, state.color());
             String detail = Component.translatable("saodg.ui.hud_member." + state.status()).getString();
             if (state.healthKnown()) { detail += " " + state.healthText(); }
-            graphics.drawString(font, font.plainSubstrByWidth(detail, teamWidth), teamX, row + 10, state.color());
+            UiText.line(graphics, font, Component.literal(detail), teamX, row + 10, teamWidth, state.color());
             graphics.fill(teamX, row + 20, teamX + teamWidth, row + 22, 0xFF35414B);
             if (state.healthKnown()) { graphics.fill(teamX, row + 20, teamX + Math.round(teamWidth * state.fraction()), row + 22, 0xFF000000 | state.color()); }
         }

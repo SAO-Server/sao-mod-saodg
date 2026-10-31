@@ -20,9 +20,9 @@ public final class HudSettingsScreen extends Screen {
     }
 
     @Override protected void init() {
-        panelWidth = Math.min(300, width - 16); panelHeight = Math.min(244, height - 12);
+        panelWidth = Math.min(300, width - 16); panelHeight = Math.min(268, height - 12);
         left = (width - panelWidth) / 2; top = (height - panelHeight) / 2;
-        visibleRows = Math.max(0, Math.min(ROWS, (panelHeight - 60) / 23));
+        visibleRows = Math.max(0, Math.min(ROWS, (panelHeight - 92) / 23));
         rowScroll = Math.max(0, Math.min(rowScroll, ROWS - visibleRows));
         row(Button.builder(toggle("saodg.display.hud", ClientOptions.HUD.get()), button -> {
             ClientOptions.HUD.set(!ClientOptions.HUD.get()); button.setMessage(toggle("saodg.display.hud", ClientOptions.HUD.get()));
@@ -72,8 +72,8 @@ public final class HudSettingsScreen extends Screen {
         graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xF0101A25);
         graphics.renderOutline(left, top, panelWidth, panelHeight, 0xBD508DAB);
         graphics.drawCenteredString(font, title, left + panelWidth / 2, top + 13, 0xEAF8FF);
-        if (visibleRows == ROWS && panelHeight >= 230) { graphics.drawWordWrap(font, Component.translatable("saodg.display.local_hint"), left + 12, top + 177, panelWidth - 24, 0xA6BDCB); }
-        else if (visibleRows < ROWS && panelHeight >= 76) { graphics.drawString(font, Component.translatable("saodg.display.scroll", rowScroll + 1, rowScroll + visibleRows), left + 12, top + 24, 0xA6BDCB); }
+        if (visibleRows == ROWS && panelHeight >= 230) { graphics.drawWordWrap(font, Component.translatable("saodg.display.local_hint"), left + 12, top + panelHeight - 56, panelWidth - 24, 0xA6BDCB); }
+        if (visibleRows < ROWS && panelHeight >= 76) { graphics.drawString(font, Component.translatable("saodg.display.scroll", rowScroll + 1, rowScroll + visibleRows), left + 12, top + 24, 0xA6BDCB); }
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 

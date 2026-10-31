@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "content_version": "ruins-retired-simple-combat-20261030",
+    "content_version": "ruins-special-room-drafts-20261031",
     "display_name": "dungeon.saodg.ruins_01",
     "party": {
         "min": 1,
@@ -89,7 +89,10 @@
             "saodg:boss/01_gilded_crown",
             "saodg:boss/02_ember_foundry",
             "saodg:boss/03_azure_meridian",
-            "saodg:fixed/rune_blood_hall"
+            "saodg:fixed/rune_blood_hall",
+            "saodg:special/circuit",
+            "saodg:special/balance",
+            "saodg:special/flow"
         ]
     },
     "reward_profile": "saodg:ruins_01",

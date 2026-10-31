@@ -5,6 +5,19 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RewardTest {
+    @Test void optionalCircuitRewardAddsFixedXpWithoutRerollingItemsOrChargingKol() {
+        var profile = new RewardProfile("test-v1", List.of(new RewardProfile.Drop("saodg:trial_token", 1, 4, "")),
+                List.of(new RewardProfile.Chest("common", 0, 0, List.of())));
+        for (String difficulty : List.of("trial", "standard", "elite")) {
+            var base = profile.base(difficulty, 200, new Random(4), null);
+            var bonus = profile.base(difficulty, 200, new Random(4), null, 1);
+            assertEquals(base.dungeonXp() + 60, bonus.dungeonXp());
+            assertEquals(base.items(), bonus.items()); assertEquals(0, bonus.kolDelta());
+            assertEquals(base, profile.base(difficulty, 200, new Random(4), null, 0));
+        }
+        assertThrows(IllegalArgumentException.class, () -> profile.base("trial", 300, new Random(0), null, -1));
+        assertThrows(IllegalArgumentException.class, () -> profile.base("trial", 300, new Random(0), null, 37));
+    }
     @Test
     void legacyPayloadHashStaysStableAndBoundRecipientChangesItsIdentity() {
         assertEquals(RewardPayload.sha256("7:test-v16:common2:751:017:saodg:trial_token1:20:"), payload("common", 2).hash());
@@ -62,8 +75,8 @@ class RewardTest {
             assertTrue(rolled.containsKey("common")); assertEquals(score >= 290, rolled.containsKey("rare"));
             assertThrows(UnsupportedOperationException.class, () -> rolled.clear());
         }
-        assertEquals(75, profile.base("trial", 300, new Random(1)).dungeonXp());
-        assertEquals(150, profile.base("standard", 300, new Random(1)).dungeonXp());
-        assertEquals(225, profile.base("elite", 300, new Random(1)).dungeonXp());
+        assertEquals(120, profile.base("trial", 300, new Random(1)).dungeonXp());
+        assertEquals(240, profile.base("standard", 300, new Random(1)).dungeonXp());
+        assertEquals(420, profile.base("elite", 300, new Random(1)).dungeonXp());
     }
 }

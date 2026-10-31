@@ -24,7 +24,7 @@
   };
   global.saoDungeonRegisterQuestPort = function (port, generation) {
     if (Number(generation) !== epoch || !port || typeof port.acceptFact !== 'function' || typeof port.checkAdmission !== 'function') {
-      throw Error('地牢任务端口版本或注册代际无效');
+      throw Error('迷宫区任务端口版本或注册代际无效');
     }
     global.saoDungeonQuestAdmissionRegistration = {
       generation: epoch,

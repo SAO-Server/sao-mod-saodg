@@ -6,7 +6,7 @@ license="All Rights Reserved"
 modId="saodg"
 version="${mod_version}"
 displayName="SAODG"
-description='''多人地牢开发版：组队探索遗迹，击败星标敌人取得钥匙，经血房前往独立首领场地。支持 SAO／灾变原生阵容、个人结算、小地图与轻量系统提示。'''
+description='''多人迷宫区开发版：组队探索遗迹，击败星标敌人取得钥匙，经封印大厅前往独立首领场地。支持 SAO／灾变原生阵容、个人结算、小地图与轻量系统提示。'''
 
 [[dependencies.saodg]]
 modId="forge"

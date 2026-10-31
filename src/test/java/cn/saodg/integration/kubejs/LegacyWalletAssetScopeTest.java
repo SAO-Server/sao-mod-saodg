@@ -1,6 +1,7 @@
 package cn.saodg.integration.kubejs;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
@@ -10,6 +11,31 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LegacyWalletAssetScopeTest {
     @TempDir Path root;
+
+    @BeforeEach void useCanonicalFixtureRoot() throws Exception {
+        // Windows TEMP may use a DOS 8.3 alias (DOCUME~1). Production deliberately
+        // requires a canonical trusted root; positive fixtures must meet that contract.
+        root = root.toRealPath();
+    }
+
+    @Test void lexicalParentSegmentsAreNormalizedWithinTheCanonicalRoot() throws Exception {
+        scripts();
+        var alias = root.resolve("kubejs").resolve("..");
+        assertTrue(LegacyWalletAssetScope.available(alias));
+    }
+
+    @Test void providerAliasesCannotBecomePositiveAssetScopeEvidence() throws Exception {
+        var temporary = Files.createTempDirectory("saodg-wallet-alias-");
+        try {
+            Files.createDirectories(temporary.resolve("kubejs/server_scripts"));
+            org.junit.jupiter.api.Assumptions.assumeFalse(temporary.toAbsolutePath().normalize().equals(temporary.toRealPath()), "provider has no short-name alias");
+            assertFalse(LegacyWalletAssetScope.available(temporary));
+            assertTrue(LegacyWalletAssetScope.available(temporary.toRealPath()));
+        } finally {
+            Files.deleteIfExists(temporary.resolve("kubejs/server_scripts"));
+            Files.deleteIfExists(temporary.resolve("kubejs")); Files.deleteIfExists(temporary);
+        }
+    }
 
     private Path scripts() throws Exception { return Files.createDirectories(root.resolve("kubejs/server_scripts")); }
 

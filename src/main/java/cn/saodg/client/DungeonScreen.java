@@ -25,6 +25,8 @@ public final class DungeonScreen extends Screen {
     private int x, y, panelWidth, panelHeight;
     private String widgetSignature = "";
     private boolean confirmLeave;
+    private int pointerX, pointerY;
+    private Component overflowText;
     private String leaveContext = "";
     private String previewDifficulty = "";
     private int guideScroll;
@@ -55,7 +57,10 @@ public final class DungeonScreen extends Screen {
     }
     @Override public boolean isPauseScreen() { return false; }
     private Button button(String key, int bx, int by, int w, Runnable action) {
-        return addRenderableWidget(Button.builder(Component.translatable(key), ignored -> action.run()).bounds(bx, by, w, 20).build());
+        var label = Component.translatable(key);
+        var widget = addRenderableWidget(Button.builder(label, ignored -> action.run()).bounds(bx, by, w, 20).build());
+        if (font.width(label) > w - 8) { widget.setTooltip(net.minecraft.client.gui.components.Tooltip.create(label)); }
+        return widget;
     }
     private Button mutationButton(String key, int bx, int by, int w, Runnable action) {
         Button result = button(key, bx, by, w, action); mutationButtons.add(result); return result;
@@ -222,7 +227,7 @@ public final class DungeonScreen extends Screen {
         graphics.enableScissor(x + 10, top, x + panelWidth - 10, guideBottom());
         for (int i = 0; i < visible && guideScroll + i < lines.size(); i++) { graphics.drawString(font, lines.get(guideScroll + i), x + 12, top + i * 11, 0xDCEAF0); }
         graphics.disableScissor();
-        if (lines.size() > visible) { graphics.drawString(font, Component.translatable("saodg.guide.scroll", guideScroll + 1, lines.size()), x + 12, y + panelHeight - 65, 0x93ACBD); }
+        if (lines.size() > visible) { UiText.line(graphics, font, Component.translatable("saodg.guide.scroll", guideScroll + 1, lines.size()), x + 12, y + panelHeight - 65, panelWidth - 24, 0x93ACBD); }
     }
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
         if (tab == Tab.MAP && !run().isEmpty() && amount != 0) {
@@ -335,11 +340,13 @@ public final class DungeonScreen extends Screen {
         if (room().isEmpty()) { return; } int bottom = y + panelHeight - 50, width = Math.min(120, Math.max(40, (panelWidth - 36) / 3));
         var hint = mutationButton("saodg.ui.puzzle_hint", x + 12, bottom, width, () -> roomAction("hint", room().getLong("puzzle_revision")));
         hint.active = room().getBoolean("hint_available");
-        var reset = mutationButton(resetRevision >= 0 ? "saodg.ui.puzzle_reset_confirm" : "saodg.ui.puzzle_reset", x + 18 + width, bottom, width, () -> {
+        boolean motor = room().getBoolean("motor_available");
+        var reset = mutationButton(motor ? "saodg.ui.motor_start" : resetRevision >= 0 ? "saodg.ui.puzzle_reset_confirm" : "saodg.ui.puzzle_reset", x + 18 + width, bottom, width, () -> {
+            if (motor) { roomAction("motor", room().getLong("puzzle_revision")); return; }
             if (resetRevision >= 0) { long revision = resetRevision; resetRevision = -1; roomAction("reset", revision); }
             else { resetRun = ClientState.uuid(run(), "id"); resetRoom = room().getInt("id"); resetRevision = room().getLong("puzzle_revision"); }
             rebuild();
-        }); reset.active = room().getBoolean("reset_available");
+        }); reset.active = motor || room().getBoolean("reset_available");
         var exit = mutationButton("saodg.ui.exit_hint", x + 24 + width * 2, bottom, width, () -> roomAction("exit", 0));
         exit.active = room().getBoolean("exit_available");
     }
@@ -356,7 +363,7 @@ public final class DungeonScreen extends Screen {
     }
     private void renderRoom(GuiGraphics graphics) {
         roomScroll = Math.max(0, Math.min(roomScroll, Math.max(0, 340 - panelHeight)));
-        if (panelHeight < 340) { graphics.drawString(font, Component.translatable("saodg.ui.room_scroll"), x + 12, y + 48, 0x93ACBD); }
+        if (panelHeight < 340) { UiText.line(graphics, font, Component.translatable("saodg.ui.room_scroll"), x + 12, y + 48, panelWidth - 24, 0x93ACBD); }
         graphics.enableScissor(x + 10, y + 58, x + panelWidth - 10, Math.max(y + 59, y + panelHeight - 90));
         graphics.pose().pushPose(); graphics.pose().translate(0, -roomScroll, 0);
         renderRoomContent(graphics);
@@ -366,7 +373,7 @@ public final class DungeonScreen extends Screen {
         var room = room();
         String phase = run().getString("phase");
         if (phase.equals("GENERATING") || phase.equals("READY") || phase.equals("RETURNING") || phase.equals("CLEANING")) {
-            graphics.drawString(font, Component.translatable("saodg.ui.phase." + phase.toLowerCase(Locale.ROOT)), x + 12, y + 65, 0x8DD9F2);
+            UiText.line(graphics, font, Component.translatable("saodg.ui.phase." + phase.toLowerCase(Locale.ROOT)), x + 12, y + 65, panelWidth - 24, 0x8DD9F2);
             wrapped(graphics, Component.translatable(phase.equals("GENERATING") || phase.equals("READY") ? "saodg.ui.mission_preparing" : "saodg.ui.mission_returning"), x + 12, y + 88, panelWidth - 24, 4, 0xDCEAF0);
             if (phase.equals("GENERATING")) {
                 int progress = run().getInt("generation_progress");
@@ -377,25 +384,38 @@ public final class DungeonScreen extends Screen {
             return;
         }
         if (phase.equals("SETTLING")) {
-            graphics.drawString(font, Component.translatable("saodg.notice.title.complete"), x + 12, y + 65, 0xF1D58B);
+            UiText.line(graphics, font, Component.translatable("saodg.notice.title.complete"), x + 12, y + 65, panelWidth - 24, 0xF1D58B);
             wrapped(graphics, Component.translatable("saodg.ui.mission_settling"), x + 12, y + 88, panelWidth - 24, 4, 0xDCEAF0); return;
         }
         if (room.isEmpty()) { wrapped(graphics, Component.translatable(run().getBoolean("read_only") ? "saodg.ui.spectating" : "saodg.ui.room_unavailable"), x + 12, y + 65, panelWidth - 24, 3, 0xDCEAF0); return; }
-        graphics.drawString(font, Component.translatable("saodg.ui.room_heading", room.getInt("id") + 1, Component.translatable("saodg.room.kind." + room.getString("kind").toLowerCase(Locale.ROOT))), x + 12, y + 60, 0x8DD9F2);
+        UiText.line(graphics, font, Component.translatable("saodg.ui.room_heading", room.getInt("id") + 1, Component.translatable("saodg.room.kind." + room.getString("kind").toLowerCase(Locale.ROOT))), x + 12, y + 60, panelWidth - 24, 0x8DD9F2);
         wrapped(graphics, objective(room), x + 12, y + 80, panelWidth - 24, 2, 0xDCEAF0);
-        graphics.drawString(font, Component.translatable("saodg.ui.room_secrets", room.getInt("secrets_found"), room.getInt("secrets_total")), x + 12, y + 102, 0xEED490);
+        UiText.line(graphics, font, Component.translatable("saodg.ui.room_secrets", room.getInt("secrets_found"), room.getInt("secrets_total")), x + 12, y + 102, panelWidth - 24, 0xEED490);
         if (room.contains("puzzle")) {
             int width = Math.max(80, panelWidth / 2 - 24);
-            graphics.drawString(font, room.getString("puzzle").equals("light") ? Component.translatable(room.getBoolean("puzzle_completed") ? "saodg.ui.light_connected" : "saodg.ui.light_adjust")
-                    : Component.translatable("saodg.ui.puzzle_progress", room.getInt("progress")), x + 12, y + 116, 0xDCEAF0);
-            graphics.drawString(font, Component.translatable("saodg.ui.puzzle_failures", room.getBoolean("failure_recorded") ? 1 : 0), x + 12, y + 136, 0xEFB978);
+            Component status = room.getString("puzzle").equals("circuit") && room.getBoolean("puzzle_completed") ? objective(room)
+                    : room.getBoolean("puzzle_failed") ? Component.translatable("saodg.puzzle.short_failed") : switch (room.getString("puzzle")) {
+                case "light" -> Component.translatable(room.getBoolean("puzzle_completed") ? "saodg.ui.light_connected" : "saodg.ui.light_adjust");
+                case "balance" -> Component.translatable(room.getBoolean("puzzle_completed") ? "saodg.puzzle.completed" : "saodg.ui.balance_adjust");
+                case "flow" -> Component.translatable("saodg.ui.flow_matched", room.getInt("progress"));
+                case "circuit" -> Component.translatable("saodg.ui.circuit_connected", room.getInt("progress"));
+                default -> Component.translatable("saodg.ui.puzzle_progress", room.getInt("progress"));
+            };
+            UiText.line(graphics, font, status, x + 12, y + 116, width, 0xDCEAF0);
+            UiText.line(graphics, font, Component.translatable("saodg.ui.puzzle_failures", room.getBoolean("failure_recorded") ? 1 : 0), x + 12, y + 136, panelWidth - 24, 0xEFB978);
             if (room.getString("puzzle").equals("seals")) {
                 wrapped(graphics, room.getBoolean("solo") ? Component.translatable("saodg.ui.puzzle_solo")
                         : Component.translatable("saodg.ui.puzzle_actors", room.getInt("actors"), room.getInt("required_actors")), x + 12, y + 157, width, 2, 0xDCEAF0);
-                if (!room.getBoolean("solo")) { graphics.drawString(font, Component.translatable("saodg.ui.puzzle_window", String.format(Locale.ROOT, "%.1f", room.getLong("window") / 20.0)), x + 12, y + 186, 0x8BE3AF); }
+                if (!room.getBoolean("solo")) { UiText.line(graphics, font, Component.translatable("saodg.ui.puzzle_window", String.format(Locale.ROOT, "%.1f", room.getLong("window") / 20.0)), x + 12, y + 186, panelWidth - 24, 0x8BE3AF); }
             }
             wrapped(graphics, Component.translatable("saodg.ui.puzzle_in_world"), x + 12, y + 212, width, 3, 0x93ACBD);
             if (room.getString("puzzle").equals("light")) { drawLightBoard(graphics, room, x + panelWidth / 2 + 10, y + 107, Math.max(7, Math.min(20, (panelWidth / 2 - 24) / 7))); }
+            else if (room.getString("puzzle").equals("circuit")) { drawWiringBoard(graphics, room, x + panelWidth / 2 + 8, y + 110, panelWidth / 2 - 20); }
+            else if (java.util.Set.of("balance", "flow").contains(room.getString("puzzle"))) {
+                int bx = x + panelWidth / 2 + 10, w = panelWidth / 2 - 22;
+                wrapped(graphics, Component.translatable("saodg.ui." + room.getString("puzzle") + "_controls", java.util.Arrays.toString(room.getIntArray("controls"))), bx, y + 115, w, 3, 0xDCEAF0);
+                wrapped(graphics, Component.translatable("saodg.ui.puzzle_values", java.util.Arrays.toString(room.getIntArray("values")), java.util.Arrays.toString(room.getIntArray("targets"))), bx, y + 160, w, 4, 0xEED490);
+            }
             else {
                 for (int control = 0; control < 3; control++) {
                     int index = control; boolean active = java.util.Arrays.stream(room.getIntArray("active")).anyMatch(value -> value == index);
@@ -408,11 +428,28 @@ public final class DungeonScreen extends Screen {
             }
         } else {
             boolean nativeBoss = room.getString("boss_phase").equals("NATIVE");
-            if (room.contains("boss_phase") && !nativeBoss) { graphics.drawString(font, Component.translatable("saodg.ui.boss_mechanism", room.getInt("boss_seals"), room.getInt("guards")), x + 12, y + 122, 0xEED490); }
+            if (room.contains("boss_phase") && !nativeBoss) { UiText.line(graphics, font, Component.translatable("saodg.ui.boss_mechanism", room.getInt("boss_seals"), room.getInt("guards")), x + 12, y + 122, panelWidth - 24, 0xEED490); }
             String hint = room.contains("boss_phase") ? nativeBoss ? "saodg.ui.boss_native_hint" : "saodg.ui.boss_seals_hint"
                     : room.getString("kind").equals("OUTPOST") ? room.getBoolean("completed") ? "saodg.ui.blood_exit_hint" : "saodg.ui.blood_wave_hint"
                     : room.getString("kind").equals("SAFE") ? "saodg.ui.safe_room_hint" : "saodg.ui.combat_room_hint";
             wrapped(graphics, Component.translatable(hint), x + 12, y + 164, panelWidth - 24, 4, 0x93ACBD);
+        }
+    }
+    private void drawWiringBoard(GuiGraphics graphics, CompoundTag room, int x, int y, int width) {
+        int[] controls = room.getIntArray("controls");
+        if (controls.length != 3 || java.util.Arrays.stream(controls).anyMatch(v -> v < 0 || v > 3)) { return; }
+        int gap = Math.max(24, Math.min(42, (width - 24) / 2));
+        // Top U1/V1/W1; bottom W2/U2/V2 follows the physical terminal board.
+        int[][] points = {{x + 12, y + 16}, {x + 12 + gap, y + 16}, {x + 12 + 2 * gap, y + 16},
+                {x + 12 + gap, y + 70}, {x + 12 + 2 * gap, y + 70}, {x + 12, y + 70}, {x + 12 + gap, y + 113}};
+        graphics.fill(x, y, x + width, y + 137, 0xB8051018);
+        for (var bridge : cn.saodg.domain.puzzle.DeltaStarWiring.bridges(java.util.Arrays.stream(controls).boxed().toList())) {
+            var from = points[bridge.from().ordinal()]; var to = points[bridge.to().ordinal()];
+            drawLine(graphics, from[0], from[1], to[0], to[1], room.getBoolean("puzzle_failed") ? 0xFFE35247 : (room.getBoolean("motor_started") ? room.getBoolean("circuit_bonus_completed") : room.getBoolean("puzzle_completed")) ? 0xFF65DEA0 : 0xFFE6BA4C);
+        }
+        for (var terminal : cn.saodg.domain.puzzle.DeltaStarWiring.Terminal.values()) {
+            var p = points[terminal.ordinal()]; graphics.fill(p[0] - 3, p[1] - 3, p[0] + 4, p[1] + 4, 0xFF91B7C8);
+            graphics.drawCenteredString(font, terminal.name(), p[0], p[1] + 7, 0xFFFFFF);
         }
     }
     private void drawLightBoard(GuiGraphics graphics, CompoundTag room, int bx, int by, int cell) {
@@ -433,8 +470,12 @@ public final class DungeonScreen extends Screen {
         }
     }
     private static void drawLine(GuiGraphics graphics, int x0, int y0, int x1, int y1, int color) {
-        int dx = Integer.signum(x1 - x0), dy = Integer.signum(y1 - y0), steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-        for (int i = 0; i <= Math.min(512, steps); i++) { graphics.fill(x0 + dx * i, y0 + dy * i, x0 + dx * i + 2, y0 + dy * i + 2, color); }
+        int steps = Math.min(512, Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
+        for (int i = 0; i <= steps; i++) {
+            double t = steps == 0 ? 0 : i / (double) steps;
+            int px = x0 + (int) Math.round((x1 - x0) * t), py = y0 + (int) Math.round((y1 - y0) * t);
+            graphics.fill(px, py, px + 2, py + 2, color);
+        }
     }
     private RewardPanelLayout rewardLayout() { return new RewardPanelLayout(panelWidth, panelHeight); }
     private void changeRewardChoice(int direction) {
@@ -505,12 +546,13 @@ public final class DungeonScreen extends Screen {
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        pointerX = mouseX; pointerY = mouseY; overflowText = null;
         renderBackground(graphics); graphics.fill(x, y, x + panelWidth, y + panelHeight, 0xEE111B29);
         graphics.renderOutline(x, y, panelWidth, panelHeight, 0xFF4D8CAB);
         if (panelWidth >= 300) {
             graphics.drawCenteredString(font, title, x + panelWidth / 2, y + 9, 0xEAF8FF);
             graphics.drawString(font, clientVersion, x + 10, y + 9, 0x93ACBD);
-        } else { graphics.drawString(font, font.plainSubstrByWidth(title.getString(), Math.max(1, panelWidth - 100)), x + 10, y + 9, 0xEAF8FF); }
+        } else { UiText.line(graphics, font, title, x + 10, y + 9, panelWidth - 20, 0xEAF8FF); }
         switch (tab) {
             case GUIDE -> renderGuide(graphics);
             case LOBBY -> renderLobby(graphics);
@@ -523,6 +565,7 @@ public final class DungeonScreen extends Screen {
         if (ClientState.waiting() && tab != Tab.LOBBY) { notice = ClientState.timedOut() ? "saodg.ui.action_timeout" : "saodg.ui.action_pending"; }
         if (!notice.isEmpty() && tab != Tab.LOBBY && tab != Tab.GUIDE && (tab != Tab.MAP || !root().contains("run"))) { wrapped(graphics, Component.translatable(notice), x + 10, y + panelHeight - 78, panelWidth - 20, 2, 0xFFD18A); }
         super.render(graphics, mouseX, mouseY, partialTick);
+        if (overflowText != null) { graphics.renderTooltip(font, font.split(overflowText, Math.max(80, Math.min(360, width - 24))), mouseX, mouseY); }
     }
     private boolean selfReady() {
         if (minecraft == null || minecraft.player == null) { return false; }
@@ -595,25 +638,25 @@ public final class DungeonScreen extends Screen {
                 }
             }
         } else {
-            graphics.drawString(font, Component.translatable("saodg.ui.phase." + run().getString("phase").toLowerCase(Locale.ROOT)), x + 12, y + 65, 0x8DD9F2);
-            graphics.drawString(font, Component.translatable("saodg.ui.progress", run().getInt("completed"), run().getInt("total"), ClientState.time(run().getLong("elapsed"))), x + 12, y + 88, 0xDCEAF0);
+            UiText.line(graphics, font, Component.translatable("saodg.ui.phase." + run().getString("phase").toLowerCase(Locale.ROOT)), x + 12, y + 65, panelWidth - 24, 0x8DD9F2);
+            UiText.line(graphics, font, Component.translatable("saodg.ui.progress", run().getInt("completed"), run().getInt("total"), ClientState.time(run().getLong("elapsed"))), x + 12, y + 88, panelWidth - 24, 0xDCEAF0);
             wrapped(graphics, Component.translatable(run().getBoolean("read_only") ? "saodg.ui.spectating" : "saodg.ui.boss_warning"), x + 12, y + 120, panelWidth - 24, 3, 0xEFB978);
             if (!run().getBoolean("read_only")) { drawParticipation(graphics, run().getCompound("participation"), x + 12, y + 170, panelWidth - 24); }
         }
     }
     private void renderMapTab(GuiGraphics graphics) {
-        if (!root().contains("run")) { graphics.drawString(font, Component.translatable("saodg.ui.no_run"), x + 12, y + 65, 0xDCEAF0); return; }
+        if (!root().contains("run")) { UiText.line(graphics, font, Component.translatable("saodg.ui.no_run"), x + 12, y + 65, panelWidth - 24, 0xDCEAF0); return; }
         var layout = new MapPanelLayout(panelWidth, panelHeight);
         drawMap(graphics, run(), x + 16, y + layout.mapTop(), layout.cellSize());
         int tx = x + layout.memberX(), ty = y + layout.mapTop();
-        graphics.drawString(font, font.plainSubstrByWidth(ClientState.time(run().getLong("elapsed")) + " / " + ClientState.time(run().getLong("limit")), layout.memberWidth()), tx, ty, 0xDCEAF0);
+        UiText.line(graphics, font, Component.literal(ClientState.time(run().getLong("elapsed")) + " / " + ClientState.time(run().getLong("limit"))), tx, ty, layout.memberWidth(), 0xDCEAF0);
         wrapped(graphics, Component.translatable("saodg.ui.route_keys_secrets", run().getInt("route_keys"), run().getInt("keys"), run().getInt("secrets")), tx, ty + 18, layout.memberWidth(), 2, 0xF4D483);
         ListTag team = run().getList("team", Tag.TAG_COMPOUND);
         mapMemberScroll = layout.clampScroll(mapMemberScroll, team.size());
         Component heading = team.size() > layout.memberRows()
                 ? Component.translatable("saodg.ui.map_members_scroll", mapMemberScroll + 1, Math.min(team.size(), mapMemberScroll + layout.memberRows()), team.size())
                 : Component.translatable("saodg.ui.map_members", team.size());
-        graphics.drawString(font, font.plainSubstrByWidth(heading.getString(), layout.memberWidth()), tx, y + 105, 0x93ACBD);
+        UiText.line(graphics, font, heading, tx, y + 105, layout.memberWidth(), 0x93ACBD);
         graphics.enableScissor(tx, y + layout.memberTop(), tx + layout.memberWidth(), y + layout.memberBottom());
         for (int row = 0; row < layout.memberRows() && row + mapMemberScroll < team.size(); row++) {
             CompoundTag member = team.getCompound(row + mapMemberScroll);
@@ -634,7 +677,7 @@ public final class DungeonScreen extends Screen {
         var roomShapes = new java.util.HashMap<Integer, cn.saodg.client.map.RoomMapGeometry>();
         for (Tag value : run.getList("rooms", Tag.TAG_COMPOUND)) {
             CompoundTag room = (CompoundTag) value;
-            int color = room.getBoolean("completed") ? 0xFF4C9C72 : switch (room.getString("kind")) {
+            int color = room.getBoolean("failed") ? 0xFFB94D41 : room.getBoolean("completed") ? 0xFF4C9C72 : switch (room.getString("kind")) {
                 case "UNKNOWN" -> 0xFF242C35;
                 case "BOSS" -> 0xFFC14C55; case "PUZZLE" -> 0xFF8865B4; case "SAFE", "ENTRANCE" -> 0xFF508EAE;
                 case "OUTPOST", "ELITE" -> 0xFFB48D48; default -> 0xFF63727D;
@@ -708,28 +751,35 @@ public final class DungeonScreen extends Screen {
             }
             return;
         }
-        graphics.drawString(font, Component.translatable("saodg.reward.state." + selected.getString("state").toLowerCase(Locale.ROOT)), right, y + 64, 0xA6D6E7);
-        graphics.drawString(font, font.plainSubstrByWidth(Component.translatable("saodg.reward.choice." + choice).getString(), layout.detailWidth()), right, y + 79, 0xF4D483);
+        UiText.line(graphics, font, Component.translatable("saodg.reward.state." + selected.getString("state").toLowerCase(Locale.ROOT)), right, y + 64, layout.detailWidth(), 0xA6D6E7);
+        UiText.line(graphics, font, Component.translatable("saodg.reward.choice." + choice), right, y + 79, layout.detailWidth(), 0xF4D483);
         CompoundTag payload = chosenPayload(); if (payload.isEmpty()) { return; }
         ListTag items = payload.getList("items", Tag.TAG_COMPOUND);
         int totalHeight = 24 + items.size() * 20 + (payload.getBoolean("requires_command_preview") ? 36 : 0);
         rewardScroll = Math.max(0, Math.min(rewardScroll, Math.max(0, totalHeight - (layout.detailBottom() - layout.detailTop()))));
         graphics.enableScissor(right, y + layout.detailTop(), right + layout.detailWidth(), y + layout.detailBottom());
         int iy = y + layout.detailTop() - rewardScroll;
-        graphics.drawString(font, font.plainSubstrByWidth(Component.translatable("saodg.ui.reward_cost", payload.getLong("xp"), payload.getLong("kol")).getString(), layout.detailWidth()), right, iy, 0xF4D483);
+        UiText.line(graphics, font, Component.translatable("saodg.ui.reward_cost", payload.getLong("xp"), payload.getLong("kol")), right, iy, layout.detailWidth(), 0xF4D483);
         for (int i = 0; i < items.size(); i++) {
             CompoundTag item = items.getCompound(i); int rowY = iy + 24 + i * 20;
-            var label = Component.literal(item.getString("item") + " ×" + item.getInt("count") + (item.getBoolean("bound") ? " · " + Component.translatable("saodg.ui.bound_reward").getString() : ""));
-            graphics.drawString(font, font.plainSubstrByWidth(label.getString(), layout.detailWidth()), right, rowY, 0xDCEAF0);
+            var label = rewardItemName(item).copy().append(" ×" + item.getInt("count") + (item.getBoolean("bound") ? " · " + Component.translatable("saodg.ui.bound_reward").getString() : ""));
+            UiText.line(graphics, font, label, right, rowY, layout.detailWidth(), 0xDCEAF0);
         }
         if (payload.getBoolean("requires_command_preview")) { wrapped(graphics, Component.translatable("saodg.ui.use_command_preview"), right, iy + 24 + items.size() * 20, layout.detailWidth(), 3, 0xEFB978); }
         graphics.disableScissor();
         for (int i = 0; i < items.size(); i++) {
             int rowY = iy + 24 + i * 20;
             if (mouseX >= right && mouseX < right + layout.detailWidth() && mouseY >= Math.max(y + layout.detailTop(), rowY) && mouseY < Math.min(y + layout.detailBottom(), rowY + 16)) {
-                var item = items.getCompound(i); graphics.renderComponentTooltip(font, java.util.List.of(Component.literal(item.getString("item") + " ×" + item.getInt("count")), Component.literal(item.getString("tag"))), mouseX, mouseY);
+                var item = items.getCompound(i); graphics.renderComponentTooltip(font, java.util.List.of(rewardItemName(item).copy().append(" ×" + item.getInt("count"))), mouseX, mouseY);
             }
         }
+    }
+    private static Component rewardItemName(CompoundTag item) {
+        var id = net.minecraft.resources.ResourceLocation.tryParse(item.getString("item"));
+        if (id != null && net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(id)) {
+            return net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id).getDescription();
+        }
+        return Component.literal(item.getString("item"));
     }
     private CompoundTag selectedResult() {
         var results = root().getList("results", Tag.TAG_COMPOUND);
@@ -781,7 +831,7 @@ public final class DungeonScreen extends Screen {
     private void renderResults(GuiGraphics graphics) {
         CompoundTag result = selectedResult();
         if (result.isEmpty()) { wrapped(graphics, Component.translatable("saodg.ui.no_results"), x + 12, y + 65, panelWidth - 24, 3, 0xDCEAF0); return; }
-        graphics.drawString(font, Component.translatable("saodg.ui.result_page", page + 1, root().getList("results", Tag.TAG_COMPOUND).size()), x + 12, y + 56, 0x93ACBD);
+        UiText.line(graphics, font, Component.translatable("saodg.ui.result_page", page + 1, root().getList("results", Tag.TAG_COMPOUND).size()), x + 12, y + 56, panelWidth - 24, 0x93ACBD);
         var paragraphs = new java.util.ArrayList<Component>();
         boolean completed = result.getString("outcome").isEmpty() || result.getString("outcome").equals("COMPLETED");
         if (completed) {
@@ -819,7 +869,7 @@ public final class DungeonScreen extends Screen {
         graphics.enableScissor(x + 12, top, x + panelWidth - 12, bottom);
         for (int i = 0; i < visible && resultScroll + i < lines.size(); i++) { graphics.drawString(font, lines.get(resultScroll + i), x + 16, top + i * 11, 0xDCEAF0); }
         graphics.disableScissor();
-        if (lines.size() > visible) { graphics.drawString(font, Component.translatable("saodg.ui.result_scroll", resultScroll + 1, Math.min(lines.size(), resultScroll + visible), lines.size()), x + 12, bottom + 4, 0x93ACBD); }
+        if (lines.size() > visible) { UiText.line(graphics, font, Component.translatable("saodg.ui.result_scroll", resultScroll + 1, Math.min(lines.size(), resultScroll + visible), lines.size()), x + 12, bottom + 4, panelWidth - 24, 0x93ACBD); }
     }
     private void drawParticipation(GuiGraphics graphics, CompoundTag evidence, int left, int top, int available) {
         if (evidence.isEmpty()) { return; }
@@ -830,6 +880,17 @@ public final class DungeonScreen extends Screen {
                 left, top + 15, available, 2, evidence.getBoolean("eligible") ? 0x8BE3AF : 0xEFB978);
     }
     private void wrapped(GuiGraphics graphics, Component text, int x, int y, int maxWidth, int maxLines, int color) {
-        int line = 0; for (var part : font.split(text, Math.max(32, maxWidth))) { if (line >= maxLines) { break; } graphics.drawString(font, part, x, y + line++ * 11, color); }
+        var parts = font.split(text, Math.max(1, maxWidth));
+        int count = Math.min(maxLines, parts.size());
+        for (int line = 0; line < count; line++) {
+            graphics.drawString(font, parts.get(line), x, y + line * 11, color);
+        }
+        int screenY = y - (tab == Tab.ROOM ? roomScroll : 0);
+        if (parts.size() > count && pointerX >= x && pointerX < x + maxWidth
+                && pointerY >= screenY && pointerY < screenY + count * 11) { overflowText = text; }
+        if (parts.size() > count && count > 0) {
+            graphics.fill(x + maxWidth - 10, y + count * 11 - 11, x + maxWidth, y + count * 11, 0xFF111B29);
+            graphics.drawString(font, "…", x + maxWidth - 9, y + count * 11 - 11, color);
+        }
     }
 }

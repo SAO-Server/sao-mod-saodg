@@ -4,7 +4,7 @@
   if (typeof saodg === 'undefined') return;
   var epoch = Number(saodg.generation());
   global.saoDungeonRegisterWalletPort = function (port, generation) {
-    if (Number(generation) !== epoch || !port) throw Error('地牢钱包端口版本或注册代际无效');
+    if (Number(generation) !== epoch || !port) throw Error('迷宫区钱包端口版本或注册代际无效');
     // ScriptBridge validates the stable port ID; use e.g. sao:pack_wallet_v1.
     // The object implements cn.saodg.api.RewardTransactionPort, including disk confirmation.
     // Do not substitute legacy coin NBT or the NPC questline's claim marker.
@@ -14,7 +14,7 @@
   global.saoDungeonRegisterWalletAccess = function (access, generation) {
     if (Number(generation) !== epoch || !access || typeof access.balance !== 'function' || typeof access.maximum !== 'function' ||
         typeof access.apply !== 'function' || typeof access.diskBalance !== 'function' || typeof access.save !== 'function') {
-      throw Error('地牢钱包所有者接口不完整或代际过期');
+      throw Error('迷宫区钱包所有者接口不完整或代际过期');
     }
     var port = saodg.walletAccess(String(access.id),
       function (player) { return Number(access.balance(player)); },

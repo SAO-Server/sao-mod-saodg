@@ -44,8 +44,9 @@ public final class InstanceGameTest {
         var profiler = net.minecraft.util.profiling.InactiveProfiler.INSTANCE;
         candidate.reload(barrier, helper.getLevel().getServer().getResourceManager(), profiler, profiler, Runnable::run, Runnable::run).join();
         var valid = candidate.snapshot();
-        helper.assertTrue(valid.rooms().size() == 28 && valid.rooms().values().stream().mapToInt(room -> room.parts().size()).sum() == 41,
-                "The full 28-room/41-part catalog must load before fault injection");
+        var expectedRooms = Saodg.CONTENT.snapshot().dungeons().values().stream().flatMap(dungeon -> dungeon.roomPool().stream()).collect(java.util.stream.Collectors.toSet());
+        helper.assertTrue(valid.rooms().keySet().equals(expectedRooms) && valid.rooms().values().stream().allMatch(InstanceGameTest::hasAllDeclaredParts),
+                "Every active room and all declared runtime parts must load before fault injection");
         candidate.reload(barrier, net.minecraft.server.packs.resources.ResourceManager.Empty.INSTANCE,
                 profiler, profiler, Runnable::run, Runnable::run).join();
         helper.assertTrue(valid == candidate.snapshot(), "Rejected reload must retain the entire prior snapshot");
@@ -65,7 +66,7 @@ public final class InstanceGameTest {
                 });
     }
 
-    @GameTest(template = "empty", batch = "review_foreign", timeoutTicks = 3000)
+    @GameTest(template = "empty", templateNamespace = "saodg_foreign", batch = "review_foreign", timeoutTicks = 3000)
     public static void foreignAssetQuarantineArchivesAbortWithoutChangingContainer(GameTestHelper helper) {
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(InstanceService.require(helper.getLevel().getServer()).runs().stream()
                         .allMatch(r -> InstanceService.require(helper.getLevel().getServer()).slots().get(r.record.slot).state() == cn.saodg.domain.instance.SlotAllocator.State.QUARANTINED),
@@ -98,12 +99,16 @@ public final class InstanceGameTest {
                 new com.mojang.authlib.GameProfile(UUID.randomUUID(), "saodg_fixture"));
         server.getPlayerList().placeNewPlayer(connection, player);
         rules.set(true, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(true);
-        BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
-        helper.getLevel().setBlock(origin.below(), Blocks.STONE.defaultBlockState(), 2);
-        helper.getLevel().setBlock(origin, Blocks.AIR.defaultBlockState(), 2);
-        helper.getLevel().setBlock(origin.above(), Blocks.AIR.defaultBlockState(), 2);
+        // Batch structures are replaced between tests. Keep the captured home outside that area,
+        // so a valid safety fallback cannot turn this original-position assertion into a flaky failure.
+        BlockPos origin = new BlockPos(obstruction ? 16000 : 16008, 70, 16000);
+        for (var at : BlockPos.betweenClosed(origin.offset(-2, -1, -2), origin.offset(2, 2, 2))) {
+            helper.getLevel().setBlock(at, at.getY() < origin.getY() ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+        }
         player.teleportTo(helper.getLevel(), origin.getX() + .5, origin.getY(), origin.getZ() + .5, 27, 13);
+        player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); player.fallDistance = 0;
         player.setGameMode(GameType.CREATIVE);
+        helper.assertTrue(ReturnLocation.safe(helper.getLevel(), player.getX(), player.getY(), player.getZ()), "Fixture return point must be safe before admission: " + origin);
         var lobby = runtime.createLobby(player, "trial");
         var previousDifficulty = server.getWorldData().getDifficulty();
         try {
@@ -116,10 +121,9 @@ public final class InstanceGameTest {
         } finally { server.setDifficulty(previousDifficulty, true); }
         helper.assertTrue(server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(0), "saodg ready") == 1,
                 "A member can ready the current lobby without copying an internal revision");
-        helper.assertTrue(server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(0), "saodg start") == 0
-                        && runtime.runForPlayer(player.getUUID()) == null, "The shorthand start retains operator authorization");
-        helper.assertTrue(server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(2), "saodg start") == 1,
-                "An operator can start the ready lobby without an explicit revision");
+        helper.assertTrue(server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(0), "saodg start") == 1
+                        && runtime.runForPlayer(player.getUUID()) != null,
+                "The ready leader can start without operator permission or an explicit revision");
         UUID id = runtime.runForPlayer(player.getUUID()).record.id;
         int ownSlot = runtime.run(id).record.slot;
         var dungeon = server.getLevel(InstanceServiceDimension.KEY);
@@ -142,7 +146,9 @@ public final class InstanceGameTest {
                             || runtime.pendingReturns() != originalPendingReturns) { return; }
                     helper.assertTrue(run.record.reason.equals("preflight_foreign_content") && player.level() == helper.getLevel()
                                     && player.blockPosition().equals(origin) && player.gameMode.getGameModeForPlayer() == GameType.CREATIVE,
-                            "Quarantine must retain its reason and safely restore the actual player");
+                            "Quarantine must retain its reason and safely restore the actual player: reason=" + run.record.reason
+                                    + ", actual=" + player.level().dimension().location() + "/" + player.position() + "/" + player.gameMode.getGameModeForPlayer()
+                                    + ", expected=" + origin + ", safe=" + ReturnLocation.safe(helper.getLevel(), origin.getX() + .5, origin.getY(), origin.getZ() + .5));
                     var chest = dungeon.getBlockEntity(foreign);
                     helper.assertTrue(dungeon.getBlockState(foreign).is(Blocks.CHEST)
                                     && chest instanceof net.minecraft.world.level.block.entity.ChestBlockEntity container
@@ -209,13 +215,21 @@ public final class InstanceGameTest {
     public static void contentAndFixedDimensionLoad(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         helper.assertTrue(server.getLevel(InstanceServiceDimension.KEY) != null, "Fixed dungeon dimension must be registered");
-        helper.assertTrue(Saodg.CONTENT.snapshot().rooms().size() == 28, "All original development rooms must load");
-        helper.assertTrue(Saodg.CONTENT.snapshot().rooms().values().stream().mapToInt(room -> room.parts().size()).sum() == 41,
-                "All sparse-room structure parts must load");
+        var snapshot = Saodg.CONTENT.snapshot();
+        var expected = snapshot.dungeons().values().stream().flatMap(dungeon -> dungeon.roomPool().stream()).collect(java.util.stream.Collectors.toSet());
+        helper.assertTrue(snapshot.rooms().keySet().equals(expected), "Every room referenced by every active dungeon must load");
+        helper.assertTrue(snapshot.rooms().values().stream().allMatch(InstanceGameTest::hasAllDeclaredParts),
+                "Every declared full or layered part must reach the runtime snapshot");
         helper.assertTrue(Saodg.CONTENT.lastError().isEmpty(), "Initial content must pass candidate validation");
         var runtime = InstanceService.find(server);
         helper.assertTrue(runtime != null && runtime.healthy(), "Verified journal must be available");
         helper.succeed();
+    }
+
+    private static boolean hasAllDeclaredParts(cn.saodg.infrastructure.content.DungeonContent.Room room) {
+        var source = com.google.gson.JsonParser.parseString(room.json()).getAsJsonObject();
+        int expected = source.has("parts") ? source.getAsJsonArray("parts").size() : 1;
+        return !room.parts().isEmpty() && room.parts().size() == expected;
     }
 
     @GameTest(template = "empty")
