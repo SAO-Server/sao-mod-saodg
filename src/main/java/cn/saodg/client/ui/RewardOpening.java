@@ -362,7 +362,10 @@ public final class RewardOpening {
         return new SaoSurface() {
             @Override public void fill(float x0, float y0, float x1, float y1, int argb) { s.fill(x0, y0, x1, y1, fade(argb)); }
             @Override public void poly(int argb, float... xy) { s.poly(fade(argb), xy); }
-            @Override public void text(String text, float x, float y, int argb) { s.text(text, x, y, fade(argb)); }
+            // The game font draws alpha < 4 fully opaque, so text that has faded that far is left out rather than popping back.
+            @Override public void text(String text, float x, float y, int argb) {
+                int a = argb >>> 24; a = Math.round((a < 4 ? 255 : a) * o); if (a >= 4) { s.text(text, x, y, a << 24 | (argb & 0xFFFFFF)); }
+            }
             @Override public int textWidth(String text) { return s.textWidth(text); }
             @Override public void item(String id, int x, int y) { s.item(id, x, y); }
             int fade(int argb) { return (Math.round((argb >>> 24) * o) << 24) | (argb & 0xFFFFFF); }

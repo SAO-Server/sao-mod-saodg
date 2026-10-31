@@ -23,6 +23,16 @@ class RewardOpeningTest {
                 List.of("开启费用：150 珂尔", "地牢经验：240"), List.of(RewardChestPaint.Chip.COST, RewardChestPaint.Chip.XP), reduced).quick(true);
     }
 
+    @Test void fadedTextNeverReachesTheFontsOpaqueAlpha() {
+        // The game font draws alpha 0-3 fully opaque: faded text must stop at alpha 4, never pass through 1-3.
+        for (float o = 0; o <= 1.0001F; o += .001F) {
+            var rec = new Recorder(); var f = RewardOpening.faded(rec, o);
+            f.text("普通档", 0, 0, 0xFF545252); f.text("珍藏档", 0, 0, 0x9aa4b4);
+            for (int c : rec.colors) { assertTrue((c >>> 24) >= 4, "alpha " + (c >>> 24) + " at o=" + o); }
+        }
+        var rec = new Recorder(); RewardOpening.faded(rec, 1).text("x", 0, 0, 0x9aa4b4); assertEquals(0xFF9aa4b4, (int) rec.colors.get(0), "alpha-less colour stays opaque");
+    }
+
     @Test void runsAboutTwoSecondsAndStaysInsideTheWindow() {
         for (int items : new int[] {1, 6, 9, 21}) {
             var spec = spec(items, false); long end = RewardOpening.end(spec);
