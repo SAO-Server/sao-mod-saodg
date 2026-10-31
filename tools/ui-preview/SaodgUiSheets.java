@@ -5,6 +5,7 @@ import cn.saodg.client.ui.RewardChestPaint;
 import cn.saodg.client.ui.RewardOpening;
 import cn.saodg.client.ui.HoldToOpen;
 import cn.saodg.client.ui.ChestStage;
+import cn.saodg.client.ui.ItemCount;
 import cn.saodg.client.ui.PuzzleBoardPainter;
 import cn.saodg.client.ui.RoomColumnPainter;
 import cn.saodg.client.HudSettingsLayout;
@@ -803,7 +804,7 @@ public final class SaodgUiSheets {
                     else { RewardChestPaint.well(s, p, bx + 5, by + 5, k, i == hovered, RewardChestPaint.ink(chest ? choice : "", p)); }
                     if (k < .35F) { continue; } }
                 s.item(items[i][0], bx + 5, by + 5);
-                if (!items[i][1].equals("1")) { String c = items[i][1]; s.draw(c, bx + 5 + 17 - s.textWidth(c), bx >= 0 ? by + 5 + 9 : 0, 0xFFFFFFFF, true); }
+                if (!items[i][1].equals("1")) { if (p == null) { String c = items[i][1]; s.draw(c, bx + 5 + 17 - s.textWidth(c), by + 5 + 9, 0xFFFFFFFF, true); } else { ItemCount.paint(s, bx + 5, by + 5, items[i][1], 1); } }
                 if (i == hovered) { mx = bx + 14; my = by + 14; }
                 WELLS.add(new float[] {bx + 5, by + 5}); WELL_ITEMS.add(items[i]);
             }
@@ -995,7 +996,7 @@ public final class SaodgUiSheets {
             }
             var t2 = s.g.getTransform(); s.g.translate(sprite.cx(), sprite.cy()); s.g.scale(sprite.scale(), sprite.scale()); s.item(items.get(sprite.item())[0], -8, -8); s.g.setTransform(t2);
             String c = items.get(sprite.item())[1]; int a = Math.round(255 * RewardOpening.handoverAlpha(spec, t)); // count labels fade with their items
-            if (!c.equals("1") && a > 4) { var w = direct ? spec.fromWells().get(sprite.item()) : PRIOR.wells().get(sprite.item()); s.draw(c, w[0] + 17 - s.textWidth(c), w[1] + 9, (a << 24) | 0xFFFFFF, a >= 250); }
+            if (!c.equals("1") && a > 4) { var w = direct ? spec.fromWells().get(sprite.item()) : PRIOR.wells().get(sprite.item()); ItemCount.paint(s, w[0], w[1], c, a / 255F); }
         }
         for (var sprite : sprites) {
             if (sprite.item() < 0) {
@@ -1005,7 +1006,7 @@ public final class SaodgUiSheets {
             }
             String id = WELL_ITEMS.get(sprite.item())[0];
             var t2 = s.g.getTransform(); s.g.translate(sprite.cx(), sprite.cy()); s.g.scale(sprite.scale(), sprite.scale()); s.item(id, -8, -8); s.g.setTransform(t2);
-            if (sprite.count() && !WELL_ITEMS.get(sprite.item())[1].equals("1")) { var w = spec.wells().get(sprite.item()); String c = WELL_ITEMS.get(sprite.item())[1]; s.draw(c, w[0] + 17 - s.textWidth(c), w[1] + 9, 0xFFFFFFFF, true); }
+            if (sprite.count() && !WELL_ITEMS.get(sprite.item())[1].equals("1")) { var w = spec.wells().get(sprite.item()); ItemCount.paint(s, w[0], w[1], WELL_ITEMS.get(sprite.item())[1], 1); }
         }
         RewardOpening.over(s, p, spec, t, now);
     }
@@ -1040,7 +1041,7 @@ public final class SaodgUiSheets {
             NOW = 900; AGE = 10_000; BufferedImage after = frame("chest-" + scene, SaoPalette.of(dark), 3);
             BufferedImage sheet = new BufferedImage(w * 2 + gap, h + label, BufferedImage.TYPE_INT_RGB); Graphics2D g = sheet.createGraphics(); hints(g);
             g.setColor(new Color(0x1B1F24)); g.fillRect(0, 0, sheet.getWidth(), sheet.getHeight()); g.setColor(Color.WHITE); g.setFont(new Font("PingFang SC", Font.BOLD, 33));
-            g.drawString("BEFORE (pass 1)", 18, 39); g.drawString("AFTER · " + (dark ? "Dark" : "Light") + " · " + (GH == 360 ? "1080p GUI 3" : "720p GUI 3") + " · chest-" + scene, w + gap + 18, 39);
+            g.drawString(System.getProperty("beforeLabel", "BEFORE (pass 1)"), 18, 39); g.drawString("AFTER · " + (dark ? "Dark" : "Light") + " · " + (GH == 360 ? "1080p GUI 3" : "720p GUI 3") + " · chest-" + scene, w + gap + 18, 39);
             g.drawImage(before, 0, label, null); g.drawImage(after, w + gap, label, null); g.dispose();
             ImageIO.write(sheet, "png", out.resolve("chest-" + scene + "-" + res + "-" + theme + ".png").toFile());
         }

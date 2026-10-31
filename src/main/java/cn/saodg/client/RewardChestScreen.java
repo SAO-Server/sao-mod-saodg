@@ -492,6 +492,13 @@ public final class RewardChestScreen extends Screen {
         super.render(graphics, mx, my, partial);
         graphics.pose().popPose();
     }
+    /** The stack count over a 16-unit icon at (x, y), in the chips' SAO numerals, above the item at {@code z}. */
+    private static void count(GuiGraphics graphics, net.minecraft.world.item.ItemStack stack, float x, float y, double z, float opacity) {
+        if (stack.getCount() <= 1) { return; }
+        graphics.pose().pushPose(); graphics.pose().translate(0, 0, z);
+        var surface = new GuiSurface(graphics); cn.saodg.client.ui.ItemCount.paint(surface, x, y, String.valueOf(stack.getCount()), opacity); surface.flush();
+        graphics.pose().popPose();
+    }
     /** Angry's chest models for the chest sprites, item stacks for the rest. */
     private void drawSprites(GuiGraphics graphics, Armed a, List<RewardOpening.Sprite> sprites, long now) {
         var spec = a.spec();
@@ -504,7 +511,11 @@ public final class RewardChestScreen extends Screen {
             var stack = a.items().get(sprite.item());
             graphics.pose().pushPose(); graphics.pose().translate(sprite.cx(), sprite.cy(), 50); graphics.pose().scale(sprite.scale(), sprite.scale(), 1);
             graphics.renderItem(stack, -8, -8); graphics.pose().popPose();
-            if (sprite.count()) { var origin = spec.wells().get(sprite.item()); graphics.renderItemDecorations(font, stack, (int) origin[0], (int) origin[1]); }
+            if (sprite.count()) {
+                var origin = spec.wells().get(sprite.item());
+                cn.saodg.client.ui.ItemCount.draw(() -> graphics.renderItemDecorations(font, stack, (int) origin[0], (int) origin[1], ""),
+                        z -> count(graphics, stack, origin[0], origin[1], z, 1));
+            }
         }
     }
 
@@ -558,14 +569,11 @@ public final class RewardChestScreen extends Screen {
             // their count labels fade with them (vanilla decorations cannot fade)
             int alpha = Math.round(255 * RewardOpening.handoverAlpha(spec, t));
             if (alpha > 4) {
-                graphics.pose().pushPose(); graphics.pose().translate(0, 0, 300);
                 for (var x : handed) {
                     if (x.item() < 0) { continue; }
-                    var stack = from.items().get(x.item()); if (stack.getCount() <= 1) { continue; }
-                    var w = wells.get(x.item()); String label = String.valueOf(stack.getCount());
-                    graphics.drawString(font, label, (int) w[0] + 17 - font.width(label), (int) w[1] + 9, (alpha << 24) | 0xFFFFFF, true);
+                    var stack = from.items().get(x.item()); var w = wells.get(x.item());
+                    count(graphics, stack, w[0], w[1], cn.saodg.client.ui.ItemCount.Z, alpha / 255F);
                 }
-                graphics.pose().popPose();
             }
         }
         drawSprites(graphics, a, sprites, now);
@@ -668,7 +676,10 @@ public final class RewardChestScreen extends Screen {
                 if (rare) { RewardChestPaint.goldWell(surface, palette, getX() + 5, getY() + 5, reducedMotion() ? 1 : k, isHovered); }
                 else { RewardChestPaint.well(surface, palette, getX() + 5, getY() + 5, reducedMotion() ? 1 : k, isHovered, RewardChestPaint.glow(chest() ? tierId : "")); }
                 surface.flush();
-                if (reducedMotion() || k >= .35F) { graphics.renderItem(icon, getX() + 5, getY() + 5); graphics.renderItemDecorations(font, icon, getX() + 5, getY() + 5); }
+                if (reducedMotion() || k >= .35F) {
+                    cn.saodg.client.ui.ItemCount.draw(() -> { graphics.renderItem(icon, getX() + 5, getY() + 5); graphics.renderItemDecorations(font, icon, getX() + 5, getY() + 5, ""); },
+                            z -> count(graphics, icon, getX() + 5, getY() + 5, z, 1));
+                }
             }
         }
         @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }
