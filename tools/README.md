@@ -2,6 +2,8 @@
 
 统一使用 `tools/`，原 `tool/` 已合并；从仓库根目录运行命令。通用 Python 工具与测试使用 Python 3.12，最低共同版本为3.11（兼容准备工具使用标准库 `tomllib`）。
 
+当前为 NeoForge 1.20.1 迁移分支。`compat/prepare_pack_validation.py` 和私有整合包启动/部署入口仍针对原 Forge 环境，保留原目标校验，不作为 NeoForge 安装工具；[迁移范围与验证](../docs/validation/NEOFORGE_MIGRATION_2026-10-31.md)。
+
 | 分类 | 入口与用途 |
 | --- | --- |
 | `structures/` | NBT/超平坦双向转换、分层和人工标记、只读NBT解码、精选/精修/首领导入；[说明](structures/README.md) |

@@ -11,7 +11,7 @@ description='''多人迷宫区开发版：组队探索遗迹，击败星标敌�
 [[dependencies.saodg]]
 modId="forge"
 mandatory=true
-versionRange="[47.4.10,48)"
+versionRange="[${neoforge_version},48)"
 ordering="NONE"
 side="BOTH"
 

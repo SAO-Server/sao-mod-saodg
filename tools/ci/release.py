@@ -1,4 +1,4 @@
-"""Validate immutable release refs and prepare only the primary Forge artifact."""
+"""Validate immutable release refs and prepare only the primary NeoForge artifact."""
 from __future__ import annotations
 
 import argparse
@@ -85,7 +85,7 @@ def prepare(root, output, build_dir=None):
     build_dir = Path(build_dir) if build_dir is not None else root / "build"
     jar = build_dir / "libs" / f"{mod_id}-{version}.jar"
     if not jar.is_file():
-        raise ValueError("Primary Forge JAR is missing; a pack-acceptance JAR is not a release artifact")
+        raise ValueError("Primary NeoForge JAR is missing; a pack-acceptance JAR is not a release artifact")
     notes = release_notes(root, version)
     junit = junit_summary(root, build_dir)
     with zipfile.ZipFile(jar) as archive:
@@ -110,7 +110,7 @@ def prepare(root, output, build_dir=None):
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     digest = hashlib.sha256(jar.read_bytes()).hexdigest()
     report = {"version": version, "source_commit": sha, "minecraft": props["minecraft_version"],
-              "forge": props["forge_version"], "sha256": digest, "bytes": jar.stat().st_size,
+              "neoforge": props["neoforge_version"], "sha256": digest, "bytes": jar.stat().st_size,
               "templates": len(actual), "junit": junit, "runtime_tests": "separate CI jobs",
               "release_status": "development_only" if is_prerelease(version) else "not_production_acceptance"}
     output.mkdir(parents=True, exist_ok=False)

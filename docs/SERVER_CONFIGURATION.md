@@ -1,6 +1,6 @@
 # 服务端配置与管理员界面
 
-当前测试版 `0.5.1beta`，Minecraft 1.20.1 / Forge 47.4.10 / Java17，协议25。新增15项可调配置，统一管理36个服务端配置。客户端与服务端需要同时更新；历史 `v0.5beta` 标签不变。
+当前迁移分支 `0.5.2-neoforge-dev`，Minecraft 1.20.1 / NeoForge 47.1.106 / Java17，协议25。沿用 `0.5.1beta` 的36个服务端配置；[迁移验证](validation/NEOFORGE_MIGRATION_2026-10-31.md)。客户端与服务端需要同时更新；历史 Forge 发布标签不变。
 
 ## 打开与保存
 

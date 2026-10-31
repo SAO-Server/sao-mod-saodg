@@ -98,7 +98,7 @@ def main() -> None:
     digest = hashlib.sha256(payload).hexdigest()
     (destination / "SHA256SUMS.txt").write_text(f"{digest}  {artifact.name}\n", encoding="utf-8")
     report = {"source_commit": commit, "source_archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
-              "version": version, "forge": properties["forge_version"], "minecraft": properties["minecraft_version"],
+              "version": version, "neoforge": properties["neoforge_version"], "minecraft": properties["minecraft_version"],
               "artifact": str(artifact), "sha256": digest, "size": len(payload), "junit_passed": tests,
               "junit_executed_by_this_tool": not args.package_only, "validation_scope": "packaging_only" if args.package_only else "build_and_junit",
               "structure_count": len(structures), "localization_keys": len(languages[0]), "source_export": str(export),

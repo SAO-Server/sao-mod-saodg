@@ -1,5 +1,12 @@
 # 版本变更
 
+## 0.5.2-neoforge-dev — 2026-10-31
+
+- 在 `codex/migrate-neoforge-1.20.1` 分支将加载器基线迁移到 NeoForge 47.1.106 / ForgeGradle 6.0.54，保留 Minecraft 1.20.1、Java 17、Gradle 8.8 和协议25。
+- 保留这一代 NeoForge 使用的 `net.minecraftforge.*`、`META-INF/mods.toml` 和 `forge` 运行时依赖标识；CI及发布元数据改为记录 NeoForge。
+- 按目标API拆分物品/护甲tick的资产保护回调，新增主背包、护甲、副手锁定与恢复的隔离GameTest，保留原生写入保护。
+- 存档格式、房间资源及 SAO/KubeJS 接口不变；旧 Forge 整合包的加载器下限和原生模组兼容性需在 NeoForge 环境重新验收。历史发布标签不变，本分支尚未发布。
+
 ## 0.5.1beta — 2026-10-31
 
 - 新增服务器管理员配置界面：OP等级2使用 `/saodg admin config` 或副本菜单入口，六类管理36项配置；支持暂存、范围校验、单项/分类默认值、刷新、保存和未保存退出确认。控制台支持 `config list` / `config set`。

@@ -100,6 +100,10 @@ minecraft {
 }
 
 repositories {
+    maven {
+        url = 'https://maven.neoforged.net/releases'
+        content { includeGroupByRegex 'net\\.neoforged(\\..*)?' }
+    }
     mavenCentral()
     maven { url = 'https://maven.latvian.dev/releases' }
     maven {
@@ -109,7 +113,8 @@ repositories {
 }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    // NeoForge 1.20.1 retains Forge package names and the forge runtime mod ID.
+    minecraft "net.neoforged:forge:${minecraft_version}-${neoforge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     compileOnly fg.deobf('dev.latvian.mods:kubejs-forge:2001.6.5-build.26')
     testImplementation platform('org.junit:junit-bom:5.10.2')
@@ -142,7 +147,8 @@ tasks.named('processResources', ProcessResources) {
     // Local ignored authoring experiments are not production templates.
     exclude 'data/saodg/structures/beta/**'
     inputs.property 'mod_version', mod_version
-    filesMatching('META-INF/mods.toml') { expand mod_version: mod_version }
+    inputs.property 'neoforge_version', neoforge_version
+    filesMatching('META-INF/mods.toml') { expand mod_version: mod_version, neoforge_version: neoforge_version }
     // Minecraft always loads en_us as its base; keep one canonical Chinese source.
     from('src/main/resources/assets/saodg/lang/zh_cn.json') {
         into 'assets/saodg/lang'

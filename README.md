@@ -2,7 +2,7 @@
 
 [持续集成](https://github.com/Try2findwhoasked/SAODG/actions/workflows/ci.yml) · [CI/CD说明](docs/CI_CD.md) · [工具分类](tools/README.md)
 
-当前测试版为 **`0.5.1beta`**，发布标签为 **`v0.5.1beta`**，面向 Minecraft 1.20.1 / Forge 47.4.10 / Java 17，网络协议 **25**，客户端与服务端需同步更新。接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。
+当前分支为 **`codex/migrate-neoforge-1.20.1`**，开发版本 **`0.5.2-neoforge-dev`**，面向 Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17，网络协议 **25**。迁移范围与验证见 [NeoForge迁移记录](docs/validation/NEOFORGE_MIGRATION_2026-10-31.md)。客户端与服务端需使用一致的加载器环境；接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。历史 Forge 发布标签 **`v0.5.1beta`** 保持不变，本分支尚未发布。
 
 当前活动房池 **80 间**，引用 **340 份**生产模板：替换入口、精英与旧谜题房，新增配平、分流、星三角接线及数学挑战；保留精选/精修建筑和功能房。制作文件、超平坦展览世界与转换工具独立于生产房池。
 
@@ -16,7 +16,7 @@
 - 普通聊天与迷宫区通知按当前准入实例隔离，回程或更换实例清除旧提示，控制台公告保持原路径。
 - OP使用 `/saodg admin config` 或副本菜单的「服务器配置」，管理六类36项服务端配置；新增生成/回收、交互提示、结算时间和经验参数，奖励在开局冻结。[配置清单与操作](docs/SERVER_CONFIGURATION.md)。
 
-本次发布检查见[0.5.1beta记录](docs/validation/RELEASE_0.5.1beta_2026-10-31.md)。管理员配置的定向检查和界面预览见[验证记录](docs/validation/ADMIN_CONFIGURATION_2026-10-31.md)，不沿用旧版全套通过统计。上个发布版的维护和验证见[0.5beta 发布记录](docs/validation/RELEASE_0.5beta_2026-10-31.md)。此前消息隔离合并见[合并记录](docs/validation/MESSAGE_ISOLATION_MERGE_0.41.66_2026-10-31.md)。真人双客户端、完整 SAO/灾变整合包及生产经济仍待验收。
+迁移前 Forge 发布检查见[0.5.1beta记录](docs/validation/RELEASE_0.5.1beta_2026-10-31.md)。管理员配置的定向检查和界面预览见[验证记录](docs/validation/ADMIN_CONFIGURATION_2026-10-31.md)，不沿用旧版全套通过统计。上个发布版的维护和验证见[0.5beta 发布记录](docs/validation/RELEASE_0.5beta_2026-10-31.md)。此前消息隔离合并见[合并记录](docs/validation/MESSAGE_ISOLATION_MERGE_0.41.66_2026-10-31.md)。真人双客户端、完整 SAO/灾变整合包及生产经济仍待验收。
 
 [版本变更](CHANGELOG.md) · [房间替换](docs/validation/SPECIAL_ROOMS_INTEGRATION_2026-10-31.md) · [实体奖励箱](docs/validation/REWARD_CHEST_ENTITY_2026-10-31.md) · [原生怪物数值](docs/validation/NATIVE_COMBAT_STATS_2026-10-31.md)
 
@@ -60,7 +60,7 @@
 
 0.37.1 最新主路规划、原版敌人、石砖封墙/煤炭门与实际试玩结果见[本轮记录](docs/validation/SPINE_VANILLA_2026-10-28.md)。
 
-面向 Minecraft 1.20.1 / Forge / Java 17 的独立多人迷宫区模组，参考 Hypixel SkyBlock 迷宫区的探索、清房、秘密、Boss 和评分领奖循环，接入现有 SAO 核心与服务器 KubeJS。
+面向 Minecraft 1.20.1 / NeoForge / Java 17 的独立多人迷宫区模组，参考 Hypixel SkyBlock 迷宫区的探索、清房、秘密、Boss 和评分领奖循环，接入现有 SAO 核心与服务器 KubeJS。
 
 0.41.7 的完整构建、100 项 JUnit 和隔离世界的 43 项 Forge GameTest 通过；固定起点、通往封印大厅的主路清房钥匙门、自由支路与煤炭实体门已接入，正在进行客户端人工复测。正式开本默认关闭，整合包、实战多人和其余视觉仍待验收。详见[实现状态](docs/IMPLEMENTATION_STATUS.md)和[主路与实体门记录](docs/validation/BLOOD_ROUTE_2026-10-28.md)。
 
@@ -75,7 +75,7 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 .\gradlew.bat runServer
 ```
 
-Minecraft 1.20.1 / Forge 47.4.10 / Java 17。上述为标准任务入口；0.41.63-dev实际执行范围及已知失败见顶部版本说明和验收记录。
+Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17。上述为标准任务入口；本分支实际验证范围见顶部迁移记录，历史 Forge 验证不代替本轮结果。
 个人奖励页按钮重叠已由用户在 0.41.8 人工复测确认未再发现；独立整合包专服已有限验证 0.41.8，其余客户端与多人范围仍待验收。上一轮仅源码快照的 0.34 开发产物路径和散列保留在[复盘验证记录](docs/validation/RUN_REVIEWS_2026-10-28.md)，不包含本轮修复。详见[开发说明](docs/DEVELOPMENT.md)、[内容清单](docs/CONTENT_CATALOG.md)、[集成实现说明](docs/INTEGRATION_IMPLEMENTATION.md)与[待安装兼容材料](compat/README.md)。
 
 ## 开发文档

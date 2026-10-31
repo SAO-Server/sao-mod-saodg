@@ -1,8 +1,10 @@
 # 开发与构建
 
+当前分支使用 Minecraft 1.20.1 / NeoForge 47.1.106 / ForgeGradle 6.0.54 / Java 17。开发版本为 `0.5.2-neoforge-dev`，协议25；[迁移与当前验证](validation/NEOFORGE_MIGRATION_2026-10-31.md)。下方带版本号的 Forge 记录属于迁移前快照，不代表 NeoForge 或现有整合包已经验收。
+
 CI/CD、完整单测与两组运行套件、标签发布守卫见 [CI/CD说明](CI_CD.md)。工具已统一到分类的 `tools/`，当前入口见 [工具目录](../tools/README.md)及[迁移映射](TOOLS_MIGRATION_2026-10-31.md)。本机清理仅涉及确认废弃的夹具、保留原件的字节副本和旧日志，不清理整个build；[记录](validation/CI_TOOLS_CLEANUP_2026-10-31.md)。
 
-当前测试版 `0.5.1beta`、协议25、80间活动房间、340份生产模板。新增六类36项管理员配置与开局奖励参数快照，[使用说明](SERVER_CONFIGURATION.md)及[本轮定向验证](validation/ADMIN_CONFIGURATION_2026-10-31.md)。上个 `0.5beta` 快照见 [发布记录](validation/RELEASE_0.5beta_2026-10-31.md)。`0.41.66-dev` 的实例聊天与通知隔离见 [历史记录](validation/MESSAGE_ISOLATION_MERGE_0.41.66_2026-10-31.md)。下列分版本记录保留各自范围，不累计为一次默认完整套件验收。
+迁移前 Forge 测试版 `0.5.1beta`、协议25、80间活动房间、340份生产模板。新增六类36项管理员配置与开局奖励参数快照，[使用说明](SERVER_CONFIGURATION.md)及[本轮定向验证](validation/ADMIN_CONFIGURATION_2026-10-31.md)。上个 `0.5beta` 快照见 [发布记录](validation/RELEASE_0.5beta_2026-10-31.md)。`0.41.66-dev` 的实例聊天与通知隔离见 [历史记录](validation/MESSAGE_ISOLATION_MERGE_0.41.66_2026-10-31.md)。下列分版本记录保留各自范围，不累计为一次默认完整套件验收。
 
 继电机房现支持 Y 形立即清房，随后可选启动电动机并改接 Δ，通关基础个人奖励额外 +60 副本经验/房。追加失败保留清房结果；22 项定向 JUnit 与 5 项独立 Forge GameTest 通过，未进行完整默认套件或真人联机验收。见[继电机房追加挑战验证](validation/CIRCUIT_MOTOR_BONUS_2026-10-31.md)。
 
@@ -110,9 +112,9 @@ CI/CD、完整单测与两组运行套件、标签发布守卫见 [CI/CD说明](
 新增/修改中文只维护源文件，构建同步回退；开发客户端可重载资源检查，新安装产物随包包含两份资源。
 
 - 64 位 JDK 17。默认系统 Java 25 不适用于此工程，请在当前 PowerShell 中指定 Java 17。
-- Gradle Wrapper 8.8，ForgeGradle 6.0.54，Minecraft 1.20.1 官方映射，Forge 47.4.10。
-- 本机 `SAO-0.76` 客户端 JSON 和 `SAO-server-0.7` 的 Forge libraries/启动脚本均为 47.4.10，故锁定此版本。
-- 初次构建需要联网访问 Gradle 分发、Forge Maven、Maven Central 和 Mojang 下载服务。
+- Gradle Wrapper 8.8，ForgeGradle 6.0.54，Minecraft 1.20.1 官方映射，NeoForge 47.1.106。
+- 现有 `SAO-0.76` / `SAO-server-0.7` 是历史 Forge 整合环境，迁移分支不修改它们的加载器、模组、存档或启动脚本。完整整合兼容需另行验收。
+- 初次构建需要联网访问 Gradle 分发、NeoForged Maven、Forge Maven（传递依赖）、Maven Central 和 Mojang 下载服务。
 - 不需要全局安装 Gradle，不需要安装 SAO、KubeJS 或任何参考模组即可构建和运行基础测试。
 
 在工程根目录执行：
@@ -121,7 +123,7 @@ CI/CD、完整单测与两组运行套件、标签发布守卫见 [CI/CD说明](
 $env:JAVA_HOME = 'D:\Java\jdk-17' # 调整为实际的 JDK 17 路径。
 .\gradlew.bat build             # 编译、JUnit、编译 GameTest、重混淆打包。
 .\gradlew.bat test              # 单独运行 JUnit 纯规则测试。
-.\gradlew.bat runGameTestServer # 运行独立 Forge GameTest 专服，测试结束后退出。
+.\gradlew.bat runGameTestServer # 运行独立 NeoForge 1.20.1 GameTest 专服，测试结束后退出。
 .\gradlew.bat runClient         # 启动开发客户端。
 .\gradlew.bat runServer         # 启动普通开发专服，无图形管理界面。
 ```

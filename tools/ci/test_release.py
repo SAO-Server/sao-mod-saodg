@@ -14,7 +14,7 @@ class ReleaseTest(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         (self.root / "gradle.properties").write_text(
-            "mod_id=saodg\nmod_version=1.2.3-dev\nminecraft_version=1.20.1\nforge_version=47.4.10\n", encoding="utf-8")
+            "mod_id=saodg\nmod_version=1.2.3-dev\nminecraft_version=1.20.1\nneoforge_version=47.1.106\n", encoding="utf-8")
         (self.root / "CHANGELOG.md").write_text(
             "# Changes\n\n## 1.2.3-dev — today\n\nThe new behavior.\n\n## 1.2.2\nOld behavior.\n", encoding="utf-8")
 
@@ -90,6 +90,8 @@ class ReleaseTest(unittest.TestCase):
         (self.root / "build/libs/saodg-1.2.3-dev-pack-acceptance.jar").write_bytes(b"not a release")
         out = self.root / "artifacts"
         report = prepare(self.root, out)
+        self.assertEqual(report["neoforge"], "47.1.106")
+        self.assertNotIn("forge", report)
         self.assertEqual(report["junit"]["skipped"], 1)
         self.assertEqual(len(list(out.glob("*.jar"))), 1)
         self.assertEqual(json.loads((out / "verification.json").read_text())["sha256"], report["sha256"])

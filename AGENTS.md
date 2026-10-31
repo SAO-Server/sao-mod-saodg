@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-SAODG is a standalone Minecraft 1.20.1 Forge mod using Java 17, inspired by Hypixel SkyBlock dungeons. Integrate with existing SAO and KubeJS; exclude the archived SAO rewrite.
+SAODG is a standalone Minecraft 1.20.1 NeoForge mod using Java 17 on this migration branch, inspired by Hypixel SkyBlock dungeons. Integrate with existing SAO and KubeJS; exclude the archived SAO rewrite. NeoForge 1.20.1 retains `net.minecraftforge.*`, `META-INF/mods.toml`, and the `forge` runtime mod ID; do not apply modern NeoForge package or metadata renames.
 
 - `docs/`: complete design, integration contracts, acceptance plan, and upstream reference guide.
 - `references/`: independent DungeonZ, DimDungeons, and GatewaysToEternity checkouts on their `1.20` branches. These are ignored reference repositories; keep them unmodified.
@@ -13,7 +13,7 @@ The project includes dungeon generation, encounters, rewards, persistence, and c
 
 ## Build, Test, and Development Commands
 
-Use the root Gradle 8.8 wrapper with JDK 17 and the pinned Forge 47.4.10 / ForgeGradle 6.0.54 baseline. No formatter is configured. Upstream builds do not build SAODG.
+Use the root Gradle 8.8 wrapper with JDK 17 and the pinned NeoForge 47.1.106 / ForgeGradle 6.0.54 baseline. Historical Forge 47.4.10 results do not establish NeoForge compatibility; see `docs/validation/NEOFORGE_MIGRATION_2026-10-31.md`. No formatter is configured. Upstream builds do not build SAODG.
 
 Verified task names (see `docs/DEVELOPMENT.md` for dependencies and actual validation):
 
