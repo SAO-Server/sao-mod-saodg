@@ -129,11 +129,25 @@ public final class DungeonHudPainter {
     public static int noticeHeight(int lines) { return 29 + lines * 10; }
     /** The SYSTEM card: slides in from the left edge while it fades in. */
     public static void notice(SaoSurface s, SaoPalette p, String heading, List<String> lines, int accent, float opacity, long age) {
+        notice(s, p, heading, lines, accent, opacity, age, 0, 1, age);
+    }
+    /**
+     * A long notice turns its pages over the card's life: one small diamond per page on the band's right end, the
+     * current one in amber; a turned page's lines ease up into place ({@code pageAge}: ms since this page began).
+     */
+    public static void notice(SaoSurface s, SaoPalette p, String heading, List<String> lines, int accent, float opacity, long age, int page, int pages, long pageAge) {
         float slide = (1 - Math.min(1, age / 180F)) * -8, h = noticeHeight(lines.size());
         SaoPainter.notice(s, p, slide, 0, NOTICE_W, h, SaoPainter.NOTICE_HEADER, accent, opacity);
         float glow = SaoPainter.pulse(age, 900);
         SaoPainter.diamond(s, slide + 6, 9.5F, 2.6F + glow * .6F, SaoPalette.alpha(0xFF000000 | p.text(accent), opacity));
-        s.text(SaoPainter.fit(s, heading, NOTICE_W - 16), slide + 12, 6, SaoPalette.alpha(p.title(), Math.max(.02F, opacity)));
-        for (int i = 0; i < lines.size(); i++) { s.text(lines.get(i), slide + 8, 23 + i * 10, SaoPalette.alpha(p.ink(), Math.max(.02F, opacity))); }
+        float marks = pages > 1 ? pages * 7 + 2 : 0;
+        s.text(SaoPainter.fit(s, heading, NOTICE_W - 16 - marks), slide + 12, 6, SaoPalette.alpha(p.title(), Math.max(.02F, opacity)));
+        for (int i = 0; pages > 1 && i < pages; i++) {
+            float mx = slide + NOTICE_W - 6 - (pages - 1 - i) * 7;
+            SaoPainter.diamond(s, mx, 9.5F, i == page ? 2.6F : 1.9F, SaoPalette.alpha(i == page ? p.amber() : p.rule(), opacity * (i == page ? 1 : .7F)));
+        }
+        float rise = page > 0 ? Math.max(0, 1 - pageAge / 160F) * 3 : 0;
+        float lineAlpha = Math.max(.02F, opacity * (1 - rise / 4));
+        for (int i = 0; i < lines.size(); i++) { s.text(lines.get(i), slide + 8, 23 + i * 10 + rise, SaoPalette.alpha(p.ink(), lineAlpha)); }
     }
 }

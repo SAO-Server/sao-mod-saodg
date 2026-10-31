@@ -75,7 +75,9 @@ public final class DungeonNotifications {
         // A long notice keeps every line: the card shows PAGE_LINES at a time and turns the page over the notice's life.
         int visibleLines = Math.max(1, Math.min(PAGE_LINES, card.lines.size()));
         int pages = Math.max(1, (card.lines.size() + visibleLines - 1) / visibleLines);
-        int page = (int) Math.min(pages - 1, active.age() * pages / Math.max(1, active.notice().duration() - 400)), firstLine = page * visibleLines;
+        long span = Math.max(1, active.notice().duration() - 400);
+        int page = (int) Math.min(pages - 1, active.age() * pages / span), firstLine = page * visibleLines;
+        long pageAge = active.age() - page * span / pages;
         // The SYSTEM card sits in the HUD's dock (left pocket under the pack's party rows), clear of the boss bar and Jade.
         var zone = HudDock.zone(width, height); int cardHeight = cn.saodg.client.ui.DungeonHudPainter.noticeHeight(visibleLines);
         double cap = ClientOptions.SCALE.get();
@@ -89,7 +91,7 @@ public final class DungeonNotifications {
         }
         graphics.pose().pushPose(); graphics.pose().translate(zone.x0(), zone.y0(), 300); graphics.pose().scale((float) scale, (float) scale, 1);
         var surface = new cn.saodg.client.ui.GuiSurface(graphics);
-        cn.saodg.client.ui.DungeonHudPainter.notice(surface, cn.saodg.client.ui.SaodgTheme.palette(), card.heading, lines, card.policy.color(), opacity, active.age());
+        cn.saodg.client.ui.DungeonHudPainter.notice(surface, cn.saodg.client.ui.SaodgTheme.palette(), card.heading, lines, card.policy.color(), opacity, active.age(), page, pages, pageAge);
         surface.flush(); graphics.pose().popPose();
     }
 
