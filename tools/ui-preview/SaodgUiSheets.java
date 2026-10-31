@@ -51,6 +51,7 @@ public final class SaodgUiSheets {
         if (args.length > 2 && args[2].equals("anim")) { anim(out, Path.of(args[3])); return; }
         if (args.length > 2 && args[2].equals("chest2")) { chestSheets(Path.of(args[3]), out); return; }
         if (args.length > 2 && args[2].equals("column")) { columnSheets(out); return; }
+        if (args.length > 2 && args[2].equals("puzzlecard")) { puzzleCardSheets(out); return; }
         String[] scenes = args.length > 2 ? args[2].split(",") : new String[] {"reward", "reward-locked", "map", "settings", "hud", "notice",
                 "chest-tier", "chest-confirm", "chest-pending", "chest-base", "chest-empty"};
         for (String scene : scenes) {
@@ -562,6 +563,95 @@ public final class SaodgUiSheets {
                     g.dispose();
                     String name = "column-" + mode + "-" + (GH == 360 ? "1080p-gui3" : "720p-gui3") + "-" + (dark ? "dark" : "light") + ".png";
                     ImageIO.write(img, "png", out.resolve(name).toFile()); System.out.println("wrote " + name);
+                }
+            }
+        }
+    }
+
+    /** Chat as Minecraft draws it: lines wrapped to the chat width over a dark band, bottom left above the hotbar. */
+    static void chat(J2D s, List<String> messages) {
+        int width = Math.min(320, GW - 8); var lines = new ArrayList<String>();
+        for (String m : messages) { lines.addAll(s.wrap(m, width - 4)); }
+        int bottom = GH - 40, top = bottom - lines.size() * 9;
+        s.fill(2, top, 2 + width, bottom, 0x80000000);
+        for (int i = 0; i < lines.size(); i++) { s.draw(lines.get(i), 4, top + 1 + i * 9, 0xFFFFFFFF, true); }
+    }
+    static String chatLine(J2D s, String line) {
+        int room = Math.min(320, GW - 8) - 4;
+        if (s.textWidth(line) <= room) { return line; }
+        var out = new StringBuilder(); int w = s.textWidth("…");
+        for (int i = 0; i < line.length(); ) { int cp = line.codePointAt(i); int a = s.advance(cp); if (w + a > room) { break; } out.appendCodePoint(cp); w += a; i += Character.charCount(cp); }
+        return out + "…";
+    }
+
+    /** The puzzle instructions: BEFORE as a wall of chat, AFTER as the card in the HUD column with one chat line each. */
+    static void puzzleCardSheets(Path out) throws Exception {
+        String routes = "U2 → STAR | V2 → STAR | W2 → 断开";
+        String[][] states = {
+                {"circuit-p1", "saodg.puzzle.circuit", "0"}, {"circuit-p2", "saodg.puzzle.circuit", "1"},
+                {"motor-ready", "saodg.puzzle.motor_ready", "0"}, {"short", "saodg.puzzle.short_circuit", "0"}, {"light", "saodg.puzzle.light", "0"}};
+        var base = hudData();
+        var team = List.of(new DungeonHudPainter.Member("Kirito", "18/20", 0x8FE388, .9F, true), new DungeonHudPainter.Member("Asuna", "12/20", 0xE5B477, .6F, true));
+        var data = new DungeonHudPainter.Data(t("saodg.ui.phase.exploring"), false, base.progress(), base.roomShare(), base.seconds(), base.keys(), base.deaths(),
+                base.deathCount(), t("saodg.objective.puzzle", t("saodg.puzzle.type.circuit")), base.focus(), true, team);
+        for (boolean dark : new boolean[] {false, true}) {
+            for (int[] view : VIEWS) {
+                GW = view[0]; GH = view[1]; int scale = view[2];
+                for (String[] state : states) {
+                    String key = state[1]; int page = Integer.parseInt(state[2]);
+                    String text = switch (key) {
+                        case "saodg.puzzle.circuit" -> t(key, routes);
+                        case "saodg.puzzle.short_circuit" -> t(key, 9);
+                        case "saodg.puzzle.light" -> t(key, "/", "\\", "/");
+                        default -> t(key); };
+                    String headingKey = key.equals("saodg.puzzle.short_circuit") ? "saodg.room.kind.puzzle" : key.equals("saodg.puzzle.light") ? "saodg.puzzle.type.light" : "saodg.puzzle.type.circuit";
+                    String heading = t(headingKey);
+                    var history = new ArrayList<String>(); if (!key.equals("saodg.puzzle.circuit") && key.startsWith("saodg.puzzle.motor")) { history.add(t("saodg.puzzle.circuit", routes)); }
+                    history.add(text);
+                    BufferedImage[] sides = new BufferedImage[2];
+                    for (int k = 0; k < 2; k++) {
+                        sides[k] = new BufferedImage(GW * scale, GH * scale, BufferedImage.TYPE_INT_RGB);
+                        Graphics2D g = sides[k].createGraphics(); hints(g); g.scale(scale, scale); world(g); J2D s = new J2D(g); pack(s, GW, GH);
+                        var palette = SaoPalette.of(dark);
+                        if (k == 0) { hudAndNotice(s, palette, data, 3, null, "", 0, 0, 1, true); chat(s, history); }
+                        else {
+                            int members = Math.min(4, data.team().size());
+                            var place = HudDock.place(GW, GH, 3, DungeonHudPainter.size(true, members, false), DungeonHudPainter.size(true, members, true), .85, HudDock.DEFAULT_X, HudDock.DEFAULT_Y);
+                            int[] size = DungeonHudPainter.size(true, members, place.horizontal());
+                            var blocks = cn.saodg.client.notice.PuzzleNoticeText.parse(text, heading);
+                            var layout = cn.saodg.client.ui.PuzzleCardPainter.layout(blocks, size[0], s::textWidth);
+                            int ch = DungeonHudPainter.noticeHeightFor(layout.pageHeight());
+                            var stack = HudDock.stack(GW, GH, 3, place, size, ch, .85, true); place = stack.hud(); var card = stack.card();
+                            var saved = g.getTransform(); g.translate(place.x(), place.y()); g.scale(place.scale(), place.scale());
+                            int[] at = DungeonHudPainter.paint(s, palette, data, DungeonHudPainter.Motion.still(data), place.horizontal(), 900);
+                            if (at != null) { map(s, at[0], at[1], DungeonHudPainter.MAP_CELL); }
+                            g.setTransform(saved); g.translate(card.x(), card.y()); g.scale(card.scale(), card.scale());
+                            boolean warn = blocks.stream().anyMatch(b -> b.tone() == cn.saodg.client.notice.PuzzleNoticeText.Tone.WARN);
+                            float top = DungeonHudPainter.noticeFrame(s, palette, card.width(), ch, heading, warn ? 0xF08C8C : 0x8DD9F2, 1, 2000, Math.min(page, layout.pages() - 1), layout.pages());
+                            cn.saodg.client.ui.PuzzleCardPainter.paint(s, palette, layout.page(Math.min(page, layout.pages() - 1)), card.width(), top + DungeonHudPainter.HEADER + 4, 1, 0);
+                            g.setTransform(saved);
+                            var lines = new ArrayList<String>();
+                            for (String m : history) {
+                                String h = m == text ? heading : t("saodg.puzzle.type.circuit");
+                                lines.add(chatLine(s, cn.saodg.client.notice.PuzzleNoticeText.shortForm(h, cn.saodg.client.notice.PuzzleNoticeText.parse(m, h))));
+                            }
+                            int width = Math.min(320, GW - 8), bottom = GH - 40, topY = bottom - lines.size() * 9;
+                            s.fill(2, topY, 2 + width, bottom, 0x80000000);
+                            for (int i = 0; i < lines.size(); i++) { s.draw(lines.get(i), 4, topY + 1 + i * 9, 0xFFAAAAAA, true); }
+                        }
+                        g.dispose();
+                    }
+                    int w = sides[0].getWidth(), h = sides[0].getHeight(), label = 18 * scale, gap = 8 * scale;
+                    BufferedImage sheet = new BufferedImage(w * 2 + gap, h + label, BufferedImage.TYPE_INT_RGB);
+                    Graphics2D g = sheet.createGraphics(); hints(g);
+                    String res = GH == 360 ? "1080p-gui3" : "720p-gui3";
+                    g.setColor(new Color(0x1B1F24)); g.fillRect(0, 0, sheet.getWidth(), sheet.getHeight());
+                    g.setColor(Color.WHITE); g.setFont(new Font("PingFang SC", Font.BOLD, 11 * scale));
+                    g.drawString("BEFORE (0.8e) · chat wall", 6 * scale, 13 * scale);
+                    g.drawString("AFTER · " + (dark ? "Dark" : "Light") + " · " + (GH == 360 ? "1080p GUI 3" : "720p GUI 3") + " · " + state[0], w + gap + 6 * scale, 13 * scale);
+                    g.drawImage(sides[0], 0, label, null); g.drawImage(sides[1], w + gap, label, null); g.dispose();
+                    String name = "puzzle-" + state[0] + "-" + res + "-" + (dark ? "dark" : "light") + ".png";
+                    ImageIO.write(sheet, "png", out.resolve(name).toFile()); System.out.println("wrote " + name);
                 }
             }
         }

@@ -32,7 +32,41 @@ public final class DungeonNotifications {
         Font font;
         String heading = "";
         List<FormattedCharSequence> lines = List.of();
+        /** A puzzle instruction: its sentences as chips and strips (null for a plain card). */
+        List<cn.saodg.client.notice.PuzzleNoticeText.Block> blocks;
+        cn.saodg.client.ui.PuzzleCardPainter.Layout layout;
+        int accent;
         Card(NotificationPolicy policy, Component body) { this.policy = policy; this.body = body; }
+    }
+    private static final NotificationPolicy PUZZLE = new NotificationPolicy("puzzle", "system", 0x8DD9F2, 1, true, false);
+
+    /**
+     * SAODG's multi-line puzzle and room instructions: the card in the HUD column shows every word; chat keeps one
+     * line (the heading and the first sentence). Returns that line, or null when the message is not one of ours (it
+     * then stays in chat as sent). Only system messages whose translation key, argument count and plain shape match
+     * are taken; player chat and anything else are never touched.
+     */
+    public static Component puzzle(Component message, boolean overlay) {
+        var minecraft = Minecraft.getInstance();
+        if (overlay || minecraft.player == null || !ClientOptions.HUD.get() || minecraft.options.hideGui
+                || !(message.getContents() instanceof TranslatableContents translated)) { return null; }
+        String key = translated.getKey();
+        if (!cn.saodg.client.notice.PuzzleNoticeText.covered(key, translated.getArgs().length)
+                || message.getStyle().getClickEvent() != null || !message.getSiblings().isEmpty()) { return null; }
+        String heading = Component.translatable(cn.saodg.client.notice.PuzzleNoticeText.heading(key)).getString(), text = message.getString();
+        var blocks = cn.saodg.client.notice.PuzzleNoticeText.parse(text, heading);
+        if (blocks.isEmpty()) { return null; }
+        var card = new Card(PUZZLE, message.copy());
+        card.heading = heading; card.blocks = blocks;
+        boolean warn = blocks.stream().anyMatch(b -> b.tone() == cn.saodg.client.notice.PuzzleNoticeText.Tone.WARN);
+        card.accent = warn ? 0xF08C8C : 0x8DD9F2;
+        QUEUE.offer(new TransientNoticeQueue.Notice<>("puzzle", cn.saodg.client.notice.PuzzleNoticeText.priority(key),
+                cn.saodg.client.notice.PuzzleNoticeText.duration(text), card), Util.getMillis());
+        // One chat line: cut to the chat's width so it never wraps.
+        String line = cn.saodg.client.notice.PuzzleNoticeText.shortForm(heading, blocks);
+        int room = Math.max(40, net.minecraft.client.gui.components.ChatComponent.getWidth(minecraft.options.chatWidth().get()) - 4);
+        if (minecraft.font.width(line) > room) { line = minecraft.font.plainSubstrByWidth(line, room - minecraft.font.width("…")) + "…"; }
+        return Component.literal(line).withStyle(net.minecraft.ChatFormatting.GRAY);
     }
 
     public static boolean receive(Component message, boolean overlay) {
@@ -60,8 +94,9 @@ public final class DungeonNotifications {
     public static void clear() { QUEUE.clear(); }
 
     /** One frame of the active card: its text page, fade and paging state. */
-    record Frame(String heading, List<String> lines, int accent, float opacity, long age, int page, int pages, long pageAge) {
-        int height() { return cn.saodg.client.ui.DungeonHudPainter.noticeHeight(lines.size()); }
+    record Frame(String heading, List<String> lines, int accent, float opacity, long age, int page, int pages, long pageAge,
+                 List<cn.saodg.client.ui.PuzzleCardPainter.Row> rows, int body) {
+        int height() { return rows != null ? cn.saodg.client.ui.DungeonHudPainter.noticeHeightFor(body) : cn.saodg.client.ui.DungeonHudPainter.noticeHeight(lines.size()); }
     }
 
     /** The card to draw this frame at {@code cardWidth} units wide (the HUD's width under a drawn HUD), or null. */
@@ -78,10 +113,19 @@ public final class DungeonNotifications {
         }
         float opacity = Math.min(1, Math.min(active.age() / 140f, (active.notice().duration() - active.age()) / 400f));
         if (opacity * 255 < 4) { return null; }
+        long span = Math.max(1, active.notice().duration() - 400);
+        if (card.blocks != null) {
+            if (card.layout == null || card.width != cardWidth || card.font != minecraft.font) {
+                card.width = cardWidth; card.font = minecraft.font;
+                card.layout = cn.saodg.client.ui.PuzzleCardPainter.layout(card.blocks, cardWidth, minecraft.font::width);
+            }
+            int pages = card.layout.pages(), page = (int) Math.min(pages - 1, active.age() * pages / span);
+            return new Frame(card.heading, List.of(), card.accent, opacity, active.age(), page, pages, active.age() - page * span / pages,
+                    card.layout.page(page), card.layout.pageHeight());
+        }
         // A long notice keeps every line: the card shows PAGE_LINES at a time and turns the page over the notice's life.
         int visibleLines = Math.max(1, Math.min(PAGE_LINES, card.lines.size()));
         int pages = Math.max(1, (card.lines.size() + visibleLines - 1) / visibleLines);
-        long span = Math.max(1, active.notice().duration() - 400);
         int page = (int) Math.min(pages - 1, active.age() * pages / span), firstLine = page * visibleLines;
         long pageAge = active.age() - page * span / pages;
         var lines = new java.util.ArrayList<String>();
@@ -90,15 +134,24 @@ public final class DungeonNotifications {
             if (i >= card.lines.size()) { lines.add(""); continue; }
             var text = new StringBuilder(); card.lines.get(i).accept((index, style, codePoint) -> { text.appendCodePoint(codePoint); return true; }); lines.add(text.toString());
         }
-        return new Frame(card.heading, List.copyOf(lines), card.policy.color(), opacity, active.age(), page, pages, pageAge);
+        return new Frame(card.heading, List.copyOf(lines), card.policy.color(), opacity, active.age(), page, pages, pageAge, null, 0);
     }
 
     /** Draws the card at its place in the HUD column, above the HUD (Z 300). */
     static void paint(GuiGraphics graphics, Frame frame, HudDock.Card place) {
         graphics.pose().pushPose(); graphics.pose().translate(place.x(), place.y(), 300); graphics.pose().scale((float) place.scale(), (float) place.scale(), 1);
         var surface = new cn.saodg.client.ui.GuiSurface(graphics);
-        cn.saodg.client.ui.DungeonHudPainter.notice(surface, cn.saodg.client.ui.SaodgTheme.palette(), place.width(), frame.heading(), frame.lines(), frame.accent(),
-                frame.opacity(), frame.age(), frame.page(), frame.pages(), frame.pageAge());
+        var palette = cn.saodg.client.ui.SaodgTheme.palette();
+        if (frame.rows() != null) {
+            float top = cn.saodg.client.ui.DungeonHudPainter.noticeFrame(surface, palette, place.width(), frame.height(), frame.heading(), frame.accent(),
+                    frame.opacity(), frame.age(), frame.page(), frame.pages());
+            float rise = frame.page() > 0 ? Math.max(0, 1 - frame.pageAge() / 160F) * 3 : 0;
+            cn.saodg.client.ui.PuzzleCardPainter.paint(surface, palette, frame.rows(), place.width(), top + cn.saodg.client.ui.DungeonHudPainter.HEADER + 4,
+                    frame.opacity() * (1 - rise / 4), rise);
+        } else {
+            cn.saodg.client.ui.DungeonHudPainter.notice(surface, palette, place.width(), frame.heading(), frame.lines(), frame.accent(),
+                    frame.opacity(), frame.age(), frame.page(), frame.pages(), frame.pageAge());
+        }
         surface.flush(); graphics.pose().popPose();
     }
 
