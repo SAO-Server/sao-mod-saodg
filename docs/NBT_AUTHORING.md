@@ -8,7 +8,7 @@
 
 ```text
 build/nbt_models/<任务名>/
-  scripts/                 本次任务的生成脚本、参数；共享工具放 tool/ 或 skill/scripts/
+  scripts/                 本次任务的生成脚本、参数；共享工具放 tools/structures/ 或 skill/scripts/
   master/                  完整未切割主模型、全局墙 mask、冻结快照
   coordinates.json         总尺寸、局部原点、关键地板/平台 Y、door_y 与端口（适用时）
   runtime/parts/            完整含空气的运行模板及分片偏移清单
@@ -31,24 +31,24 @@ build/nbt_models/<任务名>/
 
 ## 创建制作世界
 
-可复用工具位于 `tool/`，独立于 `.agents/` 中的 skill；不依赖原机器盘符。先安装依赖：
+可复用工具位于 `tools/structures/`，独立于 `.agents/` 中的 skill；不依赖原机器盘符。先安装依赖：
 
 ```powershell
-python -m pip install -r tool/requirements.txt
+python -m pip install -r tools/requirements.txt
 ```
 
 单个完整结构直接创建：
 
 ```powershell
-python tool/structure_world.py create --template build/nbt_models/my_room/runtime/parts/p00.nbt --output build/nbt_models/my_room/world
+python tools/structures/structure_world.py create --template build/nbt_models/my_room/runtime/parts/p00.nbt --output build/nbt_models/my_room/world
 ```
 
 不指定 `--output` 时，默认写 `build/nbt_models/<输入文件名>/world`。单模板默认原点为 `0,64,0`，可用 `--origin=-32,64,-32` 修改。每轴支持 1～48 格，大模型先按原有整体建模流程机械切片。
 
-主体/墙层、多格整体或多个模型使用布局 JSON；[可直接运行的仓库示例](../tool/examples/structure_layout.json) 引用现有房间：
+主体/墙层、多格整体或多个模型使用布局 JSON；[可直接运行的仓库示例](../tools/structures/examples/structure_layout.json) 引用现有房间：
 
 ```powershell
-python tool/structure_world.py create --layout tool/examples/structure_layout.json --output build/nbt_models/flat_example/world
+python tools/structures/structure_world.py create --layout tools/structures/examples/structure_layout.json --output build/nbt_models/flat_example/world
 ```
 
 布局格式：
@@ -92,13 +92,13 @@ python tool/structure_world.py create --layout tool/examples/structure_layout.js
 把生成的 `world/` 整目录复制到 Minecraft 1.20.1 的 `saves/`，保留 `structure_map.json`。游戏中编辑后退出世界，再对实际编辑过的存档执行：
 
 ```powershell
-python tool/structure_world.py export --world 'D:/Minecraft/.minecraft/saves/my_room' --output build/nbt_models/my_room/exports/r01
+python tools/structures/structure_world.py export --world 'D:/Minecraft/.minecraft/saves/my_room' --output build/nbt_models/my_room/exports/r01
 ```
 
 也可对未安装的制作世界直接往返转换：
 
 ```powershell
-python tool/structure_world.py export --world build/nbt_models/flat_example/world --output build/nbt_models/flat_example/exports/r01
+python tools/structures/structure_world.py export --world build/nbt_models/flat_example/world --output build/nbt_models/flat_example/exports/r01
 ```
 
 未指定输出时，回导到世界同级的 `exports/<时间戳>/`；规范任务中建议显式指定上述 `build/` 路径。映射另存时用 `--map <文件>`。所有创建、回导目录必须尚不存在；不提供覆盖已有存档的参数。回导结果不得写入源世界内部。
@@ -109,17 +109,41 @@ python tool/structure_world.py export --world build/nbt_models/flat_example/worl
 
 完整运行模板逐块写满体积；制作层仅写非空气块。`cave_air`/`void_air` 保留在完整运行模板中，分层仅重建非空气几何。每份导出 NBT 均回读验证，两个制作层检查互斥并与世界非空气几何比较；哈希记录在回导 `validation.json`。
 
-脚本拒绝多 palette、实体、方块实体的输入模板，以及缺失映射区块、未完成生成的区块、不同版本存档和映射区域内的方块实体。世界中的普通实体不导出。支持 1.20.1 Anvil 的 gzip/zlib/无压缩区块及外置 `.mcc`；不读取其他维度、不自动转换版本，也不认证模组方块注册/状态是否合法。编辑带模组方块的世界时需使用相应环境。
+脚本拒绝多 palette、实体、方块实体的输入模板，以及缺失映射区块、未完成生成的区块、不同版本存档和映射区域内的方块实体。世界中的普通实体不导出。支持 1.20.1 Anvil 的 gzip/zlib/无压缩区块及外置 `.mcc`；不自动转换版本，也不认证模组方块注册/状态是否合法。编辑带模组方块的世界时需使用相应环境。
+
+## 合并到服务器的新维度
+
+将已生成的超平坦展示世界打成存档增量包：
+
+```powershell
+python tools/structures/dimension_bundle.py --world build/nbt_models/registered_buildings_gallery_20261031/world --output build/nbt_models/registered_gallery_dimension_20261031
+```
+
+默认维度为 `saodg_gallery:registered_buildings`；可以用 `--dimension namespace:path` 指定另一个新建自定义维度。输出目录必须尚不存在。包内仅包含 `datapacks/saodg_gallery_dimension/` 和 `dimensions/<namespace>/<path>/`，不含 `level.dat`、主世界 `region/` 或玩家数据。它不会自动连接或安装到服务器。
+
+停服、备份后，将ZIP内两个目录合并上传到服务器**存档根目录**（`server.properties` 的 `level-name` 所指目录），然后完整重启。新增维度不能只依靠 `/reload`；如果数据包被禁用，启用后再重启。OP玩家执行 `/function saodg_gallery:enter` 进入，执行 `/function saodg_gallery:menu` 打开建筑目录。
+
+维度保持原作者坐标和 -64～319 的垂直范围，固定白天。区块只将生物群系换为原版 `minecraft:the_void`（原版刷怪表为空），全部方块状态容器落盘回读相等；目录提示只对进入展示维度的玩家显示。包不修改全局 gamerule、默认出生点或自动切换玩家模式。
+
+如果目标同名维度已被编辑，更新前先备份或回导；增量包里的同名区域文件仍会替换旧区域。修改后停服并下载**实际服务器存档**，按维度回导：
+
+```powershell
+python tools/structures/structure_world.py export --world <下载的完整存档根目录> --dimension saodg_gallery:registered_buildings --structure r011 --output <新的输出目录>
+```
+
+映射默认从 `dimensions/saodg_gallery/registered_buildings/structure_map.json` 读取。也可通过 `--map` 提供映射，工具按映射的 `dimension` 读取区块；同时传 `--dimension` 时两者必须一致。原主世界回导命令继续有效。自定义维度的坐标范围须与映射和实际维度类型一致，路径不能含 `..` 等跳转片段。
+
+文件级验证不代替云端服务器的实际启动、维度加载、传送和多人验证。
 
 回导完成后，仍应按 skill 重新审阅完整主模型，检查密闭、端口、通路、分片连续性和墙层归属；需要精修时继续遵守真实用户看图确认的流程。游戏内加载、光照、实际碰撞、多人与49格运行接缝未由本工具测试。
 
 ## 工具检查
 
 ```powershell
-python tool/structure_world.py --help
-python tool/structure_world.py create --help
-python tool/structure_world.py export --help
-python -m unittest discover -s tool -p 'test_*.py' -v
+python tools/structures/structure_world.py --help
+python tools/structures/structure_world.py create --help
+python tools/structures/structure_world.py export --help
+python -m unittest discover -s tools -t . -p 'test_*.py' -v
 ```
 
 这是独立 Python 文件转换工具；修改它无需构建模组或运行历史建筑生成器。

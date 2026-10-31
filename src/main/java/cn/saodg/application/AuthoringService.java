@@ -155,7 +155,7 @@ public final class AuthoringService {
                     }
                 } else {
                     if (preview.cleanup == null) { preview.cleanup = new CleanupJob(level(), preview.id, preview.slot, preview.regions, entity -> false); }
-                    if (preview.cleanup.tick(SaodgConfig.BLOCK_BUDGET.get())) {
+                    if (preview.cleanup.tick(SaodgConfig.cleanupBudget())) {
                         level().getChunkSource().save(true); preview.cleanup.close(); previews.remove(preview.id); checkpoint();
                     }
                 }

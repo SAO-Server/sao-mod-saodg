@@ -235,6 +235,8 @@ generated/saodg/structures/custom/combat_first.nbt
 
 新谜题房可使用房间 schema 2 的 puzzle_scene，具体字段见 DEVELOPMENT.md 的“房内交互与谜题表现”。
 
+数学 NPC 房另用 schema 5：`"puzzle":"math"`、`"math_npc":[x,y,z]`、`"puzzle_controls":[]`，不填写 `puzzle_scene`。NPC 标记及上方两格必须为空气，下方必须有可落脚地板；NPC 由运行服务生成，不能写入 NBT 的 entities。普通谜题的三控制点规则不套用于数学房。随机题库、三道基础通关与两道可选奖励规则见 [挑战大积霸](CHALLENGE_MATH_MASTER.md)。
+
 `balance`、`flow`、`circuit` 使用 schema 5，必须声明物理 `puzzle_scene`。三个 `puzzle_controls` 在模板中依次为红、绿、蓝羊毛；`indicators` 分别为 1/3/3 个灰色羊毛点。`circuit` 额外声明 7 个切制铜块 `terminals`，顺序固定为 U1、V1、W1、U2、V2、W2、STAR；控制器顺序为 U2、V2、W2。机关、指示点和端子上方至少两格空气，均与线索、复位、秘密和其他标记分离。加载器核对实际源方块，运行时只更新受管羊毛点。
 
 接线控制器初始依次为原三角形桥接、断开、接星点、短接自身绕组。Y 形接线立即清房并锁定基本得分；此时原复位台变为可选电动机启动台，无需潜行。启动后控制器按星点→断开→Δ→自身绕组首端切换，三路改回 Δ 后额外记录每名有效参与成员通关基础奖励 +60 副本经验，每房一次。初始 Δ 不算追加成功，必须先完成 Y 并显式启动电动机。Y 之前短路判负；Y 之后短路保留原清房结果，只终止追加挑战。两者均不能普通复位。物理反馈与客户端面板显示公开状态，完成/失败始终由服务端判定。

@@ -116,6 +116,7 @@ public final class DungeonScreen extends Screen {
         if (!resetRun.equals(ClientState.uuid(run(), "id")) || resetRoom != room().getInt("id") || resetRevision != room().getLong("puzzle_revision") || !room().getBoolean("reset_available")) { resetRevision = -1; }
         clearWidgets(); mutationButtons.clear(); int tabWidth = (panelWidth - 16) / Tab.values().length;
         button("saodg.display.open", x + panelWidth - 78, y + 3, 70, () -> minecraft.setScreen(new HudSettingsScreen(this)));
+        if (root().getBoolean("operator")) { button("saodg.config.open", x + panelWidth - 156, y + 3, 74, AdminConfigClient::open); }
         for (Tab value : Tab.values()) {
             var tabButton = button("saodg.ui.tab." + value.name().toLowerCase(Locale.ROOT), x + 8 + value.ordinal() * tabWidth, y + 26, tabWidth - 3,
                     () -> { tab = value; page = 0; resultId = ClientState.EMPTY; resultScroll = 0; confirmLeave = false; resetRevision = -1; rebuild(); }, Role.TAB);
@@ -406,6 +407,10 @@ public final class DungeonScreen extends Screen {
         wrapped(graphics, objective(room), x + 12, y + 80, panelWidth - 24, 2, 0xDCEAF0);
         line(graphics, Component.translatable("saodg.ui.room_secrets", room.getInt("secrets_found"), room.getInt("secrets_total")), x + 12, y + 102, panelWidth - 24, 0xEED490);
         if (room.contains("puzzle")) {
+            if (room.getString("puzzle").equals("math")) {
+                wrapped(graphics, Component.translatable("saodg.math.panel", room.getInt("progress"), room.getInt("math_bonuses")), x + 12, y + 122, panelWidth - 24, 5, 0xDCEAF0);
+                return;
+            }
             int width = Math.max(80, panelWidth / 2 - 24);
             Component status = room.getString("puzzle").equals("circuit") && room.getBoolean("puzzle_completed") ? objective(room)
                     : room.getBoolean("puzzle_failed") ? Component.translatable("saodg.puzzle.short_failed") : switch (room.getString("puzzle")) {

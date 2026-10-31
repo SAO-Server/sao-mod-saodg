@@ -31,10 +31,10 @@
 
 ## 离线导出可核对报告
 
-`tools/export_metrics.py` 从 UTF-8 控制台日志读取一次完整命令输出，不连接服务器、不修改存档、不自动判断达标。命令示例：
+`tools/verification/export_metrics.py` 从 UTF-8 控制台日志读取一次完整命令输出，不连接服务器、不修改存档、不自动判断达标。命令示例：
 
 ```powershell
-python tools/export_metrics.py logs/server-sampling.log --scenario two_parties --context logs/sampling-context.json --output logs/two-parties-metrics.json
+python tools/verification/export_metrics.py logs/server-sampling.log --scenario two_parties --context logs/sampling-context.json --output logs/two-parties-metrics.json
 ```
 
 输出父目录需已存在，输出文件必须是新文件；既有日志/报告不能覆盖。`--context` 可省略，内容是管理员提供的 JSON 对象，可填写实际安装版本/产物散列、硬件、人数、采样时长和背景负载。工具不会用当前源码版本代替已安装服务器版本，也不会自行补全未测元数据。

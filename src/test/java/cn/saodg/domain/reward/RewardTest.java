@@ -5,6 +5,15 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RewardTest {
+    @Test void optionalMathBonusesStackWithCircuitWithoutChangingItemsOrWallet() {
+        var profile = new RewardProfile("math", List.of(new RewardProfile.Drop("saodg:trial_token",1,4,"")), List.of(new RewardProfile.Chest("common",0,0,List.of())));
+        for (int math=0;math<=2;math++) {
+            var base = profile.base("trial",300,new Random(5),null,1);
+            var bonus = profile.base("trial",300,new Random(5),null,1,math);
+            assertEquals(base.dungeonXp()+math*30,bonus.dungeonXp()); assertEquals(base.items(),bonus.items()); assertEquals(0,bonus.kolDelta());
+        }
+        assertThrows(IllegalArgumentException.class,()->profile.base("trial",300,new Random(0),null,0,73));
+    }
     @Test void optionalCircuitRewardAddsFixedXpWithoutRerollingItemsOrChargingKol() {
         var profile = new RewardProfile("test-v1", List.of(new RewardProfile.Drop("saodg:trial_token", 1, 4, "")),
                 List.of(new RewardProfile.Chest("common", 0, 0, List.of())));

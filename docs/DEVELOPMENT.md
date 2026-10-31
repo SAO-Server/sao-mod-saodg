@@ -1,6 +1,8 @@
 # 开发与构建
 
-`0.41.66-dev` 合入实例聊天与通知隔离，采用协议24、79间活动房间；当前合并与验证见 [记录](validation/MESSAGE_ISOLATION_MERGE_0.41.66_2026-10-31.md)，前版集成归档见 [维护记录](validation/GIT_MAINTENANCE_0.41.65_2026-10-31.md)。下列分版本记录保留各自范围，不累计为一次默认完整套件验收。
+CI/CD、完整单测与两组运行套件、标签发布守卫见 [CI/CD说明](CI_CD.md)。工具已统一到分类的 `tools/`，当前入口见 [工具目录](../tools/README.md)及[迁移映射](TOOLS_MIGRATION_2026-10-31.md)。本机清理仅涉及确认废弃的夹具、保留原件的字节副本和旧日志，不清理整个build；[记录](validation/CI_TOOLS_CLEANUP_2026-10-31.md)。
+
+当前测试版 `0.5.1beta`、协议25、80间活动房间、340份生产模板。新增六类36项管理员配置与开局奖励参数快照，[使用说明](SERVER_CONFIGURATION.md)及[本轮定向验证](validation/ADMIN_CONFIGURATION_2026-10-31.md)。上个 `0.5beta` 快照见 [发布记录](validation/RELEASE_0.5beta_2026-10-31.md)。`0.41.66-dev` 的实例聊天与通知隔离见 [历史记录](validation/MESSAGE_ISOLATION_MERGE_0.41.66_2026-10-31.md)。下列分版本记录保留各自范围，不累计为一次默认完整套件验收。
 
 继电机房现支持 Y 形立即清房，随后可选启动电动机并改接 Δ，通关基础个人奖励额外 +60 副本经验/房。追加失败保留清房结果；22 项定向 JUnit 与 5 项独立 Forge GameTest 通过，未进行完整默认套件或真人联机验收。见[继电机房追加挑战验证](validation/CIRCUIT_MOTOR_BONUS_2026-10-31.md)。
 
@@ -34,9 +36,9 @@
 
 私有 packTest 的 `-Dsaodg.packNativeDamageXpAcceptance=true` 补充真实 Zombie.hurt/Forge 事件链的原生经验捕获检查，含晚取消后再杀、独立固定数额、未确认拒绝领取及原生首次攻击奖励保护；只在既有已授权私有目录且无玩家/实例时运行，不能在原服使用。实际编译、执行、失败调查与范围见[记录](validation/NATIVE_DAMAGE_XP_2026-10-29.md)，没有证明生产持久死亡确认和端到端发放。
 
-`python tools/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint reward_response` 显式检查 T08：真实非 OP 领奖命令及成功消息丢弃、立即注销/关闭通道，再硬退出并以同 UUID 重登；检查原资产/回执、十次去重、待领奖服务端投影和完整清理。独立 EmbeddedChannel 传输不等同真实远程网络，[实际结果](validation/REWARD_RESPONSE_RECOVERY_2026-10-29.md)。不进入默认套件，不需重打模组。
+`python tools/verification/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint reward_response` 显式检查 T08：真实非 OP 领奖命令及成功消息丢弃、立即注销/关闭通道，再硬退出并以同 UUID 重登；检查原资产/回执、十次去重、待领奖服务端投影和完整清理。独立 EmbeddedChannel 传输不等同真实远程网络，[实际结果](validation/REWARD_RESPONSE_RECOVERY_2026-10-29.md)。不进入默认套件，不需重打模组。
 
-`python tools/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint reward_unsaved` 显式运行原生免费奖励 T06 两进程夹具：真实内存应用、公共保存静默未写入、实际文件回读拒绝确认，重复保存及容器转出保护，再持久保存世界待确认状态并硬退出；新进程检查原人物重登补发、去重和完整清理。仅新建专用实验世界，不进入默认套件，实际结果及首次启动中断见[记录](validation/REWARD_UNSAVED_RECOVERY_2026-10-29.md)。
+`python tools/verification/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint reward_unsaved` 显式运行原生免费奖励 T06 两进程夹具：真实内存应用、公共保存静默未写入、实际文件回读拒绝确认，重复保存及容器转出保护，再持久保存世界待确认状态并硬退出；新进程检查原人物重登补发、去重和完整清理。仅新建专用实验世界，不进入默认套件，实际结果及首次启动中断见[记录](validation/REWARD_UNSAVED_RECOVERY_2026-10-29.md)。
 
 0.41.13 按最新确认：谜题房只能是支路尽头，安全房保留主线；未探索一层改为 1×1 问号，进入后展开真实形状，主线房间/连线橙色高亮。协议 18，内容 ruins-dev-19，新布局仅作用于新开局。构建/定向测试在独立导出目录完成；用户随后明确保存关闭，已确认旧进程结束并启动新版原开发环境。[范围与产物](validation/MAP_LAYOUT_0.41.13_2026-10-29.md)。
 
@@ -46,7 +48,7 @@
 
 0.41.9 源码新增 `/saodg admin metrics`，记录有界调度耗时及分位数。[统计范围和比较方式](PERFORMANCE_MEASUREMENT.md)。两项统计单测通过，未进行真实负载采样或部署。
 
-需要汇总已提交修复供人工测试、且本轮不重复单测时，可用 `python tools/build_verified_release.py --java-home D:/Java/jdk-17 --package-only`。仍从干净 Git 导出编译/reobf 并核对结构、语言、版本、Mixin/refmap 和测试夹具排除；报告明确写 validation_scope=packaging_only、junit_passed=null、JUnit/运行时测试未执行。默认不加此参数仍执行原完整 build/JUnit，不得把仅打包报告当发布验收。
+需要汇总已提交修复供人工测试、且本轮不重复单测时，可用 `python tools/release/build_verified_release.py --java-home D:/Java/jdk-17 --package-only`。仍从干净 Git 导出编译/reobf 并核对结构、语言、版本、Mixin/refmap 和测试夹具排除；报告明确写 validation_scope=packaging_only、junit_passed=null、JUnit/运行时测试未执行。默认不加此参数仍执行原完整 build/JUnit，不得把仅打包报告当发布验收。
 
 领奖执行边界可单独运行 `runGameTestServer -PgameTestNamespaces=saodg_reward_boundary -PgameTestRunDirectory=run/自定新目录`；该命名空间最近一次 4 项通过，[范围](validation/VANILLA_NATIVE_XP_2026-10-29.md)。战斗集成夹具为 saodg_combat，大厅名单/新意图夹具为 saodg_lobby，替换命名空间即可定向验证。未指定命名空间时默认包含 saodg、saodg_reward_boundary、saodg_combat 和 saodg_lobby。
 
@@ -88,14 +90,14 @@
 
 ## 环境
 
-可用 `python tools/prepare_pack_validation.py --server-source <本机发行目录> --mod-jar <已验证开发JAR>` 准备完整整合包的独立验收副本；该工具只复制并校验，不启动服务、不接受 EULA、不复制玩家世界，入场和奖励保持关闭。[已准备的具体副本与基线](validation/PACK_PREPARATION_2026-10-28.md)供后续逐项验收使用。
+可用 `python tools/compat/prepare_pack_validation.py --server-source <本机发行目录> --mod-jar <已验证开发JAR>` 准备完整整合包的独立验收副本；该工具只复制并校验，不启动服务、不接受 EULA、不复制玩家世界，入场和奖励保持关闭。[已准备的具体副本与基线](validation/PACK_PREPARATION_2026-10-28.md)供后续逐项验收使用。
 
-需要不夹带工作区临时素材的开发测试包时，先提交已跟踪改动，再运行 `python tools/build_verified_release.py --java-home D:/Java/jdk-17`。
+需要不夹带工作区临时素材的开发测试包时，先提交已跟踪改动，再运行 `python tools/release/build_verified_release.py --java-home D:/Java/jdk-17`。
 工具把当前 Git 提交导出到全新私有目录并执行完整离线 build，保留源码 ZIP、日志、JUnit 结果和原输出；复制通过检查的重混淆 JAR 到 `build/verified/<版本-提交-时间>/`，同时生成 `verification.json` 与 `SHA256SUMS.txt`。
 未跟踪的 beta 素材不会进入导出；工具不删除世界/缓存，不部署其他整合包，不上传或推送，失败也保留证据。它会确认结构文件集合、Mixin 配置/refmap、版本与中文默认语言回退，明确标记产物仅为 development_only。
 该工具执行 JUnit 并编译 GameTest，不执行运行时或真实客户端/整合包验收；不能用包装检查宣称正式开本或全部经济故障已通过。
 
-独立的两进程中断/重启验收可执行 `python tools/verify_process_recovery.py --java-home D:/Java/jdk-17`。
+独立的两进程中断/重启验收可执行 `python tools/verification/verify_process_recovery.py --java-home D:/Java/jdk-17`。
 目标整合包中的原生映射行为夹具使用单独 packTest 源集；已实际验证 `gradlew.bat packTestJar` 会生成并执行 `reobfPackTestJar`。附加 JAR 仅供已授权的私有环境，必须显式 `-Dsaodg.packAcceptance=true` 且目录匹配才创建临时角色；不要装到玩家服务器或客户端。默认 build 只编译它，不把测试模组打入主 JAR。[实际范围](validation/NATIVE_OWNER_BEHAVIOR_2026-10-28.md)。
 加 `--checkpoint settlement` 可走完实际挑战，在首领房奖励箱出现且方案保存后硬退出再恢复；实际证据与限制见[结算恢复记录](validation/SETTLEMENT_RECOVERY_2026-10-28.md)。不加参数仍验证入口中断。
 加 `--checkpoint reward_receipt` 则在实际领取的玩家文件已确认、世界确认尚未写入时硬退出；重启核对原固定选择、完整资产/回执、10 次旧请求去重和场景清理。仅显式 recovery 参数运行，未加入默认套件；[实际记录](validation/REWARD_RECEIPT_RECOVERY_2026-10-29.md)。
@@ -292,9 +294,9 @@ OP 2 的 `/saodg admin recoveritem <id>` 仅重试原收件人和原 payload，�
 
 双实例夹具现可单独用 `-PgameTestNamespaces=saodg_concurrent` 运行，仍包含在默认套件；2026-10-29 已通过当前一格连接下的四人双实例煤炭门、旧局意图拒绝与槽位复用检查，见[记录](validation/CONCURRENT_SPACING_2026-10-29.md)。它使用服务端人物，并非真实四客户端或原生整合包验收。
 
-`tools/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint transfer` 是显式两人入场中断检查：使用实际维度切换事件截住第一人入场、第二人未移动的 READY 窗口。2026-10-29 两进程已通过各自回程/库存保留及完整清理，见[记录](validation/TRANSFER_RECOVERY_2026-10-29.md)。这不是远程多人或原生钱包验收。
+`tools/verification/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint transfer` 是显式两人入场中断检查：使用实际维度切换事件截住第一人入场、第二人未移动的 READY 窗口。2026-10-29 两进程已通过各自回程/库存保留及完整清理，见[记录](validation/TRANSFER_RECOVERY_2026-10-29.md)。这不是远程多人或原生钱包验收。
 
-清理阶段的独立两进程检查现可通过 `tools/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint cleanup` 执行；只运行这一项，使用全新专用世界。2026-10-29 已实际通过部分清理硬退出、重启完整清空及释放检查，范围见[记录](validation/CLEANUP_RECOVERY_2026-10-29.md)，不等同完整阶段故障矩阵。
+清理阶段的独立两进程检查现可通过 `tools/verification/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint cleanup` 执行；只运行这一项，使用全新专用世界。2026-10-29 已实际通过部分清理硬退出、重启完整清空及释放检查，范围见[记录](validation/CLEANUP_RECOVERY_2026-10-29.md)，不等同完整阶段故障矩阵。
 
 1. 继续补齐其余剑技、目标枪械及直接资产写入；职业/呼吸法、投射物隔离/归还有源码，所有新增接入材料未安装，保留原生资产所有权。
 2. M1/M2：真实双队、断线与进程崩溃恢复、完整实例 50 轮、濒死/救援适配、宠物/召唤物归属和主动丢物前置限制。
@@ -307,7 +309,7 @@ OP 2 的 `/saodg admin recoveritem <id>` 仅重试原收件人和原 payload，�
 符文与单人封印按提示顺序；多人封印要求在 100 tick 窗口内由不同成员共同激活。
 遭遇/Boss JSON 格式已加入源码与素材；敌人数值、两波前哨和首领技能仍为原型参数，格式兼容及实战平衡尚待统一验收。
 
-历史原型可通过 `python tools/generate_ruins.py` 确定性导出到 `build/legacy_room_fixtures/data/saodg`。
+历史原型可通过 `python tools/legacy/generate_ruins.py` 确定性导出到 `build/legacy_room_fixtures/data/saodg`。
 该命令不再改写模组资源或活动房池，不读取参考资产。
 当前模板导入策略只接受无方块实体、无实体、单 palette、完整显式体积的原版方块模板，
 并拒绝命令方块、结构方块、刷怪笼、传送门等；复杂模组方块/容器需独立审核后扩展，不能静默放入。
@@ -503,7 +505,7 @@ RecipeManager 的普通/缓存/列表入口禁止材料进入标准加工，Merc
 
 ## 普通商店与市场材料限制（0.30 待安装补丁，未运行）
 
-本轮只运行 `tools/generate_compat_patches.py` 生成本工程内的文本补丁，没有构建、启动游戏、检查语法或执行测试。
+本轮只运行 `tools/compat/generate_compat_patches.py` 生成本工程内的文本补丁，没有构建、启动游戏、检查语法或执行测试。
 源目录为只读的本机整合包，所有适配来源散列位于 `compat/patches/SOURCE_MANIFEST.json` 的 material_trade_patches。
 新增材料策略脚本 priority 97，先于 assets priority 96 公开约束；桥按原生命周期装配，未加载的必需约束不允许市场新意图。
 中文提示集中于 `compat/kubejs/config/sao_dungeon_materials_zh_cn.json`。
@@ -634,6 +636,6 @@ schema 1/2 保留原直接秘密，新字段不能混入旧 schema；活动局�
 
 ## 生成中断的独立恢复夹具
 
-`tools/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint generation` 在全新专用世界运行两个进程：实际放置到剩余写入不超过一半、仍为 GENERATING/RESERVED、人物尚未入场时，确认实例/人物/部分结构保存后执行 `Runtime.halt(73)`；第二进程重登同一人物，检查原模式/库存/钱包、一次重启中止、无成功奖励、全部持久区域及连接清空、FREE 槽位与回程/票据释放。不会在默认测试中运行，也不使用外部杀进程命令。运行器现在遵循显式传入的 `GRADLE_USER_HOME`，独立 Git 导出可复用根缓存；无图形测试跳过 downloadAssets。
+`tools/verification/verify_process_recovery.py --java-home D:/Java/jdk-17 --checkpoint generation` 在全新专用世界运行两个进程：实际放置到剩余写入不超过一半、仍为 GENERATING/RESERVED、人物尚未入场时，确认实例/人物/部分结构保存后执行 `Runtime.halt(73)`；第二进程重登同一人物，检查原模式/库存/钱包、一次重启中止、无成功奖励、全部持久区域及连接清空、FREE 槽位与回程/票据释放。不会在默认测试中运行，也不使用外部杀进程命令。运行器现在遵循显式传入的 `GRADLE_USER_HOME`，独立 Git 导出可复用根缓存；无图形测试跳过 downloadAssets。
 
 这是已确认保存边界后的 JVM 硬退出，不是任意文件写入中断或系统断电。三种 checkpoint 使用不同新目录，不能覆盖/重用旧实验世界。

@@ -25,14 +25,20 @@ public final class RewardService {
     public enum Status { APPLIED, ALREADY_APPLIED, RETRY, REJECTED, UNCONFIRMED, CONFLICT }
     public record Result(Status status, String reason) {}
     public record Evidence(long presentTicks, int actions) {}
-    public record Completion(UUID runId, String dungeon, String difficulty, String contentHash, int score, long elapsed, Map<UUID, Evidence> members, int circuitBonuses) {
+    public record Completion(UUID runId, String dungeon, String difficulty, String contentHash, int score, long elapsed, Map<UUID, Evidence> members, int circuitBonuses, int mathBonuses, RewardTuning tuning) {
+        public Completion(UUID runId, String dungeon, String difficulty, String contentHash, int score, long elapsed, Map<UUID, Evidence> members, int circuitBonuses, int mathBonuses) {
+            this(runId, dungeon, difficulty, contentHash, score, elapsed, members, circuitBonuses, mathBonuses, RewardTuning.DEFAULT);
+        }
+        public Completion(UUID runId, String dungeon, String difficulty, String contentHash, int score, long elapsed, Map<UUID, Evidence> members, int circuitBonuses) {
+            this(runId, dungeon, difficulty, contentHash, score, elapsed, members, circuitBonuses, 0);
+        }
         public Completion(UUID runId, String dungeon, String difficulty, String contentHash, int score, long elapsed, Map<UUID, Evidence> members) {
             this(runId, dungeon, difficulty, contentHash, score, elapsed, members, 0);
         }
         public Completion {
             members = Map.copyOf(members);
-            if (runId == null || score < 0 || score > 300 || elapsed < 0 || members.isEmpty() || members.size() > 4
-                    || circuitBonuses < 0 || circuitBonuses > 36) { throw new IllegalArgumentException("invalid completion snapshot"); }
+            if (runId == null || tuning == null || score < 0 || score > 300 || elapsed < 0 || members.isEmpty() || members.size() > 4
+                    || circuitBonuses < 0 || circuitBonuses > 36 || mathBonuses < 0 || mathBonuses > 72) { throw new IllegalArgumentException("invalid completion snapshot"); }
         }
     }
     private final MinecraftServer server;
@@ -112,6 +118,8 @@ public final class RewardService {
                 + completion.members().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList();
         // Preserve the fingerprint for historical clears without optional challenges.
         if (completion.circuitBonuses() > 0) { identity += "|circuit_bonuses=" + completion.circuitBonuses(); }
+        if (completion.mathBonuses() > 0) { identity += "|math_bonuses=" + completion.mathBonuses(); }
+        if (!completion.tuning().equals(RewardTuning.DEFAULT)) { identity += "|reward_tuning=" + completion.tuning().fingerprint(); }
         String fingerprint = RewardPayload.sha256(identity + "|" + portId);
         String legacyFingerprint = RewardPayload.sha256(identity);
         var existing = facts.values().stream().filter(f -> f.runId().equals(completion.runId()) && f.type().equals("saodg:run_completed")).toList();
@@ -127,7 +135,7 @@ public final class RewardService {
         for (var member : completion.members().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
             boolean eligible = Score.eligible(member.getValue().presentTicks(), completion.elapsed(), member.getValue().actions());
             if (eligible) {
-                RewardPayload base = profile.base(completion.difficulty(), completion.score(), random, member.getKey(), completion.circuitBonuses());
+                RewardPayload base = profile.base(completion.difficulty(), completion.score(), random, member.getKey(), completion.circuitBonuses(), completion.mathBonuses(), completion.tuning());
                 planned.add(new RewardOperation(UUID.randomUUID(), completion.runId(), member.getKey(), RewardOperation.Kind.BASE,
                         Map.of("base", base), RewardOperation.State.OFFERED, "", 0, portId));
                 planned.add(new RewardOperation(UUID.randomUUID(), completion.runId(), member.getKey(), RewardOperation.Kind.CHEST,
