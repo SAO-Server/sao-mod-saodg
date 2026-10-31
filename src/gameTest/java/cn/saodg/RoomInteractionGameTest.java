@@ -23,12 +23,12 @@ public final class RoomInteractionGameTest {
     @GameTest(template = "empty")
     public static void generatedPuzzleScenesKeepDistinctMarkersAcrossRotations(GameTestHelper helper) {
         var snapshot = InstanceService.require(helper.getLevel().getServer()).content();
-        var puzzles = snapshot.rooms().values().stream().filter(room -> room.kind() == cn.saodg.domain.layout.Layout.Kind.PUZZLE).toList();
+        var puzzles = snapshot.rooms().values().stream().filter(room -> room.kind() == cn.saodg.domain.layout.Layout.Kind.PUZZLE && !room.puzzle().equals("math")).toList();
         helper.assertTrue(puzzles.stream().map(cn.saodg.infrastructure.content.DungeonContent.Room::puzzle).collect(java.util.stream.Collectors.toSet())
                 .equals(cn.saodg.domain.puzzle.PuzzleProgress.TYPES), "Every supported puzzle type must have an active room");
         for (var room : puzzles) {
             var scene = room.puzzleScene();
-            helper.assertTrue(scene != null, "Every current puzzle needs physical clue/reset markers");
+            helper.assertTrue(scene != null, "Every block-control puzzle needs physical clue/reset markers");
             var markers = new ArrayList<Point>(room.controls()); markers.add(scene.clue()); markers.add(scene.reset());
             if (scene.emitter() != null) { markers.add(scene.emitter()); markers.add(scene.receiver()); }
             markers.addAll(scene.indicators()); markers.addAll(scene.terminals());

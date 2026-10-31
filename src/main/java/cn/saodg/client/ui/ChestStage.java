@@ -18,28 +18,12 @@ public final class ChestStage {
         long from = back >= 0 ? lift(now) : 0;
         chosen = now - from; back = -1; sent = false; reduced = reducedMotion; hold.cancel();
     }
+    /** Selection is local in both modes. Skipping motion never skips the full hold confirmation. */
+    public void select(long now, boolean skip, boolean reducedMotion) { choose(now, skip || reducedMotion); }
     /**
-     * 选择 pressed. 跳过动画 on ({@code skip}): true, the caller sends the open request right away (no lift, no wait, no hold;
-     * the opening goes straight into the flash). Off: stages the card and returns false; the hold sends it later.
+     * The claim screen's main button keeps the saved-mode label; both modes still require a full hold.
      */
-    public boolean select(long now, boolean skip, boolean reducedMotion) {
-        if (skip) { reset(); return true; }
-        choose(now, reducedMotion); return false;
-    }
-    /**
-     * Whether the claim window shows its notice lines. Once 跳过动画's 选择 has sent the request ({@code directSent}) the
-     * charged chest and the flash are the feedback: the "waiting" line would only add a window step 200 ms before the
-     * grant and vanish with it. A request the server never answers still says so (the timeout notice shows), and any
-     * notice that is not the waiting line (a refusal, quarantine, command preview) shows as before.
-     */
-    public static boolean claimNoticeShown(boolean directSent, boolean waiting, boolean timedOut) {
-        return !(directSent && waiting && !timedOut);
-    }
-    /**
-     * The claim screen's main button: 跳过动画 on, one click opens the chest, so it reads 开启 (the reopen confirm's own
-     * word); off, it stays 选择 (choose, then hold to open).
-     */
-    public static String selectKey(boolean skip) { return skip ? "saodg.reward.again_ok" : "saodg.reward.chest_select"; }
+    public static String selectKey(boolean skip) { return skip ? "saodg.reward.open" : "saodg.reward.chest_select"; }
     /** How long the two words cross-fade when 跳过动画 is ticked or unticked. */
     public static final long LABEL_FADE = 160;
     /** The share of 开启 in the cross-fade, eased toward {@code skip} by {@code dt} ms. */

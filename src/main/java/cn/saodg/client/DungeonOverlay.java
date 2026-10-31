@@ -37,12 +37,19 @@ public final class DungeonOverlay {
                 ClientOptions.SCALE.get(), ClientOptions.X.get(), ClientOptions.Y.get());
         int[] size = DungeonHudPainter.size(data.map(), members, place.horizontal());
         // The card is one more block of the HUD column: the HUD's width, left edge, scale and gap.
-        var notice = DungeonNotifications.frame(width, height, size[0]);
+        long noticeAt = Util.getMillis();
+        var notice = DungeonNotifications.frame(width, height, size[0], noticeAt);
         HudDock.Card card = null;
         if (notice != null) {
-            var stack = HudDock.stack(width, height, guiScale, place, size, notice.height(), ClientOptions.SCALE.get(),
+            var fallback = DungeonNotifications.frame(width, height, DungeonHudPainter.NOTICE_W, noticeAt);
+            var stack = HudDock.column(width, height, guiScale, place, size, notice.height(), DungeonHudPainter.NOTICE_W, fallback.height(), ClientOptions.SCALE.get(),
                     HudDock.docked(ClientOptions.X.get(), ClientOptions.Y.get()));
             place = stack.hud(); card = stack.card();
+            if (card.width() != size[0]) { notice = fallback; }
+            var cardPlace = new HudDock.Placement((int) card.x(), (int) card.y(), card.scale(), false);
+            if (HudDock.overlaps(cardPlace, new int[] {card.width(), notice.height()}, place, size)) {
+                DungeonNotifications.paint(graphics, notice, card); return;
+            }
         }
         long now = Util.getMillis(); MOTION.update(data, now);
         graphics.pose().pushPose(); graphics.pose().translate(place.x(), place.y(), 0); graphics.pose().scale((float) place.scale(), (float) place.scale(), 1);

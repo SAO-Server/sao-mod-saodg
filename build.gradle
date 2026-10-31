@@ -53,6 +53,18 @@ minecraft {
             }
         }
         client {
+            if (providers.gradleProperty('rewardUiRegressionPreview').isPresent()) {
+                workingDirectory project.file('run/client-pr1-reward-ui')
+                property 'saodg.rewardUiRegressionPreview', project.file('build/previews/pr1-reward-ui').absolutePath
+                args '--width', '1280', '--height', '720'
+                mods { saodg { source sourceSets.gameTest } }
+            }
+            if (providers.gradleProperty('adminConfigPreview').isPresent()) {
+                workingDirectory project.file('run/client-admin-config-preview')
+                property 'saodg.adminConfigPreview', project.file('build/previews/admin-config').absolutePath
+                args '--width', '1280', '--height', '800'
+                mods { saodg { source sourceSets.gameTest } }
+            }
             if (providers.gradleProperty('rewardChestScenePreview').isPresent()) {
                 workingDirectory project.file('run/client-completion-rewards-preview')
                 property 'saodg.rewardChestScenePreview', project.file(providers.gradleProperty('rewardChestSceneOutput').getOrElse('build/previews/completion-rewards')).absolutePath
@@ -77,7 +89,7 @@ minecraft {
         gameTestServer {
             // Keep repeatable clean-world runs separate from recovery tests and existing development worlds.
             workingDirectory project.file(providers.gradleProperty('gameTestRunDirectory').getOrElse('run/gameTestServer'))
-            property 'forge.enabledGameTestNamespaces', providers.gradleProperty('gameTestNamespaces').getOrElse("${mod_id},saodg_foreign,saodg_reward_boundary,saodg_combat,saodg_lobby,saodg_start,saodg_height,saodg_map,saodg_reconnect,saodg_return,saodg_sync,saodg_conversion,saodg_native_drop,saodg_spacing,saodg_traversal,saodg_boss_arena,saodg_concurrent,saodg_messages,saodg_spawn,saodg_companion_identity,saodg_boss_resources")
+            property 'forge.enabledGameTestNamespaces', providers.gradleProperty('gameTestNamespaces').getOrElse("${mod_id},saodg_foreign,saodg_reward_boundary,saodg_combat,saodg_lobby,saodg_start,saodg_height,saodg_map,saodg_reconnect,saodg_return,saodg_sync,saodg_conversion,saodg_native_drop,saodg_spacing,saodg_traversal,saodg_boss_arena,saodg_concurrent,saodg_messages,saodg_spawn,saodg_companion_identity,saodg_boss_resources,saodg_math,saodg_config")
             if (providers.gradleProperty('recoveryStage').isPresent()) {
                 def stage = providers.gradleProperty('recoveryStage').get()
                 if (!(stage in ['crash', 'recover'])) { throw new GradleException('recoveryStage must be crash or recover') }

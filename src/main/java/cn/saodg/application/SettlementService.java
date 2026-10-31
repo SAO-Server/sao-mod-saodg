@@ -28,13 +28,14 @@ public final class SettlementService {
                     .map(chest -> cn.saodg.platform.forge.block.RewardChestTier.forChoice(chest.id())).orElse(tier);
         }
         run.rewardChest = cn.saodg.platform.forge.RewardChestScene.place(instances, run, world, tier);
-        run.rewardUntil = server.getTickCount() + STAY_TICKS;
+        int stayTicks = cn.saodg.platform.forge.SaodgConfig.SETTLEMENT_STAY_TICKS.get();
+        run.rewardUntil = server.getTickCount() + stayTicks;
         try { run.exitPortal = cn.saodg.platform.forge.ExitPortalScene.place(instances, run, world); }
         catch (IOException error) {
             // Completed reward offers remain valid even if no safe furnishing site exists.
             cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG victory gate unavailable in {}; command return remains available", run.record.id, error);
         }
-        instances.notifyRun(run, run.exitPortal == null ? "saodg.settlement.begin_fallback" : "saodg.settlement.begin", STAY_TICKS / 20);
+        instances.notifyRun(run, run.exitPortal == null ? "saodg.settlement.begin_fallback" : "saodg.settlement.begin", stayTicks / 20);
     }
     public boolean isExitPortal(InstanceService.RuntimeRun run, BlockPos at) {
         return run != null && run.record.phase == RunPhase.SETTLING && run.exitPortal != null && run.exitPortal.aperture().contains(at);

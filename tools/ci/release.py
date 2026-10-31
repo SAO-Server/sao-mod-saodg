@@ -1,0 +1,145 @@
+"""Validate immutable release refs and prepare only the primary Forge artifact."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import xml.etree.ElementTree as ET
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+VERSION = re.compile(r"(?:[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z.-]+)?|[0-9]+\.[0-9]+(?:\.[0-9]+)?beta)\Z")
+
+
+def is_prerelease(version):
+    return "-" in version.split("+", 1)[0] or version.endswith("beta")
+
+
+def properties(root):
+    values = {}
+    for line in (root / "gradle.properties").read_text(encoding="utf-8-sig").splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            key, value = line.split("=", 1)
+            if key.strip() in values:
+                raise ValueError(f"Duplicate property {key.strip()}")
+            values[key.strip()] = value.strip()
+    if not VERSION.fullmatch(values["mod_version"]) or not re.fullmatch(r"[a-z][a-z0-9_]*", values["mod_id"]):
+        raise ValueError("Invalid mod version or ID")
+    return values
+
+
+def validate_tag(root, tag):
+    version = properties(root)["mod_version"]
+    if tag != f"v{version}":
+        raise ValueError(f"Tag {tag!r} must equal v{version}; never override mod_version from a tag")
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+    if git("cat-file", "-t", f"refs/tags/{tag}") != "tag":
+        raise ValueError("Release tag must be annotated")
+    sha = git("rev-parse", f"refs/tags/{tag}^{{commit}}")
+    if sha != git("rev-parse", "HEAD"):
+        raise ValueError("Checkout does not match the release tag")
+    return {"tag": tag, "version": version, "sha": sha,
+            "prerelease": "true" if is_prerelease(version) else "false"}
+
+
+def release_notes(root, version):
+    lines = (root / "CHANGELOG.md").read_text(encoding="utf-8-sig").splitlines()
+    start = next((i + 1 for i, line in enumerate(lines)
+                  if re.match(r"^##\s+" + re.escape(version) + r"(?:\s|$)", line)), None)
+    if start is None:
+        raise ValueError(f"Missing CHANGELOG section for {version}")
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("## ")), len(lines))
+    notes = "\n".join(lines[start:end]).strip()
+    if not notes:
+        raise ValueError("Empty release notes")
+    return notes + "\n\nCI 构建与隔离测试不代表真人联机、完整整合包或正式经济验收通过。\n"
+
+
+def junit_summary(root, build_dir=None):
+    build_dir = Path(build_dir) if build_dir is not None else root / "build"
+    suites = list((build_dir / "test-results/test").glob("TEST-*.xml"))
+    totals = dict(tests=0, failures=0, errors=0, skipped=0)
+    skipped = []
+    for path in suites:
+        suite = ET.parse(path).getroot()
+        for key in totals:
+            totals[key] += int(suite.get(key, "0"))
+        skipped.extend(f"{suite.get('name')}.{case.get('name')}"
+                       for case in suite.findall("testcase") if case.find("skipped") is not None)
+    if not suites or totals["failures"] or totals["errors"] or totals["tests"] <= totals["skipped"]:
+        raise ValueError("Missing, failed or entirely skipped JUnit results")
+    return {**totals, "skipped_cases": skipped}
+
+
+def prepare(root, output, build_dir=None):
+    output = output.resolve()
+    if output.exists():
+        raise ValueError("Artifact output must be a new directory")
+    props = properties(root)
+    version, mod_id = props["mod_version"], props["mod_id"]
+    build_dir = Path(build_dir) if build_dir is not None else root / "build"
+    jar = build_dir / "libs" / f"{mod_id}-{version}.jar"
+    if not jar.is_file():
+        raise ValueError("Primary Forge JAR is missing; a pack-acceptance JAR is not a release artifact")
+    notes = release_notes(root, version)
+    junit = junit_summary(root, build_dir)
+    with zipfile.ZipFile(jar) as archive:
+        names = set(archive.namelist())
+        if any(n.startswith(("cn/saodg/packtest/", "references/", "run/", "logs/"))
+               or n.endswith("GameTest.class") or "/structures/beta/" in n for n in names):
+            raise ValueError("Development fixtures or authoring experiments entered the JAR")
+        if f'version="{version}"' not in archive.read("META-INF/mods.toml").decode():
+            raise ValueError("Packaged version differs from gradle.properties")
+        configs = ("saodg.mixins.json", "saodg.sao.mixins.json", "saodg.tacz.mixins.json",
+                   "saodg.ftb.mixins.json", "saodg.pfm.mixins.json", "saodg.refmap.json")
+        if not set(configs) <= names:
+            raise ValueError("Missing runtime Mixin configuration/refmap")
+        if archive.read("assets/saodg/lang/zh_cn.json") != archive.read("assets/saodg/lang/en_us.json"):
+            raise ValueError("Default language differs from the Chinese source")
+        expected = {p.relative_to(root / "src/main/resources").as_posix()
+                    for p in (root / "src/main/resources/data/saodg/structures").rglob("*.nbt")
+                    if "beta" not in p.relative_to(root / "src/main/resources/data/saodg/structures").parts}
+        actual = {n for n in names if n.startswith("data/saodg/structures/") and n.endswith(".nbt")}
+        if actual != expected:
+            raise ValueError("Packaged production templates differ from source")
+    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    digest = hashlib.sha256(jar.read_bytes()).hexdigest()
+    report = {"version": version, "source_commit": sha, "minecraft": props["minecraft_version"],
+              "forge": props["forge_version"], "sha256": digest, "bytes": jar.stat().st_size,
+              "templates": len(actual), "junit": junit, "runtime_tests": "separate CI jobs",
+              "release_status": "development_only" if is_prerelease(version) else "not_production_acceptance"}
+    output.mkdir(parents=True, exist_ok=False)
+    shutil.copyfile(jar, output / jar.name)
+    (output / "SHA256SUMS.txt").write_text(f"{digest}  {jar.name}\n", encoding="utf-8")
+    (output / "verification.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (output / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    validate = sub.add_parser("validate-tag")
+    validate.add_argument("--tag", required=True)
+    validate.add_argument("--github-output", type=Path)
+    package = sub.add_parser("prepare")
+    package.add_argument("--output", type=Path, default=ROOT / "build/ci-artifacts")
+    package.add_argument("--build-dir", type=Path, help="Read an explicitly isolated local Gradle output instead of build/")
+    args = parser.parse_args()
+    try:
+        result = validate_tag(ROOT, args.tag) if args.command == "validate-tag" else prepare(ROOT, args.output, args.build_dir)
+        if args.command == "validate-tag" and args.github_output:
+            with args.github_output.open("a", encoding="utf-8") as stream:
+                stream.writelines(f"{key}={value}\n" for key, value in result.items())
+        print(json.dumps(result, ensure_ascii=False))
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
+        parser.exit(2, f"error: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

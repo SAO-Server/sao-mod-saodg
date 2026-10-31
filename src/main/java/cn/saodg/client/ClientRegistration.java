@@ -27,6 +27,7 @@ public final class ClientRegistration {
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) { event.enqueueWork(() -> {
         SaodgNetwork.clientReceiver(ClientState::accept);
         SaodgNetwork.noticeReceiver(DungeonNotifications::receiveScoped);
+        SaodgNetwork.configReceiver(AdminConfigClient::accept);
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.BLOOD_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.EXIT_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
     }); }
@@ -41,6 +42,7 @@ public final class ClientRegistration {
         event.registerEntityRenderer(SaodgRegistries.CHANNELER.get(), RuinsEnemyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.DUNGEON_KEY.get(), DungeonKeyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.REWARD_CHEST_ENTITY.get(), DungeonRewardChestRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.MATH_NPC.get(), net.minecraft.client.renderer.entity.VillagerRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.SENTINEL.get(), SentinelRenderer::new);
     }
     private ClientRegistration() {}

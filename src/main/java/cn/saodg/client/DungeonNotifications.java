@@ -100,13 +100,14 @@ public final class DungeonNotifications {
     }
 
     /** The card to draw this frame at {@code cardWidth} units wide (the HUD's width under a drawn HUD), or null. */
-    static Frame frame(int width, int height, int cardWidth) {
+    static Frame frame(int width, int height, int cardWidth) { return frame(width, height, cardWidth, Util.getMillis()); }
+    static Frame frame(int width, int height, int cardWidth, long now) {
         var minecraft = Minecraft.getInstance();
         if (minecraft.player == null || !ClientOptions.HUD.get()) { clear(); return null; }
         if (minecraft.options.hideGui || width < 120 || height < 90) { return null; }
-        var active = QUEUE.active(Util.getMillis()); if (active == null) { return null; }
+        var active = QUEUE.active(now); if (active == null) { return null; }
         var card = active.notice().value(); int textWidth = cardWidth - 2 * cn.saodg.client.ui.DungeonHudPainter.NOTICE_PAD;
-        if (card.width != textWidth || card.font != minecraft.font) {
+        if (card.blocks == null && (card.width != textWidth || card.font != minecraft.font)) {
             card.width = textWidth; card.font = minecraft.font;
             card.heading = Component.translatable("saodg.notice.title." + card.policy.title()).getString();
             card.lines = List.copyOf(card.font.split(card.body, textWidth));

@@ -7,10 +7,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** The claim button's word per 跳过动画 mode: 开启 when one click opens, 选择 otherwise, cross-faded in place. */
+/** The claim button's word per 跳过动画 mode: 开启 in skip mode, 选择 otherwise; both require confirmation, cross-faded in place. */
 class ChestLabelTest {
     @Test void mainButtonReadsOpenWhenSkipping() {
-        assertEquals("saodg.reward.again_ok", ChestStage.selectKey(true), "跳过动画 on: one click opens -> 开启");
+        assertEquals("saodg.reward.open", ChestStage.selectKey(true), "跳过动画 on: 开启 label; confirmation is still required");
         assertEquals("saodg.reward.chest_select", ChestStage.selectKey(false), "off: 选择, then hold to open");
     }
 

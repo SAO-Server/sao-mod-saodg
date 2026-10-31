@@ -80,7 +80,7 @@
 生成器保留贯通中轴路线、刷怪与机关周围空间，增加分墙、密柱、低掩体和斜向障碍四类变体。
 这些是可继续编辑的开发素材，视觉质量、所有旋转和随机种子仍待统一验收。
 
-历史结构和 JSON 可用 `python tools/generate_ruins.py` 导出至 `build/legacy_room_fixtures/data/saodg`，不再写入模组活动资源，也不运行 Gradle 或测试。
+历史结构和 JSON 可用 `python tools/legacy/generate_ruins.py` 导出至 `build/legacy_room_fixtures/data/saodg`，不再写入模组活动资源，也不运行 Gradle 或测试。
 人工制作的房间使用新 ID，避免被生成器覆盖。
 
 ## 地标与铭文秘密（0.33，未运行）

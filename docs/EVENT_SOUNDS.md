@@ -30,8 +30,8 @@
 
 ## 素材维护与试听
 
-生成器：`python tools/generate_event_sounds.py`，开发环境需 Python、NumPy、PATH 中的 FFmpeg（libvorbis）；不用于游戏启动。固定随机种子，不调用网络。`assets/saodg/sounds.json` 定义音效和字幕，`DungeonSounds.Cue` 负责注册、播放音量和事件 ID。
+生成器：`python tools/audio/generate_event_sounds.py`，开发环境需 Python、NumPy、PATH 中的 FFmpeg（libvorbis）；不用于游戏启动。固定随机种子，不调用网络。`assets/saodg/sounds.json` 定义音效和字幕，`DungeonSounds.Cue` 负责注册、播放音量和事件 ID。
 
-单独重生成符文风声：`python tools/generate_event_sounds.py --only rune_portal_open`。该模式只编码指定 Ogg，仍刷新完整声音定义并补齐缺失字幕，保留其他已有音频文件。
+单独重生成符文风声：`python tools/audio/generate_event_sounds.py --only rune_portal_open`。该模式只编码指定 Ogg，仍刷新完整声音定义并补齐缺失字幕，保留其他已有音频文件。
 
 可通过游戏的 `/playsound saodg:teleport player @s ~ ~ ~ 0.65 1`、`/playsound saodg:door_open block @s ~ ~ ~ 0.8 1` 单独试听，其他声音替换事件 ID 即可。游戏内验收应再检查：不同总音量/玩家/方块音量、字幕、双人不同距离、相邻双实例、跨维度返回和重连、重复开门/领取、首领阶段切换混音。自动化数据包测试不能证明实际客户端听感。

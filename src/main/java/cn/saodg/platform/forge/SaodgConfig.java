@@ -27,6 +27,11 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.DoubleValue RETURN_HUB_X;
     public static final ForgeConfigSpec.DoubleValue RETURN_HUB_Y;
     public static final ForgeConfigSpec.DoubleValue RETURN_HUB_Z;
+    public static final ForgeConfigSpec.IntValue CLEANUP_BLOCK_BUDGET, UI_SYNC_INTERVAL_TICKS, SETTLEMENT_STAY_TICKS;
+    public static final ForgeConfigSpec.IntValue ENEMY_GLOW_DELAY_TICKS, KEY_AUTO_PICKUP_TICKS, MATH_TALK_COOLDOWN_TICKS, WAYPOINT_DURATION_TICKS;
+    public static final ForgeConfigSpec.DoubleValue KEY_PICKUP_RADIUS, MATH_INTERACTION_DISTANCE;
+    public static final ForgeConfigSpec.BooleanValue ROOM_DISCOVERY_MESSAGES;
+    public static final ForgeConfigSpec.IntValue TRIAL_MAXIMUM_XP, STANDARD_MAXIMUM_XP, ELITE_MAXIMUM_XP, CIRCUIT_BONUS_XP, MATH_BONUS_XP;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
@@ -48,6 +53,8 @@ public final class SaodgConfig {
         ALLOW_LEGACY_KILL_OBJECTIVES = builder.comment("Snapshot for new runs: count managed dungeon enemies in vanilla kill score/statistics, legacy FTB KillTask and pack kill history. Does not disable native SAO kill XP.")
                 .define("allowLegacyKillObjectives", false);
         BLOCK_BUDGET = builder.defineInRange("blockChangesPerTick", 2048, 128, 8192);
+        CLEANUP_BLOCK_BUDGET = builder.comment("Cleanup block changes per tick; 0 follows blockChangesPerTick. Ownership and foreign-content guards still apply.")
+                .defineInRange("cleanupBlockChangesPerTick", 0, 0, 8192);
         PRESET = builder.comment("SAO_SERVER requires verified adapters; mod presence alone is insufficient.")
                 .defineEnum("preset", Preset.STANDALONE);
         MAX_PLAYERS = builder.defineInRange("maxPlayers", 4, 1, 4);
@@ -55,6 +62,29 @@ public final class SaodgConfig {
         LOBBY_TIMEOUT_TICKS = builder.defineInRange("lobbyTimeoutTicks", 2400, 20, 72000);
         GENERATION_TIMEOUT_TICKS = builder.defineInRange("generationTimeoutTicks", 600, 20, 72000);
         RECONNECT_WINDOW_TICKS = builder.defineInRange("reconnectWindowTicks", 2400, 20, 72000);
+        SETTLEMENT_STAY_TICKS = builder.comment("Duration is selected when a new settlement scene starts; existing deadlines stay unchanged.")
+                .defineInRange("settlementStayTicks", 2400, 20, 72000);
+        builder.pop();
+        builder.push("presentation");
+        UI_SYNC_INTERVAL_TICKS = builder.defineInRange("uiSyncIntervalTicks", 10, 2, 100);
+        ROOM_DISCOVERY_MESSAGES = builder.define("roomDiscoveryMessages", true);
+        ENEMY_GLOW_DELAY_TICKS = builder.comment("Starred enemies snapshot their reveal deadline when spawned.")
+                .defineInRange("enemyGlowDelayTicks", 200, 0, 2400);
+        WAYPOINT_DURATION_TICKS = builder.defineInRange("waypointDurationTicks", 100, 20, 1200);
+        builder.pop();
+        builder.push("interaction");
+        KEY_AUTO_PICKUP_TICKS = builder.defineInRange("keyAutoPickupTicks", 100, 0, 1200);
+        KEY_PICKUP_RADIUS = builder.defineInRange("keyPickupRadius", 2.0, 0.5, 6.0);
+        MATH_TALK_COOLDOWN_TICKS = builder.defineInRange("mathTalkCooldownTicks", 5, 1, 100);
+        MATH_INTERACTION_DISTANCE = builder.defineInRange("mathInteractionDistance", 6.0, 2.0, 8.0);
+        builder.pop();
+        builder.push("rewards");
+        builder.comment("All five values are frozen at run creation. Base XP scales from half to the selected maximum with score; item/SAO wallet ownership is unchanged.");
+        TRIAL_MAXIMUM_XP = builder.defineInRange("trialMaximumXp", 120, 0, 100000);
+        STANDARD_MAXIMUM_XP = builder.defineInRange("standardMaximumXp", 240, 0, 100000);
+        ELITE_MAXIMUM_XP = builder.defineInRange("eliteMaximumXp", 420, 0, 100000);
+        CIRCUIT_BONUS_XP = builder.defineInRange("circuitBonusXp", 60, 0, 100000);
+        MATH_BONUS_XP = builder.defineInRange("mathBonusXp", 30, 0, 100000);
         builder.pop();
         builder.push("safeReturn");
         RETURN_HUB_ENABLED = builder.comment("If the original return point is unsafe or unavailable, try this public hub before overworld spawn. Never builds a platform or permits the dungeon dimension.")
@@ -72,6 +102,13 @@ public final class SaodgConfig {
     }
 
     private SaodgConfig() {}
+
+    public static int cleanupBudget() {
+        int cleanup = CLEANUP_BLOCK_BUDGET.get(); return cleanup == 0 ? BLOCK_BUDGET.get() : cleanup;
+    }
+    public static cn.saodg.domain.reward.RewardTuning rewardTuning() {
+        return new cn.saodg.domain.reward.RewardTuning(TRIAL_MAXIMUM_XP.get(), STANDARD_MAXIMUM_XP.get(), ELITE_MAXIMUM_XP.get(), CIRCUIT_BONUS_XP.get(), MATH_BONUS_XP.get());
+    }
 
     public static boolean developmentEntryEnabled() {
         return UNRESTRICTED_DEVELOPMENT_ENTRY.get()

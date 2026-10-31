@@ -50,6 +50,7 @@ public final class EncounterService {
     private final SentinelCombatService sentinelCombat;
     private final RoomInteractionService roomInteraction;
     private final SecretService secrets;
+    private final MathChallengeService math;
     private final Map<UUID, Map<Integer, RoomRuntime>> rooms = new HashMap<>();
     private record MemberKey(UUID run, UUID player) {}
     private final Map<MemberKey, Integer> lastRoom = new HashMap<>();
@@ -98,7 +99,8 @@ public final class EncounterService {
     private record DamageCandidate(UUID run, UUID actor, String proof, LivingDamageEvent event, float before, long due) {}
     private record RescueCandidate(UUID run, UUID actor, ServerPlayer rescued, long due) {}
 
-    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); sentinelCombat = new SentinelCombatService(server, instances, this); roomInteraction = new RoomInteractionService(server, instances, this); secrets = new SecretService(server, instances, this); }
+    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); sentinelCombat = new SentinelCombatService(server, instances, this); roomInteraction = new RoomInteractionService(server, instances, this); secrets = new SecretService(server, instances, this); math = new MathChallengeService(server, instances, this); }
+    public MathChallengeService math() { return math; }
     public RoomInteractionService roomInteraction() { return roomInteraction; }
     public SecretService secrets() { return secrets; }
     public Map<Integer, RoomRuntime> rooms(UUID runId) { return Map.copyOf(rooms.getOrDefault(runId, Map.of())); }
@@ -107,6 +109,7 @@ public final class EncounterService {
         enemyCombat.close(runId);
         roomInteraction.closed(runId);
         secrets.closed(runId);
+        math.closed(runId);
         rooms.getOrDefault(runId, Map.of()).values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } });
         rooms.remove(runId); lastRoom.keySet().removeIf(key -> key.run().equals(runId)); requestTicks.keySet().removeIf(key -> key.run().equals(runId));
         deaths.values().removeIf(candidate -> candidate.runId().equals(runId));
@@ -117,6 +120,7 @@ public final class EncounterService {
     }
     public void stopPresentation() {
         enemyCombat.stop();
+        math.stop();
         rooms.values().forEach(byRoom -> byRoom.values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } }));
     }
     /** Small public presentation state, restricted to participants actually in this boss room. */
@@ -223,8 +227,12 @@ public final class EncounterService {
 
     private void discover(InstanceService.RuntimeRun run, Layout.PlacedRoom placed, ServerPlayer player, long tick) throws IOException {
         if (placed.kind() == Layout.Kind.BOSS) { return; }
-        if (run.record.discovered.add(placed.index())) {
+        if (run.record.discovered.add(placed.index()) && cn.saodg.platform.forge.SaodgConfig.ROOM_DISCOVERY_MESSAGES.get()) {
             player.sendSystemMessage(Component.translatable("saodg.room.discovered", placed.index() + 1, Component.translatable("saodg.room.kind." + placed.kind().name().toLowerCase(Locale.ROOT))));
+        }
+        var currentDefinition = run.snapshot.rooms().get(placed.definitionId());
+        if (placed.kind() == Layout.Kind.PUZZLE && currentDefinition.puzzle().equals("math")) {
+            math.observe(run, placed, currentDefinition); return;
         }
         if (run.record.completed.contains(placed.index()) || mutableRooms(run).containsKey(placed.index())) { return; }
         if (placed.kind() == Layout.Kind.ENTRANCE || placed.kind() == Layout.Kind.SAFE) {
@@ -311,7 +319,7 @@ public final class EncounterService {
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
             tag.putInt("spawn_wave", progress.wave());
             tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : registration.miniboss() ? "miniboss" : required ? "required_enemy" : "ordinary_enemy");
-            tag.putLong("glow_at", level().getGameTime() + 200);
+            tag.putLong("glow_at", level().getGameTime() + cn.saodg.platform.forge.SaodgConfig.ENEMY_GLOW_DELAY_TICKS.get());
             tag.putString("reward_policy", "managed_completion"); tag.putBoolean("starred", required); tag.putString("role", boss ? "boss" : required ? "required_enemy" : "normal_enemy"); enemy.getPersistentData().put("saodg", tag);
             prepared.add(enemy);
         }
@@ -529,7 +537,7 @@ public final class EncounterService {
         }
     }
 
-    private void completeRoom(InstanceService.RuntimeRun run, int index) throws IOException {
+    void completeRoom(InstanceService.RuntimeRun run, int index) throws IOException {
         completeRoom(run, index, null);
     }
 
@@ -546,7 +554,7 @@ public final class EncounterService {
             run.record.pendingKeys.put(index, key.getUUID()); instances.checkpoint();
             if (!level().addFreshEntity(key)) { throw new IOException("key insertion rejected"); }
             DungeonSounds.at(run, level(), at, Cue.KEY_SPAWN);
-            broadcast(run, "saodg.key.spawned");
+            broadcast(run, "saodg.key.spawned", (cn.saodg.platform.forge.SaodgConfig.KEY_AUTO_PICKUP_TICKS.get() + 19) / 20);
         }
         instances.checkpoint(); updateDoors(run); broadcast(run, "saodg.room.completed", index + 1);
         if (placed.kind() != Layout.Kind.BOSS) {
@@ -562,8 +570,8 @@ public final class EncounterService {
             if (!(entity instanceof cn.saodg.platform.forge.entity.DungeonKey key)) { throw new IOException("pending key missing"); }
             boolean nearby = onlineAlive(run).stream().anyMatch(player -> !player.isSpectator() && instances.canAct(player.getUUID())
                     && run.record.id.equals(instances.ownerOf(player)) && legalPosition(run, player)
-                    && player.level() == level() && player.distanceToSqr(key) <= cn.saodg.platform.forge.entity.DungeonKey.PICKUP_RADIUS * cn.saodg.platform.forge.entity.DungeonKey.PICKUP_RADIUS && player.hasLineOfSight(key));
-            if (!nearby && key.tickCount < cn.saodg.platform.forge.entity.DungeonKey.AUTO_PICKUP_TICKS) { continue; }
+                    && player.level() == level() && player.distanceToSqr(key) <= Math.pow(cn.saodg.platform.forge.SaodgConfig.KEY_PICKUP_RADIUS.get(), 2) && player.hasLineOfSight(key));
+            if (!nearby && key.tickCount < cn.saodg.platform.forge.SaodgConfig.KEY_AUTO_PICKUP_TICKS.get()) { continue; }
             run.record.pendingKeys.remove(entry.getKey());
             if (run.layout.rooms().get(entry.getKey()).kind() == Layout.Kind.OUTPOST) {
                 run.record.keys++; run.record.phase = RunPhase.BOSS_READY;
@@ -808,7 +816,7 @@ public final class EncounterService {
                 if (room.puzzle.circuitBonusCompleted() && run.record.circuitBonuses.add(placed.index())) {
                     for (UUID contributor : room.puzzle.bonusContributors()) { run.record.recordAction(contributor, "circuit_bonus:" + placed.index()); }
                     diagnose(run, placed.index()); instances.checkpoint();
-                    broadcast(run, "saodg.puzzle.circuit_bonus", cn.saodg.domain.reward.RewardProfile.CIRCUIT_BONUS_XP);
+                    broadcast(run, "saodg.puzzle.circuit_bonus", run.record.rewardTuning.circuitBonus());
                     DungeonSounds.at(run, level(), position, Cue.ROOM_CLEAR);
                 }
                 renderPuzzle(run, placed.index(), room.puzzle);
@@ -1095,7 +1103,7 @@ public final class EncounterService {
             instances.registerEnemy(run, new RunRecord.ManagedEntity(enemy.getUUID(), adds.id(), roomId, type, false)); prepared.add(enemy);
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
             tag.putUUID("encounter_id", adds.id()); tag.putInt("room_id", roomId); tag.putString("role", "required_enemy");
-            tag.putBoolean("starred", true); tag.putLong("glow_at", level().getGameTime() + 200);
+            tag.putBoolean("starred", true); tag.putLong("glow_at", level().getGameTime() + cn.saodg.platform.forge.SaodgConfig.ENEMY_GLOW_DELAY_TICKS.get());
             tag.putString("reward_policy", "managed_completion"); enemy.getPersistentData().put("saodg", tag);
         }
         adds.beginWave(prepared.stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet())); instances.checkpoint();

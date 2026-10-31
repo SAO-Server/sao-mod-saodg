@@ -1,8 +1,8 @@
 package cn.saodg.client.ui;
 
 /**
- * The clock an opening plays on, fixed at the grant: 跳过动画 is a mode chosen before the opening (quick or default timing,
- * and with it on 选择 goes straight to the flash). Ticking or unticking it while an opening plays changes nothing on screen;
+ * The clock an opening plays on, fixed at the grant. The screen shows its end immediately when 跳过动画 was selected;
+ * selection and the full hold confirmation still happen first. Ticking it while an opening plays changes nothing on screen;
  * it only applies to the next one. Purely visual: it sends nothing.
  */
 public final class OpeningClock {

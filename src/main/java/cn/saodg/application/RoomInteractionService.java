@@ -104,6 +104,12 @@ public final class RoomInteractionService {
                         : puzzle.motorStarted() ? "saodg.ui.motor_running" : "saodg.ui.motor_ready";
             }
         }
+        var math = run.record.mathChallenges.get(placed.index());
+        if (math != null) {
+            objective = math.finished() ? "saodg.objective.completed" : math.completed() ? "saodg.math.objective_bonus" : "saodg.math.objective";
+            tag.putString("puzzle", "math"); tag.putInt("progress", Math.min(3, math.question()));
+            tag.putBoolean("puzzle_completed", math.completed()); tag.putInt("math_bonuses", math.bonuses());
+        }
         if (room != null && room.boss != null) {
             objective = "saodg.objective.boss"; tag.putString("boss_phase", room.boss.nativeBoss ? "NATIVE" : room.boss.stages.phase().name());
             tag.putInt("boss_seals", room.boss.stages.seals().size());
@@ -188,7 +194,7 @@ public final class RoomInteractionService {
         int next = path.get(1); var link = scope.run().layout.links().stream().filter(edge -> edge.a() == scope.placed().index() && edge.b() == next || edge.b() == scope.placed().index() && edge.a() == next).findFirst().orElseThrow();
         var port = cn.saodg.domain.layout.RoomGeometry.doorway(Layout.port(scope.placed(), link.a() == scope.placed().index() ? link.portA() : link.portB()), link.portal());
         BlockPos door = StructurePlacer.origin(scope.run().record.slot, scope.placed()).offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
-        waypoints.put(new Member(scope.run().record.id, player.getUUID()), new Waypoint(scope.placed().index(), next, door, server.getTickCount() + 100L));
+        waypoints.put(new Member(scope.run().record.id, player.getUUID()), new Waypoint(scope.placed().index(), next, door, (long) server.getTickCount() + cn.saodg.platform.forge.SaodgConfig.WAYPOINT_DURATION_TICKS.get()));
         player.sendSystemMessage(Component.translatable("saodg.ui.exit_step", Component.translatable("saodg.direction." + port.facing().name().toLowerCase(java.util.Locale.ROOT)), next + 1));
     }
     public void tick(InstanceService.RuntimeRun run) {

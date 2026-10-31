@@ -15,7 +15,7 @@ public final class ClientEvents {
     private static boolean joined;
     private static ResourceKey<Level> dimension;
     @SubscribeEvent public static void disconnected(ClientPlayerNetworkEvent.LoggingOut event) {
-        ClientState.clear(); DungeonNotifications.clear(); joined = false; dimension = null;
+        ClientState.clear(); AdminConfigClient.clear(); DungeonNotifications.clear(); joined = false; dimension = null;
     }
     @SubscribeEvent public static void respawned(ClientPlayerNetworkEvent.Clone event) {
         // Clear before later packets can enqueue the arrival/return notice, rather than at tick end.

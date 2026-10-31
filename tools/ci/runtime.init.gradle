@@ -1,0 +1,7 @@
+// Resource limits only: never filter tests or change game rules/admission checks.
+allprojects {
+    tasks.withType(JavaExec).configureEach {
+        maxHeapSize = '2G'
+        jvmArgs '-XX:ActiveProcessorCount=2'
+    }
+}
