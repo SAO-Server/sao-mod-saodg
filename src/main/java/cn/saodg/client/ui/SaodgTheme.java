@@ -16,7 +16,9 @@ import java.util.Properties;
  * clock and caves with the pack's thresholds). Without it SAODG stays Dark. No class of the pack is referenced.
  */
 public final class SaodgTheme {
-    private static final String PACK_MOD = "sao", PREFS = "sao-interface-packui.properties";
+    /** The pack edition's mod id: sao_interface_packui in the release jars, sao in older builds. */
+    private static final String[] PACK_MODS = {"sao_interface_packui", "sao"};
+    private static final String PREFS = "sao-interface-packui.properties";
     /** The pack's Auto cave thresholds (sky light at the eyes); the clock thresholds are in SaoPalette.clockDark. */
     static final int CAVE_IN = 0, CAVE_OUT = 3;
     private static long checkedAt = Long.MIN_VALUE, modified = Long.MIN_VALUE;
@@ -41,8 +43,11 @@ public final class SaodgTheme {
     private static void refresh() {
         long now = System.currentTimeMillis(); if (now - checkedAt < 1000) { return; } checkedAt = now;
         try {
-            var file = ModList.get().getModFileById(PACK_MOD);
-            present = file != null && Files.exists(file.getFile().findResource("cn", "saomod", "saoui", "forge", "packui", "PackPrefs.class"));
+            present = false;
+            for (String id : PACK_MODS) {
+                var file = ModList.get().getModFileById(id);
+                if (file != null && Files.exists(file.getFile().findResource("cn", "saomod", "saoui", "forge", "packui", "PackPrefs.class"))) { present = true; break; }
+            }
             if (!present) { return; }
             Path prefs = FMLPaths.CONFIGDIR.get().resolve(PREFS);
             long stamp = Files.exists(prefs) ? Files.getLastModifiedTime(prefs).toMillis() : -1;
