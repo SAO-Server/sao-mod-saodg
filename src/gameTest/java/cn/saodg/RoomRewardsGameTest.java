@@ -78,6 +78,12 @@ public final class RoomRewardsGameTest {
                         try { RoomSpawnPlacement.choose(world, prepared.get(0), blocked, random, blocked::equals, List.of()); }
                         catch (java.io.IOException expected) { refused = true; }
                         helper.assertTrue(refused, "A blocked anchor must fail instead of spawning inside a wall");
+                        var unlucky = new java.util.Random(0) { @Override public int nextInt(int bound) { return bound - 1; } };
+                        var narrow = anchor.offset(-5, 0, -5); var probe = RoomEnemyTypes.create("minecraft:zombie", world);
+                        helper.assertTrue(RoomSpawnPlacement.choose(world, probe, anchor, unlucky, narrow::equals, List.of()).equals(narrow),
+                                "A valid narrow floor must survive 96 unlucky random samples");
+                        helper.assertTrue(RoomSpawnPlacement.choose(world, probe, List.of(blocked, narrow), unlucky, narrow::equals, List.of()).equals(narrow),
+                                "A blocked preferred anchor must fall back to another authored anchor");
                         Method complete = method("completeRoom", InstanceService.RuntimeRun.class, int.class), keys = method("tickKeys", InstanceService.RuntimeRun.class);
                         complete.invoke(service.encounters(), run, source);
                         var key = (DungeonKey) world.getEntity(record.pendingKeys.get(source)); bodies.add(key);

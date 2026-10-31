@@ -18,8 +18,8 @@
 | 职业 | 现有源码 `Professions.role(ServerPlayer)` 与 `PlayerData` 职业字段 | 在真实JAR核对签名后适配；未知职业显示未知，不假设角色编号永远不变 |
 | 濒死 | `SocialSystem.downed(Player)`；原生救援逻辑 | 查询并跟踪状态变化；不主动再次调用 `tryDown` |
 | 社交队伍 | `com.sao.saomenu.party.SAOTeamManager.teamOf(server, player)` | 返回原生队伍或null；选定在线成员后固定本次UUID名单 |
-| 客户端原生同步 | `SaoNetwork.sync(ServerPlayer)` | 仅在合法改变SAO状态的适配流程中调用；地牢地图使用自己的网络 |
-| SAO经验 | `PlayerData.xp(ServerPlayer, int)` | 首发不通过此方法追加通关经验，避免与已有击杀路径叠加 |
+| 客户端原生同步 | `SaoNetwork.sync(ServerPlayer)` | 仅在合法改变SAO状态的适配流程中调用；迷宫区地图使用自己的网络 |
+| SAO经验 | `PlayerData.xp(ServerPlayer, int)` | 原生击杀经验保留；启用奖励的新局另按难度/评分固定通关奖励，统一经原生经验回执提交 |
 | 珂尔余额 | 当前 KubeJS 2001.6.5-build.26 钱包为玩家文件 `KubeJSPersistentData.PlayerPersisted.sao_kol_balance`，现有钱包模块拥有 | 不由SAODG核心直接读写或发旧币；不能与 ForgeData 中同名字段混用 |
 | 钱包公开函数 | `global.saoWalletBalance`、`global.saoWalletTransact`、`global.saoWalletSavePlayer` | 可作扩展基础，但当前不等于通用持久领奖事务 |
 | FTB进度 | 现有任务线 ports 使用FTB `TeamData` | 由脚本适配事实与解锁条件，不让引擎依赖FTB队伍 |
@@ -40,7 +40,7 @@
 | --- | --- |
 | `PartyProvider` | 玩家UUID → 已知/未知的队伍视图与成员UUID；无队伍可单人开本 |
 | `PlayerProfileProvider` | 玩家UUID → 已知等级/职业/濒死状态；区分未知与false |
-| `AdmissionPolicy` | 已冻结候选名单、地牢、难度 → 允许/拒绝及每人原因 |
+| `AdmissionPolicy` | 已冻结候选名单、迷宫区、难度 → 允许/拒绝及每人原因 |
 | `RewardTransactionPort` | 持久操作ID与服务端固定奖励 → `APPLIED / ALREADY_APPLIED / RETRY / REJECTED / UNCONFIRMED` |
 | `ConfirmedFactSink` | 带唯一ID的房间/通关事实 → 已确认/可重试 |
 | `SaveBarrier` | 保存并确认指定操作回执已持久化；不能只依赖日志没有报错 |
@@ -48,7 +48,7 @@
 
 基础模式提供自己的小队大厅、原版角色信息和原生物品奖励适配；服务器正式预设选用SAO与钱包适配，不因缺失脚本自动回退到可能改变经济的另一实现。
 
-当前源码另提供自有地牢成长与数据包 admission 前置：等级只读取已确认的地牢 XP，通关次数只索引新结果中的显式最终资格凭证。
+当前源码另提供自有迷宫区成长与数据包 admission 前置：等级只读取已确认的迷宫区 XP，通关次数只索引新结果中的显式最终资格凭证。
 该检查针对每位成员，与 KubeJS/SAO/FTB 入场条件叠加；不替代原任务、原角色等级或正式预设的安全门槛。字段与升级兼容见[开发说明](DEVELOPMENT.md)。
 
 ### 3.2 拟新增查询与请求
@@ -123,12 +123,12 @@ KubeJS的 `getPersistentData()` 与Java的Forge持久数据不能未经测试就
 
 | 现有脚本/系统 | 当前行为或风险 | 拟调整 |
 | --- | --- | --- |
-| `sao_battle_monitor.js` | 按附近玩家组建Boss战并调整生命/攻击 | 受管地牢怪由SAODG独占数值和名单；提前跳过旧调血流程 |
+| `sao_battle_monitor.js` | 按附近玩家组建Boss战并调整生命/攻击 | 受管迷宫区怪由SAODG独占数值和名单；提前跳过旧调血流程 |
 | `sao_boss_enrage.js` | 按实体类型与血量阈值加狂暴属性 | SAODG首领自行管理阶段；受管实体不再叠加旧狂暴 |
-| `sao_combat_income.js` | 直接/宠物击杀发珂尔；部分实体再给SAO经验 | 受管地牢怪不发旧珂尔、不走旧额外XP；原生SAO击杀XP保留一条路径 |
-| `sao_boss_armor_drops.js` | 按实体类型掉护甲 | 受管地牢怪禁用旧护甲奖；首发奖励只由RewardService决定 |
+| `sao_combat_income.js` | 直接/宠物击杀发珂尔；部分实体再给SAO经验 | 受管迷宫区怪不发旧珂尔、不走旧额外XP；原生SAO击杀XP保留一条路径 |
+| `sao_boss_armor_drops.js` | 按实体类型掉护甲 | 受管迷宫区怪禁用旧护甲奖；首发奖励只由RewardService决定 |
 | `sao_quest_kill_history.js`及FTB KillTask | 原版统计与自定义历史可能推进任务 | 新局默认不把受管怪计入旧击杀目标，按局冻结 `allowLegacyKillObjectives`；同时覆盖统计、KillTask 与历史入口，通关使用独立事实 |
-| `sao_downed_safety.js`、startup玩家钩子 | 防止濒死操作、治疗及最后tick救援竞争 | 保留保护，不抢先改倒计时；地牢只消费最终事实 |
+| `sao_downed_safety.js`、startup玩家钩子 | 防止濒死操作、治疗及最后tick救援竞争 | 保留保护，不抢先改倒计时；迷宫区只消费最终事实 |
 | `sao_floor_bosses.js`等全局命名/数值规则 | spawned回调可能在实体加入世界时生效 | 新`saodg:*`实体避开类型匹配；复用第三方实体时验证标记时序与过滤 |
 | 回家、传送、水分/治疗、枪械、随从等 | 可能越界、直接改生命或特殊归属 | 对受管实例加入策略检查；第三方直接写入另行测，不能仅凭事件过滤认为全部覆盖 |
 
@@ -140,15 +140,17 @@ KubeJS的 `getPersistentData()` 与Java的Forge持久数据不能未经测试就
 
 已读旧源码包含 `ExternalKillXp` 对外部生物发经验，以及 `SaoEvents`、`BossProgress`、`ImportedBoss` 等自己的奖励入口。取消物品掉落或原版经验球不等于阻止这些直接调用 `PlayerData.xp()` 的路径。
 
-首发政策：允许原生SAO击杀XP，不追加通关攻略XP；受管实体跳过KubeJS额外XP与珂尔。地牢经验单独保存。对原生外部XP按增大的生命计算是否造成供给过量，必须测量并限制怪物定义/强度；若需要调整，由只匹配受管实体的适配器进行，不能重复补发。
+当前政策（2026-10-31）：允许原生 SAO 击杀 XP；启用奖励且已绑定原生经验接口的新局，另为有效参与成员提供固定通关经验。试炼/标准/精英分别为 90–180 / 180–360 / 360–720，按 0–300 分线性增加，不按人数平分、不跟随等级膨胀、不与付费箱档位挂钩。受管实体仍跳过 KubeJS 额外 XP 与珂尔；SAODG 副本经验仍单独保存。
+
+通关结果先保存资格、经验所有者与策略版本，再生成每局每人唯一的原生 XP 请求；沿用现有意图、人物回执、保存回读与资产租约。历史结果无新字段时不追补，失败/中止/挂机不产生通关经验。SAO 仍独占等级曲线和上限；接口版本不匹配时等待，不写原生 XP 字段或改发原版经验。击杀请求仍要求原死亡链接，通关请求必须匹配持久化的成功结果，不用虚构死亡授权。
 
 当前源码在已匹配的 `ExternalKillXp.onDeath` 实际调用 `PlayerData.xp` 处捕获原生资格、接收者和数额；受管怪不立即发放，也不再次派发死亡事件。
-真实死亡及其链接持久确认后才把原请求交给原生经验函数，并以人物文件中的回执确认；离线时等待实际在线玩家，不构造替身，不由地牢复制 SAO 等级曲线。
+真实死亡及其链接持久确认后才把原请求交给原生经验函数，并以人物文件中的回执确认；离线时等待实际在线玩家，不构造替身，不由迷宫区复制 SAO 等级曲线。
 原生 r234 与本地 `sao-gameplay-fixes` 曲线 v2 使用不同所有者标识，旧请求不会在版本变化后静默换公式。新源码与实际钩子、曲线、保存和重启行为仍未运行验收，正式预设继续阻断。
 
 旧击杀目标与这条 XP 政策分别配置。新局默认 `allowLegacyKillObjectives=false`：受管怪不计入原版击杀记分/实体类型统计/对应击杀进度、旧 FTB KillTask 与兼容任务历史。
 设为 true 则沿用这些旧入口的原行为；取值在开局保存，不因重载改写已有局，旧运行记录缺少该字段时保留原行为，不回滚已存在的统计/任务进度。
-这项策略不关闭原生 SAO XP、SAO 个人 kills 字段或普通世界成长；自定义地牢 Boss 仍不能调用原生楼层胜利接口。
+这项策略不关闭原生 SAO XP、SAO 个人 kills 字段或普通世界成长；自定义迷宫区 Boss 仍不能调用原生楼层胜利接口。
 
 首发自定义Boss不继承原生主线Boss类型，不调用 `GuideWorld.onGuardKilled`、`BossProgress.record` 或伪造原生楼层胜利。复用原生/第三方Boss需要先验证其死亡方法本身是否发物品、改变主线或脱离实例。
 
@@ -172,18 +174,18 @@ KubeJS的 `getPersistentData()` 与Java的Forge持久数据不能未经测试就
 ### 8.1 不变量
 
 - 同一玩家同一局的基础奖励最多提交一次；个人宝箱最多选择并领取一次。
-- 同一操作的物品、珂尔扣/增款、地牢经验及玩家领取回执位于同一个玩家文件的提交边界。
+- 同一操作的物品、珂尔扣/增款、攻略经验及玩家领取回执位于同一个玩家文件的提交边界。
 - 世界账本可以暂时落后于玩家回执，恢复时以已确认的玩家回执对账；不得因此重新加物品。
 - 不把跨多个文件的写入声称为原生原子事务；依赖持久意图日志、保存屏障和幂等接收方。
 - 不确定是否保存成功时进入待确认状态，不通过盲目回滚/重发解决。
 
-现有 `saoWalletTransact` 支持资金、物品、空间和某类任务回执，但没有SAODG通用operation契约。需要扩展钱包适配或增加同等强度的专用事务入口，不能复用任务线claim字段冒充地牢回执。
+现有 `saoWalletTransact` 支持资金、物品、空间和某类任务回执，但没有SAODG通用operation契约。需要扩展钱包适配或增加同等强度的专用事务入口，不能复用任务线claim字段冒充迷宫区回执。
 
 ### 8.2 操作标识与记录
 
 每个操作在服务端首次创建时分配稳定UUID并持久保存。基础奖励和个人宝箱使用不同操作ID；同一个宝箱操作绑定 `runId + playerId + choiceId + payloadHash + rewardVersion`，重试不重新生成UUID。
 
-玩家文件保存：`PlayerPersisted.saodg.reward_receipts[operationId]`，包含内容散列、选择、提交版本与状态。地牢成长存入 `PlayerPersisted.saodg.progress`，同次提交；既有钱包余额字段不迁移。
+玩家文件保存：`PlayerPersisted.saodg.reward_receipts[operationId]`，包含内容散列、选择、提交版本与状态。迷宫区成长存入 `PlayerPersisted.saodg.progress`，同次提交；既有钱包余额字段不迁移。
 
 世界账本保存固定RewardOffer、资格证据、操作状态和所有者，按UUID索引。客户端仅提交 `runId + offerId + revision + requestId`，绝不接受客户端提供价格、掉落NBT或奖励数量。
 
@@ -193,7 +195,7 @@ KubeJS的 `getPersistentData()` 与Java的Forge持久数据不能未经测试就
 2. 先查玩家回执。已确认同散列操作返回 `ALREADY_APPLIED`；同ID不同散列拒绝并报告冲突。
 3. 检查选择状态、余额、额度、所有物品可注册、精确NBT与背包容量，构造最终资产快照；不要先扣费。确认前的返回/取消不产生副作用。
 4. 将固定选择和操作意图写入持久日志，保存屏障成功后锁定本次宝箱选择。不能在世界记录尚未保存时修改玩家资产。
-5. 在钱包唯一事务入口中应用物品、余额、地牢经验及同一操作回执。回执进入 `APPLIED_UNCONFIRMED`，不能再次添加同批物品。
+5. 在钱包唯一事务入口中应用物品、余额、攻略经验及同一操作回执。回执进入 `APPLIED_UNCONFIRMED`，不能再次添加同批物品。
 6. 调用保存屏障确认玩家文件中该操作及payload散列已经落盘，再把操作标记为已确认。保存屏障应检测实际保存失败；仅调用可能内部吞异常的 `saveAll()` 并看到返回，不足以认定成功。
 7. 世界账本确认完成，发布 `rewardCommitted`；outbox稍后投递FTB或公告事实。世界确认落盘失败时可重试，玩家回执阻止二次扣发。
 
@@ -224,13 +226,13 @@ v1免费入场。未来多人门票/珂尔入场要另做每人预留、全员�
 
 ## 9. FTB 任务事实与旧统计旁路
 
-地牢完成事实使用 `saodg:run_completed` 等独立类型与唯一factId，包含runId、玩家UUID、地牢ID、难度、结果版本。脚本以该事实驱动专门的地牢任务。
+迷宫区完成事实使用 `saodg:run_completed` 等独立类型与唯一factId，包含runId、玩家UUID、迷宫区ID、难度、结果版本。脚本以该事实驱动专门的迷宫区任务。
 
 首次通关类目标可通过“已达到目标状态”幂等更新。计数任务需接收方保存factId回执或查询SAODG已完成局集合，不能每次事件回放就简单 `+1`。
 
 FTB队伍与SAO社交队伍不是同一权威：参战资格取SAODG固定名单；FTB共享目标按接收时的明确政策更新。首发个人通关记录保存个人；若给FTB队伍计数，必须在完成时固定目标TeamData身份并定义后续换队行为。
 
-同类型地牢怪可能仍增加原版击杀统计，既有FTB任务也可能直接监听Forge死亡；因此首发尽量使用 `saodg:*` 自有怪物，并审计任务筛选。不能仅加一个KubeJS `return` 就承诺所有旧任务完全不受地牢击杀影响。
+同类型迷宫区怪可能仍增加原版击杀统计，既有FTB任务也可能直接监听Forge死亡；因此首发尽量使用 `saodg:*` 自有怪物，并审计任务筛选。不能仅加一个KubeJS `return` 就承诺所有旧任务完全不受迷宫区击杀影响。
 
 ## 10. 兼容验收与发布产物
 

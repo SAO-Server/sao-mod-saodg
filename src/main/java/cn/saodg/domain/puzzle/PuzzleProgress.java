@@ -4,6 +4,8 @@ import java.util.*;
 
 /** Small server-authoritative puzzles. No answer or seed is accepted from the client. */
 public final class PuzzleProgress {
+    public static final Set<String> TYPES = Set.of("runes", "light", "seals", "balance", "flow", "circuit");
+    private static final int[] WEIGHTS = {2, 3, 5};
     private final String type;
     private final int players;
     private final List<Integer> sequence;
@@ -11,12 +13,20 @@ public final class PuzzleProgress {
     private final int[] initialMirrors = new int[3];
     private final Map<Integer, UUID> seals = new HashMap<>();
     private final Map<Integer, UUID> mirrorEditors = new HashMap<>();
+    private final int[] controls = new int[3];
+    private final Map<Integer, UUID> controlEditors = new HashMap<>();
+    private final int balanceTarget;
+    private final List<Integer> flowTargets;
     private final Set<UUID> contributors = new HashSet<>();
     private int progress;
     private long sealDeadline = -1;
     private boolean failed;
     private boolean completed;
+    private boolean shortCircuited;
     private boolean failureRecorded;
+    private boolean motorStarted;
+    private boolean circuitBonusCompleted;
+    private final Set<UUID> bonusContributors = new HashSet<>();
     private long revision;
     public record BeamPoint(int x, int z) {}
     public record BeamTrace(List<BeamPoint> points, boolean connected) {
@@ -24,27 +34,57 @@ public final class PuzzleProgress {
     }
 
     public PuzzleProgress(String type, long seed, int players) {
-        if (!Set.of("runes", "light", "seals").contains(type) || players < 1 || players > 4) { throw new IllegalArgumentException("invalid puzzle"); }
+        if (!TYPES.contains(type) || players < 1 || players > 4) { throw new IllegalArgumentException("invalid puzzle"); }
         this.type = type; this.players = players;
         Random random = new Random(seed);
         List<Integer> order = new ArrayList<>(List.of(0, 1, 2)); Collections.shuffle(order, random); sequence = List.copyOf(order);
         for (int i = 0; i < 3; i++) { mirrors[i] = random.nextInt(2); }
         if (beamConnected(mirrors)) { mirrors[0] ^= 1; }
         System.arraycopy(mirrors, 0, initialMirrors, 0, 3);
+        int[] targets = {7, 8, 11, 13, 16, 19, 22, 25}; balanceTarget = targets[random.nextInt(targets.length)];
+        var distribution = new ArrayList<>(List.of(1, 2, 3)); Collections.shuffle(distribution, random); flowTargets = List.copyOf(distribution);
     }
     public String type() { return type; }
     public List<Integer> sequence() { return sequence; }
     public List<Integer> mirrors() { return List.of(mirrors[0], mirrors[1], mirrors[2]); }
     public boolean failed() { return failed; }
     public boolean completed() { return completed; }
+    public boolean shortCircuited() { return shortCircuited; }
+    public boolean motorStarted() { return motorStarted; }
+    public boolean circuitBonusCompleted() { return circuitBonusCompleted; }
+    public boolean canStartMotor() { return type.equals("circuit") && completed && !motorStarted && !shortCircuited; }
+    public boolean startMotor(UUID actor) {
+        if (actor == null || !canStartMotor()) { return false; }
+        motorStarted = true; controlEditors.clear(); bonusContributors.add(actor); revision++; return true;
+    }
+    public Set<UUID> bonusContributors() { return circuitBonusCompleted ? Set.copyOf(bonusContributors) : Set.of(); }
     public int progress() { return progress; }
     public long revision() { return revision; }
     public boolean failureRecorded() { return failureRecorded; }
     public boolean solo() { return players == 1; }
+    public boolean statePuzzle() { return Set.of("balance", "flow", "circuit").contains(type); }
+    public List<Integer> controlValues() { return List.of(controls[0], controls[1], controls[2]); }
+    public List<Integer> weights() { return type.equals("flow") ? List.of(1, 2, 3) : List.of(2, 3, 5); }
+    public List<Integer> targetValues() {
+        return type.equals("balance") ? List.of(balanceTarget) : type.equals("flow") ? flowTargets : List.of(1, 1, 1);
+    }
+    public List<Integer> displayValues() {
+        if (type.equals("balance")) { return List.of(WEIGHTS[0] * controls[0] + WEIGHTS[1] * controls[1] + WEIGHTS[2] * controls[2]); }
+        if (type.equals("flow")) {
+            int[] levels = new int[3]; for (int i = 0; i < 3; i++) { levels[controls[i]] += i + 1; }
+            return List.of(levels[0], levels[1], levels[2]);
+        }
+        if (motorStarted) { return controlValues().stream().map(value -> value == 0 ? 1 : 0).toList(); }
+        return DeltaStarWiring.starConnections(controlValues());
+    }
     public int requiredActors() { return type.equals("seals") ? Math.min(players, 3) : 1; }
     public int distinctActors() { return new HashSet<>(seals.values()).size(); }
     public long remainingTicks(long tick) { return completed || sealDeadline < 0 ? 0 : Math.max(0, sealDeadline - tick); }
     public Set<Integer> activeControls() {
+        if (statePuzzle()) {
+            var active = new HashSet<Integer>(); for (int i = 0; i < 3; i++) { if (controls[i] != 0) { active.add(i); } }
+            return Set.copyOf(active);
+        }
         return type.equals("seals") && players > 1 ? Set.copyOf(seals.keySet())
                 : type.equals("light") ? Set.of() : Set.copyOf(sequence.subList(0, progress));
     }
@@ -59,7 +99,20 @@ public final class PuzzleProgress {
     public Set<UUID> contributors() { return completed ? Set.copyOf(contributors) : Set.of(); }
 
     public boolean interact(int control, UUID actor, long tick) {
-        if (control < 0 || control > 2 || actor == null || tick < 0 || completed) { return false; }
+        if (control < 0 || control > 2 || actor == null || tick < 0 || shortCircuited || circuitBonusCompleted
+                || completed && !motorStarted) { return false; }
+        if (motorStarted) {
+            // Break the star bus before making delta bridges. Route 3 remains a deliberate hazard.
+            controls[control] = switch (controls[control]) { case 2 -> 1; case 1 -> 0; case 0 -> 3; default -> 2; };
+            controlEditors.put(control, actor); revision++;
+            var bridges = DeltaStarWiring.bridges(controlValues());
+            if (DeltaStarWiring.shortCircuit(bridges)) {
+                shortCircuited = true; failed = true; failureRecorded = true; bonusContributors.clear();
+            } else if (DeltaStarWiring.isDelta(bridges)) {
+                circuitBonusCompleted = true; bonusContributors.addAll(controlEditors.values());
+            }
+            return false; // The Y solve is a separate, already latched room completion.
+        }
         advance(tick); revision++;
         switch (type) {
             case "runes" -> {
@@ -67,8 +120,23 @@ public final class PuzzleProgress {
                 else { contributors.add(actor); if (++progress == 3) { completed = true; } }
             }
             case "light" -> {
-                mirrors[control] ^= 1; mirrorEditors.put(control, actor); completed = beamConnected(mirrors);
+                mirrors[control] ^= 1;
+                if (mirrors[control] == initialMirrors[control]) { mirrorEditors.remove(control); } else { mirrorEditors.put(control, actor); }
+                completed = beamConnected(mirrors);
                 if (completed) { progress = 3; contributors.addAll(mirrorEditors.values()); }
+            }
+            case "balance", "flow", "circuit" -> {
+                controls[control] = (controls[control] + 1) % (type.equals("flow") ? 3 : 4);
+                if (controls[control] == 0) { controlEditors.remove(control); } else { controlEditors.put(control, actor); }
+                var shown = displayValues(); var target = targetValues(); completed = type.equals("circuit")
+                        ? DeltaStarWiring.isStar(DeltaStarWiring.bridges(controlValues())) : shown.equals(target);
+                if (type.equals("circuit") && DeltaStarWiring.shortCircuit(DeltaStarWiring.bridges(controlValues()))) {
+                    shortCircuited = true; failed = true; failureRecorded = true; progress = 0; controlEditors.clear();
+                    return false;
+                }
+                progress = completed ? 3 : type.equals("flow") ? (int) java.util.stream.IntStream.range(0, 3).filter(i -> shown.get(i).equals(target.get(i))).count()
+                        : type.equals("circuit") ? (int) shown.stream().filter(value -> value == 1).count() : Math.min(2, shown.get(0) * 3 / balanceTarget);
+                if (completed) { contributors.addAll(controlEditors.values()); }
             }
             case "seals" -> {
                 if (players == 1) {
@@ -86,7 +154,8 @@ public final class PuzzleProgress {
         return completed;
     }
     public void reset() {
-        if (!completed) { revision++; progress = 0; failed = false; seals.clear(); mirrorEditors.clear(); contributors.clear(); sealDeadline = -1; System.arraycopy(initialMirrors, 0, mirrors, 0, 3); }
+        if (!completed && !shortCircuited) { revision++; progress = 0; failed = false; seals.clear(); mirrorEditors.clear(); controlEditors.clear(); contributors.clear(); sealDeadline = -1;
+            System.arraycopy(initialMirrors, 0, mirrors, 0, 3); Arrays.fill(controls, 0); }
     }
 
     /** Slash=0 and backslash=1 at (0,2), (0,0), (2,0); receiver at (2,2). */

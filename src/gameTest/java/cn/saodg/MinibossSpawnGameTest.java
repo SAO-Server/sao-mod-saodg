@@ -49,7 +49,10 @@ public final class MinibossSpawnGameTest {
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(chunks.keySet().stream().allMatch(world::areEntitiesLoaded), "Waiting for real spawn chunks"))
                 .thenExecute(() -> {
                     try { verify(helper, runtime, chosen, combat.index(), boss.index()); }
-                    catch (Exception error) { throw new net.minecraft.gametest.framework.GameTestAssertException("Miniboss spawning: " + error); }
+                    catch (Exception error) {
+                        cn.saodg.bootstrap.Saodg.LOGGER.error("Miniboss spawning fixture failed", error);
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("Miniboss spawning: " + error);
+                    }
                     finally {
                         floors.forEach((at, state) -> world.setBlock(at, state, 3));
                         chunks.forEach((chunk, old) -> { var pos = new net.minecraft.world.level.ChunkPos(chunk); world.setChunkForced(pos.x, pos.z, old); });
@@ -71,7 +74,16 @@ public final class MinibossSpawnGameTest {
             var mini = record.managed.values().stream().filter(RunRecord.ManagedEntity::miniboss).findFirst().orElseThrow();
             var body = (LivingEntity) world.getEntity(mini.id());
             helper.assertTrue(mini.required() && !mini.boss() && cn.saodg.platform.forge.RoomEnemyTypes.matchesVanilla(body), "Miniboss must be a required approved vanilla star, not the final boss");
-            helper.assertTrue(Math.abs(body.getMaxHealth() - 139.5) < .01 && body.getName().getString().contains("★"), "Two-member miniboss must apply its 90 HP budget and one 1.55 multiplier with a star name");
+            var original = (LivingEntity) body.getType().create(world);
+            helper.assertTrue(sameCombatStats(body, original) && body.getName().getString().contains("★"),
+                    "Two-member starred miniboss must keep its native attributes without role/party multipliers");
+            for (var entry : record.managed.values()) {
+                var actual = (LivingEntity) world.getEntity(entry.id()); var nativeBody = (LivingEntity) actual.getType().create(world);
+                if (!(actual instanceof cn.saodg.platform.forge.entity.DungeonEnemy)) {
+                    helper.assertTrue(sameCombatStats(actual, nativeBody),
+                            "Real wave spawn must preserve native/support attributes: " + entry.entityType());
+                }
+            }
             for (UUID id : progress.required()) { if (!id.equals(mini.id())) { progress.confirmDeath(progress.id(), id, false, true); } }
             helper.assertTrue(progress.state() == EncounterProgress.State.ACTIVE, "Other stars cannot finish the room while miniboss lives");
             helper.assertTrue(!progress.confirmDeath(progress.id(), mini.id(), true, true) && progress.confirmDeath(progress.id(), mini.id(), false, true)
@@ -79,7 +91,16 @@ public final class MinibossSpawnGameTest {
             spawn.invoke(runtime.encounters(), run, bossRoom, new EncounterProgress(UUID.randomUUID(), 1), true);
             var finalBoss = record.managed.values().stream().filter(RunRecord.ManagedEntity::boss).findFirst().orElseThrow();
             helper.assertTrue(!finalBoss.miniboss() && finalBoss.room() != mini.room() && world.getEntity(finalBoss.id()) != body, "Final boss has a separate actual body and room");
+            helper.assertTrue(((LivingEntity) world.getEntity(finalBoss.id())).getMaxHealth()
+                    == content.bosses().get(content.rooms().get(layout.rooms().get(bossRoom).definitionId()).boss()).health(),
+                    "Standalone authored boss keeps its own configured health without a party multiplier");
             var saved = record.save(); var loaded = RunRecord.load(saved);
+            var archer = record.managed.values().stream().filter(entry -> entry.entityType().equals("saodg:ruins_archer")).findFirst().orElseThrow();
+            var archerBody = (LivingEntity) world.getEntity(archer.id());
+            helper.assertTrue(!loaded.managed.get(archer.id()).equipmentHash().isEmpty()
+                    && cn.saodg.platform.forge.RoomEnemyTypes.disposableSupportEquipment(archerBody, archer), "Authored bow fingerprint must survive codec and permit cleanup");
+            archerBody.getMainHandItem().getOrCreateTag().putBoolean("foreign_asset", true);
+            helper.assertTrue(!cn.saodg.platform.forge.RoomEnemyTypes.disposableSupportEquipment(archerBody, archer), "Externally changed equipment must retain asset protection");
             helper.assertTrue(loaded.managed.get(mini.id()).miniboss() && !loaded.managed.get(finalBoss.id()).miniboss(), "Both identities must round trip independently");
             var legacy = saved.copy(); for (var entry : legacy.getList("managed_entities", net.minecraft.nbt.Tag.TAG_COMPOUND)) { ((net.minecraft.nbt.CompoundTag) entry).remove("miniboss"); }
             helper.assertTrue(RunRecord.load(legacy).managed.values().stream().noneMatch(RunRecord.ManagedEntity::miniboss), "Old journals do not invent miniboss identity");
@@ -89,5 +110,19 @@ public final class MinibossSpawnGameTest {
             for (var entity : record.managed.values()) { var body = world.getEntity(entity.id()); if (body != null) { body.discard(); } ((Map<?, ?>) index.get(runtime)).remove(entity.id()); }
             runs.remove(record.id); runtime.checkpoint();
         }
+    }
+
+    /** AttributeMap.save serializes lazily instantiated slots, not a canonical snapshot of defaults. */
+    private static boolean sameCombatStats(LivingEntity actual, LivingEntity original) {
+        for (var attribute : List.of(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH,
+                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE,
+                net.minecraft.world.entity.ai.attributes.Attributes.ARMOR,
+                net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS,
+                net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED,
+                net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE,
+                net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE)) {
+            if (Math.abs(actual.getAttributeValue(attribute) - original.getAttributeValue(attribute)) > .000001) { return false; }
+        }
+        return true;
     }
 }

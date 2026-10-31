@@ -45,13 +45,13 @@ public final class CombatGameTest {
         }
     }
 
-    @GameTest(template = "empty", batch = "combat", timeoutTicks = 16000)
-    public static void threePuzzleRunsAndBossThresholdsThroughActualService(GameTestHelper helper) throws Exception {
+    @GameTest(template = "empty", batch = "combat", timeoutTicks = 32000)
+    public static void allPuzzleRunsAndBossThresholdsThroughActualService(GameTestHelper helper) throws Exception {
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(InstanceService.require(helper.getLevel().getServer()).runs().stream()
                         .allMatch(r -> InstanceService.require(helper.getLevel().getServer()).slots().get(r.record.slot).state() == cn.saodg.domain.instance.SlotAllocator.State.QUARANTINED),
                 "Waiting for retained recovery/cleanup jobs"))
                 .thenExecute(() -> {
-                    try { combatCycle(helper, 3, false); }
+                    try { combatCycle(helper, 6, false); }
                     catch (Exception error) { throw new GameTestAssertException("Combat fixture setup failed: " + error); }
                 });
     }
@@ -95,12 +95,14 @@ public final class CombatGameTest {
         if (settlementRecovery) { player.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 3)); }
         Map<String, Long> puzzleSeeds = new TreeMap<>();
         var snapshot = Saodg.CONTENT.snapshot(); var definition = snapshot.dungeons().get("saodg:ruins_01");
-        for (long seed = 0; puzzleSeeds.size() < 3 && seed < 1000; seed++) {
+        var puzzleTypes = snapshot.pool(definition).stream().filter(template -> template.kind() == Layout.Kind.PUZZLE)
+                .map(template -> snapshot.rooms().get(template.id()).puzzle()).collect(java.util.stream.Collectors.toSet());
+        for (long seed = 0; puzzleSeeds.size() < puzzleTypes.size() && seed < 1000; seed++) {
             var layout = new LayoutGenerator().generate(seed, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
             var puzzle = layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.PUZZLE).findFirst().orElseThrow();
             puzzleSeeds.putIfAbsent(snapshot.rooms().get(puzzle.definitionId()).puzzle(), seed);
         }
-        helper.assertTrue(puzzleSeeds.size() == 3, "All three puzzle definitions need reproducible test seeds");
+        helper.assertTrue(puzzleSeeds.keySet().equals(puzzleTypes), "Every active puzzle type needs a reproducible test seed: " + puzzleSeeds.keySet());
         var seeds = new ArrayList<>(puzzleSeeds.values());
         for (long seed = 0; seeds.size() < successfulRuns; seed++) {
             if (!seeds.contains(seed)) { seeds.add(seed); }
@@ -366,8 +368,13 @@ public final class CombatGameTest {
                             bloodBetweenChecked[0] = true;
                         }
                         if (roomState.encounter.wave() == 2 && roomState.encounter.state() == EncounterProgress.State.ACTIVE) {
-                            helper.assertTrue(bloodBetweenChecked[0] && run.record.managed.values().stream().filter(value -> value.room() == current.index()).count() == 8,
-                                    "The second blood batch must add four new enemies after the real inter-round wait");
+                            var bloodDefinition = run.snapshot.rooms().get(current.definitionId());
+                            int totalWaves = run.layout.rooms().stream().map(placed -> run.snapshot.rooms().get(placed.definitionId()).encounter())
+                                    .filter(id -> !id.isEmpty()).mapToInt(id -> run.snapshot.encounters().get(id).waves().size()).sum();
+                            int expectedBodies = run.snapshot.encounters().get(bloodDefinition.encounter()).waves().stream()
+                                    .mapToInt(wave -> cn.saodg.domain.encounter.EncounterBalance.population(wave.count(), bloodDefinition.shape().cells().size(), wave.starredCount(), totalWaves)).sum();
+                            helper.assertTrue(bloodBetweenChecked[0] && run.record.managed.values().stream().filter(value -> value.room() == current.index()).count() == expectedBodies,
+                                    "The second blood batch must add its allocated population after the real inter-round wait");
                             bloodSecondChecked[0] = true;
                         }
                     }
@@ -400,9 +407,14 @@ public final class CombatGameTest {
                     var required = roomState.encounter.required().stream().filter(id -> !run.record.confirmedEnemyDeaths.contains(id)).findFirst();
                     if (required.isPresent() && !(iteration[0] == successfulRuns && disappearance[0])) {
                         var actualEnemy = level.getEntity(required.get());
-                        helper.assertTrue(run.record.vanillaEnemies && actualEnemy != null && cn.saodg.platform.forge.RoomEnemyTypes.matchesVanilla(actualEnemy)
+                        helper.assertTrue(run.record.vanillaEnemies && actualEnemy != null
+                                        && (cn.saodg.platform.forge.RoomEnemyTypes.matchesVanilla(actualEnemy)
+                                            || cn.saodg.platform.forge.RoomEnemyTypes.matchesSupport(actualEnemy)
+                                            || actualEnemy.getType() == cn.saodg.platform.forge.SaodgRegistries.ENEMY.get()
+                                                && actualEnemy.getClass() == cn.saodg.platform.forge.entity.DungeonEnemy.class)
+                                        && runtime.isRegisteredEnemy(run, actualEnemy)
                                         && net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(actualEnemy.getType()).toString().equals(run.record.managed.get(required.get()).entityType()),
-                                "Ordinary/elite/blood waves must match the exact approved vanilla roster and their frozen managed identity");
+                                "Waves must use exact approved vanilla/support bodies or the small-body fallback, with their frozen managed identity");
                         helper.assertTrue(actualEnemy.hasCustomName() && actualEnemy.getCustomName().getString().startsWith("★"), "Required enemies must visibly carry their star marker");
                     }
                     if (iteration[0] == successfulRuns && !disappearance[0] && required.isPresent()) {
@@ -467,6 +479,10 @@ public final class CombatGameTest {
                     if (puzzle.type().equals("light")) {
                         control = 0; while (control < 3 && puzzle.mirrors().get(control) == (control == 2 ? 1 : 0)) { control++; }
                         helper.assertTrue(control < 3, "Unsolved light puzzle must have a valid mirror rotation");
+                    } else if (puzzle.statePuzzle()) {
+                        var goal = stateGoal(puzzle); control = 0;
+                        while (control < 3 && puzzle.controlValues().get(control).equals(goal.get(control))) { control++; }
+                        helper.assertTrue(control < 3, "Unsolved state puzzle must still have a valid control move");
                     } else { control = puzzle.sequence().get(puzzle.progress()); }
                     Point point = roomDefinition.controls().get(control);
                     click(runtime, run, player, StructurePlacer.world(run.record.slot, current, roomDefinition, point)); return;
@@ -570,8 +586,8 @@ public final class CombatGameTest {
         }
     }
 
-    private record PortalPeer(ServerPlayer player, io.netty.channel.embedded.EmbeddedChannel channel) {}
-    private static PortalPeer portalPeer(GameTestHelper helper, BlockPos home) throws Exception {
+    record PortalPeer(ServerPlayer player, io.netty.channel.embedded.EmbeddedChannel channel) {}
+    static PortalPeer portalPeer(GameTestHelper helper, BlockPos home) throws Exception {
         var server = helper.getLevel().getServer();
         var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
         var channel = new io.netty.channel.embedded.EmbeddedChannel(); channel.pipeline().addLast("packet_handler", connection);
@@ -638,7 +654,7 @@ public final class CombatGameTest {
         helper.assertTrue(runtime.resultSummaries(player.getUUID(), 100).stream().map(value -> (net.minecraft.nbt.CompoundTag) value)
                 .filter(value -> value.getUUID("id").equals(run.record.id)).allMatch(review::equals), "Duplicate terminal callbacks cannot rewrite the frozen review");
     }
-    private static void click(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, BlockPos marker) throws Exception {
+    static void click(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, BlockPos marker) throws Exception {
         var level = player.server.getLevel(InstanceServiceDimension.KEY);
         boolean reachable = false;
         double[][] approaches = {{0, 0, 1.75}, {1.75, 0, 0}, {0, 0, -1.75}, {-1.75, 0, 0}, {0, 1, 0}};
@@ -655,6 +671,16 @@ public final class CombatGameTest {
                     + "; hp=" + player.getHealth() + "; canAct=" + runtime.canAct(player.getUUID()) + "; legal=" + runtime.encounters().legalPosition(run, player)
                     + "; reachable=" + runtime.encounters().roomInteraction().reachable(player, marker) + "; target=" + level.getBlockState(marker) + "; phase=" + run.record.phase);
         }
+    }
+    private static List<Integer> stateGoal(cn.saodg.domain.puzzle.PuzzleProgress puzzle) {
+        if (puzzle.type().equals("circuit")) { return List.of(2, 2, 2); }
+        if (puzzle.type().equals("flow")) {
+            return List.of(puzzle.targetValues().indexOf(1), puzzle.targetValues().indexOf(2), puzzle.targetValues().indexOf(3));
+        }
+        for (int a = 0; a < 4; a++) { for (int b = 0; b < 4; b++) { for (int c = 0; c < 4; c++) {
+            if (2 * a + 3 * b + 5 * c == puzzle.targetValues().get(0)) { return List.of(a, b, c); }
+        } } }
+        throw new IllegalStateException("No attainable physical balance target");
     }
     private static int nextStep(Layout layout, int from, int goal) {
         Map<Integer, Integer> parent = new HashMap<>(); ArrayDeque<Integer> queue = new ArrayDeque<>(); parent.put(from, -1); queue.add(from);

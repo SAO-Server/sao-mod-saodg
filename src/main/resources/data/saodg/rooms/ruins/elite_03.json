@@ -1,15 +1,9 @@
 {
-    "schema_version": 3,
+    "schema_version": 5,
     "type": "elite",
-    "template": "saodg:ruins/elite_03",
     "footprint": [
         1,
         1
-    ],
-    "size": [
-        48,
-        24,
-        48
     ],
     "rotations": [
         0,
@@ -17,112 +11,136 @@
         180,
         270
     ],
-    "ports": [
-        {
-            "id": "north",
-            "min": [
-                21,
-                2,
-                0
-            ],
-            "max": [
-                26,
-                6,
-                0
-            ],
-            "facing": "north"
-        },
-        {
-            "id": "east",
-            "min": [
-                47,
-                2,
-                21
-            ],
-            "max": [
-                47,
-                6,
-                26
-            ],
-            "facing": "east"
-        },
-        {
-            "id": "south",
-            "min": [
-                21,
-                2,
-                47
-            ],
-            "max": [
-                26,
-                6,
-                47
-            ],
-            "facing": "south"
-        },
-        {
-            "id": "west",
-            "min": [
-                0,
-                2,
-                21
-            ],
-            "max": [
-                0,
-                6,
-                26
-            ],
-            "facing": "west"
-        }
-    ],
-    "spawns": [
-        [
-            16,
-            2,
-            30
-        ],
-        [
-            31,
-            2,
-            30
-        ],
-        [
-            16,
-            2,
-            36
-        ],
-        [
-            31,
-            2,
-            36
-        ]
-    ],
-    "arrival": [
-        24,
-        2,
-        24
-    ],
-    "secrets": [
-        [
-            10,
-            2,
-            37
-        ]
-    ],
     "enemies": 2,
     "health": 65,
     "attack": 5,
     "encounter": "saodg:ruins/elite",
+    "size": [
+        48,
+        36,
+        48
+    ],
+    "ports": [
+        {
+            "id": "north",
+            "facing": "north",
+            "min": [
+                21,
+                2,
+                0
+            ],
+            "max": [
+                26,
+                6,
+                0
+            ]
+        },
+        {
+            "id": "east",
+            "facing": "east",
+            "min": [
+                47,
+                2,
+                21
+            ],
+            "max": [
+                47,
+                6,
+                26
+            ]
+        },
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                21,
+                2,
+                47
+            ],
+            "max": [
+                26,
+                6,
+                47
+            ]
+        },
+        {
+            "id": "west",
+            "facing": "west",
+            "min": [
+                0,
+                2,
+                21
+            ],
+            "max": [
+                0,
+                6,
+                26
+            ]
+        }
+    ],
+    "arrival": [
+        24,
+        2,
+        25
+    ],
+    "spawns": [
+        [
+            22,
+            2,
+            15
+        ],
+        [
+            30,
+            2,
+            17
+        ],
+        [
+            21,
+            2,
+            32
+        ],
+        [
+            32,
+            2,
+            30
+        ]
+    ],
+    "secrets": [
+        [
+            38,
+            2,
+            40
+        ]
+    ],
+    "parts": [
+        {
+            "body_template": "saodg:special/elite_03/p00_body",
+            "wall_template": "saodg:special/elite_03/p00_walls",
+            "offset": [
+                0,
+                0,
+                0
+            ]
+        }
+    ],
     "secret_scenes": [
         {
             "index": 0,
             "kind": "inscription",
             "clue": [
-                24,
+                34,
                 2,
-                10
+                40
             ],
-            "text": "saodg.secret.clue.copper"
+            "text": "saodg.secret.clue.special_elite_03"
         }
-    ]
+    ],
+    "identity": {
+        "display_name": "room.saodg.special.elite_03",
+        "catalog_ids": [],
+        "source": "special_rooms_20261031/elite_03",
+        "shape": "single",
+        "theme": "ruins",
+        "connections": "junction"
+    }
 }

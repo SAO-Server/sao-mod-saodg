@@ -14,5 +14,6 @@ gradlew text eol=lf
 *.jar binary
 *.nbt binary
 *.png binary
+*.ogg binary
 # Exact upstream snapshot; SOURCE.json pins original bytes, including CRLF.
 compat/legacy-ui/sao_ui_core.js -text

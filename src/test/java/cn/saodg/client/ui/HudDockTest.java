@@ -97,6 +97,7 @@ class HudDockTest {
             if ((argb >>> 24) != 0) { marks.add(new Box(a, b, c, d)); }
         }
         @Override public void text(String text, float x, float y, int argb) { if (!text.isEmpty()) { marks.add(new Box(x, y, x + textWidth(text), y + 8)); } }
+        @Override public void text(String text, float x, float y, int argb, float scale) { if (!text.isEmpty()) { marks.add(new Box(x, y, x + textWidth(text) * scale, y + 8 * scale)); } }
         @Override public int textWidth(String text) { int w = 0; for (char ch : text.toCharArray()) { w += ch > 0x2E80 ? 9 : 6; } return w; }
     }
 }

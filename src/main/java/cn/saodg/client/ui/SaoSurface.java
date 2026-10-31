@@ -9,6 +9,8 @@ public interface SaoSurface {
     /** The game font, no drop shadow (the SAO sheets never shadow their ink). */
     void text(String text, float x, float y, int argb);
     int textWidth(String text);
+    /** Text drawn at {@code scale} from its top-left corner; surfaces that cannot scale draw it full size. */
+    default void text(String text, float x, float y, int argb, float scale) { text(text, x, y, argb); }
     /** An item sprite at a 16x16 origin; the preview draws a stand-in. */
     default void item(String id, int x, int y) {}
 }

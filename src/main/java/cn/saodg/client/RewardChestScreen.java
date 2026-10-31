@@ -418,28 +418,50 @@ public final class RewardChestScreen extends Screen {
         if (!key.equals(wellsKey)) { wellsKey = key; wellsAt = now; }
         if (!payload.isEmpty()) {
             RewardChestPaint.section(surface, palette, Component.translatable("saodg.reward.preview").getString(), left + 16, top + (chest() ? 128 : 60), PANEL_WIDTH - 32);
-            var kinds = new ArrayList<RewardChestPaint.Chip>();
-            RewardChestPaint.summary(surface, palette, chipLines(payload, kinds), kinds, center, top + panelHeight - 84, 1);
+            var kinds = new ArrayList<RewardChestPaint.Chip>(); var chips = chipLines(payload, kinds);
+            // Every chip keeps its whole value: a row wider than the window shrinks about its centre (the vanilla UiText rule).
+            float total = -5; for (String chip : chips) { total += RewardChestPaint.chipWidth(surface, chip) + 5; }
+            float fit = Math.min(1, (PANEL_WIDTH - 32) / Math.max(1F, total)); int chipsY = top + panelHeight - 84;
+            graphics.pose().pushPose(); graphics.pose().translate(center, chipsY + 7, 0); graphics.pose().scale(fit, fit, 1); graphics.pose().translate(-center, -chipsY - 7, 0);
+            RewardChestPaint.summary(surface, palette, chips, kinds, center, chipsY, 1); surface.flush();
+            graphics.pose().popPose();
         }
         if (selected().isEmpty()) { SaoPainter.empty(surface, palette, center, top + 96, Component.translatable("saodg.reward.chest_empty").getString()); }
         if (!lines.isEmpty()) { RewardChestPaint.notice(surface, palette, lines, center, top + panelHeight - 30, waiting && !ClientState.timedOut(), now); }
         surface.flush();
         int order = 0; for (var child : children()) { if (child instanceof RewardButton b && !b.tier && !b.icon.isEmpty()) { b.order = order++; } }
         super.render(graphics, mx, my, partial); graphics.pose().popPose();
-        for (var child : children()) { if (child instanceof RewardButton button && !button.tooltip.isEmpty()
+        boolean hinted = false;
+        for (var child : children()) { if (child instanceof RewardButton button
                 && mx >= button.getX() && mx < button.getX() + button.getWidth() && my >= button.getY() && my < button.getY() + button.getHeight()) {
             var hintLines = new ArrayList<net.minecraft.util.FormattedCharSequence>(); for (var line : button.tooltip) { hintLines.add(line.getVisualOrderText()); }
-            SaoHint.render(graphics, hintLines, mouseX, mouseY);
+            // A caption the SAO row or card had to cut short shows whole in the hint.
+            if (hintLines.isEmpty() && button.labelCut()) { hintLines.add(button.getMessage().getVisualOrderText()); }
+            if (!hintLines.isEmpty()) { SaoHint.render(graphics, hintLines, mouseX, mouseY); hinted = true; }
         } }
+        // A notice longer than its two lines ends in "…"; the whole text shows in the hint under the pointer.
+        if (!hinted && noticeCut() && mx >= left + 12 && mx < left + PANEL_WIDTH - 12 && my >= top + panelHeight - 30 && my < top + panelHeight - 4) {
+            SaoHint.render(graphics, font.split(Component.translatable(noticeKey()), Math.max(80, Math.min(360, width - 24))), mouseX, mouseY);
+        }
     }
 
-    private List<String> noticeLines() {
+    private String noticeKey() {
         boolean waiting = ClientState.waiting();
         String notice = waiting ? ClientState.timedOut() ? "saodg.ui.action_timeout" : "saodg.ui.action_pending" : root().getString("notice");
         if (selected().getString("state").equals("QUARANTINED")) { notice = "saodg.reward.state.quarantined"; }
         else if (payload().getBoolean("requires_command_preview")) { notice = "saodg.ui.use_command_preview"; }
+        return notice;
+    }
+    private boolean noticeCut() { String notice = noticeKey(); return !notice.isEmpty() && font.split(Component.translatable(notice), PANEL_WIDTH - 48).size() > 2; }
+    private List<String> noticeLines() {
+        String notice = noticeKey();
         var lines = new ArrayList<String>();
         if (!notice.isEmpty()) { for (var text : font.split(Component.translatable(notice), PANEL_WIDTH - 48)) { if (lines.size() == 2) { break; } var b = new StringBuilder(); text.accept((i, st, cp) -> { b.appendCodePoint(cp); return true; }); lines.add(b.toString()); } }
+        if (noticeCut()) {
+            // The second line ends in "…" so a cut notice reads as cut (its whole text is in the hint).
+            String last = lines.get(1); while (!last.isEmpty() && font.width(last + "…") > PANEL_WIDTH - 48) { last = last.substring(0, last.length() - 1); }
+            lines.set(1, last + "…");
+        }
         return lines;
     }
 
@@ -607,6 +629,13 @@ public final class RewardChestScreen extends Screen {
             super(x, y, width, height, label); this.icon = icon; this.tier = tier; this.tooltip = List.copyOf(tooltip); this.action = action;
         }
         @Override public void onPress() { action.run(); }
+        /** The SAO row (or tier card) had to cut its caption short; arrows draw no caption. */
+        boolean labelCut() {
+            String label = getMessage().getString();
+            if (label.equals("‹") || label.equals("›") || !icon.isEmpty() && !tier) { return false; }
+            int room = tier ? width - 8 : kindOf() == Kind.TAB ? width - 8 : width - 29;
+            return font.width(label) > room;
+        }
         private enum Kind { TAB, CLAIM, CLOSE }
         /** Paint role from the button's own caption key; nothing about the button's behaviour depends on it. */
         private String key() { return getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t ? t.getKey() : ""; }

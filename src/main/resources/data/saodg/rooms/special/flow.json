@@ -1,0 +1,129 @@
+{
+    "type": "puzzle",
+    "enemies": 0,
+    "health": 20,
+    "attack": 0,
+    "schema_version": 5,
+    "footprint": [
+        1,
+        1
+    ],
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "puzzle": "flow",
+    "size": [
+        48,
+        36,
+        48
+    ],
+    "ports": [
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                21,
+                2,
+                47
+            ],
+            "max": [
+                26,
+                6,
+                47
+            ]
+        }
+    ],
+    "arrival": [
+        24,
+        2,
+        43
+    ],
+    "spawns": [],
+    "secrets": [
+        [
+            6,
+            2,
+            39
+        ]
+    ],
+    "parts": [
+        {
+            "body_template": "saodg:special/flow/p00_body",
+            "wall_template": "saodg:special/flow/p00_walls",
+            "offset": [
+                0,
+                0,
+                0
+            ]
+        }
+    ],
+    "puzzle_controls": [
+        [
+            9,
+            2,
+            28
+        ],
+        [
+            24,
+            2,
+            28
+        ],
+        [
+            39,
+            2,
+            28
+        ]
+    ],
+    "puzzle_scene": {
+        "clue": [
+            21,
+            2,
+            39
+        ],
+        "reset": [
+            27,
+            2,
+            39
+        ],
+        "indicators": [
+            [
+                9,
+                2,
+                21
+            ],
+            [
+                24,
+                2,
+                21
+            ],
+            [
+                39,
+                2,
+                21
+            ]
+        ]
+    },
+    "secret_scenes": [
+        {
+            "index": 0,
+            "kind": "inscription",
+            "clue": [
+                10,
+                2,
+                39
+            ],
+            "text": "saodg.secret.clue.special_flow"
+        }
+    ],
+    "identity": {
+        "display_name": "room.saodg.special.flow",
+        "catalog_ids": [],
+        "source": "special_rooms_20261031/flow",
+        "shape": "single",
+        "theme": "waterworks",
+        "connections": "dead_end"
+    }
+}

@@ -27,13 +27,17 @@ public final class SecretSceneGameTest {
         var snapshot = InstanceService.require(helper.getLevel().getServer()).content();
         for (var room : snapshot.rooms().values()) {
             if (!Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.PUZZLE).contains(room.kind())) { continue; }
-            helper.assertTrue(room.secrets().size() == 1 && room.secretScenes().size() == 1, "Every current exploration room needs a bounded explicit secret");
-            var scene = room.secretScenes().get(0);
-            if (room.kind() == Layout.Kind.PUZZLE || room.kind() == Layout.Kind.ELITE) { helper.assertTrue(scene.kind() == SecretProgress.Kind.INSCRIPTION, "Puzzle/elite slots guarantee observation objectives"); }
-            var markers = new ArrayList<Point>(room.secrets()); markers.add(scene.clue()); markers.addAll(room.controls()); markers.addAll(room.bossSeals());
+            helper.assertTrue(room.secrets().size() == room.secretScenes().size(), "Every authored secret must have an explicit scene: " + room.id());
+            if (room.kind() == Layout.Kind.PUZZLE || room.kind() == Layout.Kind.ELITE) {
+                helper.assertTrue(room.secretScenes().size() == 1 && room.secretScenes().get(0).kind() == SecretProgress.Kind.INSCRIPTION,
+                        "Puzzle/elite slots guarantee observation objectives: " + room.id());
+            }
+            var markers = new ArrayList<Point>(room.secrets()); room.secretScenes().forEach(scene -> markers.add(scene.clue()));
+            markers.addAll(room.controls()); markers.addAll(room.bossSeals());
             if (room.puzzleScene() != null) {
                 markers.add(room.puzzleScene().clue()); markers.add(room.puzzleScene().reset());
                 if (room.puzzleScene().emitter() != null) { markers.add(room.puzzleScene().emitter()); markers.add(room.puzzleScene().receiver()); }
+                markers.addAll(room.puzzleScene().indicators()); markers.addAll(room.puzzleScene().terminals());
             }
             for (int rotation = 0; rotation < 4; rotation++) {
                 var unique = new HashSet<Point>();

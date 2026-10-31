@@ -28,7 +28,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.BiPredicate;
 
-/** Separate original-XP outbox: a durable death link precedes READY, a player receipt precedes world acknowledgement. */
+/** Native XP outbox: a durable death link or certified clear precedes READY; player receipts precede acknowledgement. */
 public final class NativeExperienceService {
     public record Result(boolean confirmed, String reason) {}
     private record Capture(UUID run, UUID encounter, UUID player, int amount, String type, String name, LivingDeathEvent event, long tick) {}
@@ -183,6 +183,27 @@ public final class NativeExperienceService {
         entries.put(entry.id, entry); kills.put(key(entry.run, entry.enemy), entry.id); byRun.computeIfAbsent(entry.run, ignored -> new HashSet<>()).add(entry.id);
         addPending(entry); persist(entry); return entry.id;
     }
+    /** Only a durably archived, explicitly certified clear can authorize this separate bonus. */
+    public void enqueueCompletion(NativeExperienceRecord request) throws IOException {
+        assertThread();
+        if (!cn.saodg.domain.reward.CompletionExperience.TYPE.equals(request.type) || !confirmedDeath.test(request)) {
+            throw new IOException("completion XP lacks certified result");
+        }
+        var existing = entries.get(request.id);
+        if (existing != null) {
+            if (!existing.fingerprint.equals(request.fingerprint) || !existing.commit.equals(request.commit)
+                    || existing.state == NativeExperienceRecord.State.CANCELLED) { throw new IOException("conflicting completion XP obligation"); }
+            if (!durableReady.contains(existing.id)) { persist(existing); }
+            return;
+        }
+        if (!worldHealthy.getAsBoolean() || !hasCapacity(1) || kills.containsKey(key(request.run, request.enemy))) {
+            throw new IOException("saodg.native_xp.capacity");
+        }
+        request.state = NativeExperienceRecord.State.READY;
+        entries.put(request.id, request); kills.put(key(request.run, request.enemy), request.id);
+        byRun.computeIfAbsent(request.run, ignored -> new HashSet<>()).add(request.id);
+        addPending(request); persist(request);
+    }
     /** The caller has just confirmed the shared run/death/link checkpoint. */
     public void confirm(UUID id) throws IOException {
         if (id == null) { return; } assertThread(); var entry = entries.get(id);
@@ -243,6 +264,9 @@ public final class NativeExperienceService {
             removePending(entry); AssetGuard.unlock(server, player.getUUID(), id);
             try { assets.prune(player, entry); } catch (Exception error) { Saodg.LOGGER.debug("SAODG native XP receipt cleanup deferred: {}", id, error); }
             try { assets.committed(player); } catch (Exception error) { Saodg.LOGGER.debug("SAODG native XP status sync deferred: {}", id, error); }
+            if (cn.saodg.domain.reward.CompletionExperience.TYPE.equals(entry.type)) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.native_xp.completion_awarded", entry.amount));
+            }
             // Automatic per-kill commits are visible in SAO growth; do not flood chat on catch-up.
             return new Result(true, "saodg.native_xp.applied_short");
         } catch (Exception error) {

@@ -43,6 +43,11 @@ public final class GuiSurface implements SaoSurface {
 
     @Override public void text(String text, float x, float y, int argb) { if (!text.isEmpty()) { graphics.drawString(font, text, x, y, argb, false); } }
     @Override public int textWidth(String text) { return font.width(text); }
+    @Override public void text(String text, float x, float y, int argb, float scale) {
+        if (scale >= 1) { text(text, x, y, argb); return; }
+        graphics.pose().pushPose(); graphics.pose().translate(x, y, 0); graphics.pose().scale(scale, scale, 1);
+        text(text, 0, 0, argb); graphics.pose().popPose();
+    }
 
     @Override public void item(String id, int x, int y) {
         var key = ResourceLocation.tryParse(id); if (key == null) { return; }

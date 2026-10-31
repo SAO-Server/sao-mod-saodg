@@ -133,6 +133,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
 
     private DungeonContent.Room parseRoom(String id, JsonObject json, ResourceManager resources, MessageDigest digest) throws Exception {
         int roomSchema = integer(json, "schema_version", -1);
+        String puzzle = json.has("puzzle") ? json.get("puzzle").getAsString() : "none";
         int priority = integer(json, "selection_priority", 0);
         if (priority < 0 || priority > 100) { throw new IllegalArgumentException(id + ": invalid selection_priority"); }
         if (roomSchema < 1 || roomSchema > 5 || roomSchema == 1 && json.has("puzzle_scene") || roomSchema < 3 && json.has("secret_scenes") || roomSchema < 4 && json.has("door_y")) { throw new IllegalArgumentException(id + ": unsupported room scene schema"); }
@@ -163,18 +164,42 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         }
         DungeonContent.PuzzleScene scene = null;
         if (json.has("puzzle_scene")) {
-            var settings = json.getAsJsonObject("puzzle_scene"); requireKeys(settings, Set.of("clue", "reset", "emitter", "receiver"));
+            var settings = json.getAsJsonObject("puzzle_scene"); requireKeys(settings, Set.of("clue", "reset", "emitter", "receiver", "indicators", "terminals"));
             if (settings.has("emitter") != settings.has("receiver")) { throw new IllegalArgumentException(id + ": incomplete light endpoints"); }
             scene = new DungeonContent.PuzzleScene(point(settings.getAsJsonArray("clue")), point(settings.getAsJsonArray("reset")),
-                    settings.has("emitter") ? point(settings.getAsJsonArray("emitter")) : null, settings.has("receiver") ? point(settings.getAsJsonArray("receiver")) : null);
+                    settings.has("emitter") ? point(settings.getAsJsonArray("emitter")) : null, settings.has("receiver") ? point(settings.getAsJsonArray("receiver")) : null,
+                    settings.has("indicators") ? points(settings.getAsJsonArray("indicators")) : List.of(),
+                    settings.has("terminals") ? points(settings.getAsJsonArray("terminals")) : List.of());
         }
         Map<Point, String> sceneMarkers = new HashMap<>();
         if (scene != null) {
             sceneMarkers.put(scene.clue(), "minecraft:lapis_block"); sceneMarkers.put(scene.reset(), "minecraft:red_terracotta");
             if (scene.emitter() != null) { sceneMarkers.put(scene.emitter(), "minecraft:diamond_block"); sceneMarkers.put(scene.receiver(), "minecraft:gold_block"); }
-            if (sceneMarkers.size() != (scene.emitter() == null ? 2 : 4)) { throw new IllegalArgumentException(id + ": overlapping puzzle scene markers"); }
+            for (Point p : scene.indicators()) {
+                if (sceneMarkers.putIfAbsent(p, "minecraft:gray_wool") != null) { throw new IllegalArgumentException(id + ": overlapping puzzle indicator"); }
+            }
+            for (Point p : scene.terminals()) {
+                if (sceneMarkers.putIfAbsent(p, "minecraft:cut_copper") != null) { throw new IllegalArgumentException(id + ": overlapping wiring terminal"); }
+            }
+            if (sceneMarkers.size() != (scene.emitter() == null ? 2 : 4) + scene.indicators().size() + scene.terminals().size()) { throw new IllegalArgumentException(id + ": overlapping puzzle scene markers"); }
         }
         Map<Point, String> sceneExpected = new HashMap<>(sceneMarkers);
+        if (Set.of("balance", "flow", "circuit").contains(puzzle) && scene != null) {
+            var authoredControls = points(json.getAsJsonArray("puzzle_controls"));
+            if (authoredControls.size() != 3) { throw new IllegalArgumentException(id + ": three state puzzle controls required"); }
+            for (int i = 0; i < 3; i++) {
+                if (sceneExpected.putIfAbsent(authoredControls.get(i), List.of("minecraft:red_wool", "minecraft:green_wool", "minecraft:blue_wool").get(i)) != null) {
+                    throw new IllegalArgumentException(id + ": overlapping state puzzle control");
+                }
+            }
+            var headspace = new ArrayList<Point>(authoredControls); headspace.addAll(scene.indicators()); headspace.addAll(scene.terminals());
+            for (Point marker : headspace) {
+                for (int above = 1; above <= 2; above++) {
+                    String previous = sceneExpected.putIfAbsent(marker.add(new Point(0, above, 0)), "minecraft:air");
+                    if (previous != null && !previous.equals("minecraft:air")) { throw new IllegalArgumentException(id + ": state puzzle headspace overlaps another marker"); }
+                }
+            }
+        }
         var bossPortal = DungeonContent.Room.portalScene(json);
         if (bossPortal != null) {
             requireKeys(json.getAsJsonObject("boss_portal"), Set.of("facing", "cells"));
@@ -376,8 +401,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             throw new IllegalArgumentException(id + ": empty ports require a schema 5 portal-only boss arena");
         }
         if (kind == Layout.Kind.BOSS && !secrets.isEmpty()) { throw new IllegalArgumentException(id + ": exploration secrets cannot be placed in a locked boss room"); }
-        String puzzle = json.has("puzzle") ? json.get("puzzle").getAsString() : "none";
-        if (kind == Layout.Kind.PUZZLE && !Set.of("runes", "light", "seals").contains(puzzle)) {
+        if (kind == Layout.Kind.PUZZLE && !cn.saodg.domain.puzzle.PuzzleProgress.TYPES.contains(puzzle)) {
             throw new IllegalArgumentException(id + ": unknown puzzle type");
         }
         List<Point> controls = json.has("puzzle_controls") ? points(json.getAsJsonArray("puzzle_controls")) : List.of();
@@ -392,6 +416,10 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         }
         if (scene != null) {
             if (kind != Layout.Kind.PUZZLE) { throw new IllegalArgumentException(id + ": puzzle scene on non-puzzle room"); }
+            int indicators = puzzle.equals("balance") ? 1 : Set.of("flow", "circuit").contains(puzzle) ? 3 : 0;
+            int terminals = puzzle.equals("circuit") ? 7 : 0;
+            if (scene.indicators().size() != indicators || scene.terminals().size() != terminals
+                    || (indicators > 0 && roomSchema < 5)) { throw new IllegalArgumentException(id + ": invalid state puzzle presentation"); }
             for (Point marker : sceneMarkers.keySet()) {
                 if (!shape.contains(marker, 48, height) || controls.contains(marker) || secrets.contains(marker) || spawns.contains(marker) || arrival.equals(marker)) {
                     throw new IllegalArgumentException(id + ": unsafe/overlapping puzzle scene marker");
@@ -406,6 +434,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                 }
             } else if (scene.emitter() != null) { throw new IllegalArgumentException(id + ": light endpoints on non-light puzzle"); }
         }
+        if (Set.of("balance", "flow", "circuit").contains(puzzle) && scene == null) { throw new IllegalArgumentException(id + ": state puzzle requires a physical scene"); }
         if (!sceneExpected.equals(actualSceneBlocks)) { throw new IllegalArgumentException(id + ": scene marker/headspace/beam block mismatch"); }
         for (Point marker : secretMarkers) {
             if (!shape.contains(marker, 48, height) || !shape.contains(marker.add(new Point(0, 2, 0)), 48, height)

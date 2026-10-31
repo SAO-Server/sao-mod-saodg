@@ -1,5 +1,7 @@
 # 真实SAO宠物召唤、近战归属与保存：0.41.37
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 生产包为 `6466ef0c803a1527259e5b54a582974f38506298` 的0.41.37，SHA256 `809c2845b61034c638b6c8982d093ac1e1a80c5088282632874627ba4e0198c5`，沿用[对象身份修复产物](COMPANION_IDENTITY_0.41.37_2026-10-29.md)。本轮只新增packTest用例，没有进一步改生产规则；仅独立兼容测试服升级，原客户端与原服未修改。
 
 ## 准备与实际调用
@@ -25,7 +27,7 @@
 
 ## 双队结果、升级与保全
 
-恢复报告 `logs/native-dual-recovery-probe-f0ce62f2-c5ad-4e6d-84cd-924469c47f8f.json`、最终报告 `logs/native-dual-trial-probe-d5dd9b69-bd4d-499e-bc63-a3bc9066eccc.json` 均为true，后者SHA256 `3c09e845e7058c1fe84258d12c2ab0f321df6d304b4e2e5eadb027af310ea89d`。两局 `082e1abd-fe65-4a10-80b5-a66ddf1d5c68`、`ceeeffc0-224d-4557-85e0-58b4ca954cb1` 各完成4道主线门、血房全队转场、独立首领、战绩、原生经验保存及正常回程/清理；第一队清理保留第二队进度。
+恢复报告 `logs/native-dual-recovery-probe-f0ce62f2-c5ad-4e6d-84cd-924469c47f8f.json`、最终报告 `logs/native-dual-trial-probe-d5dd9b69-bd4d-499e-bc63-a3bc9066eccc.json` 均为true，后者SHA256 `3c09e845e7058c1fe84258d12c2ab0f321df6d304b4e2e5eadb027af310ea89d`。两局 `082e1abd-fe65-4a10-80b5-a66ddf1d5c68`、`ceeeffc0-224d-4557-85e0-58b4ca954cb1` 各完成4道主线门、封印大厅全队转场、独立首领、战绩、原生经验保存及正常回程/清理；第一队清理保留第二队进度。
 
 备份 `validation-history/native-pet-8ce8f2b-ee6fa72f` 包含升级前0.41.36、世界和配置。隐藏运行器PID26328、Java PID12580正常stop、退出0，端口关闭；终态 `.gradle/native-pet-8ce8f2b-process.json`，日志 `logs/pack-native-pet-8ce8f2b-20261029.log`。测试插件移出mods，归档为备份中的 `fixture-native-pet-passed.jar`，独立服保留0.41.37，入口/奖励测试门禁和配置语义保持。
 

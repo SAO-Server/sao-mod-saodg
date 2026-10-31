@@ -4,7 +4,7 @@ import cn.saodg.infrastructure.persistence.NativeExperienceRecord;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 
-/** One native growth owner. Implementations must not add completion XP or replace its level calculation. */
+/** One native growth owner. Award only the fixed request; clear-bonus policy lives outside this adapter. */
 public interface NativeExperiencePort {
     enum Receipt { NONE, MATCH, CONFLICT }
     enum Confirmation { CONFIRMED, UNCONFIRMED, CONFLICT }

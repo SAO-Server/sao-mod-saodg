@@ -23,7 +23,8 @@ import java.util.*;
 @GameTestHolder("saodg_rune_portal")
 @PrefixGameTestTemplate(false)
 public final class RunePortalGameTest {
-    @GameTest(template = "empty", timeoutTicks = 12000)
+    // This fixture owns slot 3 across ticks, as does ExitPortalGameTest; run it in its own batch.
+    @GameTest(template = "empty", batch = "rune_portal_geometry", timeoutTicks = 12000)
     public static void authoredApertureRotatesActivatesAndCleansAllArenaCells(GameTestHelper helper) throws Exception {
         var runtime = InstanceService.require(helper.getLevel().getServer()); var snapshot = runtime.content();
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);

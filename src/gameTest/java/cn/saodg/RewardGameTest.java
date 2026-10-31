@@ -91,11 +91,11 @@ public final class RewardGameTest {
         try {
             var first = prepare(service, player, profile("test-v1"));
             helper.assertTrue(service.claim(player, first.id(), "base", 0).status() == RewardService.Status.APPLIED, "First claim must apply and confirm through the real player file");
-            helper.assertTrue(tokens(player) == 2 && xp(player) == 75, "Items and dungeon XP must be committed together");
+            helper.assertTrue(tokens(player) == 2 && xp(player) == 120, "Items and dungeon XP must be committed together");
             for (int replay = 0; replay < 10; replay++) {
                 helper.assertTrue(service.claim(player, first.id(), "base", 0).status() == RewardService.Status.ALREADY_APPLIED, "Repeated request must use receipt");
             }
-            helper.assertTrue(tokens(player) == 2 && xp(player) == 75, "Ten replays must not add another asset increment");
+            helper.assertTrue(tokens(player) == 2 && xp(player) == 120, "Ten replays must not add another asset increment");
 
             var chest = service.offers(player.getUUID()).stream().filter(o -> o.runId().equals(first.runId()) && o.kind() == RewardOperation.Kind.CHEST).findFirst().orElseThrow();
             var fixed = chest.choices();
@@ -122,7 +122,7 @@ public final class RewardGameTest {
             var swallowedSave = prepare(service, player, profile("test-v1")); int beforeTokens = tokens(player); beforeXp = xp(player);
             playerBarrier.actual.save(player); playerBarrier.skipSave = true;
             helper.assertTrue(service.claim(player, swallowedSave.id(), "base", 0).status() == RewardService.Status.UNCONFIRMED, "A swallowed player save failure must not report success");
-            helper.assertTrue(tokens(player) == beforeTokens + 2 && xp(player) == beforeXp + 75 && AssetGuard.frozen(player), "Unconfirmed asset application must remain locked");
+            helper.assertTrue(tokens(player) == beforeTokens + 2 && xp(player) == beforeXp + 120 && AssetGuard.frozen(player), "Unconfirmed asset application must remain locked");
             String frozenInventory = RewardCodec.canonical(player.getInventory().save(new ListTag()));
             helper.assertTrue(!player.drop(true), "Pre-drop mixin must reject before removing the selected stack");
             player.inventoryMenu.clicked(36, 0, ClickType.THROW, player);
@@ -136,12 +136,12 @@ public final class RewardGameTest {
 
             var afterPlayer = prepare(service, player, profile("test-v1")); beforeTokens = tokens(player); beforeXp = xp(player); journal.failConfirmation = afterPlayer.id();
             helper.assertTrue(service.claim(player, afterPlayer.id(), "base", 0).status() == RewardService.Status.UNCONFIRMED, "World acknowledgement failure must retain player receipt");
-            helper.assertTrue(tokens(player) == beforeTokens + 2 && xp(player) == beforeXp + 75, "Player-file commit must have happened once");
+            helper.assertTrue(tokens(player) == beforeTokens + 2 && xp(player) == beforeXp + 120, "Player-file commit must have happened once");
             journal.state = journal.disk.load();
             service = new RewardService(server, journal.state, journal, () -> true, port, new Random(99));
             helper.assertTrue(service.claim(player, afterPlayer.id(), "base", 0).status() == RewardService.Status.ALREADY_APPLIED,
                     "Reloaded old world intent must reconcile from the actual player-file receipt");
-            helper.assertTrue(tokens(player) == beforeTokens + 2 && xp(player) == beforeXp + 75 && !AssetGuard.frozen(player), "Recovery must not pay twice");
+            helper.assertTrue(tokens(player) == beforeTokens + 2 && xp(player) == beforeXp + 120 && !AssetGuard.frozen(player), "Recovery must not pay twice");
             helper.assertTrue(service.operation(chest.id()).choices().equals(fixed), "Persisted offers must survive a new coordinator/random source unchanged");
 
             var intentOnly = prepare(service, player, profile("test-v1")); journal.failNext = true;
@@ -162,7 +162,7 @@ public final class RewardGameTest {
             player.load(baseline); playerBarrier.skipSave = false;
             journal.state = journal.disk.load(); service = new RewardService(server, journal.state, journal, () -> true, port, new Random(1));
             helper.assertTrue(service.claim(player, unappliedDisk.id(), "base", 0).status() == RewardService.Status.APPLIED
-                            && tokens(player) == baselineTokens + 2 && xp(player) == baselineXp + 75,
+                            && tokens(player) == baselineTokens + 2 && xp(player) == baselineXp + 120,
                     "A freshly loaded player file without receipt must recover a persisted unconfirmed world operation exactly once");
 
             UUID idle = UUID.randomUUID(), mixedRun = UUID.randomUUID();

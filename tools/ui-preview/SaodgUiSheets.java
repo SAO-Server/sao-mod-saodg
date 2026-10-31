@@ -103,6 +103,10 @@ public final class SaodgUiSheets {
                 pen += advance(cp); i += Character.charCount(cp);
             }
         }
+        @Override public void text(String text, float x, float y, int argb, float scale) {
+            if (scale >= 1) { text(text, x, y, argb); return; }
+            var saved = g.getTransform(); g.translate(x, y); g.scale(scale, scale); text(text, 0, 0, argb); g.setTransform(saved);
+        }
         @Override public int textWidth(String text) { int w = 0; for (int i = 0; i < text.length(); ) { int cp = text.codePointAt(i); w += advance(cp); i += Character.charCount(cp); } return w; }
         static int advance(int cp) {
             if (cp >= 0x2E80 || cp >= 0xFF00) { return 9; }
@@ -294,7 +298,7 @@ public final class SaodgUiSheets {
                 int ry = layout.rowY(i); vanillaButton(s, left + 12, ry, pw - 24, 20, rows[i], true, i == 3);
                 if (values[i] >= 0) { int bx = left + 12 + (int) (values[i] * (pw - 24 - 8)); s.fill(bx, ry, bx + 8, ry + 20, 0xFF000000); s.fill(bx + 1, ry + 1, bx + 7, ry + 19, 0xFFC6C6C6); s.draw(rows[i], left + 12 + (pw - 24 - s.textWidth(rows[i])) / 2F, ry + 6, 0xFFFFFFFF, true); }
             }
-            if (ph >= 230) { int line = 0; for (String l : s.wrap(t("saodg.display.local_hint"), pw - 24)) { s.draw(l, left + 12, top + 177 + line++ * 9, 0xFFA6BDCB, true); } }
+            if (ph >= 230) { int line = 0; for (String l : s.wrap(t("saodg.display.local_hint"), pw - 24)) { s.draw(l, left + 12, layout.hintY() + line++ * 9, 0xFFA6BDCB, true); } }
             vanillaButton(s, left + 12, layout.buttonY(), layout.buttonWidth(), 20, t("saodg.display.reset"), true, false);
             vanillaButton(s, left + 16 + layout.buttonWidth(), layout.buttonY(), layout.buttonWidth(), 20, t("gui.done"), true, false);
         } else {
@@ -305,7 +309,7 @@ public final class SaodgUiSheets {
                 if (values[i] >= 0) { SaoPainter.slider(s, p, left + 12, ry, pw - 24, 20, rows[i], values[i], true, i == 3, false); }
                 else { SaoPainter.button(s, p, left + 12, ry, pw - 24, 20, rows[i], Role.PLAIN, true, false, false, false); }
             }
-            if (ph >= 230) { int line = 0; for (String l : s.wrap(t("saodg.display.local_hint"), pw - 24)) { s.text(l, left + 12, top + 177 + line++ * 9, p.muted()); } }
+            if (ph >= 230) { int line = 0; for (String l : s.wrap(t("saodg.display.local_hint"), pw - 24)) { s.text(l, left + 12, layout.hintY() + line++ * 9, p.muted()); } }
             SaoPainter.button(s, p, left + 12, layout.buttonY(), layout.buttonWidth(), 20, t("saodg.display.reset"), Role.PLAIN, true, false, false, false);
             SaoPainter.button(s, p, left + 16 + layout.buttonWidth(), layout.buttonY(), layout.buttonWidth(), 20, t("gui.done"), Role.CLOSE, true, false, false, false);
         }

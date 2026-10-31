@@ -30,19 +30,22 @@ import java.util.*;
 @GameTestHolder("saodg_height")
 @PrefixGameTestTemplate(false)
 public final class RoomHeightGameTest {
-    @GameTest(template = "empty", timeoutTicks = 400)
+    // Two full manifest passes use the production cooperative slice, not a fixed blocks-per-tick rate.
+    @GameTest(template = "empty", batch = "height_cleanup", timeoutTicks = 4000)
     public static void authoredHeightAlignsPortsMarkersPlacementAndSavedCleanup(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer(); var level = server.getLevel(InstanceServiceDimension.KEY);
         var original = Saodg.CONTENT.snapshot(); var source = original.rooms().get("saodg:ruins/elite_01");
         var json = JsonParser.parseString(source.json()).getAsJsonObject(); json.addProperty("schema_version", 4); json.addProperty("door_y", 10);
-        json.getAsJsonArray("size").set(1, new JsonPrimitive(32));
+        int fixtureHeight = source.height() + 8;
+        json.remove("parts"); json.addProperty("template", "saodg_height:raised_fixture");
+        json.getAsJsonArray("size").set(1, new JsonPrimitive(fixtureHeight));
         for (var value : json.getAsJsonArray("ports")) { shift(value.getAsJsonObject().getAsJsonArray("min")); shift(value.getAsJsonObject().getAsJsonArray("max")); }
         for (String key : List.of("spawns", "secrets", "puzzle_controls", "boss_seals")) {
             if (json.has(key)) { for (var value : json.getAsJsonArray(key)) { shift(value.getAsJsonArray()); } }
         }
         shift(json.getAsJsonArray("arrival"));
         for (var scene : json.getAsJsonArray("secret_scenes")) { shift(scene.getAsJsonObject().getAsJsonArray("clue")); }
-        var template = source.parts().get(0).nbt(); template.getList("size", Tag.TAG_INT).set(1, IntTag.valueOf(32));
+        var template = source.parts().get(0).nbt(); template.getList("size", Tag.TAG_INT).set(1, IntTag.valueOf(fixtureHeight));
         var blocks = template.getList("blocks", Tag.TAG_COMPOUND); var palette = template.getList("palette", Tag.TAG_COMPOUND);
         int air = -1, stone = -1;
         for (int i = 0; i < palette.size(); i++) {
@@ -56,8 +59,8 @@ public final class RoomHeightGameTest {
             block.put("pos", position); block.putInt("state", x == 4 && z == 4 && y == 1 ? stone : air); blocks.add(block);
         } } }
         var bytes = new ByteArrayOutputStream(); NbtIo.writeCompressed(template, bytes);
-        var resources = server.getResourceManager(); var path = new net.minecraft.resources.ResourceLocation("saodg", "structures/ruins/elite_01.nbt");
-        var resource = new Resource(resources.getResourceOrThrow(path).source(), () -> new ByteArrayInputStream(bytes.toByteArray()));
+        var resources = server.getResourceManager(); var path = new net.minecraft.resources.ResourceLocation("saodg_height", "structures/raised_fixture.nbt");
+        var resource = new Resource(resources.getResourceOrThrow(new net.minecraft.resources.ResourceLocation("saodg_height", "structures/empty.nbt")).source(), () -> new ByteArrayInputStream(bytes.toByteArray()));
         var replacement = (ResourceManager) Proxy.newProxyInstance(ResourceManager.class.getClassLoader(), new Class<?>[] {ResourceManager.class}, (proxy, method, args) -> {
             if (args != null && args.length == 1 && path.equals(args[0])) {
                 if (method.getName().equals("getResourceOrThrow")) { return resource; }
@@ -83,7 +86,7 @@ public final class RoomHeightGameTest {
                 helper.assertTrue(StructurePlacer.world(18, placed, room, port.min().add(new Point(0, 8, 0))).getY() == 66, "Authored port bottom must align to common world doorway Y66");
             }
         }
-        for (String invalid : List.of("1", "27", "10.5", "\"10\"")) {
+        for (String invalid : List.of("1", Integer.toString(fixtureHeight - 5), "10.5", "\"10\"")) {
             var malformed = json.deepCopy(); malformed.add("door_y", JsonParser.parseString(invalid)); boolean rejected = false;
             try { parser.invoke(new ContentCatalog(), source.id(), malformed, replacement, MessageDigest.getInstance("SHA-256")); }
             catch (InvocationTargetException expected) { rejected = expected.getCause() instanceof IllegalArgumentException; }

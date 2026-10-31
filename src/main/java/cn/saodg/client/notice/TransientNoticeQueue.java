@@ -9,6 +9,12 @@ public final class TransientNoticeQueue<T> {
     private final ArrayDeque<Notice<T>> pending = new ArrayDeque<>();
     private Notice<T> current;
     private long since;
+    private java.util.UUID context;
+
+    /** Context is the admitted run (or lobby), never a reusable physical slot. */
+    public void context(java.util.UUID next) {
+        if (!java.util.Objects.equals(context, next)) { clear(); context = next; }
+    }
 
     public void offer(Notice<T> notice, long now) {
         if (notice.duration() <= 0 || notice.duration() > 15000) { throw new IllegalArgumentException("invalid notice duration"); }

@@ -12,9 +12,19 @@ import net.minecraft.util.FormattedCharSequence;
 
 import java.util.List;
 
-/** Lightweight system cards: no particles, world meshes, polling or extra network packets. */
+/** Instance-scoped lightweight cards: no particles, world meshes or polling. */
 public final class DungeonNotifications {
     private static final TransientNoticeQueue<Card> QUEUE = new TransientNoticeQueue<>();
+    /** Lines the docked card shows at once (its size before notices were paged). */
+    static final int PAGE_LINES = 3;
+    public static void context(java.util.UUID context) { QUEUE.context(context); }
+    public static void receiveScoped(cn.saodg.platform.forge.network.DungeonNotice notice) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.player == null) { return; }
+        context(notice.run());
+        // Keep Forge chat hooks, system chat logging and narration; ClientEvents applies the card policy once.
+        minecraft.getChatListener().handleSystemMessage(notice.message(), false);
+    }
     private static final class Card {
         final NotificationPolicy policy;
         final Component body;
@@ -32,7 +42,7 @@ public final class DungeonNotifications {
         String key = translated.getKey(); var policy = NotificationPolicy.forKey(key);
         if (policy == null || message.getStyle().getClickEvent() != null || !message.getSiblings().isEmpty()) { return false; }
         if (policy.silent()) { return true; }
-        if (key.equals("saodg.run.generating") || key.equals("saodg.run.entered") || key.equals("saodg.run.returned")) { clear(); }
+        if (key.equals("saodg.run.generating") || key.equals("saodg.run.entered") || key.equals("saodg.run.returned") || key.equals("saodg.lobby.created")) { clear(); }
         Component body = switch (key) {
             case "saodg.run.generating" -> Component.translatable("saodg.notice.preparing");
             case "saodg.run.entered" -> Component.translatable("saodg.notice.entered");
@@ -58,17 +68,25 @@ public final class DungeonNotifications {
         if (card.width != textWidth || card.font != minecraft.font) {
             card.width = textWidth; card.font = minecraft.font;
             card.heading = Component.translatable("saodg.notice.title." + card.policy.title()).getString();
-            var lines = card.font.split(card.body, textWidth); card.lines = List.copyOf(lines.subList(0, Math.min(3, lines.size())));
+            card.lines = List.copyOf(card.font.split(card.body, textWidth));
         }
         float opacity = Math.min(1, Math.min(active.age() / 140f, (active.notice().duration() - active.age()) / 400f));
         if (opacity * 255 < 4) { return; }
+        // A long notice keeps every line: the card shows PAGE_LINES at a time and turns the page over the notice's life.
+        int visibleLines = Math.max(1, Math.min(PAGE_LINES, card.lines.size()));
+        int pages = Math.max(1, (card.lines.size() + visibleLines - 1) / visibleLines);
+        int page = (int) Math.min(pages - 1, active.age() * pages / Math.max(1, active.notice().duration() - 400)), firstLine = page * visibleLines;
         // The SYSTEM card sits in the HUD's dock (left pocket under the pack's party rows), clear of the boss bar and Jade.
-        var zone = HudDock.zone(width, height); int cardHeight = cn.saodg.client.ui.DungeonHudPainter.noticeHeight(card.lines.size());
+        var zone = HudDock.zone(width, height); int cardHeight = cn.saodg.client.ui.DungeonHudPainter.noticeHeight(visibleLines);
         double cap = ClientOptions.SCALE.get();
         double scale = Math.min(cap, Math.min(zone.width() / (double) cn.saodg.client.ui.DungeonHudPainter.NOTICE_W, zone.height() / (double) cardHeight));
         scale = Math.max(scale, Math.min(cap, HudDock.readable(minecraft.getWindow().getGuiScale())));
         var lines = new java.util.ArrayList<String>();
-        for (var line : card.lines) { var text = new StringBuilder(); line.accept((index, style, codePoint) -> { text.appendCodePoint(codePoint); return true; }); lines.add(text.toString()); }
+        for (int i = firstLine; i < firstLine + visibleLines; i++) {
+            // The last page keeps the card's height; its spare rows stay empty.
+            if (i >= card.lines.size()) { lines.add(""); continue; }
+            var text = new StringBuilder(); card.lines.get(i).accept((index, style, codePoint) -> { text.appendCodePoint(codePoint); return true; }); lines.add(text.toString());
+        }
         graphics.pose().pushPose(); graphics.pose().translate(zone.x0(), zone.y0(), 300); graphics.pose().scale((float) scale, (float) scale, 1);
         var surface = new cn.saodg.client.ui.GuiSurface(graphics);
         cn.saodg.client.ui.DungeonHudPainter.notice(surface, cn.saodg.client.ui.SaodgTheme.palette(), card.heading, lines, card.policy.color(), opacity, active.age());

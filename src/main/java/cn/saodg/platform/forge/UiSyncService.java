@@ -140,6 +140,9 @@ public final class UiSyncService {
         root.putBoolean("development_enabled", SaodgConfig.developmentEntryEnabled());
         root.putString("entry_blocker", instances.startEnvironmentBlocker());
         var lobby = instances.lobbyFor(player.getUUID());
+        var admitted = instances.runForPlayer(player.getUUID());
+        if (admitted != null) { root.putUUID("notification_context", admitted.record.id); }
+        else if (lobby != null) { root.putUUID("notification_context", lobby.id()); }
         if (lobby != null) {
             CompoundTag view = new CompoundTag(); view.putUUID("id", lobby.id()); view.putLong("revision", lobby.revision());
             view.putBoolean("owner", lobby.owner().equals(player.getUUID())); view.putString("difficulty", lobby.selection().difficulty());
@@ -207,6 +210,7 @@ public final class UiSyncService {
                 boolean discovered = run.record.discovered.contains(placed.index());
                 CompoundTag room = new CompoundTag(); room.putInt("id", placed.index()); room.putString("kind", discovered ? placed.kind().name() : "UNKNOWN");
                 room.putBoolean("discovered", discovered); room.putBoolean("completed", discovered && run.record.completed.contains(placed.index()));
+                room.putBoolean("failed", discovered && run.record.failedPuzzles.contains(placed.index()));
                 room.putBoolean("main_route", run.bloodRoute.rooms().contains(placed.index()));
                 ListTag cells = new ListTag();
                 var shownCells = discovered ? placed.occupied() : Set.of(outlines.get(placed.index()));

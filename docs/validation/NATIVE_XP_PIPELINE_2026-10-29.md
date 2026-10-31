@@ -1,5 +1,7 @@
 # 原生经验生产死亡确认与领取链路
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 最终夹具源码 `6dbb3629fbc3985bd36c54ac33caeed86083f653`，入口 `-Dsaodg.packNativeXpPipelineAcceptance=true`。生产模组仍为原 0.41.16（SHA256 `92e327bfbfdd19d0506c1c8a57a9e9b490d248728dbd3856493444e178d07471`），没有重打生产包。
 
 ## 场景与结果
@@ -12,7 +14,7 @@
 - 正常后续 tick 的 EncounterService.confirmDeaths 确认必需敌人、共享检查点及经验 READY。读取实际 state.nbt，经正式世界校验器和 RunRecord.load 确认精确死亡/请求链接；真实 native_xp 分片为 READY。
 - 打开容器时自动重试及显式 claim 均未支付，显式结果 close_container。下一 tick 关闭容器后，正常生产 claim 将 XP 0→13；未越过每 tick 两次发放预算。
 - 生产内存和分片 CONFIRMED；真实人物文件 UUID 与 ForgeData.SaoProgress.xp 独立读取相符。连续 10 次旧请求均 already，XP 保持 13。
-- 完整库存为原 7 个带 NBT 标记铁锭，加一次合法 SlashBlade 首次攻击 tiny proud soul；没有额外材料或地牢成长。
+- 完整库存为原 7 个带 NBT 标记铁锭，加一次合法 SlashBlade 首次攻击 tiny proud soul；没有额外材料或迷宫区成长。
 - 正常 returnPlayer 保存确认、abort、CleanupJob、槽位释放后，真实世界日志无 runs/returns，四个槽位 FREE；场景以 ABORTED 复盘收尾，没有伪造通关奖励。
 
 run `36a3efff-e39c-484e-9ae7-9f404dfa415c`；人物 `0213ed7a-d04a-4670-a0f4-eb40352fc12f`；敌人 `d2ee9d57-bd5f-4ee7-8ee4-1aa521fe2961`；请求 `0dba6bf4-2262-4340-85f0-9ef6f0131279`。击杀 tick 46，检查确认/领取 tick 49。诊断 can_act/can_damage/player_legal/enemy_legal/enemy_lookup 全 true，operator=false，濒死状态已知且 false。

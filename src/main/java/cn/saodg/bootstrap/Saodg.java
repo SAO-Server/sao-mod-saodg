@@ -32,6 +32,7 @@ public final class Saodg {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SaodgConfig.SPEC);
         SaodgNetwork.register();
         SaodgRegistries.register(FMLJavaModLoadingContext.get().getModEventBus());
+        cn.saodg.platform.forge.DungeonSounds.register(FMLJavaModLoadingContext.get().getModEventBus());
         MinecraftForge.EVENT_BUS.register(InstanceEvents.class);
         MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(CONTENT));
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {

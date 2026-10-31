@@ -1,0 +1,14 @@
+{
+  "ambientocclusion": false,
+  "render_type": "minecraft:translucent",
+  "textures": { "portal": "saodg:block/exit_portal", "particle": "saodg:block/exit_portal" },
+  "elements": [{
+    "from": [0, 0, 7], "to": [16, 16, 9],
+    "shade": false,
+    "faces": {
+      "north": { "texture": "#portal" }, "south": { "texture": "#portal" },
+      "east": { "texture": "#portal" }, "west": { "texture": "#portal" },
+      "up": { "texture": "#portal" }, "down": { "texture": "#portal" }
+    }
+  }]
+}

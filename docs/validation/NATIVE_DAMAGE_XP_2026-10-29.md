@@ -1,5 +1,7 @@
 # 原版敌人实际致死伤害的原生经验捕获
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 2026-10-29，在已授权的私有副本 `run/pack-acceptance-20261028-081137-fd148a65` 执行。最终测试源提交 `53c0e02f26b1`，从独立 Git 导出编译 `packTestJar`/reobf，通过（17 秒）；未构建或替换生产模组，私有运行端仍为 0.41.14.2，用户当前开发包仍为 0.41.15。经验 hook/service/port 相比该运行版本没有源码变化。
 
 显式开关 `-Dsaodg.packNativeDamageXpAcceptance=true`；只有确切私有目录、没有真实在线玩家或活动实例时才运行。原服、静态整合仓库、用户客户端均未改动。正式入场、经济奖励、市场所有者声明保持原配置。
@@ -13,7 +15,7 @@
 1. 第一次实际致死伤害在 LOWEST 监听器晚取消，未移除敌人、未立即增加 SAO XP、没有死亡链接或待处理请求。
 2. 恢复该实验敌人的生命后再次实际致死，获得另一个未取消的死亡事件；生产捕获清除旧取消事件，生产 `seal` 固定一个 WAITING_DEATH 请求。原生数额 13、玩家/敌人身份正确，人物 XP 仍为 0。
 3. 没有伪造持久死亡确认。实际 `claim` 返回 `saodg.native_xp.death_pending`，XP 仍为 0；立即经验提示标记未写入。
-4. 新记录按当前服务器配置冻结 `legacyKillObjectives=false`。完整库存与独立预期一致：原 7 个带标记 NBT 的铁锭，加一次拔刀剑首次攻击进度的原生奖励；地牢成长未改变。
+4. 新记录按当前服务器配置冻结 `legacyKillObjectives=false`。完整库存与独立预期一致：原 7 个带标记 NBT 的铁锭，加一次拔刀剑首次攻击进度的原生奖励；迷宫区成长未改变。
 
 最终人物 `3a6378ca-e072-4a7a-b83c-93f82ea56a12`，临时 run `05ab8998-2bb1-409b-aacb-3f8aa9610c1e`，敌人 `e62a9bd9-e380-44c6-8ee8-0f7afcb26d55`，请求 `2730b619-f0ac-4993-8267-beccecc24018`。所有者 `saodg:sao_xp_curve_v2_1731657`，结果 `native-xp-probe-e307a9c1-de41-41b4-8c88-c7639876e1d3.json` 为 passed=true、无清理错误。
 
@@ -21,7 +23,7 @@
 
 最初两次分别为 `e07a2efd134d` 与诊断提交 `13580339dc7d`。敌人在已发布后移到房间，原生异步索引尚未重新发布：enemy_lookup=false、enemy_owner=null，而人物濒死/成员/位置正常；正常伤害策略正确拒绝。没有放宽登记检查，改为在最终合法位置生成并等待发布。结果 `9473c62e-39e8-4307-9743-f83e03463936`、`8d3c48e1-79a1-4f16-9f59-712daf050db9` 及对应失败日志保留。
 
-第三次 `608e855560c6` 已通过实际伤害和原生捕获，但“库存完全不变”断言失败。只读解析该临时人物文件，发现多出一枚 `slashblade:proudsoul_tiny`，SAO XP 仍为 0，地牢数据未增加。检查已安装 SlashBladeResharped-1.20.1-1.9.65.jar 的实际数据：`data/slashblade/advancements/root.json` 使用 `minecraft:player_hurt_entity`，并通过 `data/slashblade/loot_tables/rewards/first.json` 发放一枚微小耀魂。这是首次攻击进度的合法一次性奖励，晚取消死亡不撤回已发生的攻击；没有据此删除原生进度或奖励。
+第三次 `608e855560c6` 已通过实际伤害和原生捕获，但“库存完全不变”断言失败。只读解析该临时人物文件，发现多出一枚 `slashblade:proudsoul_tiny`，SAO XP 仍为 0，迷宫区数据未增加。检查已安装 SlashBladeResharped-1.20.1-1.9.65.jar 的实际数据：`data/slashblade/advancements/root.json` 使用 `minecraft:player_hurt_entity`，并通过 `data/slashblade/loot_tables/rewards/first.json` 发放一枚微小耀魂。这是首次攻击进度的合法一次性奖励，晚取消死亡不撤回已发生的攻击；没有据此删除原生进度或奖励。
 
 最终夹具断言首次攻击进度原先未完成、后来实际完成，并独立构造“原完整库存＋一个原生首次攻击奖励”的预期，既不拿实际库存反填预期，也不把此奖励计为 SAODG 发奖。第三次结果 `d502cc2f-c3fc-4e75-901d-5c69d5c03d6a` 同样保留。
 

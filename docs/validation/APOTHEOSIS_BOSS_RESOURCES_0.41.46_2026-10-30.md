@@ -1,8 +1,10 @@
 # 客户端冷启动与Apotheosis配置目录冲突：0.41.46
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 ## 实际客户端检查发现问题
 
-用户手动从既有PCL启动SAO-0.8，确认进入主菜单；随后进入测试存档，`/saodg` 能打开，中文与标题0.41.45均正常。实际客户端日志载入0.41.45 JAR、新内容目录（28房/1地牢），97/97份KubeJS server脚本加载，脚本计数0错误/0警告。证据汇总 `logs/client-cold-start-0.41.45-20261030.json`。
+用户手动从既有PCL启动SAO-0.8，确认进入主菜单；随后进入测试存档，`/saodg` 能打开，中文与标题0.41.45均正常。实际客户端日志载入0.41.45 JAR、新内容目录（28房/1迷宫区），97/97份KubeJS server脚本加载，脚本计数0错误/0警告。证据汇总 `logs/client-cold-start-0.41.45-20261030.json`。
 
 此“脚本零错误”不表示整个整合包没有错误。读取同一客户端日志发现Apotheosis Adventure报 `Failed parsing bosses file saodg:ruin_sentinel`，因为其通用`bosses/`动态注册表跨命名空间读取资源，而SAODG恰在该目录保存自己的不同schema。缺失Apotheosis字段的异常不是SAODG未找到首领，也不是用户KubeJS语法错误。选定错误记录保存在 `logs/apotheosis-boss-directory-conflict-20261030.json`。
 

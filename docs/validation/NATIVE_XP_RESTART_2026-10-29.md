@@ -1,5 +1,7 @@
 # 原生经验正常重启后的已领取去重
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 夹具提交 `da2f3ca`；生产包仍为原 0.41.16，没有重新编译生产模组。仅编译独立 Git 导出的 packTestJar，17 秒通过；使用显式 `-Dsaodg.packNativeXpRestartAcceptance=true`，不进入默认套件。
 
 ## 真实保存链路
@@ -8,7 +10,7 @@
 
 在同一已授权私有整合包目录正常冷启动，真实生产服务重新加载原 CONFIRMED 请求，匹配 run/enemy/player/owner/amount/expectedXp；随后用相同 UUID 正常 PlayerList 登录。人物载入时原生 XP 为 13，完整库存与重启前真实文件一致。
 
-连续 10 次生产 claim 均返回 `saodg.native_xp.already`，XP 保持 13；pending=0，待领列表为空。正常保存并读取真实人物文件后，XP、完整库存、钱包余额和地牢成长保持一致。原操作全部字段、commit 身份及磁盘分片均未改变。没有重新制造击杀、回执或死亡链接。
+连续 10 次生产 claim 均返回 `saodg.native_xp.already`，XP 保持 13；pending=0，待领列表为空。正常保存并读取真实人物文件后，XP、完整库存、钱包余额和迷宫区成长保持一致。原操作全部字段、commit 身份及磁盘分片均未改变。没有重新制造击杀、回执或死亡链接。
 
 人物 `0213ed7a-d04a-4670-a0f4-eb40352fc12f`；run `36a3efff-e39c-484e-9ae7-9f404dfa415c`；请求 `0dba6bf4-2262-4340-85f0-9ef6f0131279`；commit `0085f976-b0ff-47b9-b180-83cd953b1c5c`。
 

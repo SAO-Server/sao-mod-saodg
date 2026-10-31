@@ -30,6 +30,7 @@ class SaoLayoutTest {
             if ((argb >>> 24) != 0) { marks.add(new Box(a, b, c, d)); }
         }
         @Override public void text(String text, float x, float y, int argb) { if (!text.isEmpty()) { marks.add(new Box(x, y, x + textWidth(text), y + 8)); } }
+        @Override public void text(String text, float x, float y, int argb, float scale) { if (!text.isEmpty()) { marks.add(new Box(x, y, x + textWidth(text) * scale, y + 8 * scale)); } }
         @Override public int textWidth(String text) { int w = 0; for (char ch : text.toCharArray()) { w += ch > 0x2E80 ? 9 : 6; } return w; }
         @Override public void item(String id, int x, int y) { marks.add(new Box(x, y, x + 16, y + 16)); }
     }
@@ -122,6 +123,17 @@ class SaoLayoutTest {
             assertTrue(reset.inside(sp) && ok.inside(sp) && !reset.overlaps(ok));
             assertTrue(reset.y0 >= settings.top() + settings.panelHeight() - settings.footer(), "footer buttons in the footer band");
         }
+    }
+
+    @Test void longLinesKeepEveryCharacterInsideTheirWidth() {
+        var r = new Recorder();
+        float used = SaoPainter.line(r, "击败所有敌人 12/12 · 秘密 3/3", 10, 20, 60, 0xFF000000);
+        assertEquals(1, r.marks.size());
+        Box mark = r.marks.get(0);
+        assertTrue(mark.x0 >= 10 && mark.x1 <= 70.01 && used <= 60.01, "shrunk into its width: " + mark);
+        assertTrue(mark.y0 >= 20 && mark.y1 <= 29, "stays on its line: " + mark);
+        var fits = new Recorder(); SaoPainter.line(fits, "秘密 3/3", 10, 20, 60, 0xFF000000);
+        assertEquals(10 + fits.textWidth("秘密 3/3"), fits.marks.get(0).x1, 1e-6, "a label that fits is drawn as is");
     }
 
     @Test void paintersStayInsideTheHitBoxesTheyDraw() {

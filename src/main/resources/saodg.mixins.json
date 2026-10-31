@@ -5,6 +5,7 @@
     "compatibilityLevel": "JAVA_17",
     "refmap": "saodg.refmap.json",
     "mixins": [
+        "DungeonChatMixin",
         "ServerPlayerDropMixin",
         "ContainerAssetMixin",
         "ServerAssetPacketMixin",

@@ -33,7 +33,14 @@ public final class DungeonContent {
             catch (java.io.IOException error) { throw new IllegalStateException("immutable template snapshot is corrupt", error); }
         }
     }
-    public record PuzzleScene(Point clue, Point reset, Point emitter, Point receiver) {}
+    public record PuzzleScene(Point clue, Point reset, Point emitter, Point receiver, List<Point> indicators, List<Point> terminals) {
+        public PuzzleScene {
+            indicators = List.copyOf(indicators); terminals = List.copyOf(terminals);
+        }
+        public PuzzleScene(Point clue, Point reset, Point emitter, Point receiver) {
+            this(clue, reset, emitter, receiver, List.of(), List.of());
+        }
+    }
     public record PortalScene(cn.saodg.domain.layout.Facing facing, List<Point> cells) {
         public PortalScene { cells = List.copyOf(cells); }
     }

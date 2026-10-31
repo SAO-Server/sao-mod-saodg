@@ -1,40 +1,6 @@
 {
-    "schema_version": 3,
+    "schema_version": 5,
     "type": "elite",
-    "parts": [
-        {
-            "template": "saodg:ruins/elite_hall/p00",
-            "offset": [
-                0,
-                0,
-                0
-            ]
-        },
-        {
-            "template": "saodg:ruins/elite_hall/p10",
-            "offset": [
-                48,
-                0,
-                0
-            ]
-        },
-        {
-            "template": "saodg:ruins/elite_hall/p01",
-            "offset": [
-                0,
-                0,
-                48
-            ]
-        },
-        {
-            "template": "saodg:ruins/elite_hall/p11",
-            "offset": [
-                48,
-                0,
-                48
-            ]
-        }
-    ],
     "footprint": [
         2,
         2
@@ -57,179 +23,225 @@
             1
         ]
     ],
-    "size": [
-        96,
-        24,
-        96
-    ],
     "rotations": [
         0,
         90,
         180,
         270
     ],
-    "ports": [
-        {
-            "id": "north_0_0",
-            "min": [
-                21,
-                2,
-                0
-            ],
-            "max": [
-                26,
-                6,
-                0
-            ],
-            "facing": "north"
-        },
-        {
-            "id": "west_0_0",
-            "min": [
-                0,
-                2,
-                21
-            ],
-            "max": [
-                0,
-                6,
-                26
-            ],
-            "facing": "west"
-        },
-        {
-            "id": "north_1_0",
-            "min": [
-                69,
-                2,
-                0
-            ],
-            "max": [
-                74,
-                6,
-                0
-            ],
-            "facing": "north"
-        },
-        {
-            "id": "east_1_0",
-            "min": [
-                95,
-                2,
-                21
-            ],
-            "max": [
-                95,
-                6,
-                26
-            ],
-            "facing": "east"
-        },
-        {
-            "id": "south_0_1",
-            "min": [
-                21,
-                2,
-                95
-            ],
-            "max": [
-                26,
-                6,
-                95
-            ],
-            "facing": "south"
-        },
-        {
-            "id": "west_0_1",
-            "min": [
-                0,
-                2,
-                69
-            ],
-            "max": [
-                0,
-                6,
-                74
-            ],
-            "facing": "west"
-        },
-        {
-            "id": "east_1_1",
-            "min": [
-                95,
-                2,
-                69
-            ],
-            "max": [
-                95,
-                6,
-                74
-            ],
-            "facing": "east"
-        },
-        {
-            "id": "south_1_1",
-            "min": [
-                69,
-                2,
-                95
-            ],
-            "max": [
-                74,
-                6,
-                95
-            ],
-            "facing": "south"
-        }
-    ],
-    "spawns": [
-        [
-            16,
-            2,
-            30
-        ],
-        [
-            64,
-            2,
-            30
-        ],
-        [
-            16,
-            2,
-            78
-        ],
-        [
-            64,
-            2,
-            78
-        ]
-    ],
-    "arrival": [
-        24,
-        2,
-        24
-    ],
-    "secrets": [
-        [
-            37,
-            2,
-            37
-        ]
-    ],
     "enemies": 4,
     "health": 75,
     "attack": 4,
     "encounter": "saodg:ruins/elite",
+    "size": [
+        96,
+        42,
+        96
+    ],
+    "ports": [
+        {
+            "id": "north0",
+            "min": [
+                21,
+                2,
+                0
+            ],
+            "max": [
+                26,
+                6,
+                0
+            ],
+            "facing": "north"
+        },
+        {
+            "id": "north1",
+            "min": [
+                69,
+                2,
+                0
+            ],
+            "max": [
+                74,
+                6,
+                0
+            ],
+            "facing": "north"
+        },
+        {
+            "id": "south0",
+            "min": [
+                21,
+                2,
+                95
+            ],
+            "max": [
+                26,
+                6,
+                95
+            ],
+            "facing": "south"
+        },
+        {
+            "id": "south1",
+            "min": [
+                69,
+                2,
+                95
+            ],
+            "max": [
+                74,
+                6,
+                95
+            ],
+            "facing": "south"
+        },
+        {
+            "id": "west0",
+            "min": [
+                0,
+                2,
+                21
+            ],
+            "max": [
+                0,
+                6,
+                26
+            ],
+            "facing": "west"
+        },
+        {
+            "id": "west1",
+            "min": [
+                0,
+                2,
+                69
+            ],
+            "max": [
+                0,
+                6,
+                74
+            ],
+            "facing": "west"
+        },
+        {
+            "id": "east0",
+            "min": [
+                95,
+                2,
+                21
+            ],
+            "max": [
+                95,
+                6,
+                26
+            ],
+            "facing": "east"
+        },
+        {
+            "id": "east1",
+            "min": [
+                95,
+                2,
+                69
+            ],
+            "max": [
+                95,
+                6,
+                74
+            ],
+            "facing": "east"
+        }
+    ],
+    "arrival": [
+        48,
+        2,
+        48
+    ],
+    "spawns": [
+        [
+            36,
+            2,
+            36
+        ],
+        [
+            59,
+            2,
+            36
+        ],
+        [
+            36,
+            2,
+            59
+        ],
+        [
+            59,
+            2,
+            59
+        ]
+    ],
+    "secrets": [
+        [
+            84,
+            2,
+            11
+        ]
+    ],
+    "parts": [
+        {
+            "body_template": "saodg:special/elite_hall/p00_body",
+            "wall_template": "saodg:special/elite_hall/p00_walls",
+            "offset": [
+                0,
+                0,
+                0
+            ]
+        },
+        {
+            "body_template": "saodg:special/elite_hall/p01_body",
+            "wall_template": "saodg:special/elite_hall/p01_walls",
+            "offset": [
+                0,
+                0,
+                48
+            ]
+        },
+        {
+            "body_template": "saodg:special/elite_hall/p10_body",
+            "wall_template": "saodg:special/elite_hall/p10_walls",
+            "offset": [
+                48,
+                0,
+                0
+            ]
+        },
+        {
+            "body_template": "saodg:special/elite_hall/p11_body",
+            "wall_template": "saodg:special/elite_hall/p11_walls",
+            "offset": [
+                48,
+                0,
+                48
+            ]
+        }
+    ],
     "secret_scenes": [
         {
             "index": 0,
             "kind": "inscription",
             "clue": [
-                24,
+                80,
                 2,
-                10
+                11
             ],
-            "text": "saodg.secret.clue.pillar"
+            "text": "saodg.secret.clue.special_elite_hall"
         }
-    ]
+    ],
+    "identity": {
+        "display_name": "room.saodg.special.elite_hall",
+        "catalog_ids": [],
+        "source": "special_rooms_20261031/elite_hall",
+        "shape": "square",
+        "theme": "ruins",
+        "connections": "junction"
+    }
 }

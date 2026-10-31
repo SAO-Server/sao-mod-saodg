@@ -89,12 +89,12 @@ public final class DungeonHudPainter {
         // objective, focus
         if (!d.objective().isEmpty()) {
             s.poly(p.amber(), 6, 60.5F, 6, 66.5F, 9.5F, 63.5F);
-            s.text(SaoPainter.fit(s, d.objective(), CARD_W - 18), 12, 59, p.hudText(0xDCEAF0));
+            SaoPainter.line(s, d.objective(), 12, 59, CARD_W - 18, p.hudText(0xDCEAF0));
         }
         if (!d.focus().isEmpty()) {
             float glow = SaoPainter.pulse(now, 1200);
             SaoPainter.diamond(s, 7.5F, 74.5F, 2.4F + glow * .8F, SaoPalette.alpha(p.amber(), .55F + .45F * glow));
-            s.text(SaoPainter.fit(s, d.focus(), CARD_W - 18), 12, 71, p.hudText(0xF0D693));
+            SaoPainter.line(s, d.focus(), 12, 71, CARD_W - 18, p.hudText(0xF0D693));
         }
         // ---- map tile ----
         int[] map = null;
@@ -115,9 +115,9 @@ public final class DungeonHudPainter {
                 var member = d.team().get(i); int y = ty + i * MEMBER_H;
                 s.fill(0, y, tw, y + MEMBER_H - 2, p.hudBody());
                 s.fill(0, y, 1.5F, y + MEMBER_H - 2, member.detailColor() | 0xFF000000);
-                String detail = SaoPainter.fit(s, member.detail(), tw / 2F - 6);
-                s.text(SaoPainter.fit(s, member.name(), tw - 14 - s.textWidth(detail)), 5, y + 2, p.hudInk());
-                s.text(detail, tw - 5 - s.textWidth(detail), y + 2, p.hudText(member.detailColor()));
+                float detailW = Math.min(s.textWidth(member.detail()), tw / 2F - 6);
+                SaoPainter.line(s, member.name(), 5, y + 2, tw - 14 - detailW, p.hudInk());
+                SaoPainter.line(s, member.detail(), tw - 5 - detailW, y + 2, detailW, p.hudText(member.detailColor()));
                 SaoPainter.hpBar(s, 5, y + 11.5F, tw - 10, member.known() ? m.hp[i] : 0, SaoPalette.alpha(p.rule(), .55F));
             }
         }

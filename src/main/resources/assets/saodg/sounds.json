@@ -1,0 +1,95 @@
+{
+    "teleport": {
+        "subtitle": "subtitles.saodg.teleport",
+        "sounds": [
+            "saodg:events/teleport"
+        ]
+    },
+    "door_open": {
+        "subtitle": "subtitles.saodg.door_open",
+        "sounds": [
+            "saodg:events/door_open"
+        ]
+    },
+    "door_locked": {
+        "subtitle": "subtitles.saodg.door_locked",
+        "sounds": [
+            "saodg:events/door_locked"
+        ]
+    },
+    "room_clear": {
+        "subtitle": "subtitles.saodg.room_clear",
+        "sounds": [
+            "saodg:events/room_clear"
+        ]
+    },
+    "key_spawn": {
+        "subtitle": "subtitles.saodg.key_spawn",
+        "sounds": [
+            "saodg:events/key_spawn"
+        ]
+    },
+    "key_pickup": {
+        "subtitle": "subtitles.saodg.key_pickup",
+        "sounds": [
+            "saodg:events/key_pickup"
+        ]
+    },
+    "puzzle_click": {
+        "subtitle": "subtitles.saodg.puzzle_click",
+        "sounds": [
+            "saodg:events/puzzle_click"
+        ]
+    },
+    "puzzle_reset": {
+        "subtitle": "subtitles.saodg.puzzle_reset",
+        "sounds": [
+            "saodg:events/puzzle_reset"
+        ]
+    },
+    "secret_found": {
+        "subtitle": "subtitles.saodg.secret_found",
+        "sounds": [
+            "saodg:events/secret_found"
+        ]
+    },
+    "boss_warning": {
+        "subtitle": "subtitles.saodg.boss_warning",
+        "sounds": [
+            "saodg:events/boss_warning"
+        ]
+    },
+    "seal_activate": {
+        "subtitle": "subtitles.saodg.seal_activate",
+        "sounds": [
+            "saodg:events/seal_activate"
+        ]
+    },
+    "victory": {
+        "subtitle": "subtitles.saodg.victory",
+        "sounds": [
+            "saodg:events/victory"
+        ]
+    },
+    "defeat": {
+        "subtitle": "subtitles.saodg.defeat",
+        "sounds": [
+            "saodg:events/defeat"
+        ]
+    },
+    "reward_claim": {
+        "subtitle": "subtitles.saodg.reward_claim",
+        "sounds": [
+            "saodg:events/reward_claim"
+        ]
+    },
+    "rune_portal_open": {
+        "subtitle": "subtitles.saodg.rune_portal_open",
+        "sounds": [
+            {
+                "name": "saodg:events/rune_portal_open",
+                "attenuation_distance": 48
+            }
+        ]
+    }
+}

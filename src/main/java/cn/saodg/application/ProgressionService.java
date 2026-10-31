@@ -56,7 +56,7 @@ public final class ProgressionService {
         }
         return parse(result);
     }
-    private static Completion parse(CompoundTag result) throws IOException {
+    static Completion parse(CompoundTag result) throws IOException {
         try {
             if (!result.contains("progression_schema", Tag.TAG_INT) || result.getInt("progression_schema") != 1
                     || !result.hasUUID("id") || !result.contains("result_type", Tag.TAG_STRING) || !result.getString("result_type").equals("prototype_completed")

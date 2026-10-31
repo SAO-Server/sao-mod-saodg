@@ -53,7 +53,7 @@ public final class ProcessRecoveryGameTest {
         }
         if (preparingSettlement()) {
             if (marker.load() != null || Files.exists(directory.resolve("recovery-passed.json"))) { throw new IllegalStateException("Never overwrite an existing recovery experiment"); }
-            CombatGameTest.threePuzzleRunsAndBossThresholdsThroughActualService(helper);
+            CombatGameTest.allPuzzleRunsAndBossThresholdsThroughActualService(helper);
         }
         else if (stage.equals("crash")) { prepareAndHalt(helper, marker, directory); }
         else if (stage.equals("recover")) { verifyRecovery(helper, marker, directory); }

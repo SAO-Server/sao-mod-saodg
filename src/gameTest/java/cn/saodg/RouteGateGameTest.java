@@ -39,10 +39,16 @@ public final class RouteGateGameTest {
         var finalStates = new java.util.HashMap<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState>();
         writes.forEach(write -> finalStates.put(write.position(), write.state()));
         for (var room : layout.rooms()) { for (var port : room.ports()) {
-            var origin = StructurePlacer.origin(0, room); var at = origin.offset(port.min().x(), port.min().y(), port.min().z());
-            var state = finalStates.get(at);
-            helper.assertTrue(state != null && !state.is(Blocks.BARRIER) && (state.isAir() || state.is(Blocks.POLISHED_BLACKSTONE_BRICKS) || state.is(Blocks.STONE_BRICKS) || state.is(Blocks.COAL_BLOCK)),
-                    "Every port cap/gate must resolve to visible masonry or open air, never a barrier");
+            if (port.id().equals("boss_portal") && snapshot.rooms().get(room.definitionId()).portalScene() != null) { continue; }
+            var physical = cn.saodg.domain.layout.RoomGeometry.port(port);
+            var origin = StructurePlacer.origin(0, room);
+            for (var at : net.minecraft.core.BlockPos.betweenClosed(origin.offset(physical.min().x(), physical.min().y(), physical.min().z()),
+                    origin.offset(physical.max().x(), physical.max().y(), physical.max().z()))) {
+                var state = finalStates.get(at);
+                helper.assertTrue(state != null && !state.is(Blocks.BARRIER) && (state.isAir() || state.is(Blocks.POLISHED_BLACKSTONE_BRICKS)
+                                || state.is(Blocks.STONE_BRICKS) || state.is(Blocks.COAL_BLOCK) || state.is(Blocks.CRYING_OBSIDIAN)),
+                        "Every physical port cap/gate must use visible masonry or open air: " + room.definitionId() + "/" + port.id() + " at " + at + " = " + state);
+            }
         } }
         helper.succeed();
     }

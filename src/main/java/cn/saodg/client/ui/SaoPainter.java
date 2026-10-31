@@ -83,6 +83,18 @@ public final class SaoPainter {
     public static void title(SaoSurface s, SaoPalette p, String text, float cx, float y, float available) {
         String fitted = fit(s, text, available); s.text(fitted, Math.round(cx - s.textWidth(fitted) / 2F), y, p.title());
     }
+    /**
+     * The whole label, counts included: drawn as is when it fits, else shrunk to {@code available} and centred on the
+     * line it would have filled (the vanilla UiText line). Returns the width it took.
+     */
+    public static float line(SaoSurface s, String text, float x, float y, float available, int argb) {
+        int w = s.textWidth(text);
+        if (w <= available || w <= 0) { s.text(text, x, y, argb); return w; }
+        float scale = Math.max(1, available) / w;
+        s.text(text, x, y + (1 - scale) * 9 / 2F, argb, scale);
+        return Math.max(1, available);
+    }
+
     public static String fit(SaoSurface s, String text, float available) {
         if (s.textWidth(text) <= available) { return text; }
         String dots = "…"; int end = text.length();

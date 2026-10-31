@@ -88,9 +88,9 @@ public final class HudSettingsScreen extends Screen {
         graphics.drawString(font, heading, left + panelWidth / 2 - font.width(heading) / 2, top + 11, palette.title(), false);
         if (visibleRows == ROWS && panelHeight >= 230) {
             int line = 0;
-            for (var part : font.split(Component.translatable("saodg.display.local_hint"), panelWidth - 24)) { graphics.drawString(font, part, left + 12, top + 177 + line++ * 9, palette.muted(), false); }
+            for (var part : font.split(Component.translatable("saodg.display.local_hint"), panelWidth - 24)) { graphics.drawString(font, part, left + 12, layout.hintY() + line++ * 9, palette.muted(), false); }
         }
-        else if (visibleRows < ROWS && panelHeight >= 76) { graphics.drawString(font, Component.translatable("saodg.display.scroll", rowScroll + 1, rowScroll + visibleRows), left + 12, top + 24, palette.muted(), false); }
+        if (visibleRows < ROWS && panelHeight >= 76) { graphics.drawString(font, Component.translatable("saodg.display.scroll", rowScroll + 1, rowScroll + visibleRows), left + 12, top + 24, palette.muted(), false); }
         super.render(graphics, mouseX, mouseY, partialTick);
         if (hint != null) { SaoHint.render(graphics, hint, mouseX, mouseY); hint = null; }
     }

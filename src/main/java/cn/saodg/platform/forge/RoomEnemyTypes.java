@@ -9,6 +9,24 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 /** Exact vanilla classes only; arbitrary modded subclasses do not gain managed-entity authority. */
 public final class RoomEnemyTypes {
+    /** Only SAODG's authored constructs use encounter stats; native/vanilla/support bodies keep their own. */
+    public static void prepareCombatStats(Mob enemy, double ownHealth, double ownAttack) {
+        if (enemy instanceof cn.saodg.platform.forge.entity.DungeonEnemy) {
+            java.util.Objects.requireNonNull(enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)).setBaseValue(ownHealth);
+            java.util.Objects.requireNonNull(enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)).setBaseValue(ownAttack);
+        }
+        enemy.setHealth(enemy.getMaxHealth());
+    }
+
+    public static boolean matchesSupport(Entity entity) {
+        return entity.getType() == SaodgRegistries.ARCHER.get() && entity.getClass() == cn.saodg.platform.forge.entity.DungeonArcher.class
+                || entity.getType() == SaodgRegistries.BRUTE.get() && entity.getClass() == cn.saodg.platform.forge.entity.DungeonBrute.class;
+    }
+    public static boolean disposableSupportEquipment(Entity entity, cn.saodg.infrastructure.persistence.RunRecord.ManagedEntity registration) {
+        return matchesSupport(entity) && entity instanceof Mob mob && !mob.canPickUpLoot()
+                && registration != null && !registration.equipmentHash().isEmpty()
+                && cn.saodg.integration.NativeEncounterEntities.matchesBirthEquipment(mob, registration.equipmentHash());
+    }
     public static boolean matchesVanilla(Entity entity) {
         return entity.getType() == EntityType.ZOMBIE && entity.getClass() == Zombie.class
                 || entity.getType() == EntityType.HUSK && entity.getClass() == Husk.class

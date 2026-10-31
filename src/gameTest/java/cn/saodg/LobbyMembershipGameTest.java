@@ -138,7 +138,9 @@ public final class LobbyMembershipGameTest {
             try { invitation.encode(bytes); helper.assertTrue(ClientAction.decode(bytes).equals(invitation), "Invitation token must survive the action packet"); }
             finally { bytes.release(); }
         }
-        helper.assertTrue(SaodgNetwork.accepts("20") && !SaodgNetwork.accepts("19"), "Both endpoints must use the current party/action protocol 20");
+        int current = Integer.parseInt(SaodgNetwork.PROTOCOL_VERSION);
+        helper.assertTrue(SaodgNetwork.accepts(Integer.toString(current)) && !SaodgNetwork.accepts(Integer.toString(current - 1)),
+                "Both endpoints must use the current party/action protocol " + current);
         helper.succeed();
     }
     @GameTest(template = "empty", timeoutTicks = 200)

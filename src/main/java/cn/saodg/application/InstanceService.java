@@ -53,6 +53,8 @@ public final class InstanceService {
     private final ProjectileService projectiles;
     private ItemReturnService itemReturns;
     private NativeExperienceService nativeExperience;
+    private final Map<UUID, cn.saodg.infrastructure.persistence.NativeExperienceRecord> completionExperience = new LinkedHashMap<>();
+    private final Set<UUID> completionExperienceToQueue = new LinkedHashSet<>();
     private PointsExperienceSettlement pointsExperience;
     private AuthoringService authoring;
     private final SlotAllocator allocator = new SlotAllocator();
@@ -100,6 +102,8 @@ public final class InstanceService {
         public final Map<UUID, Long> disconnectedSince = new HashMap<>();
         public final Map<UUID, String> socialTeams = new HashMap<>();
         public net.minecraft.core.BlockPos rewardChest;
+        public UUID rewardChestEntity;
+        public cn.saodg.platform.forge.ExitPortalScene.Placement exitPortal;
         public long rewardUntil;
         public RuntimeRun(RunRecord record, Layout layout, DungeonContent.Snapshot snapshot) {
             this.record = record; this.layout = layout; this.snapshot = snapshot;
@@ -193,7 +197,10 @@ public final class InstanceService {
                     this::canDeliverReturnedItem);
         } catch (Exception error) { Saodg.LOGGER.error("SAODG item returns unavailable; source records and physical assets preserved", error); }
         try {
-            if (runs.values().stream().anyMatch(run -> !run.record.nativeExperienceLinks.isEmpty())
+            for (Tag result : data.state().getList("prototype_results", Tag.TAG_COMPOUND)) {
+                indexCompletionExperience((CompoundTag) result);
+            }
+            if ((!completionExperience.isEmpty() || runs.values().stream().anyMatch(run -> !run.record.nativeExperienceLinks.isEmpty()))
                     && !Files.isRegularFile(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/native_xp/manifest.nbt"))) {
                 throw new IOException("native XP manifest missing while confirmed death links remain; source preserved");
             }
@@ -207,6 +214,7 @@ public final class InstanceService {
                 }
             } }
             nativeExperience = service;
+            queueCompletionExperience();
         } catch (Exception error) { Saodg.LOGGER.error("SAODG native XP unavailable; death links and source records preserved", error); }
         try { pointsExperience = new PointsExperienceSettlement(server, new cn.saodg.integration.sao.SaoPointsExperiencePort(), data::healthy); }
         catch (Exception error) { Saodg.LOGGER.error("SAODG attribute XP recovery unavailable; source orbs preserved", error); }
@@ -261,6 +269,10 @@ public final class InstanceService {
         return enemy != null && enemy.encounterId().equals(entry.encounter) && enemy.entityType().equals(entry.type) && run.record.members.contains(entry.player);
     }
     private boolean confirmedNativeExperience(cn.saodg.infrastructure.persistence.NativeExperienceRecord entry) {
+        if (cn.saodg.domain.reward.CompletionExperience.TYPE.equals(entry.type)) {
+            var certified = completionExperience.get(entry.id);
+            return certified != null && certified.fingerprint.equals(entry.fingerprint) && certified.commit.equals(entry.commit);
+        }
         var run = runs.get(entry.run); if (run == null) { return false; }
         var enemy = run.record.managed.get(entry.enemy);
         return enemy != null && run.record.confirmedEnemyDeaths.contains(entry.enemy) && entry.id.equals(run.record.nativeExperienceLinks.get(entry.enemy))
@@ -278,12 +290,12 @@ public final class InstanceService {
         return canDeliverReturnedItem(player) && (current == null || current.record.id.equals(run));
     }
     private int nativeExperienceBudget(Layout layout, DungeonContent.Snapshot snapshot) {
-        int count = 0;
+        int count = 4; // Reserve one certified completion request per possible party member as well as kills.
         for (var room : layout.rooms()) {
             var definition = snapshot.rooms().get(room.definitionId());
             if (room.kind() == Layout.Kind.BOSS) { count += 1 + snapshot.bosses().get(definition.boss()).guardCount(); }
             else if (room.kind() == Layout.Kind.COMBAT || room.kind() == Layout.Kind.ELITE || room.kind() == Layout.Kind.OUTPOST) {
-                count += snapshot.encounters().get(definition.encounter()).waves().stream().mapToInt(cn.saodg.domain.encounter.EncounterDefinition.Wave::count).sum();
+                count += snapshot.encounters().get(definition.encounter()).waves().stream().mapToInt(wave -> cn.saodg.domain.encounter.EncounterBalance.population(wave.count(), definition.shape().cells().size())).sum();
             }
         }
         if (count < 0 || count > 512) { throw new IllegalStateException("saodg.native_xp.capacity"); } return count;
@@ -346,7 +358,7 @@ public final class InstanceService {
             int combat = 0, combatTotal = 0, puzzles = 0, puzzleTotal = 0, secretTotal = 0;
             for (var room : run.layout.rooms()) {
                 if (Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.OUTPOST).contains(room.kind())) { combatTotal++; if (run.record.completed.contains(room.index())) { combat++; } }
-                if (room.kind() == Layout.Kind.PUZZLE) { puzzleTotal++; if (run.record.completed.contains(room.index())) { puzzles++; } }
+                if (room.kind() == Layout.Kind.PUZZLE) { puzzleTotal++; if (run.record.completed.contains(room.index()) && !run.record.failedPuzzles.contains(room.index())) { puzzles++; } }
                 secretTotal += run.snapshot.rooms().get(room.definitionId()).secrets().size();
             }
             progress = new cn.saodg.domain.run.RunReview.Progress(true, combat, combatTotal, puzzles, puzzleTotal, run.record.secrets.size(), secretTotal, run.record.discovered.size(), run.layout.rooms().size());
@@ -368,6 +380,19 @@ public final class InstanceService {
     }
     public RuntimeRun run(UUID id) { return runs.get(id); }
     public RuntimeRun runForPlayer(UUID player) { return runs.get(playerRuns.get(player)); }
+    /** Frozen rosters are historical facts, not permission to notify a returned or readmitted player. */
+    public void notifyRun(RuntimeRun run, String key, Object... args) {
+        assertThread();
+        if (runs.get(run.record.id) != run) { return; }
+        var notice = new cn.saodg.platform.forge.network.DungeonNotice(run.record.id, Component.translatable(key, args));
+        for (UUID id : run.record.members) {
+            var player = server.getPlayerList().getPlayer(id);
+            if (player != null && !player.hasDisconnected() && runForPlayer(id) == run) {
+                if (cn.saodg.platform.forge.SaodgNetwork.remotePresent(player)) { cn.saodg.platform.forge.SaodgNetwork.send(player, notice); }
+                else { player.sendSystemMessage(notice.message()); }
+            }
+        }
+    }
     /** UI access only. A returned, confirmed casualty never regains gameplay membership through this lookup. */
     public RuntimeRun viewingRunForPlayer(UUID player) {
         RuntimeRun active = runForPlayer(player);
@@ -388,6 +413,7 @@ public final class InstanceService {
     public boolean isRegisteredEnemy(RuntimeRun run, Entity entity) {
         var registration = run.record.managed.get(entity.getUUID());
         boolean supported = entity instanceof cn.saodg.platform.forge.entity.DungeonEnemy
+                || cn.saodg.platform.forge.RoomEnemyTypes.matchesSupport(entity)
                 || run.record.nativeEntities && cn.saodg.integration.NativeEncounterEntities.matches(entity)
                 || run.record.vanillaEnemies && cn.saodg.platform.forge.RoomEnemyTypes.matchesVanilla(entity);
         return supported && registration != null && entity.level() instanceof ServerLevel actualWorld && actualWorld.getEntity(entity.getUUID()) == entity
@@ -414,6 +440,7 @@ public final class InstanceService {
         var registration = run.record.managed.get(entity.getUUID());
         var world = server.getLevel(InstanceServiceDimension.KEY);
         boolean supported = entity instanceof cn.saodg.platform.forge.entity.DungeonEnemy
+                || cn.saodg.platform.forge.RoomEnemyTypes.matchesSupport(entity)
                 || run.record.nativeEntities && cn.saodg.integration.NativeEncounterEntities.matches(entity)
                 || run.record.vanillaEnemies && cn.saodg.platform.forge.RoomEnemyTypes.matchesVanilla(entity);
         if (runs.get(run.record.id) != run || !run.record.phase.isCombatTimed() || !supported || entity.isRemoved()
@@ -447,6 +474,7 @@ public final class InstanceService {
         if (results.size() >= 10000) { throw new IOException("prototype result ledger capacity reached; no records overwritten"); }
         boolean exists = results.stream().map(value -> (CompoundTag) value).anyMatch(value -> value.hasUUID("id") && value.getUUID("id").equals(run.record.id));
         ProgressionService.Completion certified = null;
+        CompoundTag completionResult = null;
         if (!exists) {
             CompoundTag result = run.record.save();
             result.putLong("history_sequence", Math.incrementExact(data.state().getLong("revision")));
@@ -456,6 +484,10 @@ public final class InstanceService {
             result.putInt("combat_score", score.combat()); result.putInt("exploration_score", score.exploration());
             result.putInt("time_score", score.time()); result.putInt("teamwork_score", score.teamwork());
             certified = ProgressionService.certify(result);
+            if (run.record.rewardsEnabled && run.record.nativeExperienceReserved > 0) {
+                if (!nativeExperienceAvailable() || !nativeExperience.ownerAvailable()) { throw new IOException("completion XP owner unavailable"); }
+                CompletionExperiencePlan.stamp(result, nativeExperience.owner());
+            }
             if (run.record.rewardsEnabled) {
                 Map<UUID, RewardService.Evidence> evidence = new LinkedHashMap<>();
                 for (UUID member : run.record.members) {
@@ -464,16 +496,42 @@ public final class InstanceService {
                 var definition = run.snapshot.dungeons().get(run.record.dungeonId);
                 try {
                     rewards.prepareCompletionForPort(new RewardService.Completion(run.record.id, run.record.dungeonId, run.record.difficulty,
-                            run.record.contentHash, score.total(), run.record.elapsed, evidence), run.snapshot.rewards().get(run.record.rewardProfile.isEmpty() ? definition.rewardProfile() : run.record.rewardProfile), run.record.rewardPort, false);
+                            run.record.contentHash, score.total(), run.record.elapsed, evidence, run.record.circuitBonuses.size()), run.snapshot.rewards().get(run.record.rewardProfile.isEmpty() ? definition.rewardProfile() : run.record.rewardProfile), run.record.rewardPort, false);
                 } catch (Exception error) { throw new IOException("reward plan preparation failed", error); }
             }
             results.add(result);
+            completionResult = result;
             data.state().put("prototype_results", results);
         }
         run.record.phase = RunPhase.SETTLING; run.record.revision++; checkpoint();
         if (certified != null) { progression.index(certified); }
-        broadcast(run.record.members, run.record.rewardsEnabled ? "saodg.run.rewards_prepared" : "saodg.run.prototype_completed", score.total(), score.grade());
+        if (completionResult != null) {
+            indexCompletionExperience(completionResult);
+            queueCompletionExperience();
+        }
+        notifyRun(run, run.record.rewardsEnabled ? "saodg.run.rewards_prepared" : "saodg.run.prototype_completed", score.total(), score.grade());
         settlement().begin(run, server);
+        cn.saodg.platform.forge.DungeonSounds.party(server, run, cn.saodg.platform.forge.DungeonSounds.Cue.VICTORY);
+    }
+
+    private void indexCompletionExperience(CompoundTag result) throws IOException {
+        for (var request : CompletionExperiencePlan.read(result)) {
+            var previous = completionExperience.putIfAbsent(request.id, request);
+            if (previous != null && !previous.fingerprint.equals(request.fingerprint)) { throw new IOException("conflicting completion XP certificate"); }
+            completionExperienceToQueue.add(request.id);
+        }
+    }
+
+    private void queueCompletionExperience() {
+        if (nativeExperience == null || !nativeExperience.healthy() || !data.healthy()) { return; }
+        for (var iterator = completionExperienceToQueue.iterator(); iterator.hasNext();) {
+            var request = completionExperience.get(iterator.next());
+            try { nativeExperience.enqueueCompletion(request); iterator.remove(); }
+            catch (IOException error) {
+                Saodg.LOGGER.error("SAODG certified completion XP remains pending: {}", request.id, error);
+                return;
+            }
+        }
     }
 
     public UUID ownerOf(Entity entity) {
@@ -755,7 +813,7 @@ public final class InstanceService {
                 record.members.size(), seed, runtime.placer.remaining());
         Saodg.LOGGER.info("SAODG generation plan: id={}, inspectedPositions={}, finalNonAirWrites={}", runId, runtime.placer.inspectionCount(), runtime.placer.remaining());
         lobbies.remove(lobby.id()); lobbyExpiry.remove(lobby.id());
-        broadcast(record.members, "saodg.run.generating", runId.toString());
+        notifyRun(runtime, "saodg.run.generating", runId.toString());
         return runId;
     }
 
@@ -789,6 +847,7 @@ public final class InstanceService {
         encounters.confirmParticipation();
         try { encounters.confirmDeaths(); }
         catch (IOException error) { Saodg.LOGGER.error("SAODG death confirmation could not persist", error); }
+        if (server.getTickCount() % 100 == 0) { queueCompletionExperience(); }
         if (nativeExperience != null) { nativeExperience.tick(); }
         for (UUID id : new ArrayList<>(lobbies.keySet())) {
             if (lobbyExpiry.getOrDefault(id, 0L) <= ticks) {
@@ -901,7 +960,7 @@ public final class InstanceService {
         encounters.entered(run);
         Saodg.LOGGER.info("SAODG run entered: id={}, generationTicks={}, tickets={}", record.id,
                 ticks - run.generationStart, run.placer.ticketCount());
-        broadcast(record.members, "saodg.run.entered");
+        notifyRun(run, "saodg.run.entered");
     }
 
     private void requireArrivalMember(RuntimeRun run, ServerPlayer player) throws IOException {
@@ -932,7 +991,7 @@ public final class InstanceService {
         Saodg.LOGGER.warn("SAODG run aborted: id={}, reason={}, elapsed={}, generationTicks={}, remainingWrites={}", runId,
                 reason, run.record.elapsed, ticks - run.generationStart, run.placer == null ? -1 : run.placer.remaining());
         run.record.phase = RunPhase.RETURNING; run.record.revision++; checkpoint();
-        broadcast(run.record.members, "saodg.run.aborted", reason);
+        notifyRun(run, "saodg.run.aborted", reason);
     }
 
     public void fail(UUID runId, String reason) throws IOException {
@@ -940,7 +999,8 @@ public final class InstanceService {
         if (run == null || !run.record.phase.isCombatTimed()) { return; }
         archiveReview(run, cn.saodg.domain.run.RunReview.Outcome.FAILED, reason);
         run.record.phase = RunPhase.FAILED; run.record.reason = reason; run.record.revision++; checkpoint();
-        broadcast(run.record.members, "saodg.run.failed", reason);
+        notifyRun(run, "saodg.run.failed", reason);
+        cn.saodg.platform.forge.DungeonSounds.party(server, run, cn.saodg.platform.forge.DungeonSounds.Cue.DEFEAT);
         run.record.phase = RunPhase.RETURNING; run.record.revision++; checkpoint();
     }
 
@@ -1016,7 +1076,7 @@ public final class InstanceService {
         reconnectUntil.remove(member);
     }
 
-    private boolean pendingReturn(RuntimeRun run, UUID member) {
+    boolean pendingReturn(RuntimeRun run, UUID member) {
         CompoundTag marker = returns.get(member);
         return marker != null && marker.hasUUID("run") && marker.getUUID("run").equals(run.record.id);
     }
@@ -1060,6 +1120,7 @@ public final class InstanceService {
         if (pointsExperience != null) { pointsExperience.tick(run.record); }
         if (run.cleanup == null) {
             run.cleanup = new CleanupJob(dimension(), run.record, entity -> {
+                if (settlement().ownsChest(run, entity)) { return true; }
                 if (entity instanceof cn.saodg.platform.forge.entity.DungeonKey && run.record.pendingKeys.containsValue(entity.getUUID())) { return true; }
                 if (pointsExperience != null && pointsExperience.settleEntity(run.record, entity)) { return true; }
                 if (projectiles.canRemove(run, entity)) { return true; }
@@ -1068,6 +1129,7 @@ public final class InstanceService {
                 for (var stack : ((LivingEntity) entity).getAllSlots()) {
                     if (!stack.isEmpty()) {
                         var registration = run.record.managed.get(entity.getUUID());
+                        if (cn.saodg.platform.forge.RoomEnemyTypes.disposableSupportEquipment(entity, registration)) { return true; }
                         return run.record.nativeEntities && cn.saodg.integration.NativeEncounterEntities.matches(entity)
                                 && entity instanceof net.minecraft.world.entity.Mob mob && !mob.canPickUpLoot()
                                 && !registration.equipmentHash().isEmpty()
@@ -1251,7 +1313,12 @@ public final class InstanceService {
     public boolean isControlledTeleport(Entity entity) { return entity != null && entity.getUUID().equals(controlledTeleportPlayer); }
     private void controlledTeleport(ServerPlayer player, ServerLevel level, double x, double y, double z, float yaw, float pitch) {
         UUID previous = controlledTeleportPlayer; controlledTeleportPlayer = player.getUUID();
-        try { player.teleportTo(level, x, y, z, yaw, pitch); player.fallDistance = 0; }
+        try {
+            player.teleportTo(level, x, y, z, yaw, pitch); player.fallDistance = 0;
+            if (player.level() == level && player.position().distanceToSqr(x, y, z) <= 4) {
+                cn.saodg.platform.forge.DungeonSounds.personal(player, cn.saodg.platform.forge.DungeonSounds.Cue.TELEPORT);
+            }
+        }
         finally { controlledTeleportPlayer = previous; }
     }
 

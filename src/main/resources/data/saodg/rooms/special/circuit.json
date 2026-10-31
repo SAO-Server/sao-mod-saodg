@@ -1,0 +1,166 @@
+{
+    "schema_version": 5,
+    "type": "puzzle",
+    "parts": [
+        {
+            "body_template": "saodg:special/circuit/p00_body",
+            "wall_template": "saodg:special/circuit/p00_walls",
+            "offset": [
+                0,
+                0,
+                0
+            ]
+        }
+    ],
+    "footprint": [
+        1,
+        1
+    ],
+    "size": [
+        48,
+        32,
+        48
+    ],
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "ports": [
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                21,
+                2,
+                47
+            ],
+            "max": [
+                26,
+                6,
+                47
+            ]
+        }
+    ],
+    "spawns": [],
+    "arrival": [
+        24,
+        2,
+        42
+    ],
+    "secrets": [
+        [
+            39,
+            2,
+            39
+        ]
+    ],
+    "enemies": 0,
+    "health": 20,
+    "attack": 0,
+    "puzzle": "circuit",
+    "puzzle_controls": [
+        [
+            24,
+            2,
+            25
+        ],
+        [
+            34,
+            2,
+            25
+        ],
+        [
+            14,
+            2,
+            25
+        ]
+    ],
+    "puzzle_scene": {
+        "clue": [
+            24,
+            2,
+            37
+        ],
+        "reset": [
+            28,
+            2,
+            37
+        ],
+        "indicators": [
+            [
+                24,
+                2,
+                28
+            ],
+            [
+                34,
+                2,
+                28
+            ],
+            [
+                14,
+                2,
+                28
+            ]
+        ],
+        "terminals": [
+            [
+                14,
+                2,
+                12
+            ],
+            [
+                24,
+                2,
+                12
+            ],
+            [
+                34,
+                2,
+                12
+            ],
+            [
+                24,
+                2,
+                22
+            ],
+            [
+                34,
+                2,
+                22
+            ],
+            [
+                14,
+                2,
+                22
+            ],
+            [
+                24,
+                2,
+                32
+            ]
+        ]
+    },
+    "secret_scenes": [
+        {
+            "index": 0,
+            "kind": "inscription",
+            "clue": [
+                35,
+                2,
+                39
+            ],
+            "text": "saodg.secret.clue.circuit"
+        }
+    ],
+    "identity": {
+        "display_name": "room.saodg.special.circuit",
+        "catalog_ids": [],
+        "source": "special_rooms_20261031/circuit",
+        "shape": "single",
+        "theme": "forge",
+        "connections": "dead_end"
+    }
+}

@@ -1,15 +1,9 @@
 {
-    "schema_version": 3,
+    "schema_version": 5,
     "type": "puzzle",
-    "template": "saodg:ruins/puzzle_02",
     "footprint": [
         1,
         1
-    ],
-    "size": [
-        48,
-        24,
-        48
     ],
     "rotations": [
         0,
@@ -17,107 +11,60 @@
         180,
         270
     ],
-    "ports": [
-        {
-            "id": "north",
-            "min": [
-                21,
-                2,
-                0
-            ],
-            "max": [
-                26,
-                6,
-                0
-            ],
-            "facing": "north"
-        },
-        {
-            "id": "east",
-            "min": [
-                47,
-                2,
-                21
-            ],
-            "max": [
-                47,
-                6,
-                26
-            ],
-            "facing": "east"
-        },
-        {
-            "id": "south",
-            "min": [
-                21,
-                2,
-                47
-            ],
-            "max": [
-                26,
-                6,
-                47
-            ],
-            "facing": "south"
-        },
-        {
-            "id": "west",
-            "min": [
-                0,
-                2,
-                21
-            ],
-            "max": [
-                0,
-                6,
-                26
-            ],
-            "facing": "west"
-        }
-    ],
-    "spawns": [
-        [
-            16,
-            2,
-            30
-        ],
-        [
-            31,
-            2,
-            30
-        ],
-        [
-            16,
-            2,
-            36
-        ],
-        [
-            31,
-            2,
-            36
-        ]
-    ],
-    "arrival": [
-        24,
-        2,
-        24
-    ],
-    "secrets": [
-        [
-            10,
-            2,
-            37
-        ]
-    ],
     "enemies": 0,
     "health": 20,
     "attack": 0,
     "puzzle": "light",
+    "size": [
+        48,
+        34,
+        48
+    ],
+    "ports": [
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                21,
+                2,
+                47
+            ],
+            "max": [
+                26,
+                6,
+                47
+            ]
+        }
+    ],
+    "arrival": [
+        24,
+        2,
+        41
+    ],
+    "spawns": [],
+    "secrets": [
+        [
+            6,
+            2,
+            42
+        ]
+    ],
+    "parts": [
+        {
+            "body_template": "saodg:special/puzzle_02/p00_body",
+            "wall_template": "saodg:special/puzzle_02/p00_walls",
+            "offset": [
+                0,
+                0,
+                0
+            ]
+        }
+    ],
     "puzzle_controls": [
         [
             18,
             2,
-            24
+            26
         ],
         [
             18,
@@ -132,24 +79,24 @@
     ],
     "puzzle_scene": {
         "clue": [
-            23,
+            22,
             2,
-            28
+            38
         ],
         "reset": [
-            25,
+            26,
             2,
-            28
+            38
         ],
         "emitter": [
             14,
             2,
-            24
+            26
         ],
         "receiver": [
             28,
             2,
-            24
+            26
         ]
     },
     "secret_scenes": [
@@ -157,11 +104,19 @@
             "index": 0,
             "kind": "inscription",
             "clue": [
-                24,
+                10,
                 2,
-                36
+                42
             ],
-            "text": "saodg.secret.clue.moss"
+            "text": "saodg.secret.clue.special_puzzle_02"
         }
-    ]
+    ],
+    "identity": {
+        "display_name": "room.saodg.special.puzzle_02",
+        "catalog_ids": [],
+        "source": "special_rooms_20261031/puzzle_02",
+        "shape": "single",
+        "theme": "crystal",
+        "connections": "dead_end"
+    }
 }

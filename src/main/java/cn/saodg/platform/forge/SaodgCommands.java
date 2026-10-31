@@ -339,7 +339,8 @@ public final class SaodgCommands {
         }
         if (details) {
             for (var entry : service.pendingEntries(player.getUUID()).stream().limit(10).toList()) {
-                source.sendSuccess(() -> Component.translatable("saodg.native_xp.entry", entry.id.toString(), entry.name, entry.amount,
+                source.sendSuccess(() -> Component.translatable("saodg.native_xp.entry", entry.id.toString(),
+                        cn.saodg.domain.reward.CompletionExperience.TYPE.equals(entry.type) ? Component.translatable(entry.name) : Component.literal(entry.name), entry.amount,
                         Component.translatable("saodg.native_xp.state." + entry.state.name().toLowerCase(java.util.Locale.ROOT))), false);
             }
         }

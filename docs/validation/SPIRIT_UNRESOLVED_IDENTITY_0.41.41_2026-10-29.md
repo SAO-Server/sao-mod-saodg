@@ -1,5 +1,7 @@
 # 灵宠身份损坏时的身体与物品保护：0.41.41
 
+术语同步（2026-10-31）：正文采用现用名称；版本、验证结果及代码/日志原文仍按当时记录。
+
 ## 修复与开发包
 
 0.41.40在找不到可信灵宠绑定时直接放行原生expireSpiritPet；因此原本受管、携带物品的真实身体，只需出生nonce丢失，就可能跳过emptyAssets/能力散列保护而被删除。“无法识别”不能作为可销毁临时内容的证明。
@@ -28,7 +30,7 @@
 
 ## 双队与保全
 
-最终 `logs/native-dual-trial-probe-90cfcaa4-4f41-4c4b-bdc5-e41153e4bd1f.json` 为true，SHA256 `5fa4e0bae81213cfee3d0cc145528ea2a22e2a8a2fdd4ec866a9eaa581009f86`。两局 `bfbd3949-9d8f-42a7-9cfd-787fd11f8e62`、`5f4d56c2-c6ad-4fb2-99f6-4a7dd5271893` 各完成4道主线门、血房转场、独立首领、17死亡/原生XP链接及每队实际0/440经验、独立战绩/回程/清理；第一队清理不影响另一队。主体驱动仍使用高伤害和受控传送，不是平衡或真人输入验收。
+最终 `logs/native-dual-trial-probe-90cfcaa4-4f41-4c4b-bdc5-e41153e4bd1f.json` 为true，SHA256 `5fa4e0bae81213cfee3d0cc145528ea2a22e2a8a2fdd4ec866a9eaa581009f86`。两局 `bfbd3949-9d8f-42a7-9cfd-787fd11f8e62`、`5f4d56c2-c6ad-4fb2-99f6-4a7dd5271893` 各完成4道主线门、封印大厅转场、独立首领、17死亡/原生XP链接及每队实际0/440经验、独立战绩/回程/清理；第一队清理不影响另一队。主体驱动仍使用高伤害和受控传送，不是平衡或真人输入验收。
 
 旧轮备份 `validation-history/native-spirit-corrupt-before-b761e90-ee23d90a`，运行器PID77024/Java PID77748；新轮备份 `validation-history/native-spirit-corrupt-after-654fa74-7e8fc960`，运行器PID7464/Java PID21464，均正常stop/退出0。新轮端口关闭，插件移出mods并归档 `fixture-native-spirit-corrupt-after-passed.jar`；独立服保留0.41.41，原客户端/原服未改。
 

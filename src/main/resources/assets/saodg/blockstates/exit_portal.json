@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "axis=x": { "model": "saodg:block/exit_portal" },
+    "axis=z": { "model": "saodg:block/exit_portal", "y": 90 }
+  }
+}
