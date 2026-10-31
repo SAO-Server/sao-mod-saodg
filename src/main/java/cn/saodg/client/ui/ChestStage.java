@@ -26,6 +26,15 @@ public final class ChestStage {
         if (skip) { reset(); return true; }
         choose(now, reducedMotion); return false;
     }
+    /**
+     * Whether the claim window shows its notice lines. Once 跳过动画's 选择 has sent the request ({@code directSent}) the
+     * charged chest and the flash are the feedback: the "waiting" line would only add a window step 200 ms before the
+     * grant and vanish with it. A request the server never answers still says so (the timeout notice shows), and any
+     * notice that is not the waiting line (a refusal, quarantine, command preview) shows as before.
+     */
+    public static boolean claimNoticeShown(boolean directSent, boolean waiting, boolean timedOut) {
+        return !(directSent && waiting && !timedOut);
+    }
     /** Staged, including while the card is going back. */
     public boolean staged() { return chosen >= 0; }
     public boolean returning() { return back >= 0; }

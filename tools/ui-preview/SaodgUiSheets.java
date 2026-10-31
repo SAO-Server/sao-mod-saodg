@@ -4,6 +4,7 @@ import cn.saodg.client.ui.DungeonHudPainter;
 import cn.saodg.client.ui.RewardChestPaint;
 import cn.saodg.client.ui.RewardOpening;
 import cn.saodg.client.ui.HoldToOpen;
+import cn.saodg.client.ui.ChestStage;
 import cn.saodg.client.ui.PuzzleBoardPainter;
 import cn.saodg.client.HudSettingsLayout;
 import cn.saodg.client.MapPanelLayout;
@@ -560,7 +561,8 @@ public final class SaodgUiSheets {
             SaoPainter.outline(s, left, top, panelWidth, panelHeight, 1, 0xFF446376); s.fill(left + 18, top + 1, left + panelWidth - 18, top + 2, 0xFF7DD9F0);
             s.draw(title, center - s.textWidth(title) / 2F, top + 16, 0xFFEAFBFF, true);
         } else {
-            int windowHeight = panelHeight - (state.equals("notice-long") ? 0 : state.startsWith("pending") ? 10 : RewardChestPaint.TRIM);
+            // -Dskip: once 选择 has sent, the screen shows no waiting line (ChestStage.claimNoticeShown), so no step
+            int windowHeight = RewardChestPaint.claimWindowHeight(panelHeight, state.equals("notice-long") ? 2 : state.startsWith("pending") && !(SKIP && state.equals("pending-anim")) ? 1 : 0);
             RewardChestPaint.window(s, p, left, top, panelWidth, windowHeight, top + panelHeight - 66, AGE, NOW);
             RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title));
             s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
@@ -641,7 +643,7 @@ public final class SaodgUiSheets {
             if (p == null) { s.draw(e, center - s.textWidth(e) / 2F, top + 110, 0xFFB9D6E2, true); } else { SaoPainter.empty(s, p, center, top + 96, e); }
             add.accept(new Btn(left + 110, top + panelHeight - 60, 100, 24, t("saodg.reward.close"), Role.CLOSE, true), false);
         }
-        String notice = waiting ? t("saodg.ui.action_pending") : "";
+        String notice = waiting && ChestStage.claimNoticeShown(SKIP && state.equals("pending-anim"), true, false) ? t("saodg.ui.action_pending") : "";
         // A notice longer than two lines (stand-in text: no server notice is that long today): cut with "…", whole in the hint.
         if (state.equals("notice-long")) {
             String text = t("saodg.guide.reward_flow"); var all = s.wrap(text, panelWidth - 48); var two = new ArrayList<>(all.subList(0, Math.min(2, all.size())));
@@ -782,8 +784,8 @@ public final class SaodgUiSheets {
                 left, top, 320, ph - 10, new ArrayList<>(WELLS),
                 List.of(t("saodg.reward.chest_cost", 150), t("saodg.reward.chest_xp", RARE ? 240 : 120)), List.of(RewardChestPaint.Chip.COST, RewardChestPaint.Chip.XP), false, rare).quick(QUICK);
     }
-    /** The first opening's spec: -Dskip starts at the flash from the pending claim screen (height ph - 10), -Dstaged after the hold, else the old flow. */
-    static RewardOpening.Spec round1(int left, int top, int ph) { var sp = spec(left, top, ph); return SKIP ? sp.again(ph - 10) : sp.staged(STAGED); }
+    /** The first opening's spec: -Dskip starts at the flash from the claim screen as it was at 选择 (trimmed, no waiting line), -Dstaged after the hold, else the old flow. */
+    static RewardOpening.Spec round1(int left, int top, int ph) { var sp = spec(left, top, ph); return SKIP ? sp.again(RewardChestPaint.claimWindowHeight(ph, 0)) : sp.staged(STAGED); }
     static void opening(J2D s, SaoPalette p, long t, long now) {
         SaoPainter.backdrop(s, p, GW, GH, 1);
         int ph = 304, left = (GW - 320) / 2, top = (GH - ph) / 2, center = left + 160; String title = t("saodg.reward.chest_title");
@@ -797,7 +799,7 @@ public final class SaodgUiSheets {
         List<RewardOpening.Sprite> handed = again ? RewardOpening.handover(s, p, PRIOR, spec, t, CONFIRM ? 0 : 1, now) : List.of(); // click + 开启 had no hold ring
         boolean direct = SKIP && ROUND == 1; // -Dskip: the claim screen (pending) fades out under the flash
         if (direct) { handed = RewardOpening.leave(s, p, spec, new RewardOpening.Leaving(List.of(t("saodg.reward.kind.base"), t("saodg.reward.kind.chest")), 1, null, t("saodg.reward.preview"),
-                t("saodg.reward.chest_select"), t("saodg.reward.close"), List.of(t("saodg.ui.action_pending")), ph), t, now); }
+                t("saodg.reward.chest_select"), t("saodg.reward.close"), List.of(), ph), t, now); }
         else if (!again) { RewardOpening.footer(s, p, spec, t, ph, t("saodg.reward.chest_back"), t("saodg.reward.close")); }
         RewardChestPaint.titleMarks(s, p, center, top + 12, s.textWidth(title)); s.text(title, center - s.textWidth(title) / 2, top + 12, p.title());
         long gain = RARE ? 240 : 120; float count = RewardChestPaint.ease((t - RewardOpening.summaryAtReal(spec)) / 700F);

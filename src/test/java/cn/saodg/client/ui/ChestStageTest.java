@@ -8,6 +8,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class ChestStageTest {
     private static final long L = RewardOpening.LIFT;
 
+    @Test void skipModeSendKeepsTheClaimWindowHeightUntilTheGrant() {
+        int panel = 294, before = RewardChestPaint.claimWindowHeight(panel, 0);
+        // 跳过动画 on, 选择 sent: the request is out and waiting; no waiting line, so no step in the window
+        assertFalse(ChestStage.claimNoticeShown(true, true, false), "no pending line while 跳过动画's request is out");
+        int waitingHeight = RewardChestPaint.claimWindowHeight(panel, ChestStage.claimNoticeShown(true, true, false) ? 1 : 0);
+        assertEquals(before, waitingHeight, "the window keeps the height it had at 选择");
+        assertTrue(ChestStage.claimNoticeShown(true, true, true), "a request the server never answers still shows the timeout notice");
+        assertTrue(ChestStage.claimNoticeShown(true, false, false), "a refusal or other notice after the answer still shows");
+        assertTrue(ChestStage.claimNoticeShown(false, true, false), "other claims keep their waiting line");
+        assertEquals(panel - RewardChestPaint.TRIM, before); assertEquals(panel - 10, RewardChestPaint.claimWindowHeight(panel, 1)); assertEquals(panel, RewardChestPaint.claimWindowHeight(panel, 2));
+    }
+
     @Test void chooseSendsNothingAndStages() {
         var stage = new ChestStage(); stage.choose(0, false);
         assertTrue(stage.staged()); assertEquals(0, stage.lift(0)); assertEquals(L / 2, stage.lift(L / 2)); assertEquals(L, stage.lift(5000));

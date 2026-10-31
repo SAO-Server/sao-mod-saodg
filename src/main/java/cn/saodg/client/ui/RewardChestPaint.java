@@ -12,6 +12,8 @@ public final class RewardChestPaint {
     public static final int HEADER = 30;
     /** Window bottom sits this far under the claim row when no notice line is showing. */
     public static final int TRIM = 28;
+    /** The claim window's drawn height for its notice line count: trimmed with none, 10 short with one, full with two. */
+    public static int claimWindowHeight(int panelHeight, int noticeLines) { return panelHeight - (noticeLines <= 0 ? TRIM : noticeLines == 1 ? 10 : 0); }
     public static final int HOLO = 0xFF7FE3F5;
 
     /** Tier glow colours. */

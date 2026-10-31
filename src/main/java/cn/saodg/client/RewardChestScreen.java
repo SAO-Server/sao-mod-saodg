@@ -268,7 +268,7 @@ public final class RewardChestScreen extends Screen {
         }
         staging = new Armed(captured.spec().staged(true), captured.items(), captured.chest(), captured.otherChests(), captured.scale(), captured.left(), captured.top(), captured.height(),
                 captured.sawWaiting(), captured.ackAt(), captured.kolBefore(), captured.xpBefore());
-        var lines = noticeLines(); stagedFrom = panelHeight - (lines.isEmpty() ? RewardChestPaint.TRIM : lines.size() == 1 ? 10 : 0); // the height the claim screen had
+        stagedFrom = RewardChestPaint.claimWindowHeight(panelHeight, noticeLines().size()); // the height the claim screen had
         rebuild(); setFocused(null);
     }
     /** 返回 (or Esc) while staged: the card goes back down and the others slide in again. */
@@ -399,8 +399,9 @@ public final class RewardChestScreen extends Screen {
         int mx = (int) (mouseX / scale), my = (int) (mouseY / scale), center = left + PANEL_WIDTH / 2;
         boolean waiting = ClientState.waiting();
         var payload = payload();
-        var lines = noticeLines();
-        int windowHeight = panelHeight - (lines.isEmpty() ? RewardChestPaint.TRIM : lines.size() == 1 ? 10 : 0);
+        // 跳过动画 sent: no waiting line (and so no window step) until the grant; a timeout or any other notice still shows
+        var lines = cn.saodg.client.ui.ChestStage.claimNoticeShown(pendingDirect, waiting, ClientState.timedOut()) ? noticeLines() : List.<String>of();
+        int windowHeight = RewardChestPaint.claimWindowHeight(panelHeight, lines.size());
         lastWindowHeight = windowHeight; lastLines = List.copyOf(lines);
         RewardChestPaint.window(surface, palette, left, top, PANEL_WIDTH, windowHeight, top + panelHeight - 66, now - opened, now);
         surface.flush();
@@ -440,7 +441,7 @@ public final class RewardChestScreen extends Screen {
             if (!hintLines.isEmpty()) { SaoHint.render(graphics, hintLines, mouseX, mouseY); hinted = true; }
         } }
         // A notice longer than its two lines ends in "…"; the whole text shows in the hint under the pointer.
-        if (!hinted && noticeCut() && mx >= left + 12 && mx < left + PANEL_WIDTH - 12 && my >= top + panelHeight - 30 && my < top + panelHeight - 4) {
+        if (!hinted && !lines.isEmpty() && noticeCut() && mx >= left + 12 && mx < left + PANEL_WIDTH - 12 && my >= top + panelHeight - 30 && my < top + panelHeight - 4) {
             SaoHint.render(graphics, font.split(Component.translatable(noticeKey()), Math.max(80, Math.min(360, width - 24))), mouseX, mouseY);
         }
     }
