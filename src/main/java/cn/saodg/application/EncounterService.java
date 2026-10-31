@@ -1118,6 +1118,6 @@ public final class EncounterService {
         run.record.encounterDiagnostics.put(Integer.toString(roomId), tag);
     }
     private void broadcast(InstanceService.RuntimeRun run, String key, Object... args) {
-        for (UUID id : run.record.members) { var player = server.getPlayerList().getPlayer(id); if (player != null) { player.sendSystemMessage(Component.translatable(key, args)); } }
+        instances.notifyRun(run, key, args);
     }
 }

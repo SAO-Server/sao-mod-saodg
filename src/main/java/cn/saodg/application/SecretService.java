@@ -73,10 +73,7 @@ public final class SecretService {
                 instances.checkpoint(); // Seal the shared fact before presentation. No physical loot or extra currency.
                 cn.saodg.platform.forge.DungeonSounds.party(server, run, cn.saodg.platform.forge.DungeonSounds.Cue.SECRET_FOUND);
                 if (scene != null && player.level().getBlockState(position).is(Blocks.LODESTONE)) { player.serverLevel().setBlock(position, Blocks.CHISELED_STONE_BRICKS.defaultBlockState(), 2); }
-                for (UUID member : run.record.members) {
-                    var viewer = server.getPlayerList().getPlayer(member);
-                    if (viewer != null) { viewer.sendSystemMessage(Component.translatable("saodg.secret.found", player.getDisplayName(), run.record.secrets.size())); }
-                }
+                instances.notifyRun(run, "saodg.secret.found", player.getDisplayName(), run.record.secrets.size());
             }
             return true;
         }

@@ -29,6 +29,7 @@ public final class ClientState {
             if (!resyncPending) { resyncPending = true; action(ClientAction.Kind.SNAPSHOT, EMPTY, 0, ""); } return;
         }
         if (result == StateProjection.Result.IGNORED) { return; }
+        DungeonNotifications.context(data().hasUUID("notification_context") ? data().getUUID("notification_context") : null);
         resyncPending = false;
         PENDING.acknowledge(data().getLong("action_ack"));
         if (packet.open()) { Minecraft.getInstance().setScreen(data().getBoolean("open_reward_chest") ? new RewardChestScreen() : new DungeonScreen()); }

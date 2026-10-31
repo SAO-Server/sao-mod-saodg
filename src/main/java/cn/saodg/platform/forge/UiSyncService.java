@@ -134,6 +134,9 @@ public final class UiSyncService {
         root.putBoolean("development_enabled", SaodgConfig.developmentEntryEnabled());
         root.putString("entry_blocker", instances.startEnvironmentBlocker());
         var lobby = instances.lobbyFor(player.getUUID());
+        var admitted = instances.runForPlayer(player.getUUID());
+        if (admitted != null) { root.putUUID("notification_context", admitted.record.id); }
+        else if (lobby != null) { root.putUUID("notification_context", lobby.id()); }
         if (lobby != null) {
             CompoundTag view = new CompoundTag(); view.putUUID("id", lobby.id()); view.putLong("revision", lobby.revision());
             view.putBoolean("owner", lobby.owner().equals(player.getUUID())); view.putString("difficulty", lobby.selection().difficulty());

@@ -6,6 +6,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 import cn.saodg.platform.forge.network.ClientAction;
 import cn.saodg.platform.forge.network.StateUpdate;
+import cn.saodg.platform.forge.network.DungeonNotice;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,9 +14,10 @@ import java.util.function.Consumer;
 
 /** Mandatory protocol with bounded intent packets and per-player snapshot/delta projections. */
 public final class SaodgNetwork {
-    public static final String PROTOCOL_VERSION = "23";
+    public static final String PROTOCOL_VERSION = "24";
     private static SimpleChannel channel;
     private static Consumer<StateUpdate> clientReceiver = ignored -> {};
+    private static Consumer<DungeonNotice> noticeReceiver = ignored -> {};
 
     public static synchronized void register() {
         if (channel == null) {
@@ -31,6 +33,8 @@ public final class SaodgNetwork {
                             if (service != null) { service.ui().action(player, packet); }
                         }
                     }).add();
+            channel.messageBuilder(DungeonNotice.class, 2, NetworkDirection.PLAY_TO_CLIENT).encoder(DungeonNotice::encode).decoder(DungeonNotice::decode)
+                    .consumerMainThread((packet, context) -> noticeReceiver.accept(packet)).add();
         }
     }
 
@@ -38,9 +42,11 @@ public final class SaodgNetwork {
         return PROTOCOL_VERSION.equals(remoteVersion);
     }
     public static void clientReceiver(Consumer<StateUpdate> receiver) { clientReceiver = receiver; }
+    public static void noticeReceiver(Consumer<DungeonNotice> receiver) { noticeReceiver = receiver; }
     public static void request(ClientAction action) { channel.sendToServer(action); }
     public static boolean remotePresent(ServerPlayer player) { return player.connection != null && channel.isRemotePresent(player.connection.connection); }
     public static void send(ServerPlayer player, StateUpdate update) { channel.send(PacketDistributor.PLAYER.with(() -> player), update); }
+    public static void send(ServerPlayer player, DungeonNotice notice) { channel.send(PacketDistributor.PLAYER.with(() -> player), notice); }
 
     private SaodgNetwork() {}
 }

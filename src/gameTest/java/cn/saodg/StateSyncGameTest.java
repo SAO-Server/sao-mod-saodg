@@ -17,6 +17,27 @@ import java.util.UUID;
 @PrefixGameTestTemplate(false)
 public final class StateSyncGameTest {
     @GameTest(template = "empty")
+    public static void scopedNoticeCarriesRunIdentityAndOriginalTranslatedMessage(GameTestHelper helper) {
+        var original = new cn.saodg.platform.forge.network.DungeonNotice(UUID.randomUUID(),
+                net.minecraft.network.chat.Component.translatable("saodg.secret.found", net.minecraft.network.chat.Component.literal("队友"), 3));
+        var buffer = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            original.encode(buffer);
+            var decoded = cn.saodg.platform.forge.network.DungeonNotice.decode(buffer);
+            helper.assertTrue(decoded.run().equals(original.run())
+                            && decoded.message().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents
+                            && net.minecraft.network.chat.Component.Serializer.toJson(decoded.message()).equals(net.minecraft.network.chat.Component.Serializer.toJson(original.message()))
+                            && decoded.message().getString().equals(original.message().getString()) && buffer.readableBytes() == 0,
+                    "Scoped notices must keep the instance and translated arguments through encoding");
+        } finally { buffer.release(); }
+        int current = Integer.parseInt(cn.saodg.platform.forge.SaodgNetwork.PROTOCOL_VERSION);
+        helper.assertTrue(cn.saodg.platform.forge.SaodgNetwork.accepts(Integer.toString(current))
+                        && !cn.saodg.platform.forge.SaodgNetwork.accepts(Integer.toString(current - 1)),
+                "Scoped notifications require matching current endpoints");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void snapshotsDuplicatesGapsAndNewSessions(GameTestHelper helper) {
         UUID stream = UUID.randomUUID(); var cache = new StateProjection();
         CompoundTag firstState = new CompoundTag(), run = new CompoundTag();

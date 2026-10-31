@@ -380,6 +380,19 @@ public final class InstanceService {
     }
     public RuntimeRun run(UUID id) { return runs.get(id); }
     public RuntimeRun runForPlayer(UUID player) { return runs.get(playerRuns.get(player)); }
+    /** Frozen rosters are historical facts, not permission to notify a returned or readmitted player. */
+    public void notifyRun(RuntimeRun run, String key, Object... args) {
+        assertThread();
+        if (runs.get(run.record.id) != run) { return; }
+        var notice = new cn.saodg.platform.forge.network.DungeonNotice(run.record.id, Component.translatable(key, args));
+        for (UUID id : run.record.members) {
+            var player = server.getPlayerList().getPlayer(id);
+            if (player != null && !player.hasDisconnected() && runForPlayer(id) == run) {
+                if (cn.saodg.platform.forge.SaodgNetwork.remotePresent(player)) { cn.saodg.platform.forge.SaodgNetwork.send(player, notice); }
+                else { player.sendSystemMessage(notice.message()); }
+            }
+        }
+    }
     /** UI access only. A returned, confirmed casualty never regains gameplay membership through this lookup. */
     public RuntimeRun viewingRunForPlayer(UUID player) {
         RuntimeRun active = runForPlayer(player);
@@ -496,7 +509,7 @@ public final class InstanceService {
             indexCompletionExperience(completionResult);
             queueCompletionExperience();
         }
-        broadcast(run.record.members, run.record.rewardsEnabled ? "saodg.run.rewards_prepared" : "saodg.run.prototype_completed", score.total(), score.grade());
+        notifyRun(run, run.record.rewardsEnabled ? "saodg.run.rewards_prepared" : "saodg.run.prototype_completed", score.total(), score.grade());
         settlement().begin(run, server);
         cn.saodg.platform.forge.DungeonSounds.party(server, run, cn.saodg.platform.forge.DungeonSounds.Cue.VICTORY);
     }
@@ -800,7 +813,7 @@ public final class InstanceService {
                 record.members.size(), seed, runtime.placer.remaining());
         Saodg.LOGGER.info("SAODG generation plan: id={}, inspectedPositions={}, finalNonAirWrites={}", runId, runtime.placer.inspectionCount(), runtime.placer.remaining());
         lobbies.remove(lobby.id()); lobbyExpiry.remove(lobby.id());
-        broadcast(record.members, "saodg.run.generating", runId.toString());
+        notifyRun(runtime, "saodg.run.generating", runId.toString());
         return runId;
     }
 
@@ -947,7 +960,7 @@ public final class InstanceService {
         encounters.entered(run);
         Saodg.LOGGER.info("SAODG run entered: id={}, generationTicks={}, tickets={}", record.id,
                 ticks - run.generationStart, run.placer.ticketCount());
-        broadcast(record.members, "saodg.run.entered");
+        notifyRun(run, "saodg.run.entered");
     }
 
     private void requireArrivalMember(RuntimeRun run, ServerPlayer player) throws IOException {
@@ -978,7 +991,7 @@ public final class InstanceService {
         Saodg.LOGGER.warn("SAODG run aborted: id={}, reason={}, elapsed={}, generationTicks={}, remainingWrites={}", runId,
                 reason, run.record.elapsed, ticks - run.generationStart, run.placer == null ? -1 : run.placer.remaining());
         run.record.phase = RunPhase.RETURNING; run.record.revision++; checkpoint();
-        broadcast(run.record.members, "saodg.run.aborted", reason);
+        notifyRun(run, "saodg.run.aborted", reason);
     }
 
     public void fail(UUID runId, String reason) throws IOException {
@@ -986,7 +999,7 @@ public final class InstanceService {
         if (run == null || !run.record.phase.isCombatTimed()) { return; }
         archiveReview(run, cn.saodg.domain.run.RunReview.Outcome.FAILED, reason);
         run.record.phase = RunPhase.FAILED; run.record.reason = reason; run.record.revision++; checkpoint();
-        broadcast(run.record.members, "saodg.run.failed", reason);
+        notifyRun(run, "saodg.run.failed", reason);
         cn.saodg.platform.forge.DungeonSounds.party(server, run, cn.saodg.platform.forge.DungeonSounds.Cue.DEFEAT);
         run.record.phase = RunPhase.RETURNING; run.record.revision++; checkpoint();
     }

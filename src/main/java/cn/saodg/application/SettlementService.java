@@ -34,12 +34,7 @@ public final class SettlementService {
             // Completed reward offers remain valid even if no safe furnishing site exists.
             cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG victory gate unavailable in {}; command return remains available", run.record.id, error);
         }
-        for (var id : run.record.members) {
-            var member = server.getPlayerList().getPlayer(id);
-            if (member != null) {
-                member.sendSystemMessage(Component.translatable(run.exitPortal == null ? "saodg.settlement.begin_fallback" : "saodg.settlement.begin", STAY_TICKS / 20));
-            }
-        }
+        instances.notifyRun(run, run.exitPortal == null ? "saodg.settlement.begin_fallback" : "saodg.settlement.begin", STAY_TICKS / 20);
     }
     public boolean isExitPortal(InstanceService.RuntimeRun run, BlockPos at) {
         return run != null && run.record.phase == RunPhase.SETTLING && run.exitPortal != null && run.exitPortal.aperture().contains(at);
