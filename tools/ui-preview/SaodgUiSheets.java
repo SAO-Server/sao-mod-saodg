@@ -4,6 +4,7 @@ import cn.saodg.client.ui.DungeonHudPainter;
 import cn.saodg.client.ui.RewardChestPaint;
 import cn.saodg.client.ui.RewardOpening;
 import cn.saodg.client.ui.HoldToOpen;
+import cn.saodg.client.ui.PuzzleBoardPainter;
 import cn.saodg.client.HudSettingsLayout;
 import cn.saodg.client.MapPanelLayout;
 import cn.saodg.client.RewardPanelLayout;
@@ -144,7 +145,8 @@ public final class SaodgUiSheets {
             case "settings" -> settings(s, p);
             case "hud" -> hud(s, p, false);
             case "notice" -> hud(s, p, true);
-            default -> chest(s, p, scene.substring("chest-".length()));
+            case "notice-long" -> noticeLong(s, p);
+            default -> { if (scene.startsWith("room-")) { room(s, p, scene.substring("room-".length())); } else { chest(s, p, scene.substring("chest-".length())); } }
         }
         g.dispose(); return img;
     }
@@ -281,6 +283,140 @@ public final class SaodgUiSheets {
         for (int[] r : new int[][] {{1, 2}, {2, 2}, {3, 2}}) { SaoPainter.outline(s, x + r[0] * size + 1, y + r[1] * size + 1, size - 2, size - 2, 1, 0xFFFF8A3D); }
         SaoPainter.outline(s, x + 3 * size + 1, y + 2 * size + 1, size - 2, size - 2, 1, 0xFFF2E6AF);
         s.fill(x + 3 * size + size / 2F, y + 2 * size + size / 2F, x + 3 * size + size / 2F + 2, y + 2 * size + size / 2F + 2, 0xFFFFE28B);
+    }
+
+    // ---- room tab (0.41.66 puzzles) ----
+    /** The SAO sheet's wrapped(): whole lines, the last of a cut text ending in "…"; returns true when it was cut. */
+    static boolean wrapped(J2D s, SaoPalette p, String text, int x, int y, int width, int lines, int color) {
+        var parts = s.wrap(text, width); int count = Math.min(lines, parts.size()); boolean cut = parts.size() > count;
+        for (int i = 0; i < count; i++) {
+            String l = parts.get(i);
+            if (cut && i == count - 1) { while (!l.isEmpty() && s.textWidth(l + "…") > width) { l = l.substring(0, l.length() - 1); } l += "…"; }
+            if (p == null) { s.draw(parts.get(i), x, y + i * 11, 0xFF000000 | color, true); } else { s.text(l, x, y + i * 11, p.text(color)); }
+        }
+        if (p == null && cut && count > 0) { s.fill(x + width - 10, y + count * 11 - 11, x + width, y + count * 11, 0xFF111B29); s.draw("…", x + width - 9, y + count * 11 - 11, 0xFF000000 | color, true); }
+        return cut;
+    }
+    /** UiText.line: the whole text, shrunk into the width (vanilla shadowed on BEFORE, sheet ink on AFTER). */
+    static void uiLine(J2D s, SaoPalette p, String text, int x, int y, int width, int color) {
+        if (p != null) { SaoPainter.line(s, text, x, y, width, p.text(color)); return; }
+        float w = s.textWidth(text); if (w <= width) { s.draw(text, x, y, 0xFF000000 | color, true); return; }
+        float k = width / w; var saved = s.g.getTransform(); s.g.translate(x, y + (1 - k) * 4.5F); s.g.scale(k, k); s.draw(text, 0, 0, 0xFF000000 | color, true); s.g.setTransform(saved);
+    }
+    static void room(J2D s, SaoPalette p, String kind) {
+        dim(s, p);
+        int pw = Math.min(600, GW - 16), ph = Math.min(340, GH - 16), x = (GW - pw) / 2, y = (GH - ph) / 2;
+        var chrome = new DungeonWindowLayout(pw, ph); long now = 1200;
+        List<Btn> buttons = new ArrayList<>();
+        buttons.add(new Btn(x + pw - 78, y + 3, 70, 20, t("saodg.display.open"), Role.PLAIN, true));
+        String[] tabs = {"guide", "lobby", "map", "room", "rewards", "results"}; int tabWidth = (pw - 16) / tabs.length;
+        for (int i = 0; i < tabs.length; i++) { buttons.add(new Btn(x + 8 + i * tabWidth, y + 26, tabWidth - 3, 20, t("saodg.ui.tab." + tabs[i]), Role.TAB, !tabs[i].equals("room"))); }
+        buttons.add(new Btn(x + pw - 82, y + ph - 25, 74, 20, t("gui.done"), Role.CLOSE, true));
+        String puzzle = kind.startsWith("circuit") ? "circuit" : kind; boolean shorted = kind.equals("circuit-short"), motor = kind.equals("circuit-motor");
+        int bw = Math.min(120, Math.max(40, (pw - 36) / 3)), by0 = y + ph - 50;
+        buttons.add(new Btn(x + 12, by0, bw, 20, t("saodg.ui.puzzle_hint"), Role.PLAIN, true));
+        buttons.add(new Btn(x + 18 + bw, by0, bw, 20, t(motor ? "saodg.ui.motor_start" : "saodg.ui.puzzle_reset"), Role.PLAIN, !shorted));
+        buttons.add(new Btn(x + 24 + 2 * bw, by0, bw, 20, t("saodg.ui.exit_hint"), Role.PLAIN, true));
+        if (p == null) { s.fill(x, y, x + pw, y + ph, 0xEE111B29); SaoPainter.outline(s, x, y, pw, ph, 1, 0xFF4D8CAB);
+            String title = t("saodg.ui.title"); s.draw(title, x + pw / 2F - s.textWidth(title) / 2F, y + 9, 0xFFEAF8FF, true); s.draw("0.41.66-dev", x + 10, y + 9, 0xFF93ACBD, true);
+            for (Btn b : buttons) { vanillaButton(s, b.x, b.y, b.w, b.h, b.label, b.active, false); }
+        } else {
+            SaoPainter.window(s, p, x, y, pw, ph, chrome.header(), chrome.footer());
+            String title = t("saodg.ui.title"); s.text(title, x + pw / 2 - s.textWidth(title) / 2, y + chrome.titleY(), p.title()); s.text("0.41.66-dev", x + 10, y + chrome.titleY(), p.muted());
+            for (Btn b : buttons) { SaoPainter.button(s, p, b.x, b.y, b.w, b.h, b.label, b.role, b.active, false, false, b.role == Role.TAB && !b.active); }
+        }
+        var clip = s.g.getClip();
+        if (ph < 340) { uiLine(s, p, t("saodg.ui.room_scroll"), x + 12, y + 48, pw - 24, 0x93ACBD); }
+        s.g.clipRect(x + 10, y + 58, pw - 20, Math.max(1, ph - 148));
+        uiLine(s, p, t("saodg.ui.room_heading", 7, t("saodg.room.kind.puzzle")), x + 12, y + 60, pw - 24, 0x8DD9F2);
+        String objective = shorted ? t("saodg.objective.puzzle_failed") : t("saodg.objective.puzzle", t("saodg.puzzle.type." + puzzle));
+        wrapped(s, p, objective, x + 12, y + 80, pw - 24, 2, 0xDCEAF0);
+        uiLine(s, p, t("saodg.ui.room_secrets", 1, 2), x + 12, y + 102, pw - 24, 0xEED490);
+        int width = Math.max(80, pw / 2 - 24);
+        String status = shorted ? t("saodg.puzzle.short_failed") : switch (puzzle) {
+            case "light" -> t("saodg.ui.light_adjust"); case "balance" -> t("saodg.ui.balance_adjust");
+            case "flow" -> t("saodg.ui.flow_matched", 1); case "circuit" -> motor ? t("saodg.ui.motor_running") : t("saodg.ui.circuit_connected", 2);
+            default -> t("saodg.ui.puzzle_progress", 2); };
+        uiLine(s, p, status, x + 12, y + 116, width, 0xDCEAF0);
+        uiLine(s, p, t("saodg.ui.puzzle_failures", shorted ? 1 : 0), x + 12, y + 136, pw - 24, 0xEFB978);
+        if (puzzle.equals("seals")) { wrapped(s, p, t("saodg.ui.puzzle_actors", 2, 3), x + 12, y + 157, width, 2, 0xDCEAF0); uiLine(s, p, t("saodg.ui.puzzle_window", "4.5"), x + 12, y + 186, pw - 24, 0x8BE3AF); }
+        boolean cut = wrapped(s, p, t("saodg.ui.puzzle_in_world"), x + 12, y + 212, width, 3, 0x93ACBD);
+        int bx = x + pw / 2 + 10;
+        switch (puzzle) {
+            case "light" -> { int cell = Math.max(7, Math.min(20, (pw / 2 - 24) / 7)); int[] mirrors = {0, 1, 0};
+                if (p == null) { oldLight(s, bx, y + 107, cell, mirrors); } else { PuzzleBoardPainter.light(s, p, bx, y + 107, cell, mirrors, now); } }
+            case "circuit" -> { int[] controls = shorted ? new int[] {3, 1, 1} : motor ? new int[] {0, 0, 2} : new int[] {2, 2, 0};
+                int state = shorted ? 2 : motor ? 0 : 0;
+                if (p == null) { oldWiring(s, x + pw / 2 + 8, y + 110, pw / 2 - 20, controls, shorted ? 0xFFE35247 : 0xFFE6BA4C); }
+                else { PuzzleBoardPainter.wiring(s, p, x + pw / 2 + 8, y + 110, pw / 2 - 20, controls, state, now); } }
+            case "balance", "flow" -> { int w = pw / 2 - 22;
+                int[] controls = puzzle.equals("balance") ? new int[] {1, 0, 2} : new int[] {0, 2, 1};
+                int[] values = puzzle.equals("balance") ? new int[] {12} : new int[] {3, 1, 2}, targets = puzzle.equals("balance") ? new int[] {13} : new int[] {3, 2, 1};
+                if (p == null) {
+                    wrapped(s, null, t("saodg.ui." + puzzle + "_controls", Arrays.toString(controls)), bx, y + 115, w, 3, 0xDCEAF0);
+                    wrapped(s, null, t("saodg.ui.puzzle_values", Arrays.toString(values), Arrays.toString(targets)), bx, y + 160, w, 4, 0xEED490);
+                } else {
+                    String[] control = t("saodg.ui." + puzzle + "_controls", "\u0001").split("\u0001", -1);
+                    String[] parts = t("saodg.ui.puzzle_values", "\u0001", "\u0002").split("[\u0001\u0002]", -1);
+                    SaoPainter.line(s, control[0].trim(), bx, y + 115, w, p.ink());
+                    float used = PuzzleBoardPainter.chips(s, p, bx, y + 128, w, controls);
+                    if (control.length > 1 && !control[1].isBlank()) { SaoPainter.line(s, control[1].trim(), bx + used + 5, y + 131, Math.max(1, w - used - 5), p.muted()); }
+                    PuzzleBoardPainter.compare(s, p, bx, y + 151, w, parts[0].trim(), parts.length > 1 ? parts[1].replaceAll("^[；;,，\\s]+", "").trim() : "", values, targets);
+                } }
+            default -> { boolean[] lit = {true, false, true}; int[] old = {0xFF9F4C50, 0xFF346F53, 0xFF426CA0};
+                if (p == null) { for (int c = 0; c < 3; c++) { int sx = x + pw / 2 + 12 + c * 44; s.fill(sx, y + 119, sx + 34, y + 153, lit[c] ? 0xFF57B67D : old[c]); s.draw(Integer.toString(c + 1), sx + 14, y + 131, 0xFFFFFFFF, true); } }
+                else { PuzzleBoardPainter.seals(s, p, x + pw / 2 + 12, y + 119, lit, now); }
+                wrapped(s, p, t("saodg.ui.puzzle_owned", "1 / 3"), x + pw / 2 + 12, y + 166, pw / 2 - 24, 2, 0x8BE3AF); }
+        }
+        s.g.setClip(clip);
+        // The pointer on the cut in-world note: its whole text in the hint (SAO card on AFTER, vanilla on BEFORE).
+        if (cut && y + 212 + 11 < y + ph - 90) {
+            int mx = x + 60, my = y + 220; List<String> tip = s.wrap(t("saodg.ui.puzzle_in_world"), Math.max(80, Math.min(360, GW - 24)));
+            if (p == null) { vanillaTooltip(s, tip, mx, my); } else { hint(s, p, tip, mx, my); }
+            pointer(s, mx, my);
+        }
+    }
+    static void oldLight(J2D s, int bx, int by, int cell, int[] mirrors) {
+        var trace = cn.saodg.domain.puzzle.PuzzleProgress.beamTrace(mirrors);
+        s.fill(bx, by, bx + cell * 7, by + cell * 7, 0xB8051018);
+        for (int i = 1; i < trace.points().size(); i++) { var a = trace.points().get(i - 1); var b = trace.points().get(i);
+            oldLine(s, bx + (int) ((a.x() + 2.5) * cell), by + (int) ((a.z() + 2.5) * cell), bx + (int) ((b.x() + 2.5) * cell), by + (int) ((b.z() + 2.5) * cell), trace.connected() ? 0xFF65DEA0 : 0xFF65BFE0); }
+        int[][] nodes = {{0, 2}, {0, 0}, {2, 0}, {-1, 2}, {2, 2}};
+        for (int i = 0; i < nodes.length; i++) { int px = bx + (int) ((nodes[i][0] + 2.5) * cell), py = by + (int) ((nodes[i][1] + 2.5) * cell);
+            int color = i == 3 ? 0xFF69B6E8 : i == 4 ? 0xFFE6BA4C : mirrors[i] == 0 ? 0xFFE9EEEE : 0xFF384351; s.fill(px - 7, py - 7, px + 8, py + 8, color);
+            if (i < 3) { String n = Integer.toString(i + 1); s.draw(n, px - s.textWidth(n) / 2F, py - 4, mirrors[i] == 0 ? 0xFF17232A : 0xFFFFFFFF, mirrors[i] != 0); } }
+    }
+    static void oldWiring(J2D s, int x, int y, int width, int[] controls, int color) {
+        int[][] points = PuzzleBoardPainter.wiringPoints(x, y, width);
+        s.fill(x, y, x + width, y + 137, 0xB8051018);
+        for (var b : cn.saodg.domain.puzzle.DeltaStarWiring.bridges(Arrays.stream(controls).boxed().toList())) { var a = points[b.from().ordinal()]; var c = points[b.to().ordinal()]; oldLine(s, a[0], a[1], c[0], c[1], color); }
+        for (var term : cn.saodg.domain.puzzle.DeltaStarWiring.Terminal.values()) { var q = points[term.ordinal()]; s.fill(q[0] - 3, q[1] - 3, q[0] + 4, q[1] + 4, 0xFF91B7C8); s.draw(term.name(), q[0] - s.textWidth(term.name()) / 2F, q[1] + 7, 0xFFFFFFFF, true); }
+    }
+    static void oldLine(J2D s, int x0, int y0, int x1, int y1, int color) {
+        int steps = Math.min(512, Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
+        for (int i = 0; i <= steps; i++) { double k = steps == 0 ? 0 : i / (double) steps; int px = x0 + (int) Math.round((x1 - x0) * k), py = y0 + (int) Math.round((y1 - y0) * k); s.fill(px, py, px + 2, py + 2, color); }
+    }
+
+    // ---- a long notice, paged three lines at a time (page 2) ----
+    static void noticeLong(J2D s, SaoPalette p) {
+        pack(s, GW, GH);
+        String heading = t("saodg.notice.title.system"), body = t("saodg.puzzle.circuit", "U2→STAR · V2→STAR · W2→V1"); int accent = 0x8DD9F2;
+        if (p == null) {
+            int panelWidth = Math.min(300, GW - 24), left = (GW - panelWidth) / 2, top = Math.min(40, GH / 5); var all = s.wrap(body, panelWidth - 24);
+            int visible = Math.min(all.size(), Math.max(1, (GH - top - 37) / 10)), pages = Math.max(1, (all.size() + visible - 1) / visible), page = Math.min(1, pages - 1), first = page * visible;
+            int shown = Math.min(visible, all.size() - first), ph = 29 + shown * 10;
+            s.fill(left, top, left + panelWidth, top + ph, 210 << 24 | 0x0B1723); s.fill(left, top, left + 2, top + ph, 0xFF000000 | accent);
+            SaoPainter.outline(s, left, top, panelWidth, ph, 1, 130 << 24 | accent);
+            s.text(heading, left + 12, top + 8, 0xFF000000 | accent); for (int i = 0; i < shown; i++) { s.text(all.get(first + i), left + 12, top + 23 + i * 10, 0xFFE1EDF3); }
+            return;
+        }
+        var zone = HudDock.zone(GW, GH); var all = s.wrap(body, DungeonHudPainter.NOTICE_W - 16);
+        int visible = Math.min(3, all.size()), pages = (all.size() + visible - 1) / visible, page = 1, first = page * visible;
+        var lines = new ArrayList<String>(); for (int i = first; i < first + visible; i++) { lines.add(i < all.size() ? all.get(i) : ""); }
+        int ch = DungeonHudPainter.noticeHeight(visible);
+        double scale = Math.max(Math.min(.85, Math.min(zone.width() / (double) DungeonHudPainter.NOTICE_W, zone.height() / (double) ch)), Math.min(.85, HudDock.readable(3)));
+        var g = s.g; var saved = g.getTransform(); g.translate(zone.x0(), zone.y0()); g.scale(scale, scale);
+        DungeonHudPainter.notice(s, p, heading, lines, accent, 1, 2000, page, pages, 1000); g.setTransform(saved);
     }
 
     // ---- display settings ----

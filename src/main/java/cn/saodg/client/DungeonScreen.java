@@ -425,18 +425,12 @@ public final class DungeonScreen extends Screen {
             wrapped(graphics, Component.translatable("saodg.ui.puzzle_in_world"), x + 12, y + 212, width, 3, 0x93ACBD);
             if (room.getString("puzzle").equals("light")) { drawLightBoard(graphics, room, x + panelWidth / 2 + 10, y + 107, Math.max(7, Math.min(20, (panelWidth / 2 - 24) / 7))); }
             else if (room.getString("puzzle").equals("circuit")) { drawWiringBoard(graphics, room, x + panelWidth / 2 + 8, y + 110, panelWidth / 2 - 20); }
-            else if (java.util.Set.of("balance", "flow").contains(room.getString("puzzle"))) {
-                int bx = x + panelWidth / 2 + 10, w = panelWidth / 2 - 22;
-                wrapped(graphics, Component.translatable("saodg.ui." + room.getString("puzzle") + "_controls", java.util.Arrays.toString(room.getIntArray("controls"))), bx, y + 115, w, 3, 0xDCEAF0);
-                wrapped(graphics, Component.translatable("saodg.ui.puzzle_values", java.util.Arrays.toString(room.getIntArray("values")), java.util.Arrays.toString(room.getIntArray("targets"))), bx, y + 160, w, 4, 0xEED490);
-            }
+            else if (java.util.Set.of("balance", "flow").contains(room.getString("puzzle"))) { drawReadout(graphics, room, x + panelWidth / 2 + 10, y + 115, panelWidth / 2 - 22); }
             else {
-                for (int control = 0; control < 3; control++) {
-                    int index = control; boolean active = java.util.Arrays.stream(room.getIntArray("active")).anyMatch(value -> value == index);
-                    int bx = x + panelWidth / 2 + 12 + control * 44;
-                    graphics.fill(bx, y + 119, bx + 34, y + 153, active ? 0xFF57B67D : control == 0 ? 0xFF9F4C50 : control == 1 ? 0xFF346F53 : 0xFF426CA0);
-                    graphics.drawCenteredString(font, Integer.toString(control + 1), bx + 17, y + 131, 0xFFFFFF);
-                }
+                boolean[] lit = new boolean[3];
+                for (int value : room.getIntArray("active")) { if (value >= 0 && value < 3) { lit[value] = true; } }
+                var seals = new GuiSurface(graphics);
+                cn.saodg.client.ui.PuzzleBoardPainter.seals(seals, palette, x + panelWidth / 2 + 12, y + 119, lit, net.minecraft.Util.getMillis()); seals.flush();
                 String owned = java.util.Arrays.stream(room.getIntArray("owned")).mapToObj(value -> Integer.toString(value + 1)).collect(java.util.stream.Collectors.joining(" / "));
                 if (!owned.isEmpty()) { wrapped(graphics, Component.translatable("saodg.ui.puzzle_owned", owned), x + panelWidth / 2 + 12, y + 166, panelWidth / 2 - 24, 2, 0x8BE3AF); }
             }
@@ -449,47 +443,34 @@ public final class DungeonScreen extends Screen {
             wrapped(graphics, Component.translatable(hint), x + 12, y + 164, panelWidth - 24, 4, 0x93ACBD);
         }
     }
+    /** Star-delta terminal board as an SAO plate: open wires amber, the solved state green, a short in the sheet's red. */
     private void drawWiringBoard(GuiGraphics graphics, CompoundTag room, int x, int y, int width) {
-        int[] controls = room.getIntArray("controls");
-        if (controls.length != 3 || java.util.Arrays.stream(controls).anyMatch(v -> v < 0 || v > 3)) { return; }
-        int gap = Math.max(24, Math.min(42, (width - 24) / 2));
-        // Top U1/V1/W1; bottom W2/U2/V2 follows the physical terminal board.
-        int[][] points = {{x + 12, y + 16}, {x + 12 + gap, y + 16}, {x + 12 + 2 * gap, y + 16},
-                {x + 12 + gap, y + 70}, {x + 12 + 2 * gap, y + 70}, {x + 12, y + 70}, {x + 12 + gap, y + 113}};
-        graphics.fill(x, y, x + width, y + 137, 0xB8051018);
-        for (var bridge : cn.saodg.domain.puzzle.DeltaStarWiring.bridges(java.util.Arrays.stream(controls).boxed().toList())) {
-            var from = points[bridge.from().ordinal()]; var to = points[bridge.to().ordinal()];
-            drawLine(graphics, from[0], from[1], to[0], to[1], room.getBoolean("puzzle_failed") ? 0xFFE35247 : (room.getBoolean("motor_started") ? room.getBoolean("circuit_bonus_completed") : room.getBoolean("puzzle_completed")) ? 0xFF65DEA0 : 0xFFE6BA4C);
-        }
-        for (var terminal : cn.saodg.domain.puzzle.DeltaStarWiring.Terminal.values()) {
-            var p = points[terminal.ordinal()]; graphics.fill(p[0] - 3, p[1] - 3, p[0] + 4, p[1] + 4, 0xFF91B7C8);
-            graphics.drawCenteredString(font, terminal.name(), p[0], p[1] + 7, 0xFFFFFF);
-        }
+        int state = room.getBoolean("puzzle_failed") ? 2
+                : (room.getBoolean("motor_started") ? room.getBoolean("circuit_bonus_completed") : room.getBoolean("puzzle_completed")) ? 1 : 0;
+        var surface = new GuiSurface(graphics);
+        cn.saodg.client.ui.PuzzleBoardPainter.wiring(surface, palette, x, y, width, room.getIntArray("controls"), state, net.minecraft.Util.getMillis());
+        surface.flush();
     }
     private void drawLightBoard(GuiGraphics graphics, CompoundTag room, int bx, int by, int cell) {
-        int[] mirrors = room.getIntArray("mirrors"); if (mirrors.length != 3 || java.util.Arrays.stream(mirrors).anyMatch(value -> value < 0 || value > 1)) { return; }
-        var trace = cn.saodg.domain.puzzle.PuzzleProgress.beamTrace(mirrors);
-        graphics.fill(bx, by, bx + cell * 7, by + cell * 7, 0xB8051018);
-        for (int i = 1; i < trace.points().size(); i++) {
-            var from = trace.points().get(i - 1); var to = trace.points().get(i);
-            drawLine(graphics, bx + (int) ((from.x() + 2.5) * cell), by + (int) ((from.z() + 2.5) * cell),
-                    bx + (int) ((to.x() + 2.5) * cell), by + (int) ((to.z() + 2.5) * cell), trace.connected() ? 0xFF65DEA0 : 0xFF65BFE0);
-        }
-        int[][] nodes = {{0, 2}, {0, 0}, {2, 0}, {-1, 2}, {2, 2}};
-        for (int i = 0; i < nodes.length; i++) {
-            int px = bx + (int) ((nodes[i][0] + 2.5) * cell), py = by + (int) ((nodes[i][1] + 2.5) * cell);
-            int color = i == 3 ? 0xFF69B6E8 : i == 4 ? 0xFFE6BA4C : mirrors[i] == 0 ? 0xFFE9EEEE : 0xFF384351;
-            graphics.fill(px - 7, py - 7, px + 8, py + 8, color);
-            if (i < 3) { graphics.drawCenteredString(font, Integer.toString(i + 1), px, py - 4, mirrors[i] == 0 ? 0x17232A : 0xFFFFFF); }
-        }
+        var surface = new GuiSurface(graphics);
+        cn.saodg.client.ui.PuzzleBoardPainter.light(surface, palette, bx, by, cell, room.getIntArray("mirrors"), net.minecraft.Util.getMillis());
+        surface.flush();
     }
-    private static void drawLine(GuiGraphics graphics, int x0, int y0, int x1, int y1, int color) {
-        int steps = Math.min(512, Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
-        for (int i = 0; i <= steps; i++) {
-            double t = steps == 0 ? 0 : i / (double) steps;
-            int px = x0 + (int) Math.round((x1 - x0) * t), py = y0 + (int) Math.round((y1 - y0) * t);
-            graphics.fill(px, py, px + 2, py + 2, color);
-        }
+    /**
+     * Balance / flow: the controls line keeps its wording with the settings as value chips, then current against
+     * target as two rows of cells (a column turns green when it meets its target).
+     */
+    private void drawReadout(GuiGraphics graphics, CompoundTag room, int bx, int by, int w) {
+        String[] control = Component.translatable("saodg.ui." + room.getString("puzzle") + "_controls", "\u0001").getString().split("\u0001", -1);
+        String[] values = Component.translatable("saodg.ui.puzzle_values", "\u0001", "\u0002").getString().split("[\u0001\u0002]", -1);
+        String current = values[0].trim(), target = values.length > 1 ? values[1].replaceAll("^[；;,，\\s]+", "").trim() : "";
+        var surface = new GuiSurface(graphics);
+        SaoPainter.line(surface, control[0].trim(), bx, by, w, palette.ink());
+        float used = cn.saodg.client.ui.PuzzleBoardPainter.chips(surface, palette, bx, by + 13, w, room.getIntArray("controls"));
+        String note = control.length > 1 ? control[1].trim() : "";
+        if (!note.isEmpty()) { SaoPainter.line(surface, note, bx + used + 5, by + 16, Math.max(1, w - used - 5), palette.muted()); }
+        cn.saodg.client.ui.PuzzleBoardPainter.compare(surface, palette, bx, by + 36, w, current, target, room.getIntArray("values"), room.getIntArray("targets"));
+        surface.flush();
     }
     private RewardPanelLayout rewardLayout() { return new RewardPanelLayout(panelWidth, panelHeight); }
     private void changeRewardChoice(int direction) {

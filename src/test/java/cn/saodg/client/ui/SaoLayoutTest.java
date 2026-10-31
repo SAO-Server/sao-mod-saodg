@@ -125,6 +125,32 @@ class SaoLayoutTest {
         }
     }
 
+    @Test void puzzleBoardsStayOnTheirPlates() {
+        for (SaoPalette palette : new SaoPalette[] {SaoPalette.LIGHT, SaoPalette.DARK}) {
+            for (int route = 0; route < 64; route++) {
+                int[] controls = {route & 3, route >> 2 & 3, route >> 4 & 3};
+                for (int width : new int[] {183, 278}) {
+                    var r = new Recorder(); PuzzleBoardPainter.wiring(r, palette, 300, 110, width, controls, route % 3, 1000);
+                    Box plate = new Box(299, 110, 300 + width + 1, 110 + PuzzleBoardPainter.WIRING_H + 1.2F);
+                    for (Box mark : r.marks) { assertTrue(mark.inside(plate), "wiring " + width + " paints off its plate: " + mark); }
+                }
+            }
+            for (int mirrors = 0; mirrors < 8; mirrors++) {
+                for (int cell : new int[] {7, 12, 20}) {
+                    var r = new Recorder(); PuzzleBoardPainter.light(r, palette, 300, 107, cell, new int[] {mirrors & 1, mirrors >> 1 & 1, mirrors >> 2 & 1}, 1000);
+                    Box plate = new Box(299, 107, 300 + cell * 7 + 1, 107 + cell * 7 + 1.2F);
+                    for (Box mark : r.marks) { assertTrue(mark.inside(plate), "light board (cell " + cell + ") paints off its plate: " + mark); }
+                }
+            }
+            var r = new Recorder(); PuzzleBoardPainter.seals(r, palette, 300, 119, new boolean[] {true, false, true}, 1000);
+            Box seals = new Box(296, 115, 300 + 2 * PuzzleBoardPainter.SEAL_PITCH + PuzzleBoardPainter.SEAL + 4, 119 + PuzzleBoardPainter.SEAL + 4);
+            for (Box mark : r.marks) { assertTrue(mark.inside(seals), "seals paint outside their row: " + mark); }
+            var c = new Recorder(); int h = PuzzleBoardPainter.compare(c, palette, 300, 150, 183, "当前值", "目标值", new int[] {4, 6, 2}, new int[] {4, 5, 3});
+            Box table = new Box(300, 150, 300 + 183, 150 + h);
+            for (Box mark : c.marks) { assertTrue(mark.inside(table), "readout paints outside its width: " + mark); }
+        }
+    }
+
     @Test void longLinesKeepEveryCharacterInsideTheirWidth() {
         var r = new Recorder();
         float used = SaoPainter.line(r, "击败所有敌人 12/12 · 秘密 3/3", 10, 20, 60, 0xFF000000);

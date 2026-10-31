@@ -36,7 +36,7 @@ public final class SaoPainter {
         s.fill(x, y, x + w, y + t, color); s.fill(x, y + h - t, x + w, y + h, color);
         s.fill(x, y + t, x + t, y + h - t, color); s.fill(x + w - t, y + t, x + w, y + h - t, color);
     }
-    private static void line(SaoSurface s, float ax, float ay, float bx, float by, float w, int color) {
+    static void line(SaoSurface s, float ax, float ay, float bx, float by, float w, int color) {
         float dx = bx - ax, dy = by - ay, len = (float) Math.hypot(dx, dy); if (len < .01F) { return; }
         float nx = -dy / len * w / 2, ny = dx / len * w / 2;
         s.poly(color, ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny, ax - nx, ay - ny);
