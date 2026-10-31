@@ -53,6 +53,12 @@ minecraft {
             }
         }
         client {
+            if (providers.gradleProperty('rewardUiRegressionPreview').isPresent()) {
+                workingDirectory project.file('run/client-pr1-reward-ui')
+                property 'saodg.rewardUiRegressionPreview', project.file('build/previews/pr1-reward-ui').absolutePath
+                args '--width', '1280', '--height', '720'
+                mods { saodg { source sourceSets.gameTest } }
+            }
             if (providers.gradleProperty('adminConfigPreview').isPresent()) {
                 workingDirectory project.file('run/client-admin-config-preview')
                 property 'saodg.adminConfigPreview', project.file('build/previews/admin-config').absolutePath

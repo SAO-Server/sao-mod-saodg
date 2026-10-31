@@ -107,7 +107,7 @@ jobs:
         run: |
           args=(-PgameTestRunDirectory=run/ci-gametest)
           if [[ "$SUITE" == features ]]; then
-            args+=('-PgameTestNamespaces=saodg_circuit,saodg_rune_portal,saodg_sound,saodg_completion_rewards,saodg_exit,saodg_room_rewards,saodg_population,saodg_miniboss')
+            args+=('-PgameTestNamespaces=saodg_circuit,saodg_rune_portal,saodg_sound,saodg_completion_rewards,saodg_exit,saodg_room_rewards,saodg_population,saodg_miniboss,saodg_reward_chest')
           fi
           ./gradlew --no-daemon --console=plain -I tools/ci/runtime.init.gradle runGameTestServer -x downloadAssets "${args[@]}"
       - name: Preserve runtime evidence

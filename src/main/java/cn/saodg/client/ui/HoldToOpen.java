@@ -1,7 +1,7 @@
 package cn.saodg.client.ui;
 
 /**
- * 长按宝箱开启: holding the lifted chest (or 长按再开一次 on the result) for {@link #HOLD} ms is the confirmation; the hold is the charge. The ring fills eased fast-then-slow;
+ * 长按宝箱开启: holding the lifted chest for {@link #HOLD} ms is the confirmation; the hold is the charge. The ring fills eased fast-then-slow;
  * letting go early rewinds it quickly and sends nothing. Pure state, driven by the screen's clock; {@link #update}
  * reports true exactly once, when the hold completes, and that is the only moment the claim is sent.
  */

@@ -18,23 +18,8 @@ public final class ChestStage {
         long from = back >= 0 ? lift(now) : 0;
         chosen = now - from; back = -1; sent = false; reduced = reducedMotion; hold.cancel();
     }
-    /**
-     * 选择 pressed. 跳过动画 on ({@code skip}): true, the caller sends the open request right away (no lift, no wait, no hold;
-     * the opening goes straight into the flash). Off: stages the card and returns false; the hold sends it later.
-     */
-    public boolean select(long now, boolean skip, boolean reducedMotion) {
-        if (skip) { reset(); return true; }
-        choose(now, reducedMotion); return false;
-    }
-    /**
-     * Whether the claim window shows its notice lines. Once 跳过动画's 选择 has sent the request ({@code directSent}) the
-     * charged chest and the flash are the feedback: the "waiting" line would only add a window step 200 ms before the
-     * grant and vanish with it. A request the server never answers still says so (the timeout notice shows), and any
-     * notice that is not the waiting line (a refusal, quarantine, command preview) shows as before.
-     */
-    public static boolean claimNoticeShown(boolean directSent, boolean waiting, boolean timedOut) {
-        return !(directSent && waiting && !timedOut);
-    }
+    /** Selection is local in both modes. Skipping motion never skips the full hold confirmation. */
+    public void select(long now, boolean skip, boolean reducedMotion) { choose(now, skip || reducedMotion); }
     /** Staged, including while the card is going back. */
     public boolean staged() { return chosen >= 0; }
     public boolean returning() { return back >= 0; }

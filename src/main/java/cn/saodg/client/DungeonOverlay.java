@@ -17,15 +17,20 @@ public final class DungeonOverlay {
     private static final DungeonHudPainter.Motion MOTION = new DungeonHudPainter.Motion();
 
     public static void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int width, int height) {
-        DungeonNotifications.render(graphics, width, height);
         var minecraft = Minecraft.getInstance(); var run = ClientState.data().getCompound("run");
-        if (minecraft.player == null || width <= 0 || height <= 0 || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen
-                || minecraft.screen instanceof HudSettingsScreen || run.isEmpty() || run.getBoolean("read_only") || !ClientOptions.HUD.get()) { return; }
-        var data = data(run, ClientOptions.MINIMAP.get(), ClientOptions.TEAM.get());
-        int members = Math.min(4, data.team().size());
-        var place = HudDock.place(width, height, minecraft.getWindow().getGuiScale(),
-                DungeonHudPainter.size(data.map(), members, false), DungeonHudPainter.size(data.map(), members, true),
-                ClientOptions.SCALE.get(), ClientOptions.X.get(), ClientOptions.Y.get());
+        boolean visible = minecraft.player != null && width > 0 && height > 0 && !minecraft.options.hideGui
+                && !(minecraft.screen instanceof DungeonScreen) && !(minecraft.screen instanceof HudSettingsScreen)
+                && !run.isEmpty() && !run.getBoolean("read_only") && ClientOptions.HUD.get();
+        var data = visible ? data(run, ClientOptions.MINIMAP.get(), ClientOptions.TEAM.get()) : null;
+        HudDock.Placement place = null; int[] size = null;
+        if (visible) {
+            int members = Math.min(4, data.team().size());
+            place = HudDock.place(width, height, minecraft.getWindow().getGuiScale(),
+                    DungeonHudPainter.size(data.map(), members, false), DungeonHudPainter.size(data.map(), members, true),
+                    ClientOptions.SCALE.get(), ClientOptions.X.get(), ClientOptions.Y.get());
+            size = DungeonHudPainter.size(data.map(), members, place.horizontal());
+        }
+        if (DungeonNotifications.render(graphics, width, height, place, size) || !visible) { return; }
         long now = Util.getMillis(); MOTION.update(data, now);
         graphics.pose().pushPose(); graphics.pose().translate(place.x(), place.y(), 0); graphics.pose().scale((float) place.scale(), (float) place.scale(), 1);
         var surface = new GuiSurface(graphics);

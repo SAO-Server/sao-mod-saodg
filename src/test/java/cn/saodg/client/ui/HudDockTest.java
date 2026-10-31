@@ -74,6 +74,34 @@ class HudDockTest {
         assertEquals(640 - 4, place.x() + (int) Math.ceil(size[0] * place.scale()), 1);
     }
 
+    @Test void notificationsNeverCoverTheVisibleDefaultOrMovedHud() {
+        for (int[] screen : SCREENS) for (boolean map : new boolean[] {false, true}) for (int members : new int[] {0, 4}) {
+            int w = screen[0], h = screen[1];
+            for (double[] anchor : new double[][] {{0, .5}, {1, .32}, {0, 0}, {1, 1}, {.5, .5}}) {
+                var hud = HudDock.place(w, h, screen[2], DungeonHudPainter.size(map, members, false), DungeonHudPainter.size(map, members, true), .85, anchor[0], anchor[1]);
+                int[] size = DungeonHudPainter.size(map, members, hud.horizontal());
+                for (int lines = 1; lines <= 3; lines++) {
+                    int[] card = {DungeonHudPainter.NOTICE_W, DungeonHudPainter.noticeHeight(lines)};
+                    var notice = HudDock.notice(w, h, screen[2], .85, card[0], card[1], hud, size);
+                    String where = w + "x" + h + " map=" + map + " members=" + members + " anchor=" + java.util.Arrays.toString(anchor);
+                    assertFalse(HudDock.overlaps(notice, card, hud, size), where);
+                    assertTrue(notice.x() >= 4 && notice.y() >= 4 && notice.x() + card[0] * notice.scale() <= w - 3.99 && notice.y() + card[1] * notice.scale() <= h - 3.99, where);
+                }
+            }
+        }
+    }
+
+    @Test void defaultHudAndNoticeTogetherStillClearThePackPanels() {
+        for (int[] screen : SCREENS) for (boolean map : new boolean[] {false, true}) {
+            int w = screen[0], h = screen[1];
+            var hud = HudDock.place(w, h, screen[2], DungeonHudPainter.size(map, 0, false), DungeonHudPainter.size(map, 0, true), .85, 0, .5);
+            int[] size = DungeonHudPainter.size(map, 0, hud.horizontal());
+            var notice = HudDock.notice(w, h, screen[2], .85, DungeonHudPainter.NOTICE_W, DungeonHudPainter.noticeHeight(3), hud, size);
+            var box = new Box(notice.x() - 8 * notice.scale(), notice.y(), notice.x() + DungeonHudPainter.NOTICE_W * notice.scale(), notice.y() + DungeonHudPainter.noticeHeight(3) * notice.scale());
+            for (var piece : pack(w, h, screen[3], screen[4], screen[5])) { assertFalse(box.overlaps(piece), w + "x" + h + " notice overlaps " + piece); }
+        }
+    }
+
     @Test void painterStaysInsideItsBlock() {
         var data = new DungeonHudPainter.Data("血房已完成 · 首领传送门开启", true, "房间 12/12 · 128:41", 1, 7721, "枯萎 12 · 首领 10 · 秘密 13",
                 "确认阵亡 12 次", 12, "进入紫色传送门即传送本局在线未淘汰队员，结束探索并开启首领战。", "踏入即全队转场，结束探索", true,

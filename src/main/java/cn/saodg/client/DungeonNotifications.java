@@ -59,11 +59,12 @@ public final class DungeonNotifications {
 
     public static void clear() { QUEUE.clear(); }
 
-    public static void render(GuiGraphics graphics, int width, int height) {
+    /** Returns true only when an exceptionally large custom HUD leaves no separate on-screen notice area. */
+    public static boolean render(GuiGraphics graphics, int width, int height, HudDock.Placement hud, int[] hudSize) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || !ClientOptions.HUD.get()) { clear(); return; }
-        if (minecraft.options.hideGui || width < 120 || height < 90) { return; }
-        var active = QUEUE.active(Util.getMillis()); if (active == null) { return; }
+        if (minecraft.player == null || !ClientOptions.HUD.get()) { clear(); return false; }
+        if (minecraft.options.hideGui || width < 120 || height < 90) { return false; }
+        var active = QUEUE.active(Util.getMillis()); if (active == null) { return false; }
         var card = active.notice().value(); int textWidth = cn.saodg.client.ui.DungeonHudPainter.NOTICE_W - 16;
         if (card.width != textWidth || card.font != minecraft.font) {
             card.width = textWidth; card.font = minecraft.font;
@@ -71,28 +72,27 @@ public final class DungeonNotifications {
             card.lines = List.copyOf(card.font.split(card.body, textWidth));
         }
         float opacity = Math.min(1, Math.min(active.age() / 140f, (active.notice().duration() - active.age()) / 400f));
-        if (opacity * 255 < 4) { return; }
+        if (opacity * 255 < 4) { return false; }
         // A long notice keeps every line: the card shows PAGE_LINES at a time and turns the page over the notice's life.
         int visibleLines = Math.max(1, Math.min(PAGE_LINES, card.lines.size()));
         int pages = Math.max(1, (card.lines.size() + visibleLines - 1) / visibleLines);
         long span = Math.max(1, active.notice().duration() - 400);
         int page = (int) Math.min(pages - 1, active.age() * pages / span), firstLine = page * visibleLines;
         long pageAge = active.age() - page * span / pages;
-        // The SYSTEM card sits in the HUD's dock (left pocket under the pack's party rows), clear of the boss bar and Jade.
-        var zone = HudDock.zone(width, height); int cardHeight = cn.saodg.client.ui.DungeonHudPainter.noticeHeight(visibleLines);
-        double cap = ClientOptions.SCALE.get();
-        double scale = Math.min(cap, Math.min(zone.width() / (double) cn.saodg.client.ui.DungeonHudPainter.NOTICE_W, zone.height() / (double) cardHeight));
-        scale = Math.max(scale, Math.min(cap, HudDock.readable(minecraft.getWindow().getGuiScale())));
+        int cardHeight = cn.saodg.client.ui.DungeonHudPainter.noticeHeight(visibleLines);
+        var place = HudDock.notice(width, height, minecraft.getWindow().getGuiScale(), ClientOptions.SCALE.get(),
+                cn.saodg.client.ui.DungeonHudPainter.NOTICE_W, cardHeight, hud, hudSize);
         var lines = new java.util.ArrayList<String>();
         for (int i = firstLine; i < firstLine + visibleLines; i++) {
             // The last page keeps the card's height; its spare rows stay empty.
             if (i >= card.lines.size()) { lines.add(""); continue; }
             var text = new StringBuilder(); card.lines.get(i).accept((index, style, codePoint) -> { text.appendCodePoint(codePoint); return true; }); lines.add(text.toString());
         }
-        graphics.pose().pushPose(); graphics.pose().translate(zone.x0(), zone.y0(), 300); graphics.pose().scale((float) scale, (float) scale, 1);
+        graphics.pose().pushPose(); graphics.pose().translate(place.x(), place.y(), 300); graphics.pose().scale((float) place.scale(), (float) place.scale(), 1);
         var surface = new cn.saodg.client.ui.GuiSurface(graphics);
         cn.saodg.client.ui.DungeonHudPainter.notice(surface, cn.saodg.client.ui.SaodgTheme.palette(), card.heading, lines, card.policy.color(), opacity, active.age(), page, pages, pageAge);
         surface.flush(); graphics.pose().popPose();
+        return hud != null && HudDock.overlaps(place, new int[] {cn.saodg.client.ui.DungeonHudPainter.NOTICE_W, cardHeight}, hud, hudSize);
     }
 
     private static Object argument(TranslatableContents contents, int index) { return contents.getArgs().length > index ? contents.getArgs()[index] : ""; }

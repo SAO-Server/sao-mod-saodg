@@ -8,18 +8,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class ChestStageTest {
     private static final long L = RewardOpening.LIFT;
 
-    @Test void skipModeSendKeepsTheClaimWindowHeightUntilTheGrant() {
-        int panel = 294, before = RewardChestPaint.claimWindowHeight(panel, 0);
-        // 跳过动画 on, 选择 sent: the request is out and waiting; no waiting line, so no step in the window
-        assertFalse(ChestStage.claimNoticeShown(true, true, false), "no pending line while 跳过动画's request is out");
-        int waitingHeight = RewardChestPaint.claimWindowHeight(panel, ChestStage.claimNoticeShown(true, true, false) ? 1 : 0);
-        assertEquals(before, waitingHeight, "the window keeps the height it had at 选择");
-        assertTrue(ChestStage.claimNoticeShown(true, true, true), "a request the server never answers still shows the timeout notice");
-        assertTrue(ChestStage.claimNoticeShown(true, false, false), "a refusal or other notice after the answer still shows");
-        assertTrue(ChestStage.claimNoticeShown(false, true, false), "other claims keep their waiting line");
-        assertEquals(panel - RewardChestPaint.TRIM, before); assertEquals(panel - 10, RewardChestPaint.claimWindowHeight(panel, 1)); assertEquals(panel, RewardChestPaint.claimWindowHeight(panel, 2));
-    }
-
     @Test void chooseSendsNothingAndStages() {
         var stage = new ChestStage(); stage.choose(0, false);
         assertTrue(stage.staged()); assertEquals(0, stage.lift(0)); assertEquals(L / 2, stage.lift(L / 2)); assertEquals(L, stage.lift(5000));
@@ -69,13 +57,16 @@ class ChestStageTest {
         assertEquals(50, stage.lift(6150), "选择 again mid-return lifts from where it stands"); assertFalse(stage.returning());
     }
 
-    @Test void selectWithSkipOnSendsAtOnceWithoutStaging() {
-        var stage = new ChestStage();
-        assertTrue(stage.select(0, true, false), "跳过动画 on: 选择 sends right away");
-        assertFalse(stage.staged(), "no lift, no wait"); assertFalse(stage.ready(5000));
-        stage.press(1000); for (long t = 0; t < 5000; t += 16) { assertFalse(stage.fire(t), "no hold to send it a second time"); }
-        var off = new ChestStage();
-        assertFalse(off.select(0, false, false), "off: 选择 sends nothing"); assertTrue(off.staged(), "it stages the card for the hold");
+    @Test void skippingAnimationStillRequiresOneFullConfirmationAndCanBeCanceled() {
+        for (boolean skip : new boolean[] {false, true}) {
+            var stage = new ChestStage(); stage.select(0, skip, false);
+            assertTrue(stage.staged());
+            for (long t = 0; t < 3000; t += 16) { assertFalse(stage.fire(t), "selection must never claim"); }
+            stage.press(3000); stage.release(3500);
+            assertFalse(stage.fire(5000), "canceling before confirmation must not consume the only chest");
+            stage.press(6000); assertFalse(stage.fire(6999)); assertTrue(stage.fire(7000));
+            assertFalse(stage.fire(9000), "a hold can submit only once");
+        }
     }
 
     @Test void reducedMotionStillNeedsTheHold() {
