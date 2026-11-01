@@ -194,7 +194,15 @@ public final class EncounterService {
             boolean occupied = fighters.stream().anyMatch(player -> { var at = roomAt(run, player.blockPosition()); return at != null && at.index() == roomId; });
             boolean paused = run.layout.rooms().get(roomId).kind() == Layout.Kind.BOSS ? fighters.isEmpty()
                     : run.record.phase == RunPhase.BOSS_ACTIVE || !occupied;
-            if (room.puzzle != null && room.puzzle.advance(tick)) { renderPuzzle(run, roomId, room.puzzle); diagnose(run, roomId); }
+            if (room.puzzle != null && room.puzzle.advance(tick)) {
+                renderPuzzle(run, roomId, room.puzzle); diagnose(run, roomId);
+                if (room.puzzle.type().equals("circuit")) {
+                    for (var viewer : fighters) {
+                        var at = roomAt(run, viewer.blockPosition());
+                        if (at != null && at.index() == roomId) { viewer.sendSystemMessage(Component.translatable(room.puzzle.motorStatus(tick))); }
+                    }
+                }
+            }
             if (room.encounter != null) {
                 inspectRequired(run, roomId, room.encounter, room, occupied && !paused && room.encounter.state() == EncounterProgress.State.ACTIVE);
             }
@@ -245,7 +253,7 @@ public final class EncounterService {
             mutableRooms(run).put(placed.index(), new RoomRuntime(null, puzzle, tick));
             renderPuzzle(run, placed.index(), puzzle);
             if (definition.puzzleScene() == null) { showPuzzle(player, puzzle); }
-            else { player.sendSystemMessage(Component.translatable("saodg.puzzle.enter")); }
+            else { player.sendSystemMessage(Component.translatable(puzzle.type().equals("circuit") ? "saodg.puzzle.contactor_enter" : "saodg.puzzle.enter")); }
             return;
         }
         var encounterDefinition = run.snapshot.encounters().get(definition.encounter());
@@ -819,6 +827,9 @@ public final class EncounterService {
                     broadcast(run, "saodg.puzzle.circuit_bonus", run.record.rewardTuning.circuitBonus());
                     DungeonSounds.at(run, level(), position, Cue.ROOM_CLEAR);
                 }
+                if (room.puzzle.type().equals("circuit") && room.puzzle.revision() == previousRevision && !room.puzzle.circuitBonusCompleted()) {
+                    player.sendSystemMessage(Component.translatable("saodg.puzzle.contactor_blocked"));
+                }
                 renderPuzzle(run, placed.index(), room.puzzle);
                 if (room.puzzle.revision() != previousRevision && !room.puzzle.shortCircuited()) {
                     DungeonSounds.at(run, level(), position, Cue.PUZZLE_CLICK);
@@ -864,8 +875,8 @@ public final class EncounterService {
         if (definition.puzzleScene() == null || !roomInteraction.reachable(player, StructurePlacer.world(run.record.slot, placed, definition, definition.puzzleScene().reset()))) {
             throw new IllegalStateException("saodg.ui.puzzle_approach");
         }
-        if (room.puzzle.startMotor(player.getUUID())) {
-            diagnose(run, placed.index()); instances.checkpoint();
+        if (room.puzzle.startMotor(player.getUUID(), server.getTickCount())) {
+            renderPuzzle(run, placed.index(), room.puzzle); diagnose(run, placed.index()); instances.checkpoint();
             DungeonSounds.personal(player, Cue.PUZZLE_CLICK); showPuzzle(player, room.puzzle);
         }
     }
@@ -893,6 +904,7 @@ public final class EncounterService {
         for (int i = 0; i < 3; i++) {
             var marker = StructurePlacer.world(run.record.slot, placed, definition, definition.controls().get(i));
             var block = puzzle.type().equals("light") ? puzzle.mirrors().get(i) == 0 ? Blocks.WHITE_WOOL : Blocks.BLACK_WOOL
+                    : puzzle.type().equals("circuit") ? (puzzle.controlValues().get(i) == 1 ? Blocks.LIME_WOOL : Blocks.WHITE_WOOL)
                     : puzzle.statePuzzle() ? switch (puzzle.controlValues().get(i)) {
                         case 0 -> Blocks.RED_WOOL; case 1 -> Blocks.WHITE_WOOL; case 2 -> Blocks.LIME_WOOL;
                         default -> Blocks.BLUE_WOOL;
@@ -918,26 +930,27 @@ public final class EncounterService {
         updates.forEach((marker, state) -> level().setBlock(marker, state, 2));
     }
     private void showPuzzle(ServerPlayer player, PuzzleProgress puzzle) {
-        if (puzzle.type().equals("circuit") && puzzle.completed()) {
-            player.sendSystemMessage(Component.translatable(puzzle.shortCircuited() ? "saodg.puzzle.motor_failed"
-                    : puzzle.circuitBonusCompleted() ? "saodg.puzzle.motor_bonus_done"
-                    : puzzle.motorStarted() ? "saodg.puzzle.motor_running" : "saodg.puzzle.motor_ready"));
-            if (!puzzle.motorStarted() || puzzle.shortCircuited() || puzzle.circuitBonusCompleted()) { return; }
+        if (puzzle.type().equals("circuit")) {
+            if (!puzzle.circuitBonusCompleted()) {
+                var run = instances.run(instances.ownerOf(player));
+                if (run != null) { player.sendSystemMessage(Component.translatable("saodg.puzzle.motor_reward_hint", run.record.rewardTuning.circuitBonus())); }
+            }
+            if (puzzle.completed()) { player.sendSystemMessage(Component.translatable(puzzle.motorStatus(server.getTickCount()))); }
+            var contacts = Component.empty();
+            String[] names = {"KM1", "KMY", "KMD"};
+            for (int i = 0; i < 3; i++) {
+                if (i > 0) { contacts.append(" | "); }
+                contacts.append(names[i] + "：").append(Component.translatable(puzzle.controlValues().get(i) == 1
+                        ? "saodg.puzzle.contactor_closed" : "saodg.puzzle.contactor_open"));
+            }
+            player.sendSystemMessage(Component.translatable(puzzle.motorStarted() ? "saodg.puzzle.circuit_delta" : "saodg.puzzle.circuit", contacts));
+            return;
         }
         if (puzzle.shortCircuited()) { player.sendSystemMessage(Component.translatable("saodg.puzzle.short_failed")); return; }
         if (puzzle.completed() && !puzzle.motorStarted()) { player.sendSystemMessage(Component.translatable("saodg.puzzle.completed")); return; }
         if (puzzle.type().equals("light")) {
             player.sendSystemMessage(Component.translatable("saodg.puzzle.light", puzzle.mirrors().get(0) == 0 ? "/" : "\\",
                     puzzle.mirrors().get(1) == 0 ? "/" : "\\", puzzle.mirrors().get(2) == 0 ? "/" : "\\"));
-        } else if (puzzle.type().equals("circuit")) {
-            var routes = Component.empty();
-            for (int i = 0; i < 3; i++) {
-                var end = cn.saodg.domain.puzzle.DeltaStarWiring.Terminal.values()[i + 3];
-                var target = cn.saodg.domain.puzzle.DeltaStarWiring.target(i, puzzle.controlValues().get(i));
-                if (i > 0) { routes.append(" | "); }
-                routes.append(end.name() + " → ").append(target == null ? Component.translatable("saodg.puzzle.disconnected") : Component.literal(target.name()));
-            }
-            player.sendSystemMessage(Component.translatable(puzzle.motorStarted() ? "saodg.puzzle.circuit_delta" : "saodg.puzzle.circuit", routes));
         } else if (puzzle.statePuzzle()) {
             player.sendSystemMessage(Component.translatable("saodg.puzzle." + puzzle.type(), puzzle.controlValues().toString(), puzzle.displayValues().toString(), puzzle.targetValues().toString()));
         } else {

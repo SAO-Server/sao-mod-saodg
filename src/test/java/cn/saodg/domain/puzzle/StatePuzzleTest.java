@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class StatePuzzleTest {
     @Test void everySeedHasASolutionAndOnlyTheDeclaredPhysicalGoalCompletes() {
         UUID actor = new UUID(0, 1);
-        for (String type : List.of("balance", "flow", "circuit")) {
+        for (String type : List.of("balance", "flow")) {
             int radix = type.equals("flow") ? 3 : 4;
             for (int seed = 0; seed < 128; seed++) {
                 boolean solved = false;
@@ -35,7 +35,7 @@ class StatePuzzleTest {
 
     @Test void resetRestoresTheSameBoardAndInvalidInputNeverMutatesIt() {
         UUID actor = UUID.randomUUID();
-        for (String type : List.of("balance", "flow", "circuit")) {
+        for (String type : List.of("balance", "flow")) {
             var puzzle = new PuzzleProgress(type, 7, 1); var initial = puzzle.displayValues(); var target = puzzle.targetValues();
             long revision = puzzle.revision(); assertFalse(puzzle.interact(-1, actor, 0)); assertFalse(puzzle.interact(3, actor, 0));
             assertFalse(puzzle.interact(0, null, 0)); assertFalse(puzzle.interact(0, actor, -1)); assertEquals(revision, puzzle.revision());

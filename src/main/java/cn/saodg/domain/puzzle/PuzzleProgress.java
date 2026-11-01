@@ -24,6 +24,12 @@ public final class PuzzleProgress {
     private boolean completed;
     private boolean shortCircuited;
     private boolean failureRecorded;
+    public static final long MOTOR_ACCELERATION_TICKS = 100;
+    public static final long CONTACTOR_GAP_TICKS = 10;
+    private long motorStartedAt = -1;
+    private long starOpenedAt = -1;
+    private boolean accelerationAnnounced;
+    private boolean gapAnnounced;
     private boolean motorStarted;
     private boolean circuitBonusCompleted;
     private final Set<UUID> bonusContributors = new HashSet<>();
@@ -36,6 +42,7 @@ public final class PuzzleProgress {
     public PuzzleProgress(String type, long seed, int players) {
         if (!TYPES.contains(type) || players < 1 || players > 4) { throw new IllegalArgumentException("invalid puzzle"); }
         this.type = type; this.players = players;
+        if (type.equals("circuit")) { controls[2] = 1; } // De-energized delta preset.
         Random random = new Random(seed);
         List<Integer> order = new ArrayList<>(List.of(0, 1, 2)); Collections.shuffle(order, random); sequence = List.copyOf(order);
         for (int i = 0; i < 3; i++) { mirrors[i] = random.nextInt(2); }
@@ -52,10 +59,51 @@ public final class PuzzleProgress {
     public boolean shortCircuited() { return shortCircuited; }
     public boolean motorStarted() { return motorStarted; }
     public boolean circuitBonusCompleted() { return circuitBonusCompleted; }
-    public boolean canStartMotor() { return type.equals("circuit") && completed && !motorStarted && !shortCircuited; }
-    public boolean startMotor(UUID actor) {
-        if (actor == null || !canStartMotor()) { return false; }
-        motorStarted = true; controlEditors.clear(); bonusContributors.add(actor); revision++; return true;
+    public boolean canStartMotor() {
+        return type.equals("circuit") && completed && !circuitBonusCompleted && !shortCircuited
+                && controls[0] == 0 && controls[1] == 1 && controls[2] == 0;
+    }
+    public boolean startMotor(UUID actor, long tick) {
+        if (actor == null || tick < 0 || !canStartMotor()) { return false; }
+        motorStarted = true; controls[0] = 1; motorStartedAt = tick; starOpenedAt = -1; accelerationAnnounced = false; gapAnnounced = false;
+        controlEditors.clear(); bonusContributors.clear(); bonusContributors.add(actor); revision++; return true;
+    }
+    public String motorStatus(long tick) {
+        if (!completed) { return "saodg.puzzle.motor_prepare"; }
+        if (circuitBonusCompleted) { return "saodg.puzzle.motor_bonus_done"; }
+        if (!motorStarted) { return canStartMotor() ? "saodg.puzzle.motor_ready" : "saodg.puzzle.motor_stopped"; }
+        if (controls[0] == 0) { return "saodg.puzzle.motor_stopped"; }
+        if (controls[1] == 1) { return tick - motorStartedAt < MOTOR_ACCELERATION_TICKS
+                ? "saodg.puzzle.motor_accelerating" : "saodg.puzzle.motor_transfer_ready"; }
+        return tick - starOpenedAt < CONTACTOR_GAP_TICKS ? "saodg.puzzle.motor_gap" : "saodg.puzzle.motor_delta_ready";
+    }
+    /** KM1 supply, KMY star and KMD delta are group contacts, never loose live wires. */
+    private boolean contactor(int control, UUID actor, long tick) {
+        if (control == 0) {
+            if (!completed) { return false; }
+            if (controls[0] == 0) { startMotor(actor, tick); return false; }
+            controls[0] = 0; motorStartedAt = -1; starOpenedAt = -1;
+            bonusContributors.clear(); controlEditors.clear();
+        } else {
+            int next = 1 - controls[control];
+            // Mechanical/electrical mutual exclusion also applies with supply isolated.
+            if (next == 1 && controls[3 - control] == 1) { return false; }
+            if (controls[0] == 1) {
+                if (control == 1 && (next == 1 || tick - motorStartedAt < MOTOR_ACCELERATION_TICKS)) { return false; }
+                if (control == 2 && (starOpenedAt < 0 || tick - starOpenedAt < CONTACTOR_GAP_TICKS)) { return false; }
+            }
+            controls[control] = next;
+            controlEditors.put(control, actor);
+            if (controls[0] == 1 && control == 1) { starOpenedAt = tick; }
+        }
+        revision++;
+        if (!completed && controls[0] == 0 && controls[1] == 1 && controls[2] == 0) {
+            completed = true; progress = 3; contributors.addAll(controlEditors.values()); return true;
+        }
+        if (controls[0] == 1 && controls[2] == 1) {
+            circuitBonusCompleted = true; bonusContributors.addAll(controlEditors.values());
+        }
+        return false;
     }
     public Set<UUID> bonusContributors() { return circuitBonusCompleted ? Set.copyOf(bonusContributors) : Set.of(); }
     public int progress() { return progress; }
@@ -74,12 +122,17 @@ public final class PuzzleProgress {
             int[] levels = new int[3]; for (int i = 0; i < 3; i++) { levels[controls[i]] += i + 1; }
             return List.of(levels[0], levels[1], levels[2]);
         }
-        if (motorStarted) { return controlValues().stream().map(value -> value == 0 ? 1 : 0).toList(); }
-        return DeltaStarWiring.starConnections(controlValues());
+        return completed ? List.of(1, 1, 1) : List.of(controls[0] == 0 ? 1 : 0, controls[1], controls[2] == 0 ? 1 : 0);
     }
     public int requiredActors() { return type.equals("seals") ? Math.min(players, 3) : 1; }
     public int distinctActors() { return new HashSet<>(seals.values()).size(); }
-    public long remainingTicks(long tick) { return completed || sealDeadline < 0 ? 0 : Math.max(0, sealDeadline - tick); }
+    public long remainingTicks(long tick) {
+        if (type.equals("circuit")) {
+            return !motorStarted || controls[0] == 0 || circuitBonusCompleted ? 0
+                    : controls[1] == 1 ? Math.max(0, motorStartedAt + MOTOR_ACCELERATION_TICKS - tick)
+                    : Math.max(0, starOpenedAt + CONTACTOR_GAP_TICKS - tick);
+        }
+        return completed || sealDeadline < 0 ? 0 : Math.max(0, sealDeadline - tick); }
     public Set<Integer> activeControls() {
         if (statePuzzle()) {
             var active = new HashSet<Integer>(); for (int i = 0; i < 3; i++) { if (controls[i] != 0) { active.add(i); } }
@@ -91,6 +144,14 @@ public final class PuzzleProgress {
     public boolean ownedControl(int control, UUID actor) { return actor != null && actor.equals(seals.get(control)); }
     public boolean advance(long tick) {
         if (tick < 0) { throw new IllegalArgumentException("negative puzzle tick"); }
+        if (type.equals("circuit") && motorStarted && controls[0] == 1 && !circuitBonusCompleted) {
+            if (controls[1] == 1 && !accelerationAnnounced && tick - motorStartedAt >= MOTOR_ACCELERATION_TICKS) {
+                accelerationAnnounced = true; return true;
+            }
+            if (controls[1] == 0 && starOpenedAt >= 0 && !gapAnnounced && tick - starOpenedAt >= CONTACTOR_GAP_TICKS) {
+                gapAnnounced = true; return true;
+            }
+        }
         if (!completed && type.equals("seals") && players > 1 && sealDeadline >= 0 && tick >= sealDeadline) {
             seals.clear(); contributors.clear(); progress = 0; sealDeadline = -1; failed = true; failureRecorded = true; revision++; return true;
         }
@@ -100,19 +161,8 @@ public final class PuzzleProgress {
 
     public boolean interact(int control, UUID actor, long tick) {
         if (control < 0 || control > 2 || actor == null || tick < 0 || shortCircuited || circuitBonusCompleted
-                || completed && !motorStarted) { return false; }
-        if (motorStarted) {
-            // Break the star bus before making delta bridges. Route 3 remains a deliberate hazard.
-            controls[control] = switch (controls[control]) { case 2 -> 1; case 1 -> 0; case 0 -> 3; default -> 2; };
-            controlEditors.put(control, actor); revision++;
-            var bridges = DeltaStarWiring.bridges(controlValues());
-            if (DeltaStarWiring.shortCircuit(bridges)) {
-                shortCircuited = true; failed = true; failureRecorded = true; bonusContributors.clear();
-            } else if (DeltaStarWiring.isDelta(bridges)) {
-                circuitBonusCompleted = true; bonusContributors.addAll(controlEditors.values());
-            }
-            return false; // The Y solve is a separate, already latched room completion.
-        }
+                || completed && !motorStarted && !type.equals("circuit")) { return false; }
+        if (type.equals("circuit")) { return contactor(control, actor, tick); }
         advance(tick); revision++;
         switch (type) {
             case "runes" -> {
@@ -125,17 +175,12 @@ public final class PuzzleProgress {
                 completed = beamConnected(mirrors);
                 if (completed) { progress = 3; contributors.addAll(mirrorEditors.values()); }
             }
-            case "balance", "flow", "circuit" -> {
+            case "balance", "flow" -> {
                 controls[control] = (controls[control] + 1) % (type.equals("flow") ? 3 : 4);
                 if (controls[control] == 0) { controlEditors.remove(control); } else { controlEditors.put(control, actor); }
-                var shown = displayValues(); var target = targetValues(); completed = type.equals("circuit")
-                        ? DeltaStarWiring.isStar(DeltaStarWiring.bridges(controlValues())) : shown.equals(target);
-                if (type.equals("circuit") && DeltaStarWiring.shortCircuit(DeltaStarWiring.bridges(controlValues()))) {
-                    shortCircuited = true; failed = true; failureRecorded = true; progress = 0; controlEditors.clear();
-                    return false;
-                }
+                var shown = displayValues(); var target = targetValues(); completed = shown.equals(target);
                 progress = completed ? 3 : type.equals("flow") ? (int) java.util.stream.IntStream.range(0, 3).filter(i -> shown.get(i).equals(target.get(i))).count()
-                        : type.equals("circuit") ? (int) shown.stream().filter(value -> value == 1).count() : Math.min(2, shown.get(0) * 3 / balanceTarget);
+                        : Math.min(2, shown.get(0) * 3 / balanceTarget);
                 if (completed) { contributors.addAll(controlEditors.values()); }
             }
             case "seals" -> {
@@ -155,7 +200,7 @@ public final class PuzzleProgress {
     }
     public void reset() {
         if (!completed && !shortCircuited) { revision++; progress = 0; failed = false; seals.clear(); mirrorEditors.clear(); controlEditors.clear(); contributors.clear(); sealDeadline = -1;
-            System.arraycopy(initialMirrors, 0, mirrors, 0, 3); Arrays.fill(controls, 0); }
+            System.arraycopy(initialMirrors, 0, mirrors, 0, 3); Arrays.fill(controls, 0); if (type.equals("circuit")) { controls[2] = 1; } }
     }
 
     /** Slash=0 and backslash=1 at (0,2), (0,0), (2,0); receiver at (2,2). */

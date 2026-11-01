@@ -1,12 +1,12 @@
 # 开发与构建
 
-当前分支使用 Minecraft 1.20.1 / NeoForge 47.1.106 / ForgeGradle 6.0.54 / Java 17。开发版本为 `0.5.2-neoforge-dev`，协议25；[迁移与当前验证](validation/NEOFORGE_MIGRATION_2026-10-31.md)。下方带版本号的 Forge 记录属于迁移前快照，不代表 NeoForge 或现有整合包已经验收。
+当前分支使用 Minecraft 1.20.1 / NeoForge 47.1.106 / ForgeGradle 6.0.54 / Java 17。开发版本为 `0.5.3-neoforge-dev`，协议26；[接触器控制台定向验证](validation/CONTACTOR_CONSOLE_2026-11-01.md)。[迁移与当前验证](validation/NEOFORGE_MIGRATION_2026-10-31.md)。下方带版本号的 Forge 记录属于迁移前快照，不代表 NeoForge 或现有整合包已经验收。
 
 CI/CD、完整单测与两组运行套件、标签发布守卫见 [CI/CD说明](CI_CD.md)。工具已统一到分类的 `tools/`，当前入口见 [工具目录](../tools/README.md)及[迁移映射](TOOLS_MIGRATION_2026-10-31.md)。本机清理仅涉及确认废弃的夹具、保留原件的字节副本和旧日志，不清理整个build；[记录](validation/CI_TOOLS_CLEANUP_2026-10-31.md)。
 
 迁移前 Forge 测试版 `0.5.1beta`、协议25、80间活动房间、340份生产模板。新增六类36项管理员配置与开局奖励参数快照，[使用说明](SERVER_CONFIGURATION.md)及[本轮定向验证](validation/ADMIN_CONFIGURATION_2026-10-31.md)。上个 `0.5beta` 快照见 [发布记录](validation/RELEASE_0.5beta_2026-10-31.md)。`0.41.66-dev` 的实例聊天与通知隔离见 [历史记录](validation/MESSAGE_ISOLATION_MERGE_0.41.66_2026-10-31.md)。下列分版本记录保留各自范围，不累计为一次默认完整套件验收。
 
-继电机房现支持 Y 形立即清房，随后可选启动电动机并改接 Δ，通关基础个人奖励额外 +60 副本经验/房。追加失败保留清房结果；22 项定向 JUnit 与 5 项独立 Forge GameTest 通过，未进行完整默认套件或真人联机验收。见[继电机房追加挑战验证](validation/CIRCUIT_MOTOR_BONUS_2026-10-31.md)。
+接触器控制台采用 KM1 主接触器、KMY 星形接触器和 KMD 三角形接触器。初始 KM1 断开、KMD 闭合；断开 KMD 后合上 KMY 即清房，可以直接离开。可选右键启动台（或合上 KM1）进行星形启动，等待100 tick后断开 KMY，再等待10 tick合上 KMD，成功后每名合格成员通关基础奖励默认增加60副本经验/房。星形/三角形互锁；过早操作被拒绝，无爆炸或雷击。KM1可停机，保留清房；停机后重新准备星形可重启，重新计算加速时间。追加成功后锁定，每房一次；保留原有奖励资格和事务。 详见[玩家操作说明](CONTACTOR_ROOM.md)。
 
 0.41.65-dev 引入三倍等比实体结算箱，当时协议23；当前协议以本页顶部为准，两端需同步更新。实体点击仍进入原个人奖励事务。见[实体箱实现和验证](validation/REWARD_CHEST_ENTITY_2026-10-31.md)。
 

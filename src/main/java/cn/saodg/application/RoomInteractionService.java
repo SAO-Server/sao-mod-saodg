@@ -84,6 +84,7 @@ public final class RoomInteractionService {
             var puzzle = room.puzzle; tag.putString("puzzle", puzzle.type()); tag.putLong("puzzle_revision", puzzle.revision());
             tag.putInt("progress", puzzle.progress()); tag.putBoolean("puzzle_completed", puzzle.completed()); tag.putBoolean("failure_recorded", puzzle.failureRecorded());
             tag.putBoolean("puzzle_failed", puzzle.shortCircuited());
+            tag.putString("motor_status", puzzle.motorStatus(server.getTickCount()));
             tag.putBoolean("motor_started", puzzle.motorStarted()); tag.putBoolean("circuit_bonus_completed", puzzle.circuitBonusCompleted());
             tag.putBoolean("solo", puzzle.solo()); tag.putInt("required_actors", puzzle.requiredActors()); tag.putInt("actors", puzzle.distinctActors());
             tag.putLong("window", puzzle.remainingTicks(server.getTickCount())); tag.putIntArray("active", puzzle.activeControls().stream().mapToInt(Integer::intValue).toArray());
@@ -139,7 +140,7 @@ public final class RoomInteractionService {
             for (int control = 0; control < 3; control++) {
                 if (target.equals(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), scope.definition().controls().get(control)))) {
                     tag.putString("label", scope.room().puzzle.type().equals("circuit")
-                            ? "saodg.focus.circuit." + List.of("u2", "v2", "w2").get(control) : "saodg.focus.control");
+                            ? "saodg.focus.circuit." + List.of("km1", "kmy", "kmd").get(control) : "saodg.focus.control");
                     tag.putInt("number", control + 1); return tag;
                 }
             }
@@ -228,7 +229,7 @@ public final class RoomInteractionService {
     private void wiring(ServerPlayer viewer, Scope scope, PuzzleProgress puzzle) {
         var terminals = scope.definition().puzzleScene().terminals(); if (terminals.size() != 7) { return; }
         int emitted = 0;
-        for (var bridge : cn.saodg.domain.puzzle.DeltaStarWiring.bridges(puzzle.controlValues())) {
+        for (var bridge : cn.saodg.domain.puzzle.DeltaStarWiring.contactorBridges(puzzle.controlValues())) {
             Vec3 from = Vec3.atCenterOf(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), terminals.get(bridge.from().ordinal()))).add(0, .65, 0);
             Vec3 to = Vec3.atCenterOf(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), terminals.get(bridge.to().ordinal()))).add(0, .65, 0);
             int samples = Math.max(1, (int) Math.ceil(from.distanceTo(to) / .65));

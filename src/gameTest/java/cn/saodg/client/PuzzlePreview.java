@@ -18,7 +18,7 @@ import java.util.UUID;
 /** Opt-in render fixture: public projected state only, no world or server connection. */
 @Mod.EventBusSubscriber(modid = Saodg.MOD_ID, value = Dist.CLIENT)
 public final class PuzzlePreview {
-    private static final List<String> CASES = List.of("circuit_delta", "circuit_partial", "circuit_star", "circuit_failed", "balance", "flow");
+    private static final List<String> CASES = List.of("circuit_delta", "circuit_partial", "circuit_star", "circuit_accelerating", "circuit_gap", "circuit_done", "balance", "flow");
     private static int ticks, current;
     private static String waitingScreen = "";
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
@@ -51,14 +51,19 @@ public final class PuzzlePreview {
         room.putBoolean("hint_available", true); room.putBoolean("reset_available", true); room.putBoolean("exit_available", true);
         room.putInt("secrets_total", 1); room.putInt("secrets_found", 0); room.putLong("puzzle_revision", 3);
         String type = name.startsWith("circuit") ? "circuit" : name; room.putString("puzzle", type);
-        boolean failed = name.endsWith("failed"), completed = name.endsWith("star");
+        boolean failed = false, completed = name.endsWith("star") || name.endsWith("accelerating") || name.endsWith("gap") || name.endsWith("done");
         room.putBoolean("puzzle_failed", failed); room.putBoolean("puzzle_completed", completed); room.putBoolean("failure_recorded", failed);
         room.putBoolean("reset_available", !failed && !completed);
         room.putString("objective", failed ? "saodg.objective.puzzle_failed" : completed ? "saodg.objective.completed" : "saodg.objective.puzzle");
         if (type.equals("circuit")) {
-            int[] controls = name.endsWith("delta") ? new int[]{0, 0, 0} : name.endsWith("partial") ? new int[]{2, 0, 0}
-                    : failed ? new int[]{3, 2, 2} : new int[]{2, 2, 2};
-            room.putIntArray("controls", controls); room.putInt("progress", completed ? 3 : failed ? 0 : name.endsWith("partial") ? 1 : 0);
+            boolean started = name.endsWith("accelerating") || name.endsWith("gap") || name.endsWith("done");
+            int[] controls = name.endsWith("delta") ? new int[]{0, 0, 1} : name.endsWith("partial") ? new int[]{0, 0, 0}
+                    : name.endsWith("accelerating") ? new int[]{1, 1, 0} : name.endsWith("gap") ? new int[]{1, 0, 0}
+                    : name.endsWith("done") ? new int[]{1, 0, 1} : new int[]{0, 1, 0};
+            room.putBoolean("completed", completed); room.putBoolean("motor_started", started); room.putBoolean("circuit_bonus_completed", name.endsWith("done"));
+            room.putString("motor_status", "saodg.puzzle.motor_" + (name.endsWith("done") ? "bonus_done" : started ? name.substring(8) : completed ? "ready" : "prepare"));
+            room.putLong("window", name.endsWith("accelerating") ? 80 : name.endsWith("gap") ? 8 : 0);
+            room.putIntArray("controls", controls); room.putInt("progress", completed ? 3 : 0);
             room.putIntArray("targets", new int[]{1, 1, 1});
         } else if (type.equals("balance")) {
             room.putIntArray("controls", new int[]{2, 1, 0}); room.putIntArray("values", new int[]{7}); room.putIntArray("targets", new int[]{13}); room.putInt("progress", 1);

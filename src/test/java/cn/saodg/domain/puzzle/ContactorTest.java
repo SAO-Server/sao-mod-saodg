@@ -1,0 +1,72 @@
+package cn.saodg.domain.puzzle;
+
+import org.junit.jupiter.api.Test;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ContactorTest {
+    private final UUID solver = new UUID(0, 1), engineer = new UUID(0, 2);
+    private PuzzleProgress prepared() {
+        var p = new PuzzleProgress("circuit", 8, 2);
+        p.interact(2, solver, 0); assertTrue(p.interact(1, solver, 1)); return p;
+    }
+    @Test void supplyIsIsolatedAndStarDeltaAreInterlockedBeforeClear() {
+        var p = new PuzzleProgress("circuit", 8, 1); long r = p.revision();
+        p.interact(0, solver, 0); p.interact(1, solver, 1);
+        assertEquals(r, p.revision()); assertEquals(List.of(0, 0, 1), p.controlValues());
+        assertFalse(p.completed()); assertFalse(p.shortCircuited());
+        p.interact(2, solver, 2); assertTrue(p.interact(1, solver, 3));
+        assertTrue(p.completed()); assertFalse(p.motorStarted()); assertEquals(Set.of(solver), p.contributors());
+        p.interact(1, solver, 4); assertFalse(p.canStartMotor());
+        assertEquals("saodg.puzzle.motor_stopped", p.motorStatus(4));
+        p.interact(1, solver, 5); assertTrue(p.canStartMotor());
+        assertEquals("saodg.puzzle.motor_ready", p.motorStatus(5));
+    }
+    @Test void accelerationAndBreakBeforeMakeEnforceExactTickBoundaries() {
+        var p = prepared(); assertTrue(p.startMotor(engineer, 10)); long r = p.revision();
+        p.interact(1, engineer, 109); p.interact(2, engineer, 110); assertEquals(r, p.revision());
+        assertEquals(1, p.remainingTicks(109)); p.interact(1, engineer, 110);
+        p.interact(2, engineer, 119); assertFalse(p.circuitBonusCompleted());
+        assertEquals(1, p.remainingTicks(119)); p.interact(2, engineer, 120);
+        assertTrue(p.circuitBonusCompleted()); assertEquals(Set.of(solver), p.contributors());
+        assertEquals(Set.of(engineer), p.bonusContributors());
+        r = p.revision(); p.reset(); p.interact(0, solver, 500); assertFalse(p.startMotor(solver, 500));
+        assertEquals(r, p.revision());
+    }
+    @Test void stopPreservesClearButRequiresFreshStarAcceleration() {
+        var p = prepared(); p.startMotor(engineer, 10); p.interact(1, engineer, 110);
+        p.interact(0, engineer, 111); assertTrue(p.completed()); assertFalse(p.circuitBonusCompleted());
+        p.interact(2, engineer, 121); assertFalse(p.canStartMotor()); p.interact(0, engineer, 122);
+        assertEquals(0, p.controlValues().get(0)); p.interact(2, engineer, 123); p.interact(1, engineer, 124);
+        assertTrue(p.startMotor(engineer, 125)); p.interact(1, engineer, 224);
+        assertEquals(1, p.controlValues().get(1)); p.interact(1, engineer, 225); p.interact(2, engineer, 235);
+        assertTrue(p.circuitBonusCompleted()); assertFalse(p.failureRecorded());
+    }
+    @Test void invalidStartAndInputCannotForgeState() {
+        var p = prepared(); long r = p.revision(); assertFalse(p.startMotor(null, 1)); assertFalse(p.startMotor(engineer, -1));
+        p.interact(-1, engineer, 2); p.interact(3, engineer, 2); p.interact(0, null, 2);
+        assertEquals(r, p.revision());
+    }
+    @Test void resettingUnsolvedBoardRestoresDeenergizedDeltaPreset() {
+        var p = new PuzzleProgress("circuit", 8, 1); p.interact(2, solver, 0); p.reset();
+        assertEquals(List.of(0, 0, 1), p.controlValues()); assertFalse(p.completed());
+    }
+    @Test void readinessNotificationsAreEmittedOnceAtEachDeadline() {
+        var p = prepared(); p.startMotor(engineer, 10);
+        assertFalse(p.advance(109)); assertTrue(p.advance(110)); assertFalse(p.advance(111));
+        p.interact(1, engineer, 112);
+        assertFalse(p.advance(121)); assertTrue(p.advance(122)); assertFalse(p.advance(123));
+    }
+    @Test void arbitraryOperationsNeverCloseStarAndDeltaTogetherOrEnergizeBeforeClear() {
+        var random = new Random(42);
+        for (int n = 0; n < 100; n++) {
+            var p = new PuzzleProgress("circuit", n, 2);
+            for (int tick = 0; tick < 1000; tick++) {
+                if (random.nextInt(10) == 0) { p.startMotor(engineer, tick); }
+                else { p.interact(random.nextInt(3), engineer, tick); }
+                var c = p.controlValues(); assertFalse(c.get(1) == 1 && c.get(2) == 1);
+                assertTrue(p.completed() || c.get(0) == 0); assertFalse(p.shortCircuited());
+            }
+        }
+    }
+}

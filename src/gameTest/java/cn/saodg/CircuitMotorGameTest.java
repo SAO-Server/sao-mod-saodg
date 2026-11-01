@@ -28,7 +28,7 @@ public final class CircuitMotorGameTest {
     }
 
     @GameTest(template = "empty", batch = "circuit_motor_failure", timeoutTicks = 8000)
-    public static void motorShortKeepsSolvedScoreAndContributorCredit(GameTestHelper helper) throws Exception {
+    public static void stoppingMotorKeepsSolvedScoreAndContributorCredit(GameTestHelper helper) throws Exception {
         motor(helper, true);
     }
 
@@ -76,9 +76,9 @@ public final class CircuitMotorGameTest {
                 var puzzle = room.puzzle;
                 var console = StructurePlacer.world(run.record.slot, placed, definition, definition.puzzleScene().reset());
                 if (stage[0] == 1) {
-                    int control = clicks[0] / 2;
+                    int control = clicks[0] == 0 ? 2 : 1;
                     CombatGameTest.click(service, run, player, StructurePlacer.world(run.record.slot, placed, definition, definition.controls().get(control)));
-                    if (++clicks[0] < 6) { return; }
+                    if (++clicks[0] < 2) { return; }
                     helper.assertTrue(puzzle.completed() && run.record.completed.contains(placed.index()) && !puzzle.motorStarted()
                             && run.record.circuitBonuses.isEmpty() && !run.record.failedPuzzles.contains(placed.index()), "Y must clear without starting the optional motor or granting bonus");
                     solvedScore[0] = service.encounters().score(run).exploration(); revision[0] = puzzle.revision();
@@ -96,15 +96,22 @@ public final class CircuitMotorGameTest {
                     try { service.encounters().roomInteraction().action(player, id, run.record.revision, "motor:" + placed.index() + ":" + revision[0]); }
                     catch (IllegalStateException expected) { rejected = true; }
                     helper.assertTrue(rejected, "Stale motor intent cannot restart the motor");
-                    clicks[0] = 0; stage[0] = 3; return;
+                    // Immediate delta and early star opening are both rejected by the actual controls.
+                    clicks[0] = 0; finishAt[0] = server.getTickCount(); stage[0] = 3; return;
                 }
                 if (stage[0] == 3) {
-                    int control = failMotor ? 0 : clicks[0] / 2;
+                    long elapsed = server.getTickCount() - finishAt[0];
+                    if (!failMotor && elapsed < 100) {
+                        CombatGameTest.click(service, run, player, StructurePlacer.world(run.record.slot, placed, definition, definition.controls().get(elapsed < 50 ? 2 : 1)));
+                        helper.assertTrue(puzzle.controlValues().equals(List.of(1, 1, 0)) && !puzzle.shortCircuited(), "Early commands are interlocked without a hazard"); return;
+                    }
+                    int control = failMotor ? 0 : clicks[0] == 0 ? 1 : 2;
+                    if (!failMotor && clicks[0] == 1 && elapsed < 115) { return; }
                     CombatGameTest.click(service, run, player, StructurePlacer.world(run.record.slot, placed, definition, definition.controls().get(control)));
-                    if (++clicks[0] < (failMotor ? 3 : 6)) { return; }
+                    if (++clicks[0] < (failMotor ? 1 : 2)) { return; }
                     helper.assertTrue(puzzle.completed() && run.record.completed.contains(placed.index()) && !run.record.failedPuzzles.contains(placed.index())
-                            && service.encounters().score(run).exploration() == solvedScore[0] && puzzle.contributors().contains(player.getUUID()), "Motor outcome must preserve Y solve score and participation");
-                    helper.assertTrue(puzzle.shortCircuited() == failMotor && puzzle.circuitBonusCompleted() != failMotor
+                            && service.encounters().score(run).exploration() == solvedScore[0] && puzzle.contributors().contains(player.getUUID()), "Stop or delta must preserve Y solve score and participation");
+                    helper.assertTrue(!puzzle.shortCircuited() && puzzle.circuitBonusCompleted() != failMotor
                             && run.record.circuitBonuses.contains(placed.index()) != failMotor, "Only successful optional delta seals a bonus");
                     var loaded = RunRecord.load(run.record.save());
                     helper.assertTrue(loaded.circuitBonuses.equals(run.record.circuitBonuses) && loaded.failedPuzzles.isEmpty(), "Saved bonus stays separate from failed room state");
@@ -116,13 +123,13 @@ public final class CircuitMotorGameTest {
                     revision[0] = puzzle.revision(); finishAt[0] = server.getTickCount() + 30; stage[0] = 4; return;
                 }
                 if (stage[0] == 4) {
-                    CombatGameTest.click(service, run, player, console);
+                    if (!failMotor) { CombatGameTest.click(service, run, player, console); }
                     if (server.getTickCount() < finishAt[0]) { return; }
                     stage[0] = 5; return;
                 }
                 if (stage[0] == 5) {
-                    CombatGameTest.click(service, run, player, StructurePlacer.world(run.record.slot, placed, definition, definition.controls().get(0)));
-                    helper.assertTrue(puzzle.revision() == revision[0] && run.record.circuitBonuses.size() == (failMotor ? 0 : 1), "Repeated console/control interactions cannot duplicate reward or reset the challenge");
+                    if (!failMotor) { CombatGameTest.click(service, run, player, StructurePlacer.world(run.record.slot, placed, definition, definition.controls().get(0))); }
+                    helper.assertTrue(run.record.circuitBonuses.size() == (failMotor ? 0 : 1), "Repeated controls cannot duplicate reward");
                     service.abort(id, "motor_fixture_complete"); stage[0] = 6;
                 }
             } catch (Exception error) {

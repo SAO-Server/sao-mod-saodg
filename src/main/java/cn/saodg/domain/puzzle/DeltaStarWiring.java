@@ -27,6 +27,13 @@ public final class DeltaStarWiring {
         for (int i = 0; i < 3; i++) { var to = target(i, controls.get(i)); if (to != null) { edges.add(new Bridge(ENDS[i], to)); } }
         return List.copyOf(edges);
     }
+    /** Contactors switch all three winding ends together; supply is shown separately. */
+    public static List<Bridge> contactorBridges(List<Integer> contacts) {
+        if (contacts.size() != 3 || contacts.stream().anyMatch(v -> v < 0 || v > 1)
+                || contacts.get(1) == 1 && contacts.get(2) == 1) { throw new IllegalArgumentException("invalid contactors"); }
+        return contacts.get(1) == 1 ? bridges(List.of(2, 2, 2))
+                : contacts.get(2) == 1 ? bridges(List.of(0, 0, 0)) : List.of();
+    }
     public static boolean isStar(List<Bridge> bridges) {
         int[] parent = components(bridges); int common = find(parent, Terminal.U2.ordinal());
         if (find(parent, Terminal.V2.ordinal()) != common || find(parent, Terminal.W2.ordinal()) != common) { return false; }

@@ -492,6 +492,7 @@ public final class CombatGameTest {
                     } else if (puzzle.statePuzzle()) {
                         var goal = stateGoal(puzzle); control = 0;
                         while (control < 3 && puzzle.controlValues().get(control).equals(goal.get(control))) { control++; }
+                        if (puzzle.type().equals("circuit") && puzzle.controlValues().get(2) == 1) { control = 2; }
                         helper.assertTrue(control < 3, "Unsolved state puzzle must still have a valid control move");
                     } else { control = puzzle.sequence().get(puzzle.progress()); }
                     Point point = roomDefinition.controls().get(control);
@@ -683,7 +684,7 @@ public final class CombatGameTest {
         }
     }
     private static List<Integer> stateGoal(cn.saodg.domain.puzzle.PuzzleProgress puzzle) {
-        if (puzzle.type().equals("circuit")) { return List.of(2, 2, 2); }
+        if (puzzle.type().equals("circuit")) { return List.of(0, 1, 0); }
         if (puzzle.type().equals("flow")) {
             return List.of(puzzle.targetValues().indexOf(1), puzzle.targetValues().indexOf(2), puzzle.targetValues().indexOf(3));
         }

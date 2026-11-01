@@ -413,7 +413,18 @@ public final class DungeonScreen extends Screen {
                         : Component.translatable("saodg.ui.puzzle_actors", room.getInt("actors"), room.getInt("required_actors")), x + 12, y + 157, width, 2, 0xDCEAF0);
                 if (!room.getBoolean("solo")) { UiText.line(graphics, font, Component.translatable("saodg.ui.puzzle_window", String.format(Locale.ROOT, "%.1f", room.getLong("window") / 20.0)), x + 12, y + 186, panelWidth - 24, 0x8BE3AF); }
             }
-            wrapped(graphics, Component.translatable("saodg.ui.puzzle_in_world"), x + 12, y + 212, width, 3, 0x93ACBD);
+            if (room.getString("puzzle").equals("circuit")) {
+                int[] contacts = room.getIntArray("controls");
+                String[] labels = {"km1", "kmy", "kmd"};
+                for (int i = 0; i < Math.min(3, contacts.length); i++) {
+                    UiText.line(graphics, font, Component.translatable("saodg.ui.contactor_contact",
+                            Component.translatable("saodg.focus.circuit." + labels[i]),
+                            Component.translatable(contacts[i] == 1 ? "saodg.puzzle.contactor_closed" : "saodg.puzzle.contactor_open")),
+                            x + 12, y + 154 + i * 12, width, contacts[i] == 1 ? 0x8BE3AF : 0xDCEAF0);
+                }
+                wrapped(graphics, Component.translatable("saodg.ui.contactor_help"), x + 12, y + 192, width, 2, 0x93ACBD);
+                if (room.getLong("window") > 0) { UiText.line(graphics, font, Component.translatable("saodg.ui.contactor_wait", String.format(Locale.ROOT, "%.1f", room.getLong("window") / 20.0)), x + 12, y + 218, width, 0xEED490); }
+            } else wrapped(graphics, Component.translatable("saodg.ui.puzzle_in_world"), x + 12, y + 212, width, 3, 0x93ACBD);
             if (room.getString("puzzle").equals("light")) { drawLightBoard(graphics, room, x + panelWidth / 2 + 10, y + 107, Math.max(7, Math.min(20, (panelWidth / 2 - 24) / 7))); }
             else if (room.getString("puzzle").equals("circuit")) { drawWiringBoard(graphics, room, x + panelWidth / 2 + 8, y + 110, panelWidth / 2 - 20); }
             else if (java.util.Set.of("balance", "flow").contains(room.getString("puzzle"))) {
@@ -446,12 +457,13 @@ public final class DungeonScreen extends Screen {
         int gap = Math.max(24, Math.min(42, (width - 24) / 2));
         // Top U1/V1/W1; bottom W2/U2/V2 follows the physical terminal board.
         int[][] points = {{x + 12, y + 16}, {x + 12 + gap, y + 16}, {x + 12 + 2 * gap, y + 16},
-                {x + 12 + gap, y + 70}, {x + 12 + 2 * gap, y + 70}, {x + 12, y + 70}, {x + 12 + gap, y + 113}};
+                {x + 12 + gap, y + 70}, {x + 12 + 2 * gap, y + 70}, {x + 12, y + 70}, {x + 12 + gap, y + 100}};
         graphics.fill(x, y, x + width, y + 137, 0xB8051018);
-        for (var bridge : cn.saodg.domain.puzzle.DeltaStarWiring.bridges(java.util.Arrays.stream(controls).boxed().toList())) {
+        for (var bridge : cn.saodg.domain.puzzle.DeltaStarWiring.contactorBridges(java.util.Arrays.stream(controls).boxed().toList())) {
             var from = points[bridge.from().ordinal()]; var to = points[bridge.to().ordinal()];
             drawLine(graphics, from[0], from[1], to[0], to[1], room.getBoolean("puzzle_failed") ? 0xFFE35247 : (room.getBoolean("motor_started") ? room.getBoolean("circuit_bonus_completed") : room.getBoolean("puzzle_completed")) ? 0xFF65DEA0 : 0xFFE6BA4C);
         }
+        UiText.line(graphics, font, Component.translatable(room.getString("motor_status").replace("saodg.puzzle.", "saodg.ui.")), x + 4, y + 126, width - 8, 0xFFE6BA4C);
         for (var terminal : cn.saodg.domain.puzzle.DeltaStarWiring.Terminal.values()) {
             var p = points[terminal.ordinal()]; graphics.fill(p[0] - 3, p[1] - 3, p[0] + 4, p[1] + 4, 0xFF91B7C8);
             graphics.drawCenteredString(font, terminal.name(), p[0], p[1] + 7, 0xFFFFFF);

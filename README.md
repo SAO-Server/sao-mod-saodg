@@ -2,7 +2,7 @@
 
 [持续集成](https://github.com/Try2findwhoasked/SAODG/actions/workflows/ci.yml) · [CI/CD说明](docs/CI_CD.md) · [工具分类](tools/README.md)
 
-当前分支为 **`codex/migrate-neoforge-1.20.1`**，开发版本 **`0.5.2-neoforge-dev`**，面向 Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17，网络协议 **25**。迁移范围与验证见 [NeoForge迁移记录](docs/validation/NEOFORGE_MIGRATION_2026-10-31.md)。客户端与服务端需使用一致的加载器环境；接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。历史 Forge 发布标签 **`v0.5.1beta`** 保持不变，本分支尚未发布。
+当前分支为 **`codex/contactor-console-neoforge`**，开发版本 **`0.5.3-neoforge-dev`**，面向 Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17，网络协议 **26**。接触器控制台的[玩家说明](docs/CONTACTOR_ROOM.md)与[定向验证](docs/validation/CONTACTOR_CONSOLE_2026-11-01.md)。迁移范围与验证见 [NeoForge迁移记录](docs/validation/NEOFORGE_MIGRATION_2026-10-31.md)。客户端与服务端需使用一致的加载器环境；接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。历史 Forge 发布标签 **`v0.5.1beta`** 保持不变，本分支尚未发布。
 
 当前活动房池 **80 间**，引用 **340 份**生产模板：替换入口、精英与旧谜题房，新增配平、分流、星三角接线及数学挑战；保留精选/精修建筑和功能房。制作文件、超平坦展览世界与转换工具独立于生产房池。
 
