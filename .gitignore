@@ -38,3 +38,11 @@ __pycache__/
 /tools/structura-render/source/
 /tools/structura-render/*.whl
 /tools/structura-render/*.tar.gz
+
+# Local building authoring library; includes generated NBT, previews and migration history.
+/nbt_models/
+
+# Rendered local manuals and QA pages; keep their Python generator as source.
+/tools/pdf/**/*.pdf
+/tools/pdf/**/*.txt
+/tools/pdf/qa/page-*.png
