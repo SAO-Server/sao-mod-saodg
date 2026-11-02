@@ -35,7 +35,9 @@ public final class RoomEnemyTypes {
     }
     public static Mob create(String id, net.minecraft.server.level.ServerLevel level) {
         if (!cn.saodg.domain.encounter.RoomEnemyRoster.VANILLA.contains(id)
-                && !cn.saodg.domain.encounter.RoomEnemyRoster.CONSTRUCTS.contains(id)) { throw new IllegalArgumentException("unsupported room enemy"); }
+                && !cn.saodg.domain.encounter.RoomEnemyRoster.CONSTRUCTS.contains(id)
+                && !cn.saodg.domain.encounter.RoomEnemyRoster.SUPPORT.contains(id)
+                && !cn.saodg.domain.encounter.RoomEnemyRoster.LARGE.contains(id)) { throw new IllegalArgumentException("unsupported room enemy"); }
         Entity entity = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(id)).create(level);
         if (!(entity instanceof Mob mob)) { throw new IllegalStateException("invalid room enemy factory"); }
         return mob;

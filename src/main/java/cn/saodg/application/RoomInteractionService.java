@@ -96,13 +96,16 @@ public final class RoomInteractionService {
                 tag.putIntArray("targets", puzzle.targetValues().stream().mapToInt(Integer::intValue).toArray());
             }
             var scene = scope.definition().puzzleScene();
+            if (puzzle.type().equals("circuit")) {
+                tag.putString("console_step", puzzle.contactorGuidance(server.getTickCount()));
+                tag.putInt("console_next", puzzle.nextContactor(server.getTickCount()));
+            }
             tag.putBoolean("hint_available", tag.getBoolean("can_act") && near(player, scope, scene == null ? null : scene.clue()));
             tag.putBoolean("reset_available", tag.getBoolean("can_act") && !puzzle.completed() && !puzzle.shortCircuited() && near(player, scope, scene == null ? null : scene.reset()));
             tag.putBoolean("motor_available", tag.getBoolean("can_act") && puzzle.canStartMotor() && near(player, scope, scene == null ? null : scene.reset()));
             objective = puzzle.shortCircuited() ? "saodg.objective.puzzle_failed" : puzzle.completed() ? "saodg.objective.completed" : "saodg.objective.puzzle";
             if (puzzle.type().equals("circuit") && puzzle.completed()) {
-                objective = puzzle.shortCircuited() ? "saodg.ui.motor_failed" : puzzle.circuitBonusCompleted() ? "saodg.ui.motor_bonus_done"
-                        : puzzle.motorStarted() ? "saodg.ui.motor_running" : "saodg.ui.motor_ready";
+                objective = puzzle.shortCircuited() ? "saodg.ui.motor_failed" : puzzle.motorStatus(server.getTickCount()).replace("saodg.puzzle.", "saodg.ui.");
             }
         }
         var math = run.record.mathChallenges.get(placed.index());
@@ -134,7 +137,7 @@ public final class RoomInteractionService {
         var scene = scope.definition().puzzleScene();
         if (scene != null && target.equals(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), scene.clue()))) { tag.putString("label", "saodg.focus.clue"); return tag; }
         if (scene != null && target.equals(StructurePlacer.world(scope.run().record.slot, scope.placed(), scope.definition(), scene.reset()))) {
-            tag.putString("label", scope.room() != null && scope.room().puzzle != null && scope.room().puzzle.canStartMotor() ? "saodg.ui.motor_start" : "saodg.focus.reset"); return tag;
+            tag.putString("label", scope.room() != null && scope.room().puzzle != null && scope.room().puzzle.type().equals("circuit") ? "saodg.guide.circuit.start" : "saodg.focus.reset"); return tag;
         }
         if (scope.room() != null && scope.room().puzzle != null) {
             for (int control = 0; control < 3; control++) {

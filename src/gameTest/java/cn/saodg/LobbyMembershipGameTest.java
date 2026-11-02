@@ -32,7 +32,7 @@ public final class LobbyMembershipGameTest {
             guest = actor(server, "lobby_guest");
             var lobby = runtime.createLobby(owner.player(), "trial"); lobby = runtime.invite(owner.player(), guest.player());
             lobby = runtime.joinLobby(guest.player(), owner.player().getUUID());
-            runtime.confirm(owner.player(), lobby.revision()); runtime.confirm(guest.player(), lobby.revision());
+            runtime.confirm(owner.player(), lobby.revision(), true); runtime.confirm(guest.player(), lobby.revision(), true);
             var ready = runtime.lobbyFor(owner.player().getUUID()); UUID guestId = guest.player().getUUID();
             helper.assertTrue(ready.ready().size() == 2, "Both actual members must confirm the original selection");
             var member = guest.player();
@@ -53,9 +53,9 @@ public final class LobbyMembershipGameTest {
             helper.assertTrue(runtime.lobbyFor(guestId) == null && inventory.equals(member.getInventory().save(new net.minecraft.nbt.ListTag())),
                     "Removal releases only this lobby membership without changing the removed player's inventory");
             boolean stale = false;
-            try { runtime.confirm(owner.player(), ready.revision()); } catch (IllegalStateException expected) { stale = true; }
+            try { runtime.confirm(owner.player(), ready.revision(), true); } catch (IllegalStateException expected) { stale = true; }
             helper.assertTrue(stale && runtime.lobbyFor(owner.player().getUUID()).ready().isEmpty(), "Old confirmations cannot be reused after a roster edit");
-            runtime.confirm(owner.player(), changed.revision());
+            runtime.confirm(owner.player(), changed.revision(), true);
             helper.assertTrue(runtime.lobbyFor(owner.player().getUUID()).ready().equals(java.util.Set.of(owner.player().getUUID())), "The new one-member roster can confirm afresh");
             helper.succeed();
         } finally {
@@ -73,7 +73,7 @@ public final class LobbyMembershipGameTest {
             helper.assertTrue(!owner.hasPermissions(2) && !guest.hasPermissions(2), "Party creation and joining must work for non-operators");
             int created = server.getCommands().getDispatcher().execute("saodg party create", owner.createCommandSourceStack());
             helper.assertTrue(created == 1, "The public creation command must create the leader's party");
-            var original = runtime.lobbyFor(owner.getUUID()); runtime.confirm(owner, original.revision());
+            var original = runtime.lobbyFor(owner.getUUID()); runtime.confirm(owner, original.revision(), true);
             var ready = runtime.lobbyFor(owner.getUUID()); runtime.invite(owner, guest);
             var invitation = runtime.invitationFor(guest.getUUID());
             helper.assertTrue(runtime.lobbyFor(guest.getUUID()) == null && runtime.lobbyFor(owner.getUUID()).equals(ready),
@@ -153,7 +153,7 @@ public final class LobbyMembershipGameTest {
         runtime.invite(owner.player(), guest.player()); runtime.joinLobby(guest.player(), owner.player().getUUID());
         var joined = runtime.lobbyFor(owner.player().getUUID());
         runtime.configure(owner.player(), "standard"); var changed = runtime.lobbyFor(owner.player().getUUID());
-        runtime.confirm(owner.player(), changed.revision()); runtime.confirm(guest.player(), changed.revision());
+        runtime.confirm(owner.player(), changed.revision(), true); runtime.confirm(guest.player(), changed.revision(), true);
         var ready = runtime.lobbyFor(owner.player().getUUID());
         var ownerInventory = owner.player().getInventory().save(new net.minecraft.nbt.ListTag());
         var guestInventory = guest.player().getInventory().save(new net.minecraft.nbt.ListTag());

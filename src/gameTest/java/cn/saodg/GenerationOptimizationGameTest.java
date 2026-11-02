@@ -94,8 +94,8 @@ public final class GenerationOptimizationGameTest {
             if (cleanup[0] == null) {
                 ticks[0]++;
                 if (!placer.tick(2048)) { return; }
-                helper.assertTrue(ticks[0] < 600, "Actual failed seed must complete within 600 service ticks");
                 cn.saodg.bootstrap.Saodg.LOGGER.info("SAODG generation optimization benchmark: originalWrites={}, inspectedUnique={}, finalSolid={}, serviceTicks={}", original, unique, solid, ticks[0]);
+                helper.assertTrue(ticks[0] < 600, "Actual failed seed must complete within 600 service ticks; actual=" + ticks[0]);
                 cleanup[0] = new CleanupJob(level, record.id, 20, record.regions, entity -> false);
             }
             if (cleanup[0].tick(8192)) { cleanup[0].close(); placer.close(); helper.succeed(); }

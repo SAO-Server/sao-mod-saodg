@@ -47,8 +47,12 @@ public final class RouteGateGameTest {
             for (var at : net.minecraft.core.BlockPos.betweenClosed(origin.offset(physical.min().x(), physical.min().y(), physical.min().z()),
                     origin.offset(physical.max().x(), physical.max().y(), physical.max().z()))) {
                 var state = finalStates.get(at);
-                helper.assertTrue(state != null && !state.is(Blocks.BARRIER) && (state.isAir() || state.is(Blocks.POLISHED_BLACKSTONE_BRICKS)
-                                || state.is(Blocks.STONE_BRICKS) || state.is(Blocks.COAL_BLOCK) || state.is(Blocks.CRYING_OBSIDIAN)),
+                boolean unused = layout.links().stream().noneMatch(link -> link.a() == room.index() && link.portA().equals(port.id())
+                        || link.b() == room.index() && link.portB().equals(port.id()));
+                helper.assertTrue(state != null && !state.is(Blocks.BARRIER) && (unused
+                        ? state.getFluidState().isEmpty() && net.minecraft.world.level.block.Block.isShapeFullBlock(state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, at))
+                        : (state.isAir() || state.is(Blocks.POLISHED_BLACKSTONE_BRICKS)
+                                || state.is(Blocks.STONE_BRICKS) || state.is(Blocks.COAL_BLOCK) || state.is(Blocks.CRYING_OBSIDIAN))),
                         "Every physical port cap/gate must use visible masonry or open air: " + room.definitionId() + "/" + port.id() + " at " + at + " = " + state);
             }
         } }

@@ -82,6 +82,8 @@ public final class CircuitMotorGameTest {
                     helper.assertTrue(puzzle.completed() && run.record.completed.contains(placed.index()) && !puzzle.motorStarted()
                             && run.record.circuitBonuses.isEmpty() && !run.record.failedPuzzles.contains(placed.index()), "Y must clear without starting the optional motor or granting bonus");
                     solvedScore[0] = service.encounters().score(run).exploration(); revision[0] = puzzle.revision();
+                    var guide = service.encounters().roomInteraction().view(player);
+                    helper.assertTrue(guide.getString("console_step").equals("saodg.guide.circuit.optional"), "Cleared room explicitly offers optional start rather than requiring more work");
                     stage[0] = 2; return;
                 }
                 if (stage[0] == 2) {
@@ -92,6 +94,8 @@ public final class CircuitMotorGameTest {
                     helper.assertTrue(puzzle.motorStarted() && puzzle.completed(), "Physical console starts the optional motor after Y");
                     var view = service.encounters().roomInteraction().view(player);
                     helper.assertTrue(view.getBoolean("motor_started") && !view.getBoolean("motor_available") && view.getBoolean("completed"), "Public UI preserves clear state during motor challenge");
+                    helper.assertTrue(view.getString("objective").equals("saodg.ui.motor_accelerating")
+                            && view.getString("console_step").equals("saodg.puzzle.motor_accelerating"), "HUD and menu objective agree with the authoritative acceleration stage");
                     rejected = false;
                     try { service.encounters().roomInteraction().action(player, id, run.record.revision, "motor:" + placed.index() + ":" + revision[0]); }
                     catch (IllegalStateException expected) { rejected = true; }

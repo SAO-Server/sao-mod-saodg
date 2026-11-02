@@ -56,7 +56,13 @@ public final class EnemyCombatService {
         if (controllers.size() >= 512 || controllers.containsKey(entity.getUUID()) || !instances.isRegisteredEnemy(run, entity)) {
             throw new IOException("invalid tactical enemy registration/capacity");
         }
-        entity.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(behavior.movementSpeed());
+        var registration = run.record.managed.get(entity.getUUID());
+        var kind = run.layout.rooms().get(room).kind();
+        String role = registration.miniboss() ? "miniboss" : kind == cn.saodg.domain.layout.Layout.Kind.ELITE ? "elite"
+                : kind == cn.saodg.domain.layout.Layout.Kind.OUTPOST ? "outpost" : "ordinary";
+        var stats = run.record.encounterTuning.profile().stats(role, room,
+                String.valueOf(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())));
+        entity.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(stats == null ? behavior.movementSpeed() : stats.speed());
         presentation(entity, behavior, 0);
         entity.setCustomName(Component.translatable("entity.saodg.ruins_enemy." + behavior.role().name().toLowerCase(java.util.Locale.ROOT)));
         entity.setCustomNameVisible(true);

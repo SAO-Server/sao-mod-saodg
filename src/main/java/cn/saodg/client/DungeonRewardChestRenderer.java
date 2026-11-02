@@ -14,11 +14,11 @@ import net.minecraft.resources.ResourceLocation;
 
 public final class DungeonRewardChestRenderer extends EntityRenderer<DungeonRewardChest> {
     private final net.minecraft.client.renderer.block.BlockRenderDispatcher blocks;
-    public DungeonRewardChestRenderer(EntityRendererProvider.Context context) { super(context); blocks = context.getBlockRenderDispatcher(); shadowRadius = 1.2F; }
+    public DungeonRewardChestRenderer(EntityRendererProvider.Context context) { super(context); blocks = context.getBlockRenderDispatcher(); shadowRadius = .7F; }
     @Override public void render(DungeonRewardChest chest, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         RewardChestEffects.track(chest);
         pose.pushPose(); pose.mulPose(Axis.YP.rotationDegrees(180 - chest.getYRot()));
-        pose.scale(DungeonRewardChest.MODEL_SCALE, DungeonRewardChest.MODEL_SCALE, DungeonRewardChest.MODEL_SCALE);
+        pose.scale(chest.modelScale(), chest.modelScale(), chest.modelScale());
         pose.translate(-.5, 0, -.5);
         var state = SaodgRegistries.REWARD_CHEST.get().defaultBlockState().setValue(RewardChestBlock.TIER, chest.tier()).setValue(RewardChestBlock.OPEN, chest.open());
         blocks.renderSingleBlock(state, pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);

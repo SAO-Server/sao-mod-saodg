@@ -52,7 +52,8 @@ public final class LayoutGenerator {
         // Keep a merged room on the spine and satisfy the remaining large-room
         // quota on branches, without depending on retired multi-exit prototypes.
         int mainLargeTarget = 1;
-        var mainOptions = mainOptions(canonical);
+        var orientations = orientations(canonical);
+        var mainOptions = mainOptions(canonical, orientations);
         for (int attempt = 0; attempt < 32; attempt++) {
             Random random = new Random(seed ^ (0x9E3779B97F4A7C15L * attempt));
             var plan = MainRoutePlan.create(sequence, random, (kinds, path) -> compatibleMain(kinds, path, mainOptions)); if (plan == null) { continue; }
@@ -87,9 +88,9 @@ public final class LayoutGenerator {
                     if (mainRoom && template.shape().cells().size() > 4) { continue; }
                     for (int rotation : template.rotations()) {
                         if (rooms.isEmpty() && rotation != template.rotations().stream().min(Integer::compare).orElseThrow()) { continue; }
-                        RoomShape shape = template.shape().rotate(rotation);
-                        List<Port> ports = template.ports().stream()
-                                .map(p -> p.rotate(template.shape(), rotation, 48)).toList();
+                        var orientation = orientations.get(template.id()).get(rotation);
+                        RoomShape shape = orientation.shape();
+                        List<Port> ports = orientation.ports();
                         if (kind == Layout.Kind.BOSS) {
                             var blood = rooms.stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
                             for (var exit : blood.ports()) {
@@ -98,10 +99,10 @@ public final class LayoutGenerator {
                                 if (!reserved.isEmpty() && !exit.id().equals(reserved)) { continue; }
                                 var bossPort = ports.get(0);
                                 candidates.add(new Candidate(template, shape, ports, rotation, Layout.BOSS_ARENA_ORIGIN,
-                                        new Layout.Link(blood.index(), exit.id(), rooms.size(), bossPort.id(), true, true)));
+                                        new Layout.Link(blood.index(), exit.id(), rooms.size(), bossPort.id(), true, true), orientation));
                             }
                         } else if (rooms.isEmpty()) {
-                            candidates.add(new Candidate(template, shape, ports, rotation, ENTRANCE_ORIGIN, null));
+                            candidates.add(new Candidate(template, shape, ports, rotation, ENTRANCE_ORIGIN, null, orientation));
                         } else {
                             for (Layout.PlacedRoom existing : rooms) {
                                 if (existing.kind() == Layout.Kind.BOSS || existing.kind() == Layout.Kind.PUZZLE) { continue; }
@@ -129,7 +130,7 @@ public final class LayoutGenerator {
                                         if (Layout.matches(existing.origin(), existingPort, origin, port)) {
                                             var link = new Layout.Link(existing.index(), existingPort.id(), rooms.size(),
                                                     port.id(), kind == Layout.Kind.BOSS);
-                                            candidates.add(new Candidate(template, shape, ports, rotation, origin, link));
+                                            candidates.add(new Candidate(template, shape, ports, rotation, origin, link, orientation));
                                         }
                                     }
                                 }
@@ -259,20 +260,38 @@ public final class LayoutGenerator {
     }
 
     private record Candidate(Template template, RoomShape shape, List<Port> ports, int rotation,
-                             Cell origin, Layout.Link link) {}
+                             Cell origin, Layout.Link link, Orientation orientation) {}
     private record PortGeometry(Point min, Point max, Facing facing, boolean portal) {}
     private record MainOption(Layout.Kind kind, RoomShape shape, List<PortGeometry> ports) {}
-    private static java.util.Map<Layout.Kind, Set<MainOption>> mainOptions(List<Template> templates) {
+    private record Orientation(RoomShape shape, List<Port> ports, List<PortGeometry> geometry,
+                               java.util.Map<String, PortGeometry> entries) {}
+    /** Immutable geometry is compiled once per template rotation, never per search candidate. */
+    private static java.util.Map<String, java.util.Map<Integer, Orientation>> orientations(List<Template> templates) {
+        var result = new java.util.HashMap<String, java.util.Map<Integer, Orientation>>();
+        for (var template : templates) {
+            var rotations = new java.util.HashMap<Integer, Orientation>();
+            for (int rotation : template.rotations()) {
+                var ports = template.ports().stream().map(port -> port.rotate(template.shape(), rotation, 48)).toList();
+                var entries = new java.util.HashMap<String, PortGeometry>();
+                ports.forEach(port -> entries.put(port.id(), new PortGeometry(port.min(), port.max(), port.facing(), port.id().equals(template.portalPort()))));
+                var geometry = entries.values().stream().sorted(java.util.Comparator.comparing(PortGeometry::toString)).toList();
+                rotations.put(rotation, new Orientation(template.shape().rotate(rotation), ports, geometry, java.util.Map.copyOf(entries)));
+            }
+            result.put(template.id(), rotations);
+        }
+        return result;
+    }
+    private static java.util.Map<Layout.Kind, Set<MainOption>> mainOptions(List<Template> templates,
+            java.util.Map<String, java.util.Map<Integer, Orientation>> orientations) {
         var result = new java.util.EnumMap<Layout.Kind, Set<MainOption>>(Layout.Kind.class);
         String entrance = templates.stream().filter(template -> template.kind() == Layout.Kind.ENTRANCE).map(Template::id).findFirst().orElse("");
         for (var template : templates) {
             if (template.shape().cells().size() > 4 || template.kind() == Layout.Kind.ENTRANCE && !template.id().equals(entrance)) { continue; }
             for (int rotation : template.rotations()) {
                 if (template.kind() == Layout.Kind.ENTRANCE && (template.shape().cells().size() != 1 || rotation != template.rotations().stream().min(Integer::compare).orElseThrow())) { continue; }
-                var ports = template.ports().stream().filter(port -> !port.id().equals(template.portalPort()))
-                        .map(port -> port.rotate(template.shape(), rotation, 48)).map(port -> new PortGeometry(port.min(), port.max(), port.facing(), false))
-                        .sorted(java.util.Comparator.comparing(PortGeometry::toString)).toList();
-                result.computeIfAbsent(template.kind(), ignored -> new HashSet<>()).add(new MainOption(template.kind(), template.shape().rotate(rotation), ports));
+                var orientation = orientations.get(template.id()).get(rotation);
+                var ports = orientation.geometry().stream().filter(port -> !port.portal()).toList();
+                result.computeIfAbsent(template.kind(), ignored -> new HashSet<>()).add(new MainOption(template.kind(), orientation.shape(), ports));
             }
         }
         return result;
@@ -305,13 +324,8 @@ public final class LayoutGenerator {
     private record ChoiceGeometry(Layout.Kind kind, RoomShape shape, List<PortGeometry> ports, Cell origin,
                                   int parent, String parentPort, PortGeometry entry) {}
     private static ChoiceGeometry geometry(Candidate candidate) {
-        var ports = candidate.ports.stream().map(port -> new PortGeometry(port.min(), port.max(), port.facing(), port.id().equals(candidate.template.portalPort())))
-                .sorted(java.util.Comparator.comparing(PortGeometry::toString)).toList();
-        PortGeometry entry = null;
-        if (candidate.link != null) {
-            var port = candidate.ports.stream().filter(value -> value.id().equals(candidate.link.portB())).findFirst().orElseThrow();
-            entry = new PortGeometry(port.min(), port.max(), port.facing(), port.id().equals(candidate.template.portalPort()));
-        }
+        var ports = candidate.orientation.geometry();
+        PortGeometry entry = candidate.link == null ? null : candidate.orientation.entries().get(candidate.link.portB());
         return new ChoiceGeometry(candidate.template.kind(), candidate.shape, ports, candidate.origin,
                 candidate.link == null ? -1 : candidate.link.a(), candidate.link == null ? "" : candidate.link.portA(), entry);
     }

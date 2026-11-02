@@ -30,6 +30,13 @@ public final class Saodg {
         net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
                 () -> () -> cn.saodg.client.ClientRegistration.registerConfiguration());
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SaodgConfig.SPEC);
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((net.minecraftforge.fml.event.config.ModConfigEvent event) -> {
+            if (event.getConfig().getSpec() == SaodgConfig.SPEC
+                    && (event instanceof net.minecraftforge.fml.event.config.ModConfigEvent.Loading
+                    || event instanceof net.minecraftforge.fml.event.config.ModConfigEvent.Reloading)) {
+                SaodgConfig.SPEC.setConfig(cn.saodg.infrastructure.config.ReloadSafeFileConfig.wrap(event.getConfig().getConfigData()));
+            }
+        });
         SaodgNetwork.register();
         SaodgRegistries.register(FMLJavaModLoadingContext.get().getModEventBus());
         cn.saodg.platform.forge.DungeonSounds.register(FMLJavaModLoadingContext.get().getModEventBus());

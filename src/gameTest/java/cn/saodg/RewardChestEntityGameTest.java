@@ -24,6 +24,11 @@ import java.util.*;
 @GameTestHolder("saodg_completion_rewards")
 @PrefixGameTestTemplate(false)
 public final class RewardChestEntityGameTest {
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "five_tier_receipts")
+    public static void fiveTierClaimSharesTheExistingReceiptAndDiskRecoveryContract(GameTestHelper helper) throws Exception {
+        RewardGameTest.nativeTransactionsAndActualDiskFaultRecovery(helper);
+    }
+
     @SuppressWarnings("unchecked")
     @GameTest(template = "empty", timeoutTicks = 400)
     public static void scaledEntityUsesRealInteractionEventsAndExactOwnership(GameTestHelper helper) throws Exception {
@@ -66,22 +71,54 @@ public final class RewardChestEntityGameTest {
             record.phase = RunPhase.SETTLING; var run = new InstanceService.RuntimeRun(record, layout, content); run.rewardUntil = server.getTickCount() + 400;
             runs.put(id, run); players.put(first.getUUID(), id); players.put(second.getUUID(), id);
             var center = RewardChestScene.center(run, arena);
-            for (var at : BlockPos.betweenClosed(center.offset(-8, -1, -8), center.offset(8, 7, 8))) {
+            for (var at : BlockPos.betweenClosed(center.offset(-12, -1, -12), center.offset(12, 7, 12))) {
                 restored.put(at.immutable(), level.getBlockState(at)); level.setBlock(at, (at.getY() == center.getY() - 1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
             }
-            run.rewardChest = RewardChestScene.place(service, run, level, RewardChestTier.TREASURED);
-            var chest = (DungeonRewardChest) level.getEntity(run.rewardChestEntity); created.add(chest);
+            var tiers = List.of(RewardChestTier.values());
+            var defaultChest = SaodgRegistries.REWARD_CHEST_ENTITY.get().create(level);
+            helper.assertTrue(defaultChest != null && defaultChest.getBbWidth() == RewardChestTier.COMMON.width()
+                    && defaultChest.getBbHeight() == RewardChestTier.COMMON.height(), "Default white spawn bounds are correct even when no non-default tier metadata is sent");
+            for (int count = 1; count <= 4; count++) {
+                RewardChestScene.place(service, run, level, tiers.subList(0, count));
+                created.addAll(run.rewardChests.keySet().stream().map(level::getEntity).toList());
+                helper.assertTrue(created.size() == count, "Only unlocked tiers appear at the fixed corners");
+                for (var entity : created) {
+                    var box = (DungeonRewardChest) entity;
+                    var slot = cn.saodg.domain.reward.RewardChestLayout.slot(box.tier().ordinal(), 0);
+                    helper.assertTrue(box.position().distanceToSqr(Vec3.atBottomCenterOf(center).add(slot.x(), 0, slot.z())) < .001,
+                            "Adding tiers never moves earlier corner boxes or puts one of the first four tiers in the center");
+                }
+                created.forEach(net.minecraft.world.entity.Entity::discard); created.clear();
+                run.rewardChest = null; run.rewardChestEntity = null; run.rewardChests.clear();
+            }
+            run.rewardChest = RewardChestScene.place(service, run, level, tiers);
+            created.addAll(run.rewardChests.keySet().stream().map(level::getEntity).toList());
+            var chest = (DungeonRewardChest) created.stream().filter(entity -> ((DungeonRewardChest) entity).tier() == RewardChestTier.AZURE).findFirst().orElseThrow();
             helper.assertTrue(chest != null, "Inserted chest is visible after forced chunk warmup");
-            helper.assertTrue(run.rewardChest.equals(center) && level.getBlockState(center).isAir() && chest.runId().equals(id), "Place a registered entity at the center without replacing the floor or placing a chest block");
-            helper.assertTrue(chest.getBbWidth() == 3F && chest.getBbHeight() == DungeonRewardChest.HEIGHT && DungeonRewardChest.MODEL_SCALE == 3F,
-                    "Display scale and case interaction bounds use three times the original size");
+            helper.assertTrue(chest.blockPosition().equals(center) && level.getBlockState(center).isAir() && chest.runId().equals(id), "The fifth azure box occupies the room center without replacing the floor");
+            helper.assertTrue(run.rewardChests.size() == 5 && run.rewardChests.values().stream().mapToDouble(value -> value.position().x).average().orElseThrow() == center.getX() + .5
+                    && run.rewardChests.values().stream().mapToDouble(value -> value.position().z).average().orElseThrow() == center.getZ() + .5, "All five tiers are arranged symmetrically around the actual room center");
+            for (var entity : created) {
+                var box = (DungeonRewardChest) entity;
+                helper.assertTrue(service.settlement().ownsChest(run, box) && box.getBbWidth() == box.tier().width() && box.getBbHeight() == box.tier().height(), "Every tier has an independently registered identity and tier-scaled interaction box");
+                helper.assertTrue(created.stream().allMatch(other -> other == box || !other.getBoundingBox().intersects(box.getBoundingBox())), "Adjacent tier interaction boxes do not overlap");
+                if (box.tier() != RewardChestTier.AZURE) {
+                    var towardCenter = Vec3.atBottomCenterOf(center).subtract(box.position()).normalize();
+                    helper.assertTrue(box.getLookAngle().dot(towardCenter) > .9999, "Every corner box faces diagonally inward to the exact center");
+                    double diagonalWidth = box.modelScale() * (12 + box.tier().ordinal()) / 16D * Math.sqrt(2);
+                    helper.assertTrue(box.getBbWidth() >= diagonalWidth - .0001, "The picking box covers the diagonally rotated case corners");
+                }
+            }
+            var registered = Set.copyOf(run.rewardChests.keySet());
+            RewardChestScene.place(service, run, level, tiers);
+            helper.assertTrue(registered.equals(run.rewardChests.keySet()), "Reopening settlement reuses every box instead of creating duplicates");
             helper.assertTrue(!chest.getType().canSerialize() && !chest.getType().canSummon() && chest.getAddEntityPacket() != null,
                     "Temporary entities synchronize through Forge but do not create saved or summonable orphan containers");
             var position = chest.position(); chest.move(net.minecraft.world.entity.MoverType.PISTON, new Vec3(10, 0, 0));
             helper.assertTrue(chest.position().equals(position) && !chest.hurt(level.damageSources().generic(), 100), "Pushing and attacking never move or destroy the box");
             for (var actor : actors) { actor.player().setGameMode(GameType.SURVIVAL); ExitPortalGameTest.teleport(service, actor.player(), level, center.offset(4, 0, 0)); }
             helper.assertTrue(!service.settlement().interact(foreign, chest), "Another team's real online player cannot open this chest");
-            var forged = SaodgRegistries.REWARD_CHEST_ENTITY.get().create(level); forged.bind(id, RewardChestTier.TREASURED);
+            var forged = SaodgRegistries.REWARD_CHEST_ENTITY.get().create(level); forged.bind(id, RewardChestTier.AZURE);
             forged.moveTo(chest.getX(), chest.getY(), chest.getZ(), 0, 0); level.addFreshEntity(forged); created.add(forged);
             helper.assertTrue(!service.settlement().ownsChest(run, forged) && !service.settlement().interact(first, forged), "A copied type and run UUID without the exact registered entity UUID has no authority"); forged.discard();
             record.phase = RunPhase.BOSS_ACTIVE; helper.assertTrue(!service.settlement().interact(first, chest), "Combat phase refuses reward interaction"); record.phase = RunPhase.SETTLING;
@@ -101,7 +138,7 @@ public final class RewardChestEntityGameTest {
                     "Repeated presentation never changes inventory, rerolls offers or awards XP");
             int started = chest.tickCount;
             helper.runAfterDelay(80, () -> {
-                try { helper.assertTrue(chest.tickCount - started >= 40 && !chest.open() && chest.tier() == RewardChestTier.TREASURED, "Forty-tick close keeps tier/identity; elapsed entity ticks=" + (chest.tickCount - started) + ", open=" + chest.open()); helper.succeed(); }
+                try { helper.assertTrue(chest.tickCount - started >= 40 && !chest.open() && chest.tier() == RewardChestTier.AZURE, "Forty-tick close keeps tier/identity; elapsed entity ticks=" + (chest.tickCount - started) + ", open=" + chest.open()); helper.succeed(); }
                 finally { cleanup.run(); }
             });
         } catch (Exception | AssertionError error) { cn.saodg.bootstrap.Saodg.LOGGER.error("Reward chest entity fixture failed", error); cleanup.run(); throw error; }

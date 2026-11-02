@@ -12,6 +12,17 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = Saodg.MOD_ID, value = Dist.CLIENT)
 public final class ClientEvents {
+    @SubscribeEvent public static void commands(net.minecraftforge.client.event.RegisterClientCommandsEvent event) {
+        event.getDispatcher().register(net.minecraft.commands.Commands.literal("saodg")
+                .then(net.minecraft.commands.Commands.literal("display").executes(context -> openDisplay()))
+                .then(net.minecraft.commands.Commands.literal("config")
+                        .then(net.minecraft.commands.Commands.literal("display").executes(context -> openDisplay()))));
+    }
+    private static int openDisplay() {
+        var minecraft = Minecraft.getInstance();
+        minecraft.tell(() -> minecraft.setScreen(new HudSettingsScreen(null)));
+        return 1;
+    }
     private static boolean joined;
     private static ResourceKey<Level> dimension;
     @SubscribeEvent public static void disconnected(ClientPlayerNetworkEvent.LoggingOut event) {
@@ -24,7 +35,10 @@ public final class ClientEvents {
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void chat(net.minecraftforge.client.event.ClientChatReceivedEvent event) {
         boolean overlay = event instanceof net.minecraftforge.client.event.ClientChatReceivedEvent.System system && system.isOverlay();
-        if (DungeonNotifications.receive(event.getMessage(), overlay)) { event.setCanceled(true); }
+        if (DungeonNotifications.receive(event.getMessage(), overlay)) { event.setCanceled(true); return; }
+        // A puzzle instruction goes to the card in the HUD column; chat keeps one line of it.
+        var line = DungeonNotifications.puzzle(event.getMessage(), overlay);
+        if (line != null) { event.setMessage(line); }
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) { return; }

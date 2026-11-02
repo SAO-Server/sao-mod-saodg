@@ -45,14 +45,19 @@ public final class StructurePlacer implements AutoCloseable {
         var finalWrites = new it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap<Write>();
         for (Write write : writes) { finalWrites.put(write.position().asLong(), write); }
         var inspections = new ArrayList<BlockPos>(finalWrites.size()); var placement = new ArrayList<Write>(); var fluids = new ArrayList<Write>();
-        Set<ChunkPos> chunks = new LinkedHashSet<>();
+        var chunkInspections = new it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap<List<BlockPos>>();
         for (Write write : finalWrites.values()) {
-            BlockPos position = write.position().immutable(); inspections.add(position); chunks.add(new ChunkPos(position));
+            BlockPos position = write.position().immutable();
+            long chunk = ChunkPos.asLong(position.getX() >> 4, position.getZ() >> 4);
+            chunkInspections.computeIfAbsent(chunk, ignored -> new ArrayList<>()).add(position);
             if (!write.state().isAir()) { (write.state().getFluidState().isEmpty() ? placement : fluids).add(new Write(position, write.state())); }
         }
+        // Match inspection order to loading order: each ready chunk can be fully inspected
+        // while later chunks load, instead of revisiting every chunk for each template layer.
+        chunkInspections.values().forEach(inspections::addAll);
         placement.addAll(fluids);
         this.inspectionPositions = List.copyOf(inspections); this.writes = List.copyOf(placement);
-        this.requiredChunks = List.copyOf(chunks);
+        this.requiredChunks = chunkInspections.keySet().longStream().mapToObj(ChunkPos::new).toList();
     }
 
     public boolean tick(int budget) {
@@ -68,7 +73,8 @@ public final class StructurePlacer implements AutoCloseable {
                 level.getChunk(chunk.x, chunk.z);
                 if (System.nanoTime() - primeStarted >= 2_000_000L) { break; }
             }
-            return false;
+            // Inspect already-ready chunks while the remaining bounded loading pipeline advances.
+            // Full preflight still finishes before the first placement write.
         }
         int scans = budget * 8;
         if (preflight) {
@@ -100,6 +106,8 @@ public final class StructurePlacer implements AutoCloseable {
         long key = ChunkPos.asLong(position.getX() >> 4, position.getZ() >> 4);
         if (readyChunks.contains(key)) { return true; }
         ChunkPos chunk = new ChunkPos(key);
+        // Overlapped inspection must never bypass the per-tick chunk-loading budget.
+        if (primedChunks < requiredChunks.size() && !tickets.contains(chunk)) { return false; }
         if (tickets.add(chunk)) {
             level.getChunkSource().addRegionTicket(TICKET, chunk, 2, runId, true);
             level.getChunk(chunk.x, chunk.z);
@@ -149,9 +157,24 @@ public final class StructurePlacer implements AutoCloseable {
 
     public static List<Write> prepare(ServerLevel level, int slot, Layout layout, DungeonContent.Snapshot snapshot) {
         List<Write> result = new ArrayList<>();
+        Set<String> connected = new HashSet<>();
+        for (var link : layout.links()) {
+            connected.add(link.a() + ":" + link.portA()); connected.add(link.b() + ":" + link.portB());
+        }
+        Map<String, List<Write>> wallFills = new HashMap<>();
         for (Layout.PlacedRoom room : layout.rooms()) {
             DungeonContent.Room definition = snapshot.rooms().get(room.definitionId());
             Rotation rotation = Rotation.values()[room.rotation()];
+            BlockPos roomOrigin = origin(slot, room);
+            Map<String, DoorwayWallFill> wallSamples = new HashMap<>();
+            if (!definition.portalOnly()) {
+                for (var port : room.ports()) {
+                    if (!connected.contains(room.index() + ":" + port.id())
+                            && !(port.id().equals("boss_portal") && definition.portalScene() != null)) {
+                        wallSamples.put(port.id(), new DoorwayWallFill(RoomGeometry.port(port), roomOrigin));
+                    }
+                }
+            }
             Map<BlockPos, BlockState> corners = new HashMap<>();
             for (DungeonContent.Part part : definition.parts()) {
                 CompoundTag templateTag = part.nbt();
@@ -167,11 +190,12 @@ public final class StructurePlacer implements AutoCloseable {
                 for (Tag value : templateTag.getList("blocks", Tag.TAG_COMPOUND)) {
                     CompoundTag block = (CompoundTag) value;
                     var pos = block.getList("pos", Tag.TAG_INT);
-                    Point local = part.offset().add(new Point(pos.getInt(0), pos.getInt(1), pos.getInt(2)));
-                    BlockPos position = world(slot, room, definition, local);
+                    Point local = new Point(part.offset().x() + pos.getInt(0), part.offset().y() + pos.getInt(1), part.offset().z() + pos.getInt(2));
+                    Point rotated = definition.shape().rotatePoint(local, room.rotation(), RoomGeometry.TEMPLATE_SIZE);
+                    BlockPos position = roomOrigin.offset(RoomGeometry.expand(rotated.x()), rotated.y() + definition.baseY() - 64, RoomGeometry.expand(rotated.z()));
                     BlockState state = palette.get(block.getInt("state"));
                     result.add(new Write(position, state));
-                    Point rotated = definition.shape().rotatePoint(local, room.rotation(), RoomGeometry.TEMPLATE_SIZE);
+                    for (var samples : wallSamples.values()) { samples.capture(position, state); }
                     int localX = Math.floorMod(rotated.x(), 48), localZ = Math.floorMod(rotated.z(), 48);
                     if ((localX == 0 || localX == 47) && (localZ == 0 || localZ == 47)) { corners.put(position, state); }
                     for (Point gap : RoomGeometry.internalSeamOffsets(room.shape(), rotated)) {
@@ -179,6 +203,7 @@ public final class StructurePlacer implements AutoCloseable {
                     }
                 }
             }
+            wallSamples.forEach((id, samples) -> wallFills.put(room.index() + ":" + id, samples.writes()));
             // Every orientation of a three-cell concave vertex needs an inside masonry cap.
             // The cap belongs to the diagonally opposite occupied cell, never the missing cell.
             for (int vx = 1; vx < room.shape().width(); vx++) {
@@ -213,14 +238,12 @@ public final class StructurePlacer implements AutoCloseable {
         // Visible masonry seals unused ports and the main route's unopened gates.
         var bloodRoute = layout.rooms().stream().anyMatch(room -> room.kind() == Layout.Kind.OUTPOST)
                 ? cn.saodg.domain.layout.BloodRoute.of(layout) : null;
-        Set<String> connected = new HashSet<>();
-        for (var link : layout.links()) {
-            connected.add(link.a() + ":" + link.portA()); connected.add(link.b() + ":" + link.portB());
-        }
         for (var room : layout.rooms()) {
             if (snapshot.rooms().get(room.definitionId()).portalOnly()) { continue; }
             for (var port : room.ports()) {
                 if (port.id().equals("boss_portal") && snapshot.rooms().get(room.definitionId()).portalScene() != null) { continue; }
+                var fill = wallFills.get(room.index() + ":" + port.id());
+                if (fill != null) { result.addAll(fill); continue; }
                 boolean portalGate = false;
                 for (int i = 0; i < layout.links().size(); i++) {
                     var link = layout.links().get(i);

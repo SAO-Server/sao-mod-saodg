@@ -104,6 +104,7 @@ public final class InstanceService {
         public final Map<UUID, String> socialTeams = new HashMap<>();
         public net.minecraft.core.BlockPos rewardChest;
         public UUID rewardChestEntity;
+        public final Map<UUID, cn.saodg.platform.forge.RewardChestScene.Placement> rewardChests = new LinkedHashMap<>();
         public cn.saodg.platform.forge.ExitPortalScene.Placement exitPortal;
         public long rewardUntil;
         public RuntimeRun(RunRecord record, Layout layout, DungeonContent.Snapshot snapshot) {
@@ -293,13 +294,15 @@ public final class InstanceService {
         var current = runForPlayer(player);
         return canDeliverReturnedItem(player) && (current == null || current.record.id.equals(run));
     }
-    private int nativeExperienceBudget(Layout layout, DungeonContent.Snapshot snapshot) {
+    private int nativeExperienceBudget(Layout layout, DungeonContent.Snapshot snapshot, cn.saodg.domain.encounter.EncounterTuning tuning) {
+        int waves = layout.rooms().stream().map(room -> snapshot.rooms().get(room.definitionId()).encounter())
+                .filter(id -> !id.isEmpty()).mapToInt(id -> snapshot.encounters().get(id).waves().size()).sum();
         int count = 4; // Reserve one certified completion request per possible party member as well as kills.
         for (var room : layout.rooms()) {
             var definition = snapshot.rooms().get(room.definitionId());
             if (room.kind() == Layout.Kind.BOSS) { count += 1 + snapshot.bosses().get(definition.boss()).guardCount(); }
             else if (room.kind() == Layout.Kind.COMBAT || room.kind() == Layout.Kind.ELITE || room.kind() == Layout.Kind.OUTPOST) {
-                count += snapshot.encounters().get(definition.encounter()).waves().stream().mapToInt(wave -> cn.saodg.domain.encounter.EncounterBalance.population(wave.count(), definition.shape().cells().size())).sum();
+                count += snapshot.encounters().get(definition.encounter()).waves().stream().mapToInt(wave -> tuning.population(wave.count(), definition.shape().cells().size(), wave.starredCount(), waves)).sum();
             }
         }
         if (count < 0 || count > 512) { throw new IllegalStateException("saodg.native_xp.capacity"); } return count;
@@ -667,10 +670,29 @@ public final class InstanceService {
     }
 
     public void confirm(ServerPlayer actor, long revision) {
+        confirm(actor, revision, false);
+    }
+    private final Map<UUID, String> deathRiskConfirmations = new HashMap<>();
+    public boolean deathRisk(ServerPlayer player) {
+        return !player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)
+                || !dimension().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
+    }
+    private String deathRiskContext(ServerPlayer player, Lobby lobby) {
+        return lobby.id() + ":" + lobby.revision() + ":" + lobby.selection() + ":" + lobby.members() + ":"
+                + player.level().dimension().location() + ":" + player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)
+                + ":" + dimension().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
+    }
+    public boolean deathRiskConfirmed(ServerPlayer player, Lobby lobby) {
+        return deathRiskContext(player, lobby).equals(deathRiskConfirmations.get(player.getUUID()));
+    }
+    public void confirm(ServerPlayer actor, long revision, boolean acceptDeathRisk) {
         Lobby lobby = requireLobby(actor.getUUID());
+        if (lobby.revision() != revision) { throw new IllegalStateException("saodg.ui.stale_context"); }
+        if (deathRisk(actor) && !acceptDeathRisk) { throw new IllegalStateException("saodg.ui.death_risk_required"); }
         if (!lobby.selection().contentVersion().equals(catalog.snapshot().hash())) { throw new IllegalStateException("saodg.error.content_changed"); }
         requireProgressionMembers(actor, List.of(actor.getUUID()), catalog.snapshot().dungeons().get(lobby.selection().dungeonId()), lobby.selection().difficulty());
         Lobby confirmed = lobby.confirm(actor.getUUID(), revision); lobbies.put(lobby.id(), confirmed);
+        deathRiskConfirmations.put(actor.getUUID(), deathRiskContext(actor, confirmed));
         broadcast(lobby.members(), "saodg.lobby.ready", actor.getDisplayName(), confirmed.ready().size(), confirmed.members().size(), confirmed.revision());
     }
 
@@ -687,9 +709,9 @@ public final class InstanceService {
             }
             var downed = profiles.downed(member);
             if (!downed.known() || downed.value()) { throw new IllegalStateException("saodg.integration.member_unavailable"); }
-            // Until a verified death-asset adapter exists, require native inventory retention on every involved world.
-            if (!player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)
-                    || !dimension().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) { throw new IllegalStateException("saodg.error.death_assets"); }
+            if (deathRisk(player) && !deathRiskConfirmed(player, requireLobby(member))) {
+                throw new IllegalStateException("saodg.ui.death_risk_required");
+            }
         }
     }
 
@@ -763,10 +785,14 @@ public final class InstanceService {
             rewards.ensureRunCapacity(roster.members().size(), active);
         }
         if (runs.values().stream().anyMatch(r -> r.record.phase == RunPhase.GENERATING)) { throw new IllegalStateException("saodg.error.generation_busy"); }
+        long layoutStarted = System.nanoTime();
         Layout layout = new LayoutGenerator().generate(seed, snapshot.hash(), definition.sequences().get(roster.selection().difficulty()), snapshot.pool(definition));
+        long layoutNanos = System.nanoTime() - layoutStarted;
+        var encounterTuning = SaodgConfig.DIFFICULTY.get(roster.selection().difficulty()).snapshot()
+                .withProfile(cn.saodg.infrastructure.content.EncounterProfiles.load(roster.selection().difficulty()));
         int nativeXpReserve = 0;
         if (profiles.detected()) {
-            nativeXpReserve = nativeExperienceBudget(layout, snapshot);
+            nativeXpReserve = nativeExperienceBudget(layout, snapshot, encounterTuning);
             int activeReserve = runs.values().stream().filter(run -> run.record.phase == RunPhase.GENERATING || run.record.phase.isCombatTimed())
                     .mapToInt(run -> Math.max(0, run.record.nativeExperienceReserved - run.record.confirmedEnemyDeaths.size())).sum();
             if (!nativeExperience.hasCapacity(nativeXpReserve + activeReserve)) { throw new IllegalStateException("saodg.native_xp.capacity"); }
@@ -787,7 +813,10 @@ public final class InstanceService {
         RunRecord record = new RunRecord(runId, lease.slot(), roster.members(), layout, snapshot, definition, roster.selection().difficulty());
         record.rewardsEnabled = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
         record.rewardTuning = SaodgConfig.rewardTuning();
-        record.vanillaEnemies = SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get();
+        record.encounterTuning = encounterTuning;
+        record.vanillaEnemies = SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get()
+                || cn.saodg.domain.encounter.RoomEnemyRoster.VANILLA.contains(encounterTuning.enemyType())
+                || encounterTuning.profile().roster().stream().anyMatch(e -> cn.saodg.domain.encounter.RoomEnemyRoster.VANILLA.contains(e.entity()));
         record.nativeEntities = nativeEntities;
         record.legacyKillObjectives = SaodgConfig.ALLOW_LEGACY_KILL_OBJECTIVES.get();
         record.nativeExperienceReserved = nativeXpReserve;
@@ -800,8 +829,11 @@ public final class InstanceService {
             var party = profiles.party(member); if (party.known()) { runtime.socialTeams.put(member, party.value().socialId()); }
         }
         // Validate and materialize writes before recording reservations or teleporting.
+        long preparationStarted = System.nanoTime();
+        long preparationNanos;
         try {
             runtime.placer = new StructurePlacer(dimension(), runId, StructurePlacer.prepare(dimension(), record.slot, layout, snapshot));
+            preparationNanos = System.nanoTime() - preparationStarted;
         } catch (RuntimeException error) {
             allocator.transition(record.slot, runId, SlotAllocator.State.CLEANING);
             allocator.transition(record.slot, runId, SlotAllocator.State.FREE);
@@ -817,7 +849,8 @@ public final class InstanceService {
         checkpoint(); // No block or player write happens before this verified barrier.
         Saodg.LOGGER.info("SAODG run reserved: id={}, slot={}, members={}, seed={}, writes={}", runId, record.slot,
                 record.members.size(), seed, runtime.placer.remaining());
-        Saodg.LOGGER.info("SAODG generation plan: id={}, inspectedPositions={}, finalNonAirWrites={}", runId, runtime.placer.inspectionCount(), runtime.placer.remaining());
+        Saodg.LOGGER.info("SAODG generation plan: id={}, layoutMs={}, preparationMs={}, inspectedPositions={}, finalNonAirWrites={}", runId,
+                layoutNanos / 1_000_000.0, preparationNanos / 1_000_000.0, runtime.placer.inspectionCount(), runtime.placer.remaining());
         lobbies.remove(lobby.id()); lobbyExpiry.remove(lobby.id());
         notifyRun(runtime, "saodg.run.generating", runId.toString());
         return runId;
@@ -1011,7 +1044,7 @@ public final class InstanceService {
     }
 
     public void leave(ServerPlayer player) throws IOException {
-        assertThread();
+        assertThread(); deathRiskConfirmations.remove(player.getUUID());
         try {
             if (returnAuthoringVisitor(player)) { return; }
         } catch (Exception error) { throw new IOException("authoring return pending", error); }
@@ -1041,6 +1074,7 @@ public final class InstanceService {
     }
 
     public void loggedOut(ServerPlayer player) {
+        deathRiskConfirmations.remove(player.getUUID());
         ui.remove(player.getUUID());
         adminConfig.remove(player.getUUID());
         UUID member = player.getUUID(); RuntimeRun run = runs.get(playerRuns.get(member));

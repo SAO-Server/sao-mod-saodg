@@ -48,7 +48,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                 Map<String, Long> targets = new TreeMap<>(), limits = new TreeMap<>();
                 Map<String, DungeonContent.Access> access = new TreeMap<>();
                 for (var difficulty : json.getAsJsonObject("difficulties").entrySet()) {
-                    if (!Set.of("trial", "standard", "elite").contains(difficulty.getKey())) { throw new IllegalArgumentException("unsupported difficulty: " + difficulty.getKey()); }
+                    if (!Set.of("trial", "standard", "elite", "extreme").contains(difficulty.getKey())) { throw new IllegalArgumentException("unsupported difficulty: " + difficulty.getKey()); }
                     JsonObject settings = difficulty.getValue().getAsJsonObject();
                     List<Layout.Kind> sequence = new ArrayList<>();
                     settings.getAsJsonArray("sequence").forEach(v -> sequence.add(Layout.Kind.valueOf(v.getAsString().toUpperCase(Locale.ROOT))));
@@ -644,7 +644,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                 if (MaterialBinding.supports(itemId.toString()) && parsed.contains("saodg_bound_material")) { throw new IllegalArgumentException("binding metadata cannot come from a profile tag"); }
                 tag = cn.saodg.infrastructure.persistence.RewardCodec.canonical(parsed);
             }
-            Set<String> difficulties = new HashSet<>(Set.of("trial", "standard", "elite"));
+            Set<String> difficulties = new HashSet<>(Set.of("trial", "standard", "elite", "extreme"));
             if (item.has("only_difficulties")) {
                 difficulties.clear();
                 for (var difficulty : item.getAsJsonArray("only_difficulties")) {

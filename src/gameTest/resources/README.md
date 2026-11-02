@@ -9,3 +9,5 @@
 ```
 
 此资源仅进入 gameTest 源集，不进入发布 JAR。
+
+`data/saodg_wall_fill/structures/empty.nbt` 是同一空结构的命名空间副本，供门洞墙体填充测试使用。

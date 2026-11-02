@@ -32,6 +32,7 @@ public final class RunePortalGameTest {
         var bosses = snapshot.rooms().values().stream().filter(room -> room.kind() == Layout.Kind.BOSS).sorted(Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Room::id)).toList();
         helper.assertTrue(bosses.size() == 3 && blood != null && blood.ports().size() == 1 && blood.portalScene().cells().size() > 100, "Final rune room and all three completed arenas must actually load");
         var update = runtime.encounters().getClass().getDeclaredMethod("updateDoors", InstanceService.RuntimeRun.class); update.setAccessible(true);
+        var complete = runtime.encounters().getClass().getDeclaredMethod("completeRoom", InstanceService.RuntimeRun.class, int.class); complete.setAccessible(true);
         int[] index = {0}; StructurePlacer[] placer = {null}; CleanupJob[] cleanup = {null}; InstanceService.RuntimeRun[] fixture = {null};
         var floorSamples = new ArrayList<BlockPos>();
         helper.onEachTick(() -> {
@@ -55,6 +56,16 @@ public final class RunePortalGameTest {
                 var run = fixture[0]; var placed = run.layout.rooms().get(0);
                 if (cleanup[0] == null) {
                     if (!placer[0].tick(8192)) { return; }
+                    var beforePortal = cn.saodg.platform.forge.RoomSpawnPlacement.beforePortal(run.record.slot, placed, blood);
+                    for (int x : new int[] {6, 24, 42}) {
+                        for (int z : new int[] {14, 37, 38, 39, 42}) {
+                            var at = StructurePlacer.world(run.record.slot, placed, blood, new cn.saodg.domain.layout.Point(x, 4, z));
+                            helper.assertTrue(beforePortal.test(at) == (z < 38), "Portal plane and entire rear half are excluded, including beside the frame, at rotation " + rotation);
+                        }
+                    }
+                    var survey = cn.saodg.platform.forge.RoomSpawnPlacement.survey(level, run.record.slot, placed, blood);
+                    helper.assertTrue(!survey.isEmpty() && survey.stream().allMatch(spot -> beforePortal.test(spot.position())),
+                            "Grid and authored-anchor surveys retain only entrance-side spawn positions in all rotations");
                     for (var at : floorSamples) { helper.assertTrue(!level.getBlockState(at).isAir(), "All four arena quadrants must actually be placed"); }
                     var mask = runtime.encounters().bossPortalCells(run);
                     var entry = blood.ports().get(0).rotate(blood.shape(), rotation, 48);
@@ -67,8 +78,14 @@ public final class RunePortalGameTest {
                     } }
                     run.record.phase = RunPhase.EXPLORING; update.invoke(runtime.encounters(), run);
                     for (var at : mask) { helper.assertTrue(level.getBlockState(at).isAir() && !runtime.encounters().isBossPortal(run, at), "Portal is absent before blood completion"); }
-                    run.record.completed.add(0); run.record.phase = RunPhase.BOSS_READY; run.record.keys = 1;
-                    update.invoke(runtime.encounters(), run);
+                    complete.invoke(runtime.encounters(), run, 0);
+                    helper.assertTrue(run.record.phase == RunPhase.BOSS_READY && run.record.keys == 1 && run.record.pendingKeys.isEmpty(),
+                            "Confirmed room completion opens the portal immediately without spawning or collecting a boss key");
+                    var saved = run.record.save(); var loaded = RunRecord.load(saved);
+                    helper.assertTrue(loaded.phase == RunPhase.BOSS_READY && loaded.keys == 1 && loaded.pendingKeys.isEmpty(),
+                            "The immediately granted boss entry survives the journal codec");
+                    long revision = run.record.revision; complete.invoke(runtime.encounters(), run, 0);
+                    helper.assertTrue(run.record.keys == 1 && run.record.revision == revision, "Repeated completion never grants a second boss entry");
                     for (var at : mask) {
                         helper.assertTrue(level.getBlockState(at).is(SaodgRegistries.BLOOD_PORTAL.get()) && runtime.encounters().isBossPortal(run, at), "Entire authored pointed mask must activate at its transformed location");
                         helper.assertTrue(level.getBlockState(at).getValue(cn.saodg.platform.forge.block.BloodPortalBlock.AXIS)

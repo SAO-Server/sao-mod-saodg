@@ -146,13 +146,7 @@
             "limit_ticks": 36000,
             "admission": {
                 "minimum_dungeon_level": 1,
-                "requires_clears": [
-                    {
-                        "dungeon": "saodg:ruins_01",
-                        "difficulty": "trial",
-                        "count": 1
-                    }
-                ]
+                "requires_clears": []
             },
             "guide": {
                 "overview": "saodg.guide.ruins.standard",
@@ -184,16 +178,42 @@
             "limit_ticks": 42000,
             "admission": {
                 "minimum_dungeon_level": 1,
-                "requires_clears": [
-                    {
-                        "dungeon": "saodg:ruins_01",
-                        "difficulty": "standard",
-                        "count": 1
-                    }
-                ]
+                "requires_clears": []
             },
             "guide": {
                 "overview": "saodg.guide.ruins.elite",
+                "preparation": "saodg.guide.ruins.preparation",
+                "rewards": "saodg.guide.rewards_default"
+            }
+        },
+        "extreme": {
+            "sequence": [
+                "entrance",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "combat",
+                "elite",
+                "elite",
+                "elite",
+                "puzzle",
+                "puzzle",
+                "safe",
+                "outpost",
+                "boss"
+            ],
+            "target_ticks": 28800,
+            "limit_ticks": 42000,
+            "admission": {
+                "minimum_dungeon_level": 1,
+                "requires_clears": []
+            },
+            "guide": {
+                "overview": "saodg.guide.ruins.extreme",
                 "preparation": "saodg.guide.ruins.preparation",
                 "rewards": "saodg.guide.rewards_default"
             }

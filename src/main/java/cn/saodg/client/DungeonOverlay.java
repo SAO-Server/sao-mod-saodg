@@ -1,48 +1,86 @@
 package cn.saodg.client;
 
+import cn.saodg.client.ui.DungeonHudPainter;
+import cn.saodg.client.ui.GuiSurface;
+import cn.saodg.client.ui.SaodgTheme;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
 
+import java.util.ArrayList;
+
 public final class DungeonOverlay {
+    private static final DungeonHudPainter.Motion MOTION = new DungeonHudPainter.Motion();
+
     public static void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int width, int height) {
-        DungeonNotifications.render(graphics, width, height);
         var minecraft = Minecraft.getInstance(); var run = ClientState.data().getCompound("run");
-        if (minecraft.player == null || width <= 0 || height <= 0 || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen
-                || minecraft.screen instanceof HudSettingsScreen || run.isEmpty() || run.getBoolean("read_only") || !ClientOptions.HUD.get()) { return; }
-        boolean minimap = ClientOptions.MINIMAP.get(), showTeam = ClientOptions.TEAM.get();
-        int blockWidth = 190, blockHeight = minimap || showTeam ? 208 : 106, x = 0, y = 0;
-        var layout = HudLayout.fit(width, height, blockWidth, blockHeight, ClientOptions.SCALE.get(), ClientOptions.X.get(), ClientOptions.Y.get());
-        graphics.pose().pushPose(); graphics.pose().translate(layout.x(), layout.y(), 0); graphics.pose().scale((float) layout.scale(), (float) layout.scale(), 1);
-        graphics.fill(x, y, x + blockWidth, y + blockHeight, 0xB8101A25);
-        graphics.renderOutline(x, y, blockWidth, blockHeight, 0xBD508DAB);
-        var font = minecraft.font;
-        UiText.line(graphics, font, Component.translatable("saodg.ui.phase." + run.getString("phase").toLowerCase(java.util.Locale.ROOT)), x + 7, y + 7, blockWidth - 14, 0x8DD9F2);
-        UiText.line(graphics, font, Component.translatable("saodg.ui.progress", run.getInt("completed"), run.getInt("total"), ClientState.time(run.getLong("elapsed"))), x + 7, y + 23, blockWidth - 14, 0xE6F1F6);
-        UiText.line(graphics, font, Component.translatable("saodg.ui.route_keys_secrets", run.getInt("route_keys"), run.getInt("keys"), run.getInt("secrets")), x + 7, y + 39, blockWidth - 14, 0xEED490);
-        UiText.line(graphics, font, Component.translatable("saodg.ui.hud_deaths", run.getInt("deaths")), x + 7, y + 55, blockWidth - 14, 0xC8D6DE);
-        var room = run.getCompound("room_objective");
-        if (!room.isEmpty()) {
-            UiText.line(graphics, font, DungeonScreen.objective(room), x + 7, y + 71, blockWidth - 14, 0xDCEAF0);
-            var focus = room.getCompound("focus");
-            if (!focus.getString("label").isEmpty()) { UiText.line(graphics, font, Component.translatable(focus.getString("label"), focus.getInt("number")), x + 7, y + 87, blockWidth - 14, 0xF0D693); }
+        double guiScale = minecraft.getWindow().getGuiScale();
+        boolean hud = !(minecraft.player == null || width <= 0 || height <= 0 || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen
+                || minecraft.screen instanceof HudSettingsScreen || run.isEmpty() || run.getBoolean("read_only") || !ClientOptions.HUD.get());
+        if (!hud) {
+            // No HUD on screen: the SYSTEM card takes the HUD's spot.
+            var notice = DungeonNotifications.frame(width, height, DungeonHudPainter.NOTICE_W);
+            if (notice != null) {
+                DungeonNotifications.paint(graphics, notice, HudDock.card(width, height, guiScale, DungeonHudPainter.NOTICE_W, notice.height(),
+                        ClientOptions.SCALE.get(), ClientOptions.X.get(), ClientOptions.Y.get()));
+            }
+            return;
         }
-        if (minimap) { DungeonScreen.drawMap(graphics, run, x + (showTeam ? 8 : 53), y + 108, 14); }
-        int teamX = x + (minimap ? 102 : 8), teamWidth = minimap ? 81 : blockWidth - 16;
-        var team = run.getList("team", Tag.TAG_COMPOUND);
-        for (int i = 0; showTeam && i < Math.min(4, team.size()); i++) {
-            var member = team.getCompound(i); var state = PartyMemberView.read(member); int row = y + 109 + i * 23;
-            String name = member.getString("name");
-            UiText.line(graphics, font, Component.literal(name), teamX, row, teamWidth, state.color());
+        var data = data(run, ClientOptions.MINIMAP.get(), ClientOptions.TEAM.get());
+        int members = Math.min(4, data.team().size());
+        var place = HudDock.place(width, height, guiScale,
+                DungeonHudPainter.size(data.map(), members, false), DungeonHudPainter.size(data.map(), members, true),
+                ClientOptions.SCALE.get(), ClientOptions.X.get(), ClientOptions.Y.get());
+        int[] size = DungeonHudPainter.size(data.map(), members, place.horizontal());
+        // The card is one more block of the HUD column: the HUD's width, left edge, scale and gap.
+        var notice = DungeonNotifications.frame(width, height, size[0]);
+        if (notice == null) { notice = DungeonNotifications.consoleFrame(run.getCompound("room_objective"), size[0], Util.getMillis()); }
+        HudDock.Card card = null;
+        if (notice != null) {
+            var stack = HudDock.stack(width, height, guiScale, place, size, notice.height(), ClientOptions.SCALE.get(),
+                    HudDock.docked(ClientOptions.X.get(), ClientOptions.Y.get()));
+            place = stack.hud(); card = stack.card();
+        }
+        long now = Util.getMillis(); MOTION.update(data, now);
+        graphics.pose().pushPose(); graphics.pose().translate(place.x(), place.y(), 0); graphics.pose().scale((float) place.scale(), (float) place.scale(), 1);
+        var surface = new GuiSurface(graphics);
+        int[] map = DungeonHudPainter.paint(surface, SaodgTheme.palette(), data, MOTION, place.horizontal(), now);
+        surface.flush();
+        if (map != null) { DungeonScreen.drawMap(graphics, run, map[0], map[1], DungeonHudPainter.MAP_CELL); }
+        graphics.pose().popPose();
+        if (card != null) { DungeonNotifications.paint(graphics, notice, card); }
+    }
+
+    /** The HUD's own lines, as before: phase, progress and clock, keys and secrets, deaths, objective, focus, team. */
+    static DungeonHudPainter.Data data(CompoundTag run, boolean minimap, boolean showTeam) {
+        String phase = run.getString("phase");
+        var room = run.getCompound("room_objective"); String objective = "", focus = "";
+        if (!room.isEmpty()) {
+            objective = DungeonScreen.objective(room).getString();
+            var tag = room.getCompound("focus");
+            if (!tag.getString("label").isEmpty()) { focus = Component.translatable(tag.getString("label"), tag.getInt("number")).getString(); }
+        }
+        var team = new ArrayList<DungeonHudPainter.Member>();
+        var list = run.getList("team", Tag.TAG_COMPOUND);
+        for (int i = 0; showTeam && i < Math.min(4, list.size()); i++) {
+            var member = list.getCompound(i); var state = PartyMemberView.read(member);
             String detail = Component.translatable("saodg.ui.hud_member." + state.status()).getString();
             if (state.healthKnown()) { detail += " " + state.healthText(); }
-            UiText.line(graphics, font, Component.literal(detail), teamX, row + 10, teamWidth, state.color());
-            graphics.fill(teamX, row + 20, teamX + teamWidth, row + 22, 0xFF35414B);
-            if (state.healthKnown()) { graphics.fill(teamX, row + 20, teamX + Math.round(teamWidth * state.fraction()), row + 22, 0xFF000000 | state.color()); }
+            team.add(new DungeonHudPainter.Member(member.getString("name"), detail, state.color(), state.fraction(), state.healthKnown()));
         }
-        graphics.pose().popPose();
+        int total = run.getInt("total");
+        return new DungeonHudPainter.Data(
+                Component.translatable("saodg.ui.phase." + phase.toLowerCase(java.util.Locale.ROOT)).getString(),
+                phase.equals("BOSS_READY") || phase.equals("BOSS_ACTIVE"),
+                Component.translatable("saodg.ui.progress", run.getInt("completed"), total, ClientState.time(run.getLong("elapsed"))).getString(),
+                total > 0 ? Math.min(1, run.getInt("completed") / (float) total) : 0, Math.max(0, run.getLong("elapsed")) / 20,
+                Component.translatable("saodg.ui.route_keys_secrets", run.getInt("route_keys"), run.getInt("keys"), run.getInt("secrets")).getString(),
+                Component.translatable("saodg.ui.hud_deaths", run.getInt("deaths")).getString(), run.getInt("deaths"),
+                objective, focus, minimap, team);
     }
     private DungeonOverlay() {}
 }

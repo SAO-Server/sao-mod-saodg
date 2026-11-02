@@ -4,6 +4,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import cn.saodg.client.ui.GuiSurface;
+import cn.saodg.client.ui.SaoButton;
+import cn.saodg.client.ui.SaoHint;
+import cn.saodg.client.ui.SaoPainter;
+import cn.saodg.client.ui.SaoPainter.Role;
+import cn.saodg.client.ui.SaoPalette;
+import cn.saodg.client.ui.SaodgTheme;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.common.ForgeConfigSpec;
@@ -14,39 +21,43 @@ public final class HudSettingsScreen extends Screen {
     private final Screen parent;
     private int left, top, panelWidth, panelHeight;
     private int rowScroll, visibleRows;
+    private long opened;
+    private SaoPalette palette = SaoPalette.DARK;
+    private java.util.List<net.minecraft.util.FormattedCharSequence> hint;
 
     public HudSettingsScreen(Screen parent) {
         super(Component.translatable("saodg.display.title")); this.parent = parent;
     }
 
     @Override protected void init() {
-        panelWidth = Math.min(300, width - 16); panelHeight = Math.min(268, height - 12);
-        left = (width - panelWidth) / 2; top = (height - panelHeight) / 2;
-        visibleRows = Math.max(0, Math.min(ROWS, (panelHeight - 92) / 23));
+        var layout = new HudSettingsLayout(width, height);
+        panelWidth = layout.panelWidth(); panelHeight = layout.panelHeight();
+        left = layout.left(); top = layout.top();
+        visibleRows = layout.visibleRows();
         rowScroll = Math.max(0, Math.min(rowScroll, ROWS - visibleRows));
-        row(Button.builder(toggle("saodg.display.hud", ClientOptions.HUD.get()), button -> {
+        row(sao(toggle("saodg.display.hud", ClientOptions.HUD.get()), button -> {
             ClientOptions.HUD.set(!ClientOptions.HUD.get()); button.setMessage(toggle("saodg.display.hud", ClientOptions.HUD.get()));
-        }).bounds(left + 12, 0, panelWidth - 24, 20).build(), 0);
-        row(Button.builder(toggle("saodg.display.minimap", ClientOptions.MINIMAP.get()), button -> {
+        }), 0);
+        row(sao(toggle("saodg.display.minimap", ClientOptions.MINIMAP.get()), button -> {
             ClientOptions.MINIMAP.set(!ClientOptions.MINIMAP.get()); button.setMessage(toggle("saodg.display.minimap", ClientOptions.MINIMAP.get()));
-        }).bounds(left + 12, 0, panelWidth - 24, 20).build(), 1);
-        row(Button.builder(toggle("saodg.display.team", ClientOptions.TEAM.get()), button -> {
+        }), 1);
+        row(sao(toggle("saodg.display.team", ClientOptions.TEAM.get()), button -> {
             ClientOptions.TEAM.set(!ClientOptions.TEAM.get()); button.setMessage(toggle("saodg.display.team", ClientOptions.TEAM.get()));
-        }).bounds(left + 12, 0, panelWidth - 24, 20).build(), 2);
+        }), 2);
         row(new PreferenceSlider("saodg.display.scale", ClientOptions.SCALE, .5, 2), 3);
         row(new PreferenceSlider("saodg.display.horizontal", ClientOptions.X, 0, 1), 4);
         row(new PreferenceSlider("saodg.display.vertical", ClientOptions.Y, 0, 1), 5);
         int buttonWidth = (panelWidth - 28) / 2;
-        addRenderableWidget(Button.builder(Component.translatable("saodg.display.reset"), button -> {
+        addRenderableWidget(new SaoButton(left + 12, top + panelHeight - 28, buttonWidth, 20, Component.translatable("saodg.display.reset"), button -> {
             ClientOptions.HUD.set(ClientOptions.HUD.getDefault()); ClientOptions.MINIMAP.set(ClientOptions.MINIMAP.getDefault());
             ClientOptions.TEAM.set(ClientOptions.TEAM.getDefault());
             ClientOptions.SCALE.set(ClientOptions.SCALE.getDefault()); ClientOptions.X.set(ClientOptions.X.getDefault()); ClientOptions.Y.set(ClientOptions.Y.getDefault());
             rowScroll = 0; rebuildWidgets();
-        }).bounds(left + 12, top + panelHeight - 28, buttonWidth, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
-                .bounds(left + 16 + buttonWidth, top + panelHeight - 28, buttonWidth, 20).build());
+        }, Role.PLAIN));
+        addRenderableWidget(new SaoButton(left + 16 + buttonWidth, top + panelHeight - 28, buttonWidth, 20, Component.translatable("gui.done"), button -> onClose(), Role.DONE));
     }
 
+    private SaoButton sao(Component message, Button.OnPress press) { return new SaoButton(left + 12, 0, panelWidth - 24, 20, message, press, Role.PLAIN); }
     private void row(AbstractWidget widget, int index) {
         widget.setY(top + 35 + (index - rowScroll) * 23);
         widget.visible = index >= rowScroll && index < rowScroll + visibleRows;
@@ -68,13 +79,24 @@ public final class HudSettingsScreen extends Screen {
     @Override public void removed() { ClientOptions.SPEC.save(); }
     @Override public void onClose() { if (minecraft != null) { minecraft.setScreen(parent); } }
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
-        graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xF0101A25);
-        graphics.renderOutline(left, top, panelWidth, panelHeight, 0xBD508DAB);
-        graphics.drawCenteredString(font, title, left + panelWidth / 2, top + 13, 0xEAF8FF);
-        if (visibleRows == ROWS && panelHeight >= 230) { graphics.drawWordWrap(font, Component.translatable("saodg.display.local_hint"), left + 12, top + panelHeight - 56, panelWidth - 24, 0xA6BDCB); }
-        if (visibleRows < ROWS && panelHeight >= 76) { graphics.drawString(font, Component.translatable("saodg.display.scroll", rowScroll + 1, rowScroll + visibleRows), left + 12, top + 24, 0xA6BDCB); }
+        palette = SaodgTheme.palette(); hint = null; long now = net.minecraft.Util.getMillis(); if (opened == 0) { opened = now; }
+        if (minecraft != null && minecraft.level != null) { var scrim = new GuiSurface(graphics); SaoPainter.backdrop(scrim, palette, width, height, SaoPainter.fadeIn(now - opened)); scrim.flush(); }
+        else { renderBackground(graphics); }
+        var layout = new HudSettingsLayout(width, height); var surface = new GuiSurface(graphics);
+        SaoPainter.window(surface, palette, left, top, panelWidth, panelHeight, layout.header(), layout.footer()); surface.flush();
+        var heading = title.getVisualOrderText();
+        graphics.drawString(font, heading, left + panelWidth / 2 - font.width(heading) / 2, top + 11, palette.title(), false);
+        if (layout.showHint()) {
+            int line = 0;
+            for (var part : font.split(Component.translatable("saodg.display.local_hint"), panelWidth - 24)) { graphics.drawString(font, part, left + 12, layout.hintY() + line++ * 9, palette.muted(), false); }
+        }
+        if (visibleRows < ROWS && panelHeight >= 76) { graphics.drawString(font, Component.translatable("saodg.display.scroll", rowScroll + 1, rowScroll + visibleRows), left + 12, top + 24, palette.muted(), false); }
         super.render(graphics, mouseX, mouseY, partialTick);
+        if (hint != null) { SaoHint.render(graphics, hint, mouseX, mouseY); hint = null; }
+    }
+    @Override public void setTooltipForNextRenderPass(java.util.List<net.minecraft.util.FormattedCharSequence> lines,
+                                                      net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner positioner, boolean focused) {
+        if (hint == null || focused) { hint = lines; }
     }
 
     private final class PreferenceSlider extends AbstractSliderButton {
@@ -84,6 +106,12 @@ public final class HudSettingsScreen extends Screen {
         PreferenceSlider(String key, ForgeConfigSpec.DoubleValue preference, double minimum, double maximum) {
             super(left + 12, 0, panelWidth - 24, 20, Component.empty(), (preference.get() - minimum) / (maximum - minimum));
             this.key = key; this.preference = preference; this.minimum = minimum; this.maximum = maximum; updateMessage();
+        }
+        @Override public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            var surface = new GuiSurface(graphics);
+            boolean keyboard = isFocused() && minecraft != null && minecraft.getLastInputType().isKeyboard();
+            SaoPainter.slider(surface, SaodgTheme.palette(), getX(), getY(), width, height, getMessage().getString(), (float) value, active, isHovered, keyboard);
+            surface.flush();
         }
         @Override protected void updateMessage() { setMessage(Component.translatable(key, (int) Math.round(preference.get() * 100))); }
         @Override protected void applyValue() {

@@ -3,6 +3,21 @@ package cn.saodg.platform.forge;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 public final class SaodgConfig {
+    public static final java.util.List<String> DIFFICULTIES = java.util.List.of("trial", "standard", "elite", "extreme");
+    public record DifficultySettings(ForgeConfigSpec.IntValue requiredFloor, ForgeConfigSpec.ConfigValue<String> enemyType,
+                                     ForgeConfigSpec.IntValue enemyCount, ForgeConfigSpec.DoubleValue healthMultiplier,
+                                     ForgeConfigSpec.DoubleValue attackMultiplier, ForgeConfigSpec.BooleanValue supportMobs) {
+        public cn.saodg.domain.encounter.EncounterTuning snapshot() {
+            return new cn.saodg.domain.encounter.EncounterTuning(enemyType.get(), enemyCount.get(), healthMultiplier.get(), attackMultiplier.get(), supportMobs.get(),
+                    cn.saodg.domain.encounter.EncounterProfile.LEGACY, new cn.saodg.domain.encounter.SpawnPlacementPolicy(
+                            SPAWN_BODY_SPACING.get(), SPAWN_AVOID_PLAYERS_RADIUS.get(), SPAWN_RANGED_HIGH_GROUND.get()));
+        }
+    }
+    public static final java.util.Map<String, DifficultySettings> DIFFICULTY = new java.util.LinkedHashMap<>();
+    public static final ForgeConfigSpec.BooleanValue REQUIRE_SAO_FLOORS;
+    public static final ForgeConfigSpec.DoubleValue SPAWN_BODY_SPACING, SPAWN_AVOID_PLAYERS_RADIUS;
+    public static final ForgeConfigSpec.BooleanValue SPAWN_RANGED_HIGH_GROUND;
+    public static final ForgeConfigSpec.IntValue EXTREME_MAXIMUM_XP;
     public enum Preset { STANDALONE, SAO_SERVER }
 
     public static final ForgeConfigSpec SPEC;
@@ -72,6 +87,14 @@ public final class SaodgConfig {
                 .defineInRange("enemyGlowDelayTicks", 200, 0, 2400);
         WAYPOINT_DURATION_TICKS = builder.defineInRange("waypointDurationTicks", 100, 20, 1200);
         builder.pop();
+        builder.push("spawning");
+        SPAWN_BODY_SPACING = builder.comment("Frozen for new runs. Extra collision spacing between bodies prepared in the same wave; never bypasses world collision checks.")
+                .defineInRange("bodySpacing", .15, 0, 2);
+        SPAWN_AVOID_PLAYERS_RADIUS = builder.comment("Frozen for new runs. Prefer safe wave positions outside this radius from living party members. If none exist, prefer the farthest safe position; 0 disables the preference.")
+                .defineInRange("avoidPlayersRadius", 4.0, 0, 16);
+        SPAWN_RANGED_HIGH_GROUND = builder.comment("Frozen for new runs. SAODG archers prefer surveyed platforms at least three blocks above the lowest surveyed floor.")
+                .define("rangedHighGround", true);
+        builder.pop();
         builder.push("interaction");
         KEY_AUTO_PICKUP_TICKS = builder.defineInRange("keyAutoPickupTicks", 100, 0, 1200);
         KEY_PICKUP_RADIUS = builder.defineInRange("keyPickupRadius", 2.0, 0.5, 6.0);
@@ -85,6 +108,22 @@ public final class SaodgConfig {
         ELITE_MAXIMUM_XP = builder.defineInRange("eliteMaximumXp", 420, 0, 100000);
         CIRCUIT_BONUS_XP = builder.defineInRange("circuitBonusXp", 60, 0, 100000);
         MATH_BONUS_XP = builder.defineInRange("mathBonusXp", 30, 0, 100000);
+        EXTREME_MAXIMUM_XP = builder.defineInRange("extremeMaximumXp", 640, 0, 100000);
+        builder.pop();
+        builder.push("difficulty");
+        REQUIRE_SAO_FLOORS = builder.comment("Require authoritative SAO cleared-floor progress even when unrestrictedDevelopmentEntry is enabled. Standalone tests may explicitly disable this.").define("requireSaoFloors", true);
+        for (int i = 0; i < DIFFICULTIES.size(); i++) {
+            builder.push(DIFFICULTIES.get(i));
+            var floor = builder.defineInRange("requiredFloor", (i + 1) * 5, 0, 100);
+            ForgeConfigSpec.ConfigValue<String> type = builder.define("enemyType", "AUTO", value -> value instanceof String s && cn.saodg.domain.encounter.EncounterTuning.TYPES.contains(s));
+            var count = builder.comment("0 uses authored population; 1-16 requests a per-wave count, clamped to mandatory stars and survivor budgets.").defineInRange("enemyCount", 0, 0, 16);
+            double multiplier = new double[] {1, 1.25, 1.6, 2}[i];
+            var health = builder.defineInRange("healthMultiplier", multiplier, .1, 10);
+            var attack = builder.defineInRange("attackMultiplier", multiplier, .1, 10);
+            var support = builder.define("supportMobs", true);
+            DIFFICULTY.put(DIFFICULTIES.get(i), new DifficultySettings(floor, type, count, health, attack, support));
+            builder.pop();
+        }
         builder.pop();
         builder.push("safeReturn");
         RETURN_HUB_ENABLED = builder.comment("If the original return point is unsafe or unavailable, try this public hub before overworld spawn. Never builds a platform or permits the dungeon dimension.")
@@ -107,7 +146,7 @@ public final class SaodgConfig {
         int cleanup = CLEANUP_BLOCK_BUDGET.get(); return cleanup == 0 ? BLOCK_BUDGET.get() : cleanup;
     }
     public static cn.saodg.domain.reward.RewardTuning rewardTuning() {
-        return new cn.saodg.domain.reward.RewardTuning(TRIAL_MAXIMUM_XP.get(), STANDARD_MAXIMUM_XP.get(), ELITE_MAXIMUM_XP.get(), CIRCUIT_BONUS_XP.get(), MATH_BONUS_XP.get());
+        return new cn.saodg.domain.reward.RewardTuning(TRIAL_MAXIMUM_XP.get(), STANDARD_MAXIMUM_XP.get(), ELITE_MAXIMUM_XP.get(), CIRCUIT_BONUS_XP.get(), MATH_BONUS_XP.get(), EXTREME_MAXIMUM_XP.get());
     }
 
     public static boolean developmentEntryEnabled() {

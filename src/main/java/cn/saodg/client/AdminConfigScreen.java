@@ -10,7 +10,7 @@ import java.util.*;
 
 /** Staged editor: category changes and scrolling preserve drafts; only Save sends a transaction. */
 public final class AdminConfigScreen extends Screen {
-    private static final List<String> GROUPS = List.of("runtime", "performance", "interaction", "rewards", "return", "integration");
+    private static final List<String> GROUPS = List.of("runtime", "performance", "interaction", "rewards", "return", "integration", "difficulty", "display");
     private final Screen parent;
     private CompoundTag data;
     private final Map<String, String> drafts = new LinkedHashMap<>();
@@ -73,6 +73,7 @@ public final class AdminConfigScreen extends Screen {
         for (int i = 0; i < GROUPS.size(); i++) {
             String category = GROUPS.get(i);
             var button = addRenderableWidget(Button.builder(Component.translatable("saodg.config.group." + category), ignored -> {
+                if (category.equals("display")) { minecraft.setScreen(new HudSettingsScreen(this)); return; }
                 group = category; scroll = 0; rebuildWidgets();
             }).bounds(left + 12 + i * tabWidth, top + 46, tabWidth - 3, 20).build()); button.active = !group.equals(category);
         }

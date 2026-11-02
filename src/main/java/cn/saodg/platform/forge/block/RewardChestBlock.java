@@ -21,7 +21,7 @@ public final class RewardChestBlock extends Block {
     public static final net.minecraft.world.level.block.state.properties.EnumProperty<RewardChestTier> TIER = net.minecraft.world.level.block.state.properties.EnumProperty.create("tier", RewardChestTier.class);
     private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 14, 15);
     public RewardChestBlock() {
-        super(Properties.of().strength(-1, 3600000).noLootTable().noOcclusion().lightLevel(state -> state.getValue(OPEN) ? 15 : 9 + state.getValue(TIER).ordinal() * 2));
+        super(Properties.of().strength(-1, 3600000).noLootTable().noOcclusion().lightLevel(state -> state.getValue(OPEN) ? 15 : Math.min(15, 9 + state.getValue(TIER).ordinal() * 2)));
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(OPEN, false).setValue(TIER, RewardChestTier.COMMON));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING, OPEN, TIER); }

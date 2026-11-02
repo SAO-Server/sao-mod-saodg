@@ -6,6 +6,32 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ContactorTest {
     private final UUID solver = new UUID(0, 1), engineer = new UUID(0, 2);
+    @Test void publicGuidanceFollowsRealInterlocksWaitBoundariesAndRestart() {
+        var p = new PuzzleProgress("circuit", 8, 1);
+        assertEquals(2, p.nextContactor(0));
+        assertEquals("saodg.guide.circuit.open_delta", p.contactorGuidance(0));
+        p.interact(2, solver, 0); assertEquals(1, p.nextContactor(0));
+        assertEquals("saodg.guide.circuit.close_star", p.contactorGuidance(0));
+        p.interact(1, solver, 1); assertEquals(3, p.nextContactor(1));
+        assertEquals("saodg.guide.circuit.optional", p.contactorGuidance(1));
+        p.startMotor(engineer, 10); assertEquals(-1, p.nextContactor(109));
+        assertEquals("saodg.puzzle.motor_accelerating", p.contactorGuidance(109));
+        assertEquals(1, p.nextContactor(110));
+        assertEquals("saodg.guide.circuit.open_star", p.contactorGuidance(110));
+        p.interact(1, engineer, 110); assertEquals(-1, p.nextContactor(119));
+        assertEquals("saodg.puzzle.motor_gap", p.contactorGuidance(119));
+        assertEquals(2, p.nextContactor(120));
+        assertEquals("saodg.guide.circuit.close_delta", p.contactorGuidance(120));
+        p.interact(0, engineer, 120); assertEquals(1, p.nextContactor(120));
+        p.interact(2, engineer, 121); assertEquals(2, p.nextContactor(121));
+        p.interact(2, engineer, 122); p.interact(1, engineer, 123);
+        assertEquals(3, p.nextContactor(123));
+        p.startMotor(engineer, 124); assertEquals(-1, p.nextContactor(223));
+        assertEquals(1, p.nextContactor(224)); p.interact(1, engineer, 224);
+        p.interact(2, engineer, 234); assertEquals(-1, p.nextContactor(234));
+        assertEquals("saodg.guide.circuit.done", p.contactorGuidance(234));
+        assertEquals(-1, new PuzzleProgress("flow", 8, 1).nextContactor(0));
+    }
     private PuzzleProgress prepared() {
         var p = new PuzzleProgress("circuit", 8, 2);
         p.interact(2, solver, 0); assertTrue(p.interact(1, solver, 1)); return p;

@@ -19,15 +19,12 @@ public final class SettlementService {
         if (run.record.phase != RunPhase.SETTLING) { throw new IOException("settlement before boss completion"); }
         if (run.rewardChest != null) { return; }
         var world = server.getLevel(InstanceServiceDimension.KEY);
-        var tier = cn.saodg.platform.forge.block.RewardChestTier.COMMON;
         var profile = run.snapshot.rewards().get(run.record.rewardProfile);
-        if (profile != null) {
-            int score = instances.encounters().score(run).total();
-            tier = profile.chests().stream().filter(chest -> chest.minimumScore() <= score)
-                    .max(java.util.Comparator.comparingInt(cn.saodg.domain.reward.RewardProfile.Chest::minimumScore))
-                    .map(chest -> cn.saodg.platform.forge.block.RewardChestTier.forChoice(chest.id())).orElse(tier);
-        }
-        run.rewardChest = cn.saodg.platform.forge.RewardChestScene.place(instances, run, world, tier);
+        int score = instances.encounters().score(run).total();
+        var tiers = profile == null ? java.util.List.of(cn.saodg.platform.forge.block.RewardChestTier.COMMON)
+                : profile.chests().stream().filter(chest -> chest.minimumScore() <= score)
+                .map(chest -> cn.saodg.platform.forge.block.RewardChestTier.forChoice(chest.id())).distinct().sorted().toList();
+        run.rewardChest = cn.saodg.platform.forge.RewardChestScene.place(instances, run, world, tiers);
         int stayTicks = cn.saodg.platform.forge.SaodgConfig.SETTLEMENT_STAY_TICKS.get();
         run.rewardUntil = server.getTickCount() + stayTicks;
         try { run.exitPortal = cn.saodg.platform.forge.ExitPortalScene.place(instances, run, world); }
@@ -58,19 +55,20 @@ public final class SettlementService {
     }
     public boolean ownsChest(InstanceService.RuntimeRun run, net.minecraft.world.entity.Entity entity) {
         return entity instanceof cn.saodg.platform.forge.entity.DungeonRewardChest chest && !chest.isVehicle() && !chest.isPassenger()
-                && run.rewardChestEntity != null && run.rewardChestEntity.equals(chest.getUUID()) && run.record.id.equals(chest.runId());
+                && run.rewardChests.containsKey(chest.getUUID()) && run.record.id.equals(chest.runId())
+                && run.rewardChests.get(chest.getUUID()).tier() == chest.tier()
+                && run.rewardChests.get(chest.getUUID()).position().distanceToSqr(chest.position()) < .001;
     }
     public boolean interact(ServerPlayer player, cn.saodg.platform.forge.entity.DungeonRewardChest chest) {
         if (!player.server.isSameThread() || player.hasDisconnected()) { return false; }
         var run = instances.runForPlayer(player.getUUID());
         if (run == null || run.record.phase != RunPhase.SETTLING || run.rewardChest == null || !ownsChest(run, chest) || chest.isRemoved()
-                || chest.position().distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(run.rewardChest)) > .001
                 || chest.level() != player.level() || player.serverLevel().getEntity(chest.getUUID()) != chest
                 || player.server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive() || player.isSpectator()
                 || !instances.healthy() || !instances.canAct(player.getUUID()) || !player.level().dimension().equals(InstanceServiceDimension.KEY)
                 || !reachable(player, chest)) { return false; }
         chest.showOpen();
-        instances.ui().openRewardChest(player); return true;
+        instances.ui().openRewardChest(player, run.record.id, chest.tier()); return true;
     }
     private static boolean reachable(ServerPlayer player, cn.saodg.platform.forge.entity.DungeonRewardChest chest) {
         var eye = player.getEyePosition(); var bounds = chest.getBoundingBox();

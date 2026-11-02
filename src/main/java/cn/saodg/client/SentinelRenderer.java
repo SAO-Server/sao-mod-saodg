@@ -11,7 +11,7 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
-public final class SentinelRenderer extends MobRenderer<DungeonEnemy, SentinelModel> {
+public class SentinelRenderer extends MobRenderer<DungeonEnemy, SentinelModel> {
     private static final ResourceLocation STONE = new ResourceLocation("minecraft", "textures/block/polished_blackstone.png");
     private static final ResourceLocation CORE = new ResourceLocation("minecraft", "textures/block/sea_lantern.png");
     public SentinelRenderer(EntityRendererProvider.Context context) {

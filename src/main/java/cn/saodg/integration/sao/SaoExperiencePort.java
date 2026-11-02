@@ -26,6 +26,11 @@ public final class SaoExperiencePort implements NativeExperiencePort {
             GROWTH, "de0032e05bc44b9c53552524fb26b412bcd51c28f5a5f9ae20b418f3555d86d9",
             "local.sao.gameplay.mixin.LevelCurveMixin", "1f21e351ad8591bb59d9852a991cf0e4c33164f77f83cd06ba1768bf5852e618",
             "local.sao.gameplay.mixin.ProgressionDataMixin", "5b9c24a078022ce5230368804f02b27328481581237eb248f0b5712f064992e8");
+    // NeoForge comparison-pack rebuild: same curve-v2 contract, distinct class bytes.
+    private static final Map<String, String> NEOFORGE_FIXES = Map.of(
+            GROWTH, "c8061db52a0892b11c8ab3f18b49bb391515eaa26833097d6f1eafdd015dd347",
+            "local.sao.gameplay.mixin.LevelCurveMixin", "ba0292efd5671a0c14fb4bd6f25638fd12eb3b080eb7d390932de8194b709eed",
+            "local.sao.gameplay.mixin.ProgressionDataMixin", "c9dfe842d4bc50dc41f101ffc3ecf307f045e6ae163899f3a0feab3bdbb76c5a");
     private final PlayerSaveBarrier saves;
     private final String owner;
     private final int cap;
@@ -36,7 +41,7 @@ public final class SaoExperiencePort implements NativeExperiencePort {
             if (matches(BASE)) {
                 boolean fixesPresent = net.minecraftforge.fml.ModList.get().isLoaded("sao_gameplay_fixes") || resource(GROWTH) != null || resource("local.sao.gameplay.mixin.LevelCurveMixin") != null;
                 if (!fixesPresent) { maximum = 245025; found = "saodg:sao_xp_r234_v1"; }
-                else if (matches(FIXES)) {
+                else if (matches(FIXES) || matches(NEOFORGE_FIXES)) {
                     maximum = ((Number) SaoAreaHooks.invokeNative(GROWTH, "cap", new Class<?>[0])).intValue();
                     if (maximum > 0) { patched = true; found = "saodg:sao_xp_curve_v2_" + maximum; }
                 }

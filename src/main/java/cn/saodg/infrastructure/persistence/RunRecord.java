@@ -57,6 +57,7 @@ public final class RunRecord {
     public boolean bossGateOpened;
     public boolean rewardsEnabled;
     public cn.saodg.domain.reward.RewardTuning rewardTuning = cn.saodg.domain.reward.RewardTuning.DEFAULT;
+    public cn.saodg.domain.encounter.EncounterTuning encounterTuning = cn.saodg.domain.encounter.EncounterTuning.DEFAULT;
     public boolean vanillaEnemies;
     public boolean nativeEntities;
     public boolean legacyKillObjectives = true;
@@ -148,6 +149,7 @@ public final class RunRecord {
         tag.putBoolean("boss_gate_opened", bossGateOpened);
         tag.putBoolean("rewards_enabled", rewardsEnabled);
         tag.put("reward_tuning", RewardTuningCodec.save(rewardTuning));
+        tag.put("encounter_tuning", EncounterTuningCodec.save(encounterTuning));
         tag.putBoolean("vanilla_enemies", vanillaEnemies);
         tag.putBoolean("native_entities", nativeEntities);
         tag.putBoolean("legacy_kill_objectives", legacyKillObjectives);
@@ -262,6 +264,10 @@ public final class RunRecord {
             }
             if (tag.contains("vanilla_enemies") && (!tag.contains("vanilla_enemies", Tag.TAG_BYTE)
                     || tag.getByte("vanilla_enemies") < 0 || tag.getByte("vanilla_enemies") > 1)) { throw new IllegalArgumentException("invalid frozen vanilla enemy policy"); }
+            if (tag.contains("encounter_tuning")) {
+                if (!tag.contains("encounter_tuning", Tag.TAG_COMPOUND)) { throw new IllegalArgumentException("invalid encounter tuning"); }
+                run.encounterTuning = EncounterTuningCodec.load(tag.getCompound("encounter_tuning"));
+            }
             run.vanillaEnemies = tag.getBoolean("vanilla_enemies");
             if (tag.contains("native_entities") && (!tag.contains("native_entities", Tag.TAG_BYTE) || tag.getByte("native_entities") < 0 || tag.getByte("native_entities") > 1)) { throw new IllegalArgumentException("invalid native roster policy"); }
             run.nativeEntities = tag.getBoolean("native_entities");

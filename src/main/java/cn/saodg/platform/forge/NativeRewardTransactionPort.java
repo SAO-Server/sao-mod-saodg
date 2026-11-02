@@ -55,9 +55,20 @@ public class NativeRewardTransactionPort implements RewardTransactionPort {
         long afterXp = Math.addExact(xp, operation.payload().dungeonXp());
         Inventory staged = new Inventory(player);
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) { staged.setItem(i, player.getInventory().getItem(i).copy()); }
+        java.util.List<ItemStack> grants = new java.util.ArrayList<>();
         for (RewardPayload.Item item : operation.payload().items()) {
-            ItemStack reward = BoundMaterialPolicy.reward(item, player.getUUID());
-            int remaining = item.count();
+            ItemStack reward = BoundMaterialPolicy.reward(item, player.getUUID()); reward.setCount(item.count()); grants.add(reward);
+        }
+        int beforeLevel = cn.saodg.domain.progression.DungeonLevel.of(xp).level();
+        int afterLevel = cn.saodg.domain.progression.DungeonLevel.of(afterXp).level();
+        for (int level = beforeLevel + 1; level <= afterLevel; level++) {
+            ItemStack memento = new ItemStack(SaodgRegistries.LEVEL_MEMENTO.get());
+            memento.setHoverName(net.minecraft.network.chat.Component.translatable("item.saodg.level_memento.level", level));
+            memento.getOrCreateTag().putInt("saodg_dungeon_level", level);
+            memento.getOrCreateTag().putUUID("saodg_owner", player.getUUID()); grants.add(memento);
+        }
+        for (ItemStack reward : grants) {
+            int remaining = reward.getCount();
             for (int i = 0; i < 36 && remaining > 0; i++) {
                 ItemStack existing = staged.items.get(i);
                 if (!existing.isEmpty() && ItemStack.isSameItemSameTags(existing, reward)) {

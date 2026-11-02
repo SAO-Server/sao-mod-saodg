@@ -37,6 +37,8 @@ public final class ClientRegistration {
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(SaodgRegistries.ARCHER.get(), net.minecraft.client.renderer.entity.SkeletonRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.BRUTE.get(), net.minecraft.client.renderer.entity.RavagerRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.END_GOLEM.get(), EndGolemRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.WARDEN.get(), RuinsEnemyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.ENEMY.get(), RuinsEnemyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.DUELIST.get(), RuinsEnemyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.CHANNELER.get(), RuinsEnemyRenderer::new);

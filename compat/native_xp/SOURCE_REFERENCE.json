@@ -33,5 +33,14 @@
     "No native growth formula, code or assets copied.",
     "Capture uses the original eligibility and bounded 1..120 amount; SAODG adds no completion SAO XP.",
     "Original r234 and the pinned curve-v2 patch have distinct fixed owner IDs."
-  ]
+  ],
+  "neoforge_curve_v2_variant": {
+    "file": "sao-gameplay-fixes-1.20.1-1.0.0-neoforge.jar",
+    "classes": {
+      "local.sao.gameplay.GrowthPolicy": "c8061db52a0892b11c8ab3f18b49bb391515eaa26833097d6f1eafdd015dd347",
+      "local.sao.gameplay.mixin.LevelCurveMixin": "ba0292efd5671a0c14fb4bd6f25638fd12eb3b080eb7d390932de8194b709eed",
+      "local.sao.gameplay.mixin.ProgressionDataMixin": "c9dfe842d4bc50dc41f101ffc3ecf307f045e6ae163899f3a0feab3bdbb76c5a"
+    },
+    "verification": "2026-11-01 static javap comparison: mixin instructions identical after constant-pool normalization; GrowthPolicy differs only by equivalent loop-back jump. Runtime pack acceptance pending. Same curve-v2 owner ID retained."
+  }
 }

@@ -50,11 +50,15 @@ public final class NativeCombatStatsGameTest {
                 "Own constructs retain authored stats without a clamp or party/role multiplier");
         var archer = SaodgRegistries.ARCHER.get().create(world); var skeleton = net.minecraft.world.entity.EntityType.SKELETON.create(world);
         var brute = SaodgRegistries.BRUTE.get().create(world); var ravager = net.minecraft.world.entity.EntityType.RAVAGER.create(world);
-        for (var attribute : java.util.List.of(Attributes.MAX_HEALTH, Attributes.ATTACK_DAMAGE, Attributes.ARMOR, Attributes.ARMOR_TOUGHNESS)) {
+        for (var attribute : java.util.List.of(Attributes.MAX_HEALTH, Attributes.ARMOR, Attributes.ARMOR_TOUGHNESS)) {
             helper.assertTrue(archer.getAttributeValue(attribute) == skeleton.getAttributeValue(attribute)
                             && brute.getAttributeValue(attribute) == ravager.getAttributeValue(attribute),
-                    "Support mobs must inherit native health, attack and armor");
+                    "Support mobs must inherit native health and armor");
         }
+        helper.assertTrue(brute.getAttributeValue(Attributes.ATTACK_DAMAGE) == ravager.getAttributeValue(Attributes.ATTACK_DAMAGE),
+                "Brute retains native ravager attack");
+        helper.assertTrue(archer.getAttribute(Attributes.ATTACK_DAMAGE) != null && archer.getAttributeValue(Attributes.ATTACK_DAMAGE) == 3,
+                "Independent SAODG archer exposes its declared base attack for frozen profile tuning and arrows");
         helper.succeed();
     }
 

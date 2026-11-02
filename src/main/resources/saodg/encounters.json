@@ -1,0 +1,509 @@
+{
+  "schema_version": 1,
+  "difficulties": {
+    "trial": {
+      "density": 0.6,
+      "healthPerRoom": 0.01,
+      "attackPerRoom": 0.005,
+      "roles": {
+        "ordinary": {
+          "health": 24,
+          "attack": 3,
+          "armor": 0,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "elite": {
+          "health": 40,
+          "attack": 4,
+          "armor": 4,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "outpost": {
+          "health": 36,
+          "attack": 4,
+          "armor": 2,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "miniboss": {
+          "health": 100,
+          "attack": 6,
+          "armor": 8,
+          "speed": 0.21,
+          "knockbackResistance": 0.6
+        },
+        "boss": {
+          "health": 180,
+          "attack": 7,
+          "armor": 8,
+          "speed": 0.21,
+          "knockbackResistance": 1
+        },
+        "guard": {
+          "health": 40,
+          "attack": 4,
+          "armor": 4,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        }
+      },
+      "floors": {},
+      "roster": [
+        {
+          "entity": "mod_1cab0b39:goblin_guard",
+          "weight": 30
+        },
+        {
+          "entity": "mod_1cab0b39:enderling",
+          "weight": 20
+        },
+        {
+          "entity": "mod_1cab0b39:ender_crawler",
+          "weight": 12
+        },
+        {
+          "entity": "mod_1cab0b39:end_wraith",
+          "weight": 5
+        },
+        {
+          "entity": "mod_1cab0b39:green_goblin",
+          "weight": 3
+        },
+        {
+          "entity": "mod_1cab0b39:gray_goblin",
+          "weight": 2
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_warrior",
+          "weight": 2
+        },
+        {
+          "entity": "cataclysm:draugr",
+          "weight": 12
+        },
+        {
+          "entity": "mod_1cab0b39:goblin_chieftain",
+          "weight": 10
+        },
+        {
+          "entity": "cataclysm:royal_draugr",
+          "weight": 10
+        },
+        {
+          "entity": "AUTO",
+          "weight": 30
+        }
+      ],
+      "entities": {
+        "saodg:end_golem": {
+          "health": 100,
+          "attack": 9,
+          "armor": 12,
+          "speed": 0.16,
+          "knockbackResistance": 1
+        },
+        "saodg:ruins_warden": {
+          "health": 50,
+          "attack": 5,
+          "armor": 14,
+          "speed": 0.2,
+          "knockbackResistance": 0.6
+        },
+        "saodg:ruins_archer": {
+          "health": 20,
+          "attack": 3,
+          "armor": 2,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "saodg:ruins_brute": {
+          "health": 80,
+          "attack": 7,
+          "armor": 8,
+          "speed": 0.22,
+          "knockbackResistance": 0.8
+        }
+      }
+    },
+    "standard": {
+      "density": 0.85,
+      "healthPerRoom": 0.015,
+      "attackPerRoom": 0.01,
+      "roles": {
+        "ordinary": {
+          "health": 32,
+          "attack": 4,
+          "armor": 2,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "elite": {
+          "health": 55,
+          "attack": 5,
+          "armor": 6,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "outpost": {
+          "health": 50,
+          "attack": 5,
+          "armor": 4,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "miniboss": {
+          "health": 160,
+          "attack": 8,
+          "armor": 10,
+          "speed": 0.21,
+          "knockbackResistance": 0.6
+        },
+        "boss": {
+          "health": 240,
+          "attack": 10,
+          "armor": 10,
+          "speed": 0.21,
+          "knockbackResistance": 1
+        },
+        "guard": {
+          "health": 65,
+          "attack": 5,
+          "armor": 6,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        }
+      },
+      "floors": {},
+      "roster": [
+        {
+          "entity": "mod_1cab0b39:goblin_guard",
+          "weight": 20
+        },
+        {
+          "entity": "mod_1cab0b39:enderling",
+          "weight": 18
+        },
+        {
+          "entity": "mod_1cab0b39:ender_crawler",
+          "weight": 18
+        },
+        {
+          "entity": "mod_1cab0b39:end_wraith",
+          "weight": 12
+        },
+        {
+          "entity": "mod_1cab0b39:green_goblin",
+          "weight": 8
+        },
+        {
+          "entity": "mod_1cab0b39:gray_goblin",
+          "weight": 6
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_warrior",
+          "weight": 8
+        },
+        {
+          "entity": "cataclysm:draugr",
+          "weight": 18
+        },
+        {
+          "entity": "mod_1cab0b39:goblin_chieftain",
+          "weight": 10
+        },
+        {
+          "entity": "cataclysm:royal_draugr",
+          "weight": 15
+        },
+        {
+          "entity": "AUTO",
+          "weight": 30
+        }
+      ],
+      "entities": {
+        "saodg:end_golem": {
+          "health": 160,
+          "attack": 12,
+          "armor": 12,
+          "speed": 0.16,
+          "knockbackResistance": 1
+        },
+        "saodg:ruins_warden": {
+          "health": 70,
+          "attack": 6,
+          "armor": 14,
+          "speed": 0.2,
+          "knockbackResistance": 0.6
+        },
+        "saodg:ruins_archer": {
+          "health": 28,
+          "attack": 4,
+          "armor": 2,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "saodg:ruins_brute": {
+          "health": 120,
+          "attack": 9,
+          "armor": 8,
+          "speed": 0.22,
+          "knockbackResistance": 0.8
+        }
+      }
+    },
+    "elite": {
+      "density": 1.1,
+      "healthPerRoom": 0.02,
+      "attackPerRoom": 0.015,
+      "roles": {
+        "ordinary": {
+          "health": 44,
+          "attack": 5,
+          "armor": 4,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "elite": {
+          "health": 80,
+          "attack": 7,
+          "armor": 8,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "outpost": {
+          "health": 72,
+          "attack": 6,
+          "armor": 6,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "miniboss": {
+          "health": 260,
+          "attack": 11,
+          "armor": 12,
+          "speed": 0.21,
+          "knockbackResistance": 0.6
+        },
+        "boss": {
+          "health": 280,
+          "attack": 14,
+          "armor": 12,
+          "speed": 0.21,
+          "knockbackResistance": 1
+        },
+        "guard": {
+          "health": 100,
+          "attack": 7,
+          "armor": 8,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        }
+      },
+      "floors": {},
+      "roster": [
+        {
+          "entity": "mod_1cab0b39:goblin_guard",
+          "weight": 8
+        },
+        {
+          "entity": "mod_1cab0b39:enderling",
+          "weight": 10
+        },
+        {
+          "entity": "mod_1cab0b39:ender_crawler",
+          "weight": 15
+        },
+        {
+          "entity": "mod_1cab0b39:end_wraith",
+          "weight": 20
+        },
+        {
+          "entity": "mod_1cab0b39:green_goblin",
+          "weight": 15
+        },
+        {
+          "entity": "mod_1cab0b39:gray_goblin",
+          "weight": 12
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_warrior",
+          "weight": 18
+        },
+        {
+          "entity": "cataclysm:draugr",
+          "weight": 24
+        },
+        {
+          "entity": "mod_1cab0b39:goblin_chieftain",
+          "weight": 10
+        },
+        {
+          "entity": "cataclysm:royal_draugr",
+          "weight": 20
+        },
+        {
+          "entity": "AUTO",
+          "weight": 30
+        }
+      ],
+      "entities": {
+        "saodg:end_golem": {
+          "health": 240,
+          "attack": 16,
+          "armor": 12,
+          "speed": 0.16,
+          "knockbackResistance": 1
+        },
+        "saodg:ruins_warden": {
+          "health": 100,
+          "attack": 8,
+          "armor": 14,
+          "speed": 0.2,
+          "knockbackResistance": 0.6
+        },
+        "saodg:ruins_archer": {
+          "health": 38,
+          "attack": 5,
+          "armor": 2,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "saodg:ruins_brute": {
+          "health": 180,
+          "attack": 12,
+          "armor": 8,
+          "speed": 0.22,
+          "knockbackResistance": 0.8
+        }
+      }
+    },
+    "extreme": {
+      "density": 1.4,
+      "healthPerRoom": 0.03,
+      "attackPerRoom": 0.02,
+      "roles": {
+        "ordinary": {
+          "health": 64,
+          "attack": 7,
+          "armor": 6,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "elite": {
+          "health": 120,
+          "attack": 10,
+          "armor": 10,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "outpost": {
+          "health": 100,
+          "attack": 9,
+          "armor": 8,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "miniboss": {
+          "health": 420,
+          "attack": 15,
+          "armor": 14,
+          "speed": 0.21,
+          "knockbackResistance": 0.6
+        },
+        "boss": {
+          "health": 320,
+          "attack": 20,
+          "armor": 14,
+          "speed": 0.21,
+          "knockbackResistance": 1
+        },
+        "guard": {
+          "health": 160,
+          "attack": 10,
+          "armor": 10,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        }
+      },
+      "floors": {},
+      "roster": [
+        {
+          "entity": "mod_1cab0b39:goblin_guard",
+          "weight": 3
+        },
+        {
+          "entity": "mod_1cab0b39:enderling",
+          "weight": 5
+        },
+        {
+          "entity": "mod_1cab0b39:ender_crawler",
+          "weight": 10
+        },
+        {
+          "entity": "mod_1cab0b39:end_wraith",
+          "weight": 24
+        },
+        {
+          "entity": "mod_1cab0b39:green_goblin",
+          "weight": 20
+        },
+        {
+          "entity": "mod_1cab0b39:gray_goblin",
+          "weight": 18
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_warrior",
+          "weight": 24
+        },
+        {
+          "entity": "cataclysm:draugr",
+          "weight": 30
+        },
+        {
+          "entity": "mod_1cab0b39:goblin_chieftain",
+          "weight": 10
+        },
+        {
+          "entity": "cataclysm:royal_draugr",
+          "weight": 25
+        },
+        {
+          "entity": "AUTO",
+          "weight": 30
+        }
+      ],
+      "entities": {
+        "saodg:end_golem": {
+          "health": 300,
+          "attack": 22,
+          "armor": 12,
+          "speed": 0.16,
+          "knockbackResistance": 1
+        },
+        "saodg:ruins_warden": {
+          "health": 150,
+          "attack": 11,
+          "armor": 14,
+          "speed": 0.2,
+          "knockbackResistance": 0.6
+        },
+        "saodg:ruins_archer": {
+          "health": 54,
+          "attack": 7,
+          "armor": 2,
+          "speed": 0.23,
+          "knockbackResistance": 0
+        },
+        "saodg:ruins_brute": {
+          "health": 260,
+          "attack": 16,
+          "armor": 8,
+          "speed": 0.22,
+          "knockbackResistance": 0.8
+        }
+      }
+    }
+  }
+}

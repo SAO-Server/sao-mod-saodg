@@ -158,7 +158,7 @@ public final class CompletionRewardsGameTest {
                     var at = center.offset(dx, dy, dz); originals.putIfAbsent(at, level.getBlockState(at));
                     level.setBlock(at, (dy == -1 ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2);
                 } } }
-                var tier = cn.saodg.platform.forge.block.RewardChestTier.TREASURED;
+                var tier = cn.saodg.platform.forge.block.RewardChestTier.AZURE;
                 var chest = cn.saodg.platform.forge.RewardChestScene.place(instances, run, level, tier);
                 chestEntities.add(level.getEntity(run.rewardChestEntity));
                 helper.assertTrue(chest.equals(center) && level.getEntity(run.rewardChestEntity) instanceof cn.saodg.platform.forge.entity.DungeonRewardChest box && box.tier() == tier && level.getBlockState(chest).isAir(),
@@ -171,7 +171,7 @@ public final class CompletionRewardsGameTest {
                 chestEntities.add(level.getEntity(run.rewardChestEntity));
                 helper.assertTrue(fallback.getX() != center.getX() || fallback.getZ() != center.getZ(), "An obstructed column uses a nearby safe site");
                 for (int dy = -2; dy <= 6; dy++) { helper.assertTrue(level.getBlockState(center.above(dy)).is(net.minecraft.world.level.block.Blocks.DIAMOND_BLOCK), "Never carve the center obstruction"); }
-                level.getEntity(run.rewardChestEntity).discard(); run.rewardChestEntity = null;
+                level.getEntity(run.rewardChestEntity).discard(); run.rewardChestEntity = null; run.rewardChest = null;
                 for (int dx = -6; dx <= 6; dx++) { for (int dz = -6; dz <= 6; dz++) { for (int dy = -2; dy <= 6; dy++) {
                     level.setBlock(center.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.DIAMOND_BLOCK.defaultBlockState(), 2);
                 } } }

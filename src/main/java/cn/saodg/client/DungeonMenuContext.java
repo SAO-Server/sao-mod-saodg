@@ -8,6 +8,10 @@ import java.util.UUID;
 public final class DungeonMenuContext {
     private static final UUID EMPTY = new UUID(0, 0);
     public enum Tab { GUIDE, LOBBY, MAP, ROOM, REWARDS, RESULTS }
+    public static final java.util.List<Tab> NAVIGATION = java.util.List.of(Tab.LOBBY, Tab.MAP, Tab.REWARDS);
+    public static Tab section(Tab tab) {
+        return switch (tab) { case ROOM -> Tab.MAP; case RESULTS -> Tab.REWARDS; case GUIDE -> Tab.LOBBY; default -> tab; };
+    }
 
     /** Follow entry/return only on activity pages; never steal a reward or report being read. */
     public static Tab followActivity(Tab current, UUID previousRun, CompoundTag root) {
@@ -15,16 +19,17 @@ public final class DungeonMenuContext {
         var nextRun = run.hasUUID("id") ? run.getUUID("id") : EMPTY;
         if (previousRun.equals(nextRun)) { return current; }
         if (!nextRun.equals(EMPTY) && current == Tab.LOBBY) {
-            return run.getBoolean("read_only") ? Tab.MAP : Tab.ROOM;
+            return Tab.MAP;
         }
         if (!previousRun.equals(EMPTY) && nextRun.equals(EMPTY)
                 && (current == Tab.ROOM || current == Tab.MAP)) {
-            return root.contains("lobby") ? Tab.LOBBY : Tab.GUIDE;
+            return Tab.LOBBY;
         }
         return current;
     }
 
     public static Tab initialTab(CompoundTag root) {
+        if (root.getBoolean("open_guide")) { return Tab.GUIDE; }
         if (root.getBoolean("focus_current_run") && root.getCompound("run").getString("phase").equals("SETTLING")
                 && currentOfferIndex(root) < 0 && currentResultIndex(root) >= 0) { return Tab.RESULTS; }
         if (root.getBoolean("open_rewards")) { return Tab.REWARDS; }
@@ -35,9 +40,9 @@ public final class DungeonMenuContext {
             if (run.getString("phase").equals("SETTLING")) {
                 return currentOfferIndex(root) >= 0 ? Tab.REWARDS : currentResultIndex(root) >= 0 ? Tab.RESULTS : Tab.REWARDS;
             }
-            return Tab.ROOM;
+            return Tab.MAP;
         }
-        return root.contains("lobby") ? Tab.LOBBY : Tab.GUIDE;
+        return Tab.LOBBY;
     }
 
     public static int currentOfferIndex(CompoundTag root) { return matching(root, "rewards", "run"); }

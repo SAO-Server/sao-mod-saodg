@@ -12,12 +12,12 @@ public record RewardProfile(String version, List<Drop> base, List<Chest> chests)
     public static final int CIRCUIT_BONUS_XP = 60;
     public static final int MATH_BONUS_XP = 30;
     public record Drop(String item, int minimum, int maximum, String tag, double chance, boolean bound, Set<String> difficulties) {
-        public Drop(String item, int minimum, int maximum, String tag) { this(item, minimum, maximum, tag, 1, false, Set.of("trial", "standard", "elite")); }
+        public Drop(String item, int minimum, int maximum, String tag) { this(item, minimum, maximum, tag, 1, false, Set.of("trial", "standard", "elite", "extreme")); }
         public Drop {
             difficulties = Set.copyOf(difficulties);
             new RewardPayload.Item(item, minimum, tag);
             if (maximum < minimum || maximum > 4096 || !Double.isFinite(chance) || chance <= 0 || chance > 1
-                    || difficulties.isEmpty() || !Set.of("trial", "standard", "elite").containsAll(difficulties)
+                    || difficulties.isEmpty() || !Set.of("trial", "standard", "elite", "extreme").containsAll(difficulties)
                     || bound && !MaterialBinding.supports(item)) { throw new IllegalArgumentException("invalid reward range/rule"); }
         }
         public Optional<RewardPayload.Item> roll(RandomGenerator random, String difficulty, UUID player) {
@@ -39,6 +39,16 @@ public record RewardProfile(String version, List<Drop> base, List<Chest> chests)
         if (version == null || version.isBlank() || version.length() > 128 || base.size() > 64 || chests.isEmpty() || chests.size() > 8
                 || chests.stream().map(Chest::id).distinct().count() != chests.size()
                 || chests.stream().noneMatch(c -> c.minimumScore() == 0 && c.kolDelta() == 0)) { throw new IllegalArgumentException("invalid reward profile"); }
+    }
+    /**
+     * Items in {@code choice} ("base" or a chest id) that can only come from a chance roll (every drop of that item has
+     * chance &lt; 1): the client shows them as rare finds. Display only; it never changes what is rolled or granted.
+     */
+    public Set<String> chanceItems(String choice) {
+        List<Drop> drops = "base".equals(choice) ? base : chests.stream().filter(c -> c.id().equals(choice)).findFirst().map(Chest::drops).orElse(List.of());
+        var rare = new java.util.HashSet<String>(); var sure = new java.util.HashSet<String>();
+        for (Drop d : drops) { (d.chance() < 1 ? rare : sure).add(d.item()); }
+        rare.removeAll(sure); return Set.copyOf(rare);
     }
     public RewardPayload base(String difficulty, int score, RandomGenerator random) {
         return base(difficulty, score, random, null);
@@ -64,7 +74,7 @@ public record RewardProfile(String version, List<Drop> base, List<Chest> chests)
         return chests("standard", score, random, null);
     }
     public Map<String, RewardPayload> chests(String difficulty, int score, RandomGenerator random, UUID player) {
-        if (!Set.of("trial", "standard", "elite").contains(difficulty)) { throw new IllegalArgumentException("unknown difficulty"); }
+        if (!Set.of("trial", "standard", "elite", "extreme").contains(difficulty)) { throw new IllegalArgumentException("unknown difficulty"); }
         Map<String, RewardPayload> result = new LinkedHashMap<>();
         for (Chest chest : chests) {
             if (score >= chest.minimumScore()) { result.put(chest.id(), new RewardPayload(version, chest.id(), chest.drops().stream().flatMap(drop -> drop.roll(random, difficulty, player).stream()).toList(), 0, chest.kolDelta())); }

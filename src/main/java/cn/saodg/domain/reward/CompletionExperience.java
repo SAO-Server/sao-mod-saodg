@@ -10,7 +10,7 @@ public final class CompletionExperience {
         int maximum = switch (difficulty) {
             case "trial" -> 180;
             case "standard" -> 360;
-            case "elite" -> MAXIMUM;
+            case "elite", "extreme" -> MAXIMUM;
             default -> throw new IllegalArgumentException("unknown difficulty");
         };
         return maximum * (300 + score) / 600;

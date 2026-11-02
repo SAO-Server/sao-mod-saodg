@@ -50,10 +50,12 @@ public final class RewardChestEffects {
             var entry = iterator.next(); var at = entry.getKey();
             if (client.level.getGameTime() - entry.getValue().tick() > 200 || !client.level.hasChunkAt(at)) { iterator.remove(); continue; }
             RewardChestTier tier;
+            var position = net.minecraft.world.phys.Vec3.atBottomCenterOf(at);
             boolean entityChest = entry.getValue().entityId() >= 0;
             if (entityChest) {
                 if (!(client.level.getEntity(entry.getValue().entityId()) instanceof cn.saodg.platform.forge.entity.DungeonRewardChest chest) || chest.isRemoved()) { iterator.remove(); continue; }
                 tier = chest.tier();
+                position = chest.position();
             } else {
                 if (!client.level.getBlockState(at).is(SaodgRegistries.REWARD_CHEST.get())) { iterator.remove(); continue; }
                 tier = client.level.getBlockState(at).getValue(RewardChestBlock.TIER);
@@ -61,14 +63,14 @@ public final class RewardChestEffects {
             if (at.distToCenterSqr(camera) > 48 * 48) { continue; }
             var color = cn.saodg.platform.forge.RewardChestScene.color(tier).getColor();
             double phase = (client.level.getGameTime() + event.getPartialTick()) * .012;
-            pose.pushPose(); pose.translate(at.getX() + .5 - camera.x, at.getY() + .04 - camera.y, at.getZ() + .5 - camera.z);
-            if (entityChest) { pose.scale(1.8F, 1.8F, 1.8F); }
+            pose.pushPose(); pose.translate(position.x - camera.x, position.y + .04 - camera.y, position.z - camera.z);
+            if (entityChest) { float size = tier.scale() * .55F; pose.scale(size, size, size); }
             var matrix = pose.last().pose(); var vertices = buffers.getBuffer(layer);
             ring(vertices, matrix, 1.44, .04, phase, color, 200);
             ring(vertices, matrix, 1.44, .13, phase, color, 35);
             ring(vertices, matrix, 1.78, .025, -phase, color, 160);
             ring(vertices, matrix, 1.78, .095, -phase, color, 25);
-            int count = tier == RewardChestTier.TREASURED ? 12 : tier == RewardChestTier.FINE ? 8 : 6;
+            int count = 6 + tier.ordinal() * 2;
             for (int i = 0; i < count; i++) {
                 double angle = phase + i * Math.PI * 2 / count;
                 double x = Math.cos(angle), z = Math.sin(angle);

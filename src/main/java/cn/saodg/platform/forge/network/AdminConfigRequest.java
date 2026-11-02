@@ -4,7 +4,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import java.util.*;
 
 public record AdminConfigRequest(long request, boolean save, String revision, Map<String, String> edits) {
-    public static final int MAX_EDITS = 48;
+    public static final int MAX_EDITS = 96;
     public AdminConfigRequest {
         if (request < 1 || revision == null || revision.length() > 64 || edits == null || edits.size() > MAX_EDITS
                 || !save && (!revision.isEmpty() || !edits.isEmpty())

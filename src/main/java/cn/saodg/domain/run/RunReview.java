@@ -22,7 +22,7 @@ public record RunReview(UUID id, String dungeon, String difficulty, Outcome outc
     }
     public RunReview {
         if (id == null || dungeon == null || !dungeon.matches("[a-z0-9_.-]+:[a-z0-9_/.-]+") || difficulty == null
-                || !java.util.Set.of("trial", "standard", "elite").contains(difficulty) || outcome == null || phase == null
+                || !java.util.Set.of("trial", "standard", "elite", "extreme").contains(difficulty) || outcome == null || phase == null
                 || reason == null || reason.length() > 512 || elapsed < 0 || deaths < 0 || sequence < 0 || progress == null
                 || participationVersion < 1 || participationVersion > 2 || members == null || members.isEmpty() || members.size() > 4
                 || members.entrySet().stream().anyMatch(entry -> entry.getKey() == null || entry.getValue() == null || participationVersion == 2 && entry.getValue().present() > elapsed)

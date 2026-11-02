@@ -23,6 +23,13 @@ public final class DungeonArcher extends Skeleton {
         }
     }
 
+    @Override protected net.minecraft.world.entity.projectile.AbstractArrow getArrow(net.minecraft.world.item.ItemStack stack, float power) {
+        var arrow = super.getArrow(stack, power);
+        var attack = getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        if (attack != null && getPersistentData().getCompound("saodg").getBoolean("tuned_arrows")) { arrow.setBaseDamage(attack.getValue() / 3.0); }
+        return arrow;
+    }
+
     @Override public boolean canAttack(LivingEntity target) {
         return target instanceof ServerPlayer && SaodgApi.canHarm(this, target) && super.canAttack(target);
     }

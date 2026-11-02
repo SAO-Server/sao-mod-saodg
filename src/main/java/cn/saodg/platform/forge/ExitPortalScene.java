@@ -3,6 +3,7 @@ package cn.saodg.platform.forge;
 import cn.saodg.application.InstanceService;
 import cn.saodg.domain.layout.Layout;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
@@ -78,12 +79,16 @@ public final class ExitPortalScene {
         var boss = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
         var definition = run.snapshot.rooms().get(boss.definitionId());
         var arrival = StructurePlacer.world(run.record.slot, boss, definition, definition.arrival());
+        var hub = RewardChestScene.center(run, boss);
+        // Put the exit beyond the central reward area as seen from the entrance,
+        // rather than offsetting farther toward the wall behind the arrival marker.
+        var forward = arrival.getX() == hub.getX() && arrival.getZ() == hub.getZ() ? Direction.NORTH
+                : Direction.getNearest(hub.getX() - arrival.getX(), 0, hub.getZ() - arrival.getZ());
         var scene = load(level);
         for (int distance : new int[] {12, 16, 20, 10}) {
-            for (int direction = 0; direction < 4; direction++) {
-                int dx = direction == 1 ? 1 : direction == 3 ? -1 : 0;
-                int dz = direction == 0 ? 1 : direction == 2 ? -1 : 0;
-                var center = arrival.offset(dx * distance, 0, dz * distance);
+            for (var direction : List.of(forward, forward.getClockWise(), forward.getCounterClockWise(), forward.getOpposite())) {
+                int dx = direction.getStepX(), dz = direction.getStepZ();
+                var center = hub.offset(dx * distance, 0, dz * distance);
                 var rotation = dx == 0 ? Rotation.NONE : Rotation.CLOCKWISE_90;
                 var writes = new LinkedHashMap<BlockPos, BlockState>(); var aperture = new HashSet<BlockPos>();
                 boolean safe = true;
@@ -105,7 +110,7 @@ public final class ExitPortalScene {
                 // The direct approach stays on the authored floor; the model supplies two half-steps at its edge.
                 if (safe) {
                     for (int step = 0; step <= distance - 4; step++) {
-                        var at = arrival.offset(dx * step, 0, dz * step);
+                        var at = hub.offset(dx * step, 0, dz * step);
                         if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty() || !level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty()
                                 || !level.getBlockState(at).getFluidState().isEmpty() || !level.getBlockState(at.below()).isFaceSturdy(level, at.below(), net.minecraft.core.Direction.UP)) { safe = false; break; }
                     }

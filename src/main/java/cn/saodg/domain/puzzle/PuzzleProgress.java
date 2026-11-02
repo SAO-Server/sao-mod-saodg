@@ -77,6 +77,23 @@ public final class PuzzleProgress {
                 ? "saodg.puzzle.motor_accelerating" : "saodg.puzzle.motor_transfer_ready"; }
         return tick - starOpenedAt < CONTACTOR_GAP_TICKS ? "saodg.puzzle.motor_gap" : "saodg.puzzle.motor_delta_ready";
     }
+    /** Public console guidance only: 0..2 contacts, 3 optional start, -1 wait/finished. */
+    public int nextContactor(long tick) {
+        if (!type.equals("circuit") || circuitBonusCompleted || shortCircuited) { return -1; }
+        if (controls[0] == 0) { return controls[2] == 1 ? 2 : controls[1] == 0 ? 1 : 3; }
+        if (controls[1] == 1) { return tick - motorStartedAt < MOTOR_ACCELERATION_TICKS ? -1 : 1; }
+        return tick - starOpenedAt < CONTACTOR_GAP_TICKS ? -1 : 2;
+    }
+    public String contactorGuidance(long tick) {
+        if (shortCircuited) { return "saodg.ui.motor_failed"; }
+        if (circuitBonusCompleted) { return "saodg.guide.circuit.done"; }
+        return switch (nextContactor(tick)) {
+            case 3 -> "saodg.guide.circuit.optional";
+            case 2 -> "saodg.guide.circuit." + (controls[0] == 0 ? "open_delta" : "close_delta");
+            case 1 -> "saodg.guide.circuit." + (controls[1] == 0 ? "close_star" : "open_star");
+            default -> motorStatus(tick);
+        };
+    }
     /** KM1 supply, KMY star and KMD delta are group contacts, never loose live wires. */
     private boolean contactor(int control, UUID actor, long tick) {
         if (control == 0) {

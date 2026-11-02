@@ -33,8 +33,10 @@ public final class RewardChestScenePreview {
         String output = System.getProperty("saodg.rewardChestScenePreview");
         if (output == null || event.phase != TickEvent.Phase.END) { return; }
         var client = Minecraft.getInstance();
+        if (stage < 0) { client.stop(); return; }
         if (stage == 0 && client.screen instanceof TitleScreen && client.getOverlay() == null) {
             stage = 1; client.options.hideGui = true; client.options.guiScale().set(2); client.options.gamma().set(1D);
+            client.options.pauseOnLostFocus = false;
             client.options.fullscreen().set(false); if (client.getWindow().isFullscreen()) { client.getWindow().toggleFullScreen(); }
             client.getWindow().setWindowed(1280, 720);
             client.createWorldOpenFlows().loadLevel(client.screen, System.getProperty("saodg.rewardChestSceneWorld", "completion-rewards-preview"));
@@ -47,6 +49,13 @@ public final class RewardChestScenePreview {
             } catch (Exception error) { cn.saodg.bootstrap.Saodg.LOGGER.error("Scene startup diagnostic failed", error); }
         }
         if (stage == 1 && waiting > 1200) { client.stop(); return; }
+        // This opt-in fixture opens a disposable world copy; custom dimensions require the experimental prompt.
+        if (stage == 1 && client.screen instanceof net.minecraft.client.gui.screens.ConfirmScreen
+                && client.screen.getTitle().getString().contains("Experimental Settings")) {
+            client.screen.children().stream().filter(child -> child instanceof net.minecraft.client.gui.components.AbstractButton button
+                    && button.getMessage().getString().equals("Proceed"))
+                    .findFirst().ifPresent(child -> ((net.minecraft.client.gui.components.AbstractButton) child).onPress());
+        }
         if (stage != 3 || client.level == null || client.player == null) { return; }
         if (++ticks != 100 && ticks != 180 && ticks != 200) { return; }
         try {
@@ -80,20 +89,25 @@ public final class RewardChestScenePreview {
                 placer = new StructurePlacer(level, record.id, StructurePlacer.prepare(level, record.slot, layout, snapshot)); stage = 2;
             }
             if (!placer.tick(16384)) { return; }
-            run.rewardChest = cn.saodg.platform.forge.RewardChestScene.place(instances, run, level, cn.saodg.platform.forge.block.RewardChestTier.TREASURED);
-            placer.close(); camera(server, true); stage = 3;
+            run.rewardChest = cn.saodg.platform.forge.RewardChestScene.place(instances, run, level, List.of(cn.saodg.platform.forge.block.RewardChestTier.values()));
+            // Keep the furnishing chunks ticking while the spectator camera is transferred from the overworld.
+            // Temporary no-save entities would otherwise disappear if the placement tickets unload first.
+            camera(server, true); stage = 3;
         } catch (Exception error) { cn.saodg.bootstrap.Saodg.LOGGER.error("Reward chest scene setup failed", error); stage = -1; }
     }
 
     private static void camera(net.minecraft.server.MinecraftServer server, boolean wide) {
         try {
             var player = server.getPlayerList().getPlayers().get(0); player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
-            var at = run.rewardChest;
+            var arena = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
+            var at = cn.saodg.platform.forge.RewardChestScene.center(run, arena);
+            cn.saodg.bootstrap.Saodg.LOGGER.info("Reward scene boxes: {}", run.rewardChests.keySet().stream()
+                    .map(id -> server.getLevel(InstanceServiceDimension.KEY).getEntity(id)).map(entity -> entity == null ? "missing" : entity.position().toString()).toList());
             var method = InstanceService.class.getDeclaredMethod("controlledTeleport", net.minecraft.server.level.ServerPlayer.class,
                     net.minecraft.server.level.ServerLevel.class, double.class, double.class, double.class, float.class, float.class);
             method.setAccessible(true);
-            method.invoke(InstanceService.require(server), player, server.getLevel(InstanceServiceDimension.KEY), at.getX() + (wide ? 14.5 : 4.5),
-                    at.getY() + (wide ? 10D : 2.5D), at.getZ() + (wide ? 18.5 : 5.5), 142F, wide ? 25F : 19F);
+            method.invoke(InstanceService.require(server), player, server.getLevel(InstanceServiceDimension.KEY), at.getX() + (wide ? 10.5 : 7.5),
+                    at.getY() + (wide ? 12D : 6.5D), at.getZ() + (wide ? 14.5 : 10.5), 144F, wide ? 35F : 27F);
         } catch (Exception error) { throw new IllegalStateException(error); }
     }
     private RewardChestScenePreview() {}

@@ -18,7 +18,7 @@ import java.util.UUID;
 /** Opt-in render fixture: public projected state only, no world or server connection. */
 @Mod.EventBusSubscriber(modid = Saodg.MOD_ID, value = Dist.CLIENT)
 public final class PuzzlePreview {
-    private static final List<String> CASES = List.of("circuit_delta", "circuit_partial", "circuit_star", "circuit_accelerating", "circuit_gap", "circuit_done", "balance", "flow");
+    private static final List<String> CASES = List.of("circuit_delta", "circuit_partial", "circuit_star", "circuit_accelerating", "circuit_gap", "circuit_transfer_ready", "circuit_delta_ready", "circuit_stopped", "circuit_done", "balance", "flow");
     private static int ticks, current;
     private static String waitingScreen = "";
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
@@ -56,14 +56,28 @@ public final class PuzzlePreview {
         room.putBoolean("reset_available", !failed && !completed);
         room.putString("objective", failed ? "saodg.objective.puzzle_failed" : completed ? "saodg.objective.completed" : "saodg.objective.puzzle");
         if (type.equals("circuit")) {
-            boolean started = name.endsWith("accelerating") || name.endsWith("gap") || name.endsWith("done");
-            int[] controls = name.endsWith("delta") ? new int[]{0, 0, 1} : name.endsWith("partial") ? new int[]{0, 0, 0}
-                    : name.endsWith("accelerating") ? new int[]{1, 1, 0} : name.endsWith("gap") ? new int[]{1, 0, 0}
-                    : name.endsWith("done") ? new int[]{1, 0, 1} : new int[]{0, 1, 0};
-            room.putBoolean("completed", completed); room.putBoolean("motor_started", started); room.putBoolean("circuit_bonus_completed", name.endsWith("done"));
-            room.putString("motor_status", "saodg.puzzle.motor_" + (name.endsWith("done") ? "bonus_done" : started ? name.substring(8) : completed ? "ready" : "prepare"));
-            room.putLong("window", name.endsWith("accelerating") ? 80 : name.endsWith("gap") ? 8 : 0);
-            room.putIntArray("controls", controls); room.putInt("progress", completed ? 3 : 0);
+            var puzzle = new cn.saodg.domain.puzzle.PuzzleProgress("circuit", 8, 1);
+            long tick = 0;
+            if (!name.endsWith("delta")) { puzzle.interact(2, id, 0); }
+            if (!name.endsWith("delta") && !name.endsWith("partial")) { puzzle.interact(1, id, 1); }
+            if (!name.endsWith("delta") && !name.endsWith("partial") && !name.endsWith("star")) {
+                puzzle.startMotor(id, 10); tick = 30;
+                if (name.endsWith("transfer_ready")) { tick = 110; }
+                if (name.endsWith("gap") || name.endsWith("delta_ready") || name.endsWith("done") || name.endsWith("stopped")) {
+                    puzzle.interact(1, id, 110); tick = 112;
+                    if (name.endsWith("delta_ready")) { tick = 120; }
+                    if (name.endsWith("done")) { puzzle.interact(2, id, 120); tick = 120; }
+                    if (name.endsWith("stopped")) { puzzle.interact(0, id, 112); }
+                }
+            }
+            room.putBoolean("completed", puzzle.completed()); room.putBoolean("puzzle_completed", puzzle.completed());
+            room.putBoolean("motor_started", puzzle.motorStarted()); room.putBoolean("circuit_bonus_completed", puzzle.circuitBonusCompleted());
+            room.putBoolean("motor_available", puzzle.canStartMotor()); room.putBoolean("reset_available", !puzzle.completed());
+            room.putString("motor_status", puzzle.motorStatus(tick)); room.putString("console_step", puzzle.contactorGuidance(tick));
+            room.putInt("console_next", puzzle.nextContactor(tick));
+            room.putLong("window", puzzle.remainingTicks(tick));
+            room.putIntArray("controls", puzzle.controlValues().stream().mapToInt(Integer::intValue).toArray()); room.putInt("progress", puzzle.progress());
+            room.putString("objective", puzzle.completed() ? puzzle.motorStatus(tick).replace("saodg.puzzle.", "saodg.ui.") : "saodg.objective.puzzle");
             room.putIntArray("targets", new int[]{1, 1, 1});
         } else if (type.equals("balance")) {
             room.putIntArray("controls", new int[]{2, 1, 0}); room.putIntArray("values", new int[]{7}); room.putIntArray("targets", new int[]{13}); room.putInt("progress", 1);
@@ -72,5 +86,15 @@ public final class PuzzlePreview {
         }
         run.put("room_objective", room);
         ClientState.accept(StateUpdate.diff(UUID.randomUUID(), 0, true, true, new CompoundTag(), root));
+        // Exercise the actual public navigation; the menu now opens on the map by default.
+        var client = Minecraft.getInstance();
+        if (client.screen instanceof DungeonScreen screen) {
+            for (var child : List.copyOf(screen.children())) {
+                if (child instanceof net.minecraft.client.gui.components.AbstractButton button
+                        && button.getMessage().getString().equals(net.minecraft.network.chat.Component.translatable("saodg.ui.room_details").getString())) {
+                    button.onPress(); break;
+                }
+            }
+        }
     }
 }

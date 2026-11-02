@@ -22,40 +22,45 @@ import java.util.UUID;
 
 /** An immovable, temporary entrance to personal rewards. It owns no inventory or reward payload. */
 public final class DungeonRewardChest extends Entity {
-    public static final float MODEL_SCALE = 3F;
+    public static final float MODEL_SCALE = 1.8F;
     public static final float WIDTH = MODEL_SCALE;
     public static final float HEIGHT = MODEL_SCALE * 19F / 16F;
-    // The rotated open lid reaches farther than the closed case; reserve its full swept volume.
-    public static final float PLACEMENT_WIDTH = 4.6F;
-    public static final float PLACEMENT_HEIGHT = 4.65F;
     private static final EntityDataAccessor<Integer> TIER = SynchedEntityData.defineId(DungeonRewardChest.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> OPEN = SynchedEntityData.defineId(DungeonRewardChest.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Optional<UUID>> RUN = SynchedEntityData.defineId(DungeonRewardChest.class, EntityDataSerializers.OPTIONAL_UUID);
     private long closeAt;
 
     public DungeonRewardChest(EntityType<? extends DungeonRewardChest> type, Level level) {
-        super(type, level); noPhysics = true; setNoGravity(true); setInvulnerable(true);
+        super(type, level); noPhysics = true; setNoGravity(true); setInvulnerable(true); refreshDimensions();
     }
     @Override protected void defineSynchedData() {
         entityData.define(TIER, 0); entityData.define(OPEN, false); entityData.define(RUN, Optional.empty());
     }
     public void bind(UUID run, RewardChestTier tier) {
         if (level().isClientSide || entityData.get(RUN).isPresent()) { throw new IllegalStateException("reward chest already bound or on client"); }
-        entityData.set(RUN, Optional.of(run)); entityData.set(TIER, tier.ordinal());
+        entityData.set(RUN, Optional.of(run)); entityData.set(TIER, tier.ordinal()); refreshDimensions();
     }
     public UUID runId() { return entityData.get(RUN).orElse(null); }
     public RewardChestTier tier() { return RewardChestTier.values()[Math.max(0, Math.min(RewardChestTier.values().length - 1, entityData.get(TIER)))]; }
+    public float modelScale() { return tier().scale(); }
+    @Override public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
+        return net.minecraft.world.entity.EntityDimensions.fixed(tier().width(), tier().height());
+    }
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (TIER.equals(key)) { refreshDimensions(); }
+    }
     public boolean open() { return entityData.get(OPEN); }
     public void showOpen() {
         if (level().isClientSide) { return; }
         entityData.set(OPEN, true); closeAt = level().getGameTime() + 40;
         level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.CHEST_OPEN, net.minecraft.sounds.SoundSource.BLOCKS, .8F, .85F);
         ((net.minecraft.server.level.ServerLevel) level()).sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANT,
-                getX(), getY() + MODEL_SCALE, getZ(), 24, 1, .4, 1, .2);
+                getX(), getY() + modelScale(), getZ(), 24, 1, .4, 1, .2);
     }
     @Override public void tick() {
         super.tick(); setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-        if (level().isClientSide && tickCount % 5 == 0) { cn.saodg.platform.forge.RewardChestScene.animate(level(), blockPosition(), tier(), MODEL_SCALE); }
+        if (level().isClientSide && tickCount % 5 == 0) { cn.saodg.platform.forge.RewardChestScene.animate(level(), position(), tier(), modelScale()); }
         if (!level().isClientSide && open() && level().getGameTime() >= closeAt) {
             entityData.set(OPEN, false);
             level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.CHEST_CLOSE, net.minecraft.sounds.SoundSource.BLOCKS, .6F, .85F);

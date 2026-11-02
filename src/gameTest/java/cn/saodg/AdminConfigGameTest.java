@@ -18,6 +18,42 @@ import java.util.*;
 @GameTestHolder("saodg_config")
 @PrefixGameTestTemplate(false)
 public final class AdminConfigGameTest {
+    @GameTest(template = "empty", batch = "death_risk_confirmation", timeoutTicks = 200)
+    public static void eachMemberMustAcknowledgeLossAndRosterRevisionInvalidatesConsent(GameTestHelper helper) throws Exception {
+        var server = helper.getLevel().getServer(); var instances = InstanceService.require(server);
+        var actor = CombatGameTest.portalPeer(helper, helper.absolutePos(new BlockPos(2, 2, 2)));
+        var guest = CombatGameTest.portalPeer(helper, helper.absolutePos(new BlockPos(4, 2, 2)));
+        boolean floors = SaodgConfig.REQUIRE_SAO_FLOORS.get();
+        var keep = actor.player().level().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY);
+        boolean previous = keep.get();
+        try {
+            SaodgConfig.REQUIRE_SAO_FLOORS.set(false); keep.set(false, server);
+            instances.createLobby(actor.player(), "trial"); instances.invite(actor.player(), guest.player());
+            instances.joinLobby(guest.player(), actor.player().getUUID());
+            var lobby = instances.lobbyFor(actor.player().getUUID());
+            rejected(helper, () -> instances.confirm(actor.player(), lobby.revision()));
+            instances.confirm(actor.player(), lobby.revision(), true);
+            helper.assertTrue(instances.deathRiskConfirmed(actor.player(), instances.lobbyFor(actor.player().getUUID())), "Readiness records this player's explicit loss acknowledgement");
+            helper.assertTrue(!instances.deathRiskConfirmed(guest.player(), lobby), "Leader consent never acknowledges risk for a different member");
+            rejected(helper, () -> instances.confirm(guest.player(), lobby.revision()));
+            instances.confirm(guest.player(), lobby.revision(), true);
+            var changed = instances.configure(actor.player(), "extreme");
+            helper.assertTrue(!instances.deathRiskConfirmed(actor.player(), changed), "Difficulty change invalidates previous consent");
+            SaodgConfig.REQUIRE_SAO_FLOORS.set(true);
+            helper.assertTrue(instances.progression().rejection(actor.player(), instances.content().dungeons().get("saodg:ruins_01"), "trial").equals("saodg.progression.floor_unavailable"), "Missing FTB progress cannot silently unlock entry, even in development mode");
+            var tuning = new cn.saodg.domain.encounter.EncounterTuning("minecraft:husk", 7, 2, 3, false);
+            helper.assertTrue(EncounterTuningCodec.load(EncounterTuningCodec.save(tuning)).equals(tuning), "Frozen encounter configuration survives journal round-trip");
+            var extreme = new RewardTuning(120, 240, 420, 60, 30, 900);
+            helper.assertTrue(RewardTuningCodec.load(RewardTuningCodec.save(extreme)).maximum("extreme") == 900, "Extreme reward amount survives readback");
+            helper.succeed();
+        } finally {
+            if (instances.lobbyFor(actor.player().getUUID()) != null) { instances.leave(actor.player()); }
+            if (instances.lobbyFor(guest.player().getUUID()) != null) { instances.leave(guest.player()); }
+            SaodgConfig.REQUIRE_SAO_FLOORS.set(floors); keep.set(previous, server);
+            server.getPlayerList().remove(actor.player()); actor.channel().finishAndReleaseAll();
+            server.getPlayerList().remove(guest.player()); guest.channel().finishAndReleaseAll();
+        }
+    }
     @GameTest(template = "empty", batch = "admin_config", timeoutTicks = 1000)
     public static void administratorsShareVersionedAtomicPersistedSettingsAndNonOperatorsCannotWrite(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer(); var instances = InstanceService.require(server); var service = instances.adminConfig();
@@ -36,8 +72,10 @@ public final class AdminConfigGameTest {
             rejected(helper, () -> service.apply(outsider.player().createCommandSourceStack(), revision, Map.of("presentation.uiSyncIntervalTicks", "12")));
             var forged = new ServerPlayer(server, helper.getLevel(), a.player().getGameProfile());
             rejected(helper, () -> service.snapshot(forged.createCommandSourceStack(), ""));
-            service.apply(first, revision, Map.of("presentation.uiSyncIntervalTicks", "12", "rewards.mathBonusXp", "37"));
-            helper.assertTrue(SaodgConfig.UI_SYNC_INTERVAL_TICKS.get() == 12 && SaodgConfig.MATH_BONUS_XP.get() == 37, "Both validated entries apply together");
+            service.apply(first, revision, Map.of("presentation.uiSyncIntervalTicks", "12", "rewards.mathBonusXp", "37", "spawning.bodySpacing", "0.75", "spawning.avoidPlayersRadius", "8", "spawning.rangedHighGround", "false"));
+            helper.assertTrue(SaodgConfig.UI_SYNC_INTERVAL_TICKS.get() == 12 && SaodgConfig.MATH_BONUS_XP.get() == 37, "Validated entries apply together");
+            helper.assertTrue(SaodgConfig.SPAWN_BODY_SPACING.get() == .75 && SaodgConfig.SPAWN_AVOID_PLAYERS_RADIUS.get() == 8
+                    && !SaodgConfig.SPAWN_RANGED_HIGH_GROUND.get(), "Spawn preferences reach authoritative server config");
             rejected(helper, () -> service.apply(second, revision, Map.of("rewards.mathBonusXp", "99")));
             helper.assertTrue(SaodgConfig.MATH_BONUS_XP.get() == 37, "Second operator cannot overwrite a stale snapshot");
             String current = service.revision(first);
@@ -61,7 +99,7 @@ public final class AdminConfigGameTest {
             server.getPlayerList().deop(b.player().getGameProfile());
             rejected(helper, () -> service.apply(second, service.revision(first), Map.of("presentation.uiSyncIntervalTicks", "18")));
             helper.assertTrue(SaodgConfig.UI_SYNC_INTERVAL_TICKS.get() == 14, "Revoking OP invalidates a previously opened editor and cached command source");
-            helper.assertTrue(AdminConfigCatalog.entries().size() == 36, "Every supported server setting is in the explicit allowlist");
+            helper.assertTrue(AdminConfigCatalog.entries().size() == 65, "Every supported server setting is in the explicit allowlist");
             helper.succeed();
         } finally {
             if (instances.lobbyFor(a.player().getUUID()) != null) { instances.leave(a.player()); }
@@ -81,7 +119,11 @@ public final class AdminConfigGameTest {
             var snapshot = instances.content(); var dungeon = snapshot.dungeons().get("saodg:ruins_01");
             var layout = new LayoutGenerator().generate(8, snapshot.hash(), dungeon.sequences().get("trial"), snapshot.pool(dungeon));
             var record = new RunRecord(UUID.randomUUID(), 0, List.of(player.getUUID()), layout, snapshot, dungeon, "trial"); record.rewardTuning = tuning;
+            record.encounterTuning = new cn.saodg.domain.encounter.EncounterTuning("minecraft:spider", 6, 2, 3, false);
             var persisted = record.save(); helper.assertTrue(RunRecord.load(persisted).rewardTuning.equals(tuning), "Run record freezes every XP parameter");
+            helper.assertTrue(RunRecord.load(persisted).encounterTuning.equals(record.encounterTuning), "Run journal freezes the entire encounter policy");
+            persisted.remove("encounter_tuning");
+            helper.assertTrue(RunRecord.load(persisted).encounterTuning.equals(cn.saodg.domain.encounter.EncounterTuning.DEFAULT), "Historical runs keep their original unscaled encounter behavior");
             persisted.remove("reward_tuning"); helper.assertTrue(RunRecord.load(persisted).rewardTuning.equals(RewardTuning.DEFAULT), "Old run journals keep the historical XP policy");
             var malformed = RewardTuningCodec.save(tuning); malformed.putInt("version", 2);
             rejected(helper, () -> RewardTuningCodec.load(malformed));
@@ -118,7 +160,7 @@ public final class AdminConfigGameTest {
             buffer.clear(); buffer.writeVarLong(4); buffer.writeBoolean(true); buffer.writeUtf("a".repeat(64)); buffer.writeVarInt(2);
             buffer.writeUtf("rewards.mathBonusXp"); buffer.writeUtf("45"); buffer.writeUtf("rewards.mathBonusXp"); buffer.writeUtf("46");
             rejected(helper, () -> AdminConfigRequest.decode(buffer));
-            buffer.clear(); buffer.writeVarLong(4); buffer.writeBoolean(true); buffer.writeUtf("a".repeat(64)); buffer.writeVarInt(49);
+            buffer.clear(); buffer.writeVarLong(4); buffer.writeBoolean(true); buffer.writeUtf("a".repeat(64)); buffer.writeVarInt(AdminConfigRequest.MAX_EDITS + 1);
             rejected(helper, () -> AdminConfigRequest.decode(buffer));
             var root = new CompoundTag(); root.putString("status", "saodg.config.saved");
             var view = new AdminConfigView(3, false, root); root.putString("status", "changed");

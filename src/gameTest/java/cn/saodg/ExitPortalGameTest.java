@@ -21,7 +21,7 @@ import java.util.*;
 @GameTestHolder("saodg_exit")
 @PrefixGameTestTemplate(false)
 public final class ExitPortalGameTest {
-    @GameTest(template = "empty", timeoutTicks = 1600)
+    @GameTest(template = "empty", timeoutTicks = 6400)
     public static void allThreeArenasSpawnSafeGateAndReturnMembersIndividually(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer(); var service = InstanceService.require(server); var content = service.content();
         var level = server.getLevel(InstanceServiceDimension.KEY); var dungeon = content.dungeons().get("saodg:ruins_01");
@@ -31,14 +31,16 @@ public final class ExitPortalGameTest {
         List<StructurePlacer.Write>[] authored = new List[] {null};
         helper.onEachTick(() -> {
             try {
-                if (index[0] == arenas.size()) { helper.succeed(); return; }
+                if (index[0] == arenas.size() * 4) { helper.succeed(); return; }
                 if (placer[0] == null) {
-                    var boss = arenas.get(index[0]);
+                    var boss = arenas.get(index[0] / 4); int rotation = index[0] % 4;
                     var blood = content.rooms().get("saodg:fixed/rune_blood_hall");
                     var entry = new Layout.PlacedRoom(0, blood.id(), Layout.Kind.OUTPOST, new Cell(0, 0), 0, blood.shape(), blood.template().ports());
-                    var placed = new Layout.PlacedRoom(1, boss.id(), Layout.Kind.BOSS, Layout.BOSS_ARENA_ORIGIN, 0, boss.shape(), boss.template().ports());
+                    var placed = new Layout.PlacedRoom(1, boss.id(), Layout.Kind.BOSS, Layout.BOSS_ARENA_ORIGIN, rotation, boss.shape().rotate(rotation),
+                            boss.template().ports().stream().map(port -> port.rotate(boss.shape(), rotation, 48)).toList());
                     var layout = new Layout(17, content.hash(), List.of(entry, placed), List.of(new Layout.Link(0, "boss_portal", 1, "portal_arrival", true, true)));
                     var record = new RunRecord(UUID.randomUUID(), 3, List.of(UUID.randomUUID()), layout, content, dungeon, "trial");
+                    record.rewardProfile = dungeon.developmentMaterialRewardProfile();
                     record.phase = RunPhase.BOSS_ACTIVE; fixture[0] = new InstanceService.RuntimeRun(record, layout, content);
                     authored[0] = StructurePlacer.prepare(level, record.slot, layout, content);
                     placer[0] = new StructurePlacer(level, record.id, authored[0]); return;
@@ -50,13 +52,14 @@ public final class ExitPortalGameTest {
                     boolean refused = false;
                     try { ExitPortalScene.place(service, run, level); } catch (java.io.IOException expected) { refused = true; }
                     helper.assertTrue(refused, "Do not spawn a gate before boss completion");
-                    run.record.completed.add(1); run.record.phase = RunPhase.SETTLING;
+                    run.record.completed.addAll(List.of(0, 1)); run.record.phase = RunPhase.SETTLING;
                     var definition = run.snapshot.rooms().get(run.layout.rooms().get(1).definitionId());
                     var arrival = StructurePlacer.world(run.record.slot, run.layout.rooms().get(1), definition, definition.arrival());
+                    var hub = RewardChestScene.center(run, run.layout.rooms().get(1));
                     var obstructions = new LinkedHashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
                     for (int distance : new int[] {12, 16, 20, 10}) {
                         for (var direction : List.of(net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.WEST)) {
-                            var at = arrival.relative(direction, distance).above(10); obstructions.put(at, level.getBlockState(at)); level.setBlock(at, Blocks.DIAMOND_BLOCK.defaultBlockState(), 2);
+                            var at = hub.relative(direction, distance).above(10); obstructions.put(at, level.getBlockState(at)); level.setBlock(at, Blocks.DIAMOND_BLOCK.defaultBlockState(), 2);
                         }
                     }
                     refused = false;
@@ -66,18 +69,37 @@ public final class ExitPortalGameTest {
                     obstructions.forEach((at, state) -> level.setBlock(at, state, 2));
                     // Force the first arena to exercise a quarter-turned gate and rotated block states.
                     if (index[0] == 0) {
-                        obstructions.keySet().stream().filter(at -> at.getX() == arrival.getX()).forEach(at -> level.setBlock(at, Blocks.DIAMOND_BLOCK.defaultBlockState(), 2));
+                        obstructions.keySet().stream().filter(at -> at.getX() == hub.getX()).forEach(at -> level.setBlock(at, Blocks.DIAMOND_BLOCK.defaultBlockState(), 2));
                     }
                     service.settlement().begin(run, server);
                     var rewardCenter = cn.saodg.platform.forge.RewardChestScene.center(run, run.layout.rooms().get(1));
-                    helper.assertTrue(run.rewardChest.getX() == rewardCenter.getX() && run.rewardChest.getZ() == rewardCenter.getZ(),
-                            "Reward chest uses the actual arena center, independently of the offset arrival marker: " + run.rewardChest + " / " + rewardCenter);
-                    helper.assertTrue(run.exitPortal != null && run.exitPortal.aperture().size() == 34, "Actual arena must have room for the entire victory gate: " + arenas.get(index[0]).id());
-                    if (index[0] == 0) {
-                        helper.assertTrue(run.exitPortal.center().getX() != arrival.getX(), "An obstruction selects the rotated safe alternative");
-                        obstructions.forEach((at, state) -> { if (at.getX() == arrival.getX()) { level.setBlock(at, state, 2); } });
+                    helper.assertTrue(run.rewardChests.size() == 5
+                                    && Math.abs(run.rewardChests.values().stream().mapToDouble(value -> value.position().x).average().orElseThrow() - rewardCenter.getX() - .5) < .001
+                                    && Math.abs(run.rewardChests.values().stream().mapToDouble(value -> value.position().z).average().orElseThrow() - rewardCenter.getZ() - .5) < .001,
+                            "All unlocked reward boxes remain centered on the actual arena, independently of arrival and the primary box offset: " + run.rewardChests.values());
+                    for (var id : run.rewardChests.keySet()) {
+                        var box = (cn.saodg.platform.forge.entity.DungeonRewardChest) level.getEntity(id);
+                        var towardCenter = net.minecraft.world.phys.Vec3.atBottomCenterOf(rewardCenter).subtract(box.position());
+                        helper.assertTrue(box.tier() == cn.saodg.platform.forge.block.RewardChestTier.AZURE
+                                        ? towardCenter.lengthSqr() < .001
+                                        : Math.abs(towardCenter.x) == 4 && Math.abs(towardCenter.z) == 4
+                                        && box.getLookAngle().dot(towardCenter.normalize()) > .9999,
+                                "Every arena rotation preserves inward-facing corner boxes and the azure center box");
                     }
-                    helper.assertTrue(level.getEntity(run.rewardChestEntity) instanceof cn.saodg.platform.forge.entity.DungeonRewardChest && level.getBlockState(run.rewardChest).isAir(), "A scaled reward entity occupies the center without placing a block");
+                    helper.assertTrue(run.exitPortal != null && run.exitPortal.aperture().size() == 34, "Actual arena must have room for the entire victory gate: " + definition.id() + " rotation " + index[0] % 4);
+                    var exit = run.exitPortal.center();
+                    int distance = Math.abs(exit.getX() - hub.getX()) + Math.abs(exit.getZ() - hub.getZ());
+                    helper.assertTrue(distance >= 10 && distance <= 20 && (exit.getX() == hub.getX() || exit.getZ() == hub.getZ()),
+                            "Exit remains near the central reward area, on a cardinal approach rather than near the arrival wall");
+                    if (index[0] == 0) {
+                        helper.assertTrue(exit.getX() != hub.getX(), "An obstruction selects the rotated safe alternative");
+                        obstructions.forEach((at, state) -> { if (at.getX() == hub.getX()) { level.setBlock(at, state, 2); } });
+                    } else {
+                        helper.assertTrue((long) (exit.getX() - hub.getX()) * (arrival.getX() - hub.getX())
+                                        + (long) (exit.getZ() - hub.getZ()) * (arrival.getZ() - hub.getZ()) < 0,
+                                "Unobstructed exit lies across the reward area from the entrance in every arena rotation");
+                    }
+                    helper.assertTrue(level.getEntity(run.rewardChestEntity) instanceof cn.saodg.platform.forge.entity.DungeonRewardChest && level.getBlockState(run.rewardChest).isAir(), "The primary reward entity keeps its registered position without placing a block");
                     for (var at : run.exitPortal.aperture()) {
                         helper.assertTrue(level.getBlockState(at).is(SaodgRegistries.EXIT_PORTAL.get()) && level.getBlockState(at).getCollisionShape(level, at).isEmpty(), "All 34 aperture cells are active and non-colliding");
                     }
@@ -94,7 +116,7 @@ public final class ExitPortalGameTest {
                 }
                 if (!cleanup[0].tick(16384)) { return; }
                 for (var at : run.exitPortal.aperture()) { helper.assertTrue(level.getBlockState(at).isAir(), "Normal instance cleanup removes the entire gate"); }
-                helper.assertTrue(level.getEntity(run.rewardChestEntity) == null, "Normal instance cleanup removes the registered reward entity");
+                helper.assertTrue(run.rewardChests.keySet().stream().allMatch(id -> level.getEntity(id) == null), "Normal instance cleanup removes every registered reward entity");
                 cleanup[0].close(); placer[0].close();
                 helper.assertTrue(cleanup[0].ticketCount() == 0 && placer[0].ticketCount() == 0, "Release all generation and cleanup chunk tickets");
                 index[0]++; placer[0] = null; cleanup[0] = null;
@@ -108,7 +130,7 @@ public final class ExitPortalGameTest {
     private static void verifyWalk(GameTestHelper helper, InstanceService service, InstanceService.RuntimeRun run) {
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
         var room = run.layout.rooms().get(1); var definition = run.snapshot.rooms().get(room.definitionId());
-        var arrival = StructurePlacer.world(run.record.slot, room, definition, definition.arrival()); var center = run.exitPortal.center();
+        var arrival = RewardChestScene.center(run, room); var center = run.exitPortal.center();
         int dx = Integer.signum(center.getX() - arrival.getX()), dz = Integer.signum(center.getZ() - arrival.getZ());
         int distance = Math.abs(center.getX() - arrival.getX()) + Math.abs(center.getZ() - arrival.getZ());
         for (double step = 0; step <= distance; step += .25) {

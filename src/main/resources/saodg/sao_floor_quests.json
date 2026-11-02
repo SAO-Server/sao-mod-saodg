@@ -1,0 +1,84 @@
+{
+    "clearQuests": [
+        {
+            "floor": 1,
+            "id": "1D9E18BB07368982"
+        },
+        {
+            "floor": 2,
+            "id": "01D6AE3E189DA7AB"
+        },
+        {
+            "floor": 3,
+            "id": "286A4D3C4F7611AE"
+        },
+        {
+            "floor": 4,
+            "id": "28537FEA5AE86B70"
+        },
+        {
+            "floor": 5,
+            "id": "7FFFFAA39722F744"
+        },
+        {
+            "floor": 6,
+            "id": "1428819625FBAA8D"
+        },
+        {
+            "floor": 7,
+            "id": "67761087EBC993D9"
+        },
+        {
+            "floor": 8,
+            "id": "40D9611E1F2A562C"
+        },
+        {
+            "floor": 9,
+            "id": "3E7DA07555498262"
+        },
+        {
+            "floor": 10,
+            "id": "536EDBE03401ACFF"
+        },
+        {
+            "floor": 11,
+            "id": "491A90D892519E60"
+        },
+        {
+            "floor": 12,
+            "id": "5B16C56503BA5A07"
+        },
+        {
+            "floor": 13,
+            "id": "0E441F856CE9CA47"
+        },
+        {
+            "floor": 14,
+            "id": "7BD0E855F4D52DFF"
+        },
+        {
+            "floor": 15,
+            "id": "523203B267189569"
+        },
+        {
+            "floor": 16,
+            "id": "362717D580E1EAD8"
+        },
+        {
+            "floor": 17,
+            "id": "2003517199534B37"
+        },
+        {
+            "floor": 18,
+            "id": "4DD74CCCA87072BF"
+        },
+        {
+            "floor": 19,
+            "id": "3B0CEC8EC8FF98AD"
+        },
+        {
+            "floor": 20,
+            "id": "493488E3C144DEDA"
+        }
+    ]
+}

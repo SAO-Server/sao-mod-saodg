@@ -110,6 +110,13 @@ public final class ProgressionService {
         var access = definition.access().get(difficulty);
         if (access == null) { return "saodg.error.content"; }
         var profile = profile(player); if (!profile.known) { return profile.reason; }
+        if (cn.saodg.platform.forge.SaodgConfig.REQUIRE_SAO_FLOORS.get()) {
+            var settings = cn.saodg.platform.forge.SaodgConfig.DIFFICULTY.get(difficulty);
+            if (settings == null) { return "saodg.error.content"; }
+            var cleared = cn.saodg.integration.sao.SaoFloorProgress.cleared(player, settings.requiredFloor().get());
+            if (!cleared.known()) { return "saodg.progression.floor_unavailable"; }
+            if (!cleared.value()) { return "saodg.progression.floor_locked"; }
+        }
         if (cn.saodg.platform.forge.SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get()) { return ""; }
         return switch (access.requirements().check(profile.level.level(), route -> clears(player.getUUID(), route))) {
             case NONE -> ""; case LEVEL -> "saodg.progression.level_locked"; case CLEARS -> "saodg.progression.clear_locked";

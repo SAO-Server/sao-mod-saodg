@@ -48,7 +48,12 @@ public final class RoomTraversalGameTest {
                     placed[0] = new Layout.PlacedRoom(0, definition.id(), definition.kind(), new Cell(0, 0), selected.rotation(), shape,
                             definition.ports().stream().map(port -> port.rotate(definition.shape(), selected.rotation(), 48)).toList());
                     identity[0] = UUID.randomUUID();
-                    var layout = new Layout(0, runtime.content().hash(), List.of(placed[0]), List.of());
+                    // This fixture validates authored exits, not graph-specific closed walls.
+                    // Keep all original port targets below, but omit caps from the isolated
+                    // template placement. DoorwayWallFillGameTest checks unused-port seals.
+                    var templateRoom = new Layout.PlacedRoom(placed[0].index(), placed[0].definitionId(), placed[0].kind(),
+                            placed[0].origin(), placed[0].rotation(), placed[0].shape(), List.of());
+                    var layout = new Layout(0, runtime.content().hash(), List.of(templateRoom), List.of());
                     placer[0] = new StructurePlacer(level, identity[0], StructurePlacer.prepare(level, slot, layout, runtime.content())); return;
                 }
                 if (cleanup[0] == null) {

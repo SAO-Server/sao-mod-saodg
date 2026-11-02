@@ -376,9 +376,15 @@ public final class CombatGameTest {
                             int totalWaves = run.layout.rooms().stream().map(placed -> run.snapshot.rooms().get(placed.definitionId()).encounter())
                                     .filter(id -> !id.isEmpty()).mapToInt(id -> run.snapshot.encounters().get(id).waves().size()).sum();
                             int expectedBodies = run.snapshot.encounters().get(bloodDefinition.encounter()).waves().stream()
-                                    .mapToInt(wave -> cn.saodg.domain.encounter.EncounterBalance.population(wave.count(), bloodDefinition.shape().cells().size(), wave.starredCount(), totalWaves)).sum();
+                                    .mapToInt(wave -> run.record.encounterTuning.population(wave.count(), bloodDefinition.shape().cells().size(), wave.starredCount(), totalWaves)).sum();
                             helper.assertTrue(bloodBetweenChecked[0] && run.record.managed.values().stream().filter(value -> value.room() == current.index()).count() == expectedBodies,
                                     "The second blood batch must add its allocated population after the real inter-round wait");
+                            var beforePortal = cn.saodg.platform.forge.RoomSpawnPlacement.beforePortal(run.record.slot, current, bloodDefinition);
+                            for (var registration : run.record.managed.values()) {
+                                if (registration.room() != current.index() || run.record.confirmedEnemyDeaths.contains(registration.id())) { continue; }
+                                var body = level.getEntity(registration.id());
+                                helper.assertTrue(body != null && beforePortal.test(body.blockPosition()), "Both rune waves spawn all stars and ordinary enemies before the portal");
+                            }
                             bloodSecondChecked[0] = true;
                         }
                     }
@@ -448,6 +454,13 @@ public final class CombatGameTest {
                     killRegistered(runtime, run, player, false); return;
                 }
                 var roomDefinition = run.snapshot.rooms().get(current.definitionId());
+                if (current.kind() == Layout.Kind.OUTPOST && run.record.completed.contains(current.index())) {
+                    helper.assertTrue(run.record.phase == RunPhase.BOSS_READY && run.record.keys == 1 && !run.record.pendingKeys.containsKey(current.index()),
+                            "The final confirmed rune star opens the portal before any key pickup tick");
+                    for (var at : runtime.encounters().bossPortalCells(run)) {
+                        helper.assertTrue(runtime.encounters().isBossPortal(run, at), "Final star death immediately activates the complete rune portal");
+                    }
+                }
                 if (iteration[0] == 0 && current.kind() == Layout.Kind.SAFE && !safeExitChecked[0]) {
                     int position = run.bloodRoute.rooms().indexOf(current.index()); int previousRoom = run.bloodRoute.rooms().get(position - 1);
                     var entranceLink = run.layout.links().stream().filter(link -> link.a() == previousRoom && link.b() == current.index() || link.b() == previousRoom && link.a() == current.index()).findFirst().orElseThrow();

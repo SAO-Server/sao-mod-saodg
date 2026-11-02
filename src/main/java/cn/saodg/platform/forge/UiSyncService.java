@@ -35,6 +35,10 @@ public final class UiSyncService {
         }
     }
     public void open(ServerPlayer player) { send(player, true, true); }
+    private final Set<UUID> guideOpen = new HashSet<>();
+    public void openGuide(ServerPlayer player) {
+        guideOpen.add(player.getUUID()); try { send(player, true, true); } finally { guideOpen.remove(player.getUUID()); }
+    }
     public void openParty(ServerPlayer player) {
         partyOpen.add(player.getUUID()); try { send(player, true, true); } finally { partyOpen.remove(player.getUUID()); }
     }
@@ -47,10 +51,13 @@ public final class UiSyncService {
         try { openRewards(player); } finally { settlementOpen.remove(player.getUUID()); }
     }
     private final Set<UUID> chestOpen = new HashSet<>();
-    public void openRewardChest(ServerPlayer player) {
+    private record ChestView(UUID run, cn.saodg.platform.forge.block.RewardChestTier tier) {}
+    private final Map<UUID, ChestView> chestViews = new HashMap<>();
+    public void openRewardChest(ServerPlayer player, UUID run, cn.saodg.platform.forge.block.RewardChestTier tier) {
         sessions.computeIfAbsent(player.getUUID(), ignored -> new Session()).notice = "";
         chestOpen.add(player.getUUID());
-        try { openSettlement(player); } finally { chestOpen.remove(player.getUUID()); }
+        chestViews.put(player.getUUID(), new ChestView(run, tier));
+        try { openSettlement(player); } finally { chestOpen.remove(player.getUUID()); chestViews.remove(player.getUUID()); }
     }
     private final java.util.Set<UUID> rewardOpen = new java.util.HashSet<>();
     private final Set<UUID> settlementOpen = new HashSet<>();
@@ -89,7 +96,7 @@ public final class UiSyncService {
                     instances.invite(player, invited);
                 }
                 case REMOVE_MEMBER -> instances.removeLobbyMember(player, UUID.fromString(action.choice()), action.revision());
-                case READY -> instances.confirm(player, action.revision());
+                case READY -> instances.confirm(player, action.revision(), action.choice().equals("accept_death_risk"));
                 case START -> instances.startLobby(player, action.revision(), new java.security.SecureRandom().nextLong());
                 case BOSS_READY -> instances.encounters().readyBoss(player, action.revision());
                 case LEAVE -> {
@@ -120,11 +127,23 @@ public final class UiSyncService {
         session.sent = now;
     }
 
+    /** Items of this payload's chest that only drop by chance, looked up in the profile the payload was rolled from (by its version). */
+    private static java.util.Set<String> chanceItems(cn.saodg.infrastructure.content.DungeonContent.Snapshot content, cn.saodg.domain.reward.RewardPayload payload) {
+        if (content == null) { return java.util.Set.of(); }
+        for (var profile : content.rewards().values()) { if (profile.version().equals(payload.version())) { return profile.chanceItems(payload.choice()); } }
+        return java.util.Set.of();
+    }
     private CompoundTag snapshot(ServerPlayer player, String notice) {
         boolean showRewards = rewardOpen.contains(player.getUUID());
         CompoundTag root = new CompoundTag(); root.putBoolean("open_rewards", showRewards); root.putString("notice", notice); root.putBoolean("operator", player.hasPermissions(2));
         root.putBoolean("open_reward_chest", chestOpen.contains(player.getUUID()));
+        var chestView = chestViews.get(player.getUUID());
+        if (chestView != null) {
+            root.putUUID("reward_chest_run", chestView.run());
+            root.putString("reward_chest_tier", chestView.tier().getSerializedName());
+        }
         root.putBoolean("open_party", partyOpen.contains(player.getUUID()));
+        root.putBoolean("open_guide", guideOpen.contains(player.getUUID()));
         root.putBoolean("focus_current_run", settlementOpen.contains(player.getUUID()));
         var invitation = instances.invitationFor(player.getUUID());
         if (invitation != null) {
@@ -140,19 +159,22 @@ public final class UiSyncService {
         if (lobby != null) {
             CompoundTag view = new CompoundTag(); view.putUUID("id", lobby.id()); view.putLong("revision", lobby.revision());
             view.putBoolean("owner", lobby.owner().equals(player.getUUID())); view.putString("difficulty", lobby.selection().difficulty());
+            view.putBoolean("death_risk", instances.deathRisk(player));
+            view.putBoolean("death_risk_confirmed", instances.deathRiskConfirmed(player, lobby));
             boolean contentCurrent = lobby.selection().contentVersion().equals(instances.content().hash()); view.putBoolean("content_current", contentCurrent);
             if (!contentCurrent) { root.putString("notice", "saodg.ui.content_changed_guide"); }
             var definition = instances.content().dungeons().get(lobby.selection().dungeonId());
             boolean progressionReady = definition != null;
             ListTag members = new ListTag();
             for (UUID id : lobby.members()) {
-                CompoundTag entry = member(id); entry.putBoolean("ready", lobby.ready().contains(id)); entry.putBoolean("owner", lobby.owner().equals(id));
+                CompoundTag entry = member(id); entry.putBoolean("owner", lobby.owner().equals(id));
                 var online = server.getPlayerList().getPlayer(id);
+                entry.putBoolean("ready", lobby.ready().contains(id) && (online == null || !instances.deathRisk(online) || instances.deathRiskConfirmed(online, lobby)));
                 String rejection = definition == null ? "saodg.error.content" : online == null ? "saodg.integration.member_unavailable"
                         : instances.progression().rejection(online, definition, lobby.selection().difficulty());
                 entry.putString("admission", rejection); progressionReady &= rejection.isEmpty(); members.add(entry);
             }
-            view.putBoolean("progression_ready", progressionReady); view.putBoolean("all_ready", lobby.ready().size() == lobby.members().size());
+            view.putBoolean("progression_ready", progressionReady); view.putBoolean("all_ready", members.stream().allMatch(value -> ((CompoundTag) value).getBoolean("ready")));
             view.put("members", members); root.put("lobby", view);
             root.putLong("lobby_remaining", instances.lobbyRemaining(lobby.id()));
             if (lobby.owner().equals(player.getUUID())) {
@@ -265,12 +287,17 @@ public final class UiSyncService {
             CompoundTag offer = new CompoundTag(); offer.putUUID("id", operation.id()); offer.putUUID("run", operation.runId());
             offer.putString("kind", operation.kind().name()); offer.putString("state", operation.state().name()); offer.putLong("revision", operation.revision());
             offer.putString("selected", operation.selected()); ListTag choices = new ListTag();
-            for (var payload : operation.choices().values().stream().sorted(Comparator.comparing(cn.saodg.domain.reward.RewardPayload::choice)).toList()) {
+            var offerContent = run != null && run.snapshot != null && operation.runId().equals(run.record.id) ? run.snapshot : instances.content();
+            for (var payload : operation.choices().values().stream().sorted(Comparator
+                    .comparingInt((cn.saodg.domain.reward.RewardPayload p) -> cn.saodg.platform.forge.block.RewardChestTier.forChoice(p.choice()).ordinal())
+                    .thenComparing(cn.saodg.domain.reward.RewardPayload::choice)).toList()) {
+                var rare = chanceItems(offerContent, payload);
                 CompoundTag choice = new CompoundTag(); choice.putString("id", payload.choice()); choice.putLong("xp", payload.dungeonXp()); choice.putLong("kol", payload.kolDelta());
                 ListTag items = new ListTag();
                 for (var item : payload.items()) {
                     CompoundTag entry = new CompoundTag(); entry.putString("item", item.id()); entry.putInt("count", item.count());
                     entry.putBoolean("bound", item.boundTo() != null);
+                    if (rare.contains(item.id())) { entry.putBoolean("rare", true); } // display only: came from a chance roll
                     if (item.tag().length() > 1024) { choice.putBoolean("requires_command_preview", true); }
                     else { entry.putString("tag", item.tag()); }
                     items.add(entry);
@@ -329,6 +356,8 @@ public final class UiSyncService {
             difficulty.putString("overview", access.overview()); difficulty.putString("preparation", access.preparation()); difficulty.putString("rewards", access.rewards());
             String rejection = instances.progression().rejection(player, definition, id); difficulty.putBoolean("unlocked", rejection.isEmpty()); difficulty.putString("reason", rejection);
             difficulty.putInt("minimum_level", access.requirements().minimumLevel());
+            var settings = SaodgConfig.DIFFICULTY.get(id);
+            difficulty.putInt("required_floor", settings == null ? 0 : settings.requiredFloor().get());
             difficulty.putInt("clear_count", instances.progression().clears(player.getUUID(), new cn.saodg.domain.progression.AdmissionRequirements.Route(definition.id(), id)));
             ListTag requirements = new ListTag();
             for (var clear : access.requirements().clears()) {

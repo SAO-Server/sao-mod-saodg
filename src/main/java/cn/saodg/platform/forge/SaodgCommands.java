@@ -26,6 +26,7 @@ public final class SaodgCommands {
                     context.getSource().sendSuccess(() -> Component.translatable("saodg.command.intro"), false);
                     return 1;
                 })
+                .then(Commands.literal("guide").executes(c -> execute(c, ctx -> runtime(ctx).ui().openGuide(ctx.getSource().getPlayerOrException()))))
                 .then(createCommand())
                 .then(Commands.literal("party").executes(c -> execute(c, ctx -> runtime(ctx).ui().openParty(ctx.getSource().getPlayerOrException())))
                         .then(createCommand()).then(joinCommand())
@@ -45,6 +46,7 @@ public final class SaodgCommands {
                 .then(Commands.literal("difficulty").then(Commands.argument("difficulty", StringArgumentType.word())
                         .executes(c -> execute(c, ctx -> runtime(ctx).configure(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "difficulty"))))))
                 .then(Commands.literal("ready").executes(c -> execute(c, ctx -> runtime(ctx).confirm(ctx.getSource().getPlayerOrException(), currentLobbyRevision(ctx))))
+                        .then(Commands.literal("confirm_loss").executes(c -> execute(c, ctx -> runtime(ctx).confirm(ctx.getSource().getPlayerOrException(), currentLobbyRevision(ctx), true))))
                         .then(Commands.argument("revision", LongArgumentType.longArg(0))
                         .executes(c -> execute(c, ctx -> runtime(ctx).confirm(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
                 .then(Commands.literal("start")
@@ -175,7 +177,7 @@ public final class SaodgCommands {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> createCommand() {
         return Commands.literal("create").executes(c -> create(c, "trial"))
                 .then(Commands.argument("difficulty", StringArgumentType.word()).suggests((c, b) -> {
-                    b.suggest("trial").suggest("standard").suggest("elite"); return b.buildFuture();
+                    b.suggest("trial").suggest("standard").suggest("elite").suggest("extreme"); return b.buildFuture();
                 }).executes(c -> create(c, StringArgumentType.getString(c, "difficulty"))));
     }
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> adminConfigCommand() {

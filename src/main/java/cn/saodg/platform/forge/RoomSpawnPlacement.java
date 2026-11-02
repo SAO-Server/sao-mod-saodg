@@ -20,33 +20,45 @@ import cn.saodg.infrastructure.content.DungeonContent;
 public final class RoomSpawnPlacement {
     public record Spot(BlockPos position, int cellX, int cellZ) {}
 
+    /** The entire entrance-side half of a rune room; the portal plane and rear are excluded.
+     * Transform both the authored plane and facing, so quarter-turned rooms use the same rule. */
+    public static Predicate<BlockPos> beforePortal(int slot, Layout.PlacedRoom room, DungeonContent.Room definition) {
+        var scene = definition.portalScene();
+        if (scene == null) { return pos -> true; }
+        var plane = StructurePlacer.world(slot, room, definition, scene.cells().get(0));
+        var facing = scene.facing().rotate(room.rotation());
+        return pos -> (long) (pos.getX() - plane.getX()) * facing.dx
+                + (long) (pos.getZ() - plane.getZ()) * facing.dz < 0;
+    }
+
     /** One bounded survey per wave: authored elevations plus a regular grid in every occupied cell.
      * Never samples the missing quadrant of an L/T/cross or force-loads an unknown chunk. */
     public static List<Spot> survey(ServerLevel level, int slot, Layout.PlacedRoom room, DungeonContent.Room definition) {
         Map<BlockPos, Spot> spots = new LinkedHashMap<>();
+        var beforePortal = beforePortal(slot, room, definition);
         int top = Math.min(definition.height() - 3,
                 Math.max(definition.doorY(), definition.spawns().stream().mapToInt(Point::y).max().orElse(definition.doorY())) + 2);
         var cells = definition.shape().cells().stream().sorted(java.util.Comparator.comparingInt(cn.saodg.domain.layout.Cell::x)
                 .thenComparingInt(cn.saodg.domain.layout.Cell::z)).toList();
         for (var cell : cells) {
             for (int x = 6; x < 48; x += 12) { for (int z = 6; z < 48; z += 12) {
-                for (int y = 2; y <= top; y++) { add(level, slot, room, definition, new Point(cell.x() * 48 + x, y, cell.z() * 48 + z), spots); }
+                for (int y = 2; y <= top; y++) { add(level, slot, room, definition, new Point(cell.x() * 48 + x, y, cell.z() * 48 + z), beforePortal, spots); }
             } }
         }
         // Narrow balconies and stairs may lie between grid columns.
         for (Point anchor : definition.spawns()) {
             for (int dx = -6; dx <= 6; dx++) { for (int dz = -6; dz <= 6; dz++) {
-                add(level, slot, room, definition, new Point(anchor.x() + dx, anchor.y(), anchor.z() + dz), spots);
+                add(level, slot, room, definition, new Point(anchor.x() + dx, anchor.y(), anchor.z() + dz), beforePortal, spots);
             } }
         }
         return List.copyOf(spots.values());
     }
 
     private static void add(ServerLevel level, int slot, Layout.PlacedRoom room, DungeonContent.Room definition,
-                            Point local, Map<BlockPos, Spot> spots) {
+                            Point local, Predicate<BlockPos> beforePortal, Map<BlockPos, Spot> spots) {
         if (!definition.shape().contains(local, 48, definition.height())) { return; }
         BlockPos pos = StructurePlacer.world(slot, room, definition, local);
-        if (spots.containsKey(pos) || !level.hasChunkAt(pos)
+        if (!beforePortal.test(pos) || spots.containsKey(pos) || !level.hasChunkAt(pos)
                 || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), net.minecraft.core.Direction.UP)
                 || !ReturnLocation.safe(level, pos.getX() + .5, pos.getY(), pos.getZ() + .5)) { return; }
         spots.put(pos, new Spot(pos, local.x() / 48, local.z() / 48));
@@ -55,16 +67,31 @@ public final class RoomSpawnPlacement {
     /** Least occupied cell first, then farthest from existing bodies. Ranged slots prefer upper floors. */
     public static BlockPos chooseDistributed(ServerLevel level, Mob enemy, List<Spot> survey, boolean ranged, Random random,
                                              Predicate<BlockPos> inRoom, List<Mob> prepared, List<Spot> occupied) throws IOException {
+        return chooseDistributed(level, enemy, survey, ranged, random, inRoom, prepared, occupied,
+                cn.saodg.domain.encounter.SpawnPlacementPolicy.LEGACY, List.of());
+    }
+
+    public static BlockPos chooseDistributed(ServerLevel level, Mob enemy, List<Spot> survey, boolean ranged, Random random,
+                                             Predicate<BlockPos> inRoom, List<Mob> prepared, List<Spot> occupied,
+                                             cn.saodg.domain.encounter.SpawnPlacementPolicy policy,
+                                             List<net.minecraft.world.phys.Vec3> players) throws IOException {
         var candidates = new ArrayList<>(survey); Collections.shuffle(candidates, random);
         int low = survey.stream().mapToInt(s -> s.position().getY()).min().orElse(0);
+        var cellCounts = new java.util.HashMap<cn.saodg.domain.layout.Cell, Integer>();
+        for (var spot : occupied) { cellCounts.merge(new cn.saodg.domain.layout.Cell(spot.cellX(), spot.cellZ()), 1, Integer::sum); }
         Spot best = null; double bestScore = -Double.MAX_VALUE;
         for (Spot spot : candidates) {
-            if (!safe(level, enemy, spot.position(), inRoom, prepared)) { continue; }
+            if (!safe(level, enemy, spot.position(), inRoom, prepared, policy.bodySpacing())) { continue; }
             if (!inRoom.test(BlockPos.containing(enemy.getX(), enemy.getBoundingBox().maxY, enemy.getZ()))) { continue; }
-            long inCell = occupied.stream().filter(other -> other.cellX() == spot.cellX() && other.cellZ() == spot.cellZ()).count();
-            double separation = prepared.stream().mapToDouble(other -> other.position().distanceToSqr(enemy.position())).min().orElse(1024);
-            double elevation = ranged && spot.position().getY() >= low + 3 ? 10_000_000 : 0;
-            double score = elevation - inCell * 1_000_000 + Math.min(10000, separation);
+            int inCell = cellCounts.getOrDefault(new cn.saodg.domain.layout.Cell(spot.cellX(), spot.cellZ()), 0);
+            double separation = 1024;
+            if (!prepared.isEmpty()) {
+                separation = Double.POSITIVE_INFINITY;
+                for (var other : prepared) { separation = Math.min(separation, other.distanceToSqr(enemy)); }
+            }
+            double nearestPlayer = Double.POSITIVE_INFINITY;
+            for (var player : players) { nearestPlayer = Math.min(nearestPlayer, enemy.distanceToSqr(player)); }
+            double score = policy.score(inCell, separation, ranged && spot.position().getY() >= low + 3, nearestPlayer);
             if (score > bestScore) { bestScore = score; best = spot; }
         }
         if (best == null) { throw new IOException("no safe distributed spawn for " + enemy.getType()); }
@@ -97,6 +124,9 @@ public final class RoomSpawnPlacement {
         throw new IOException("no safe enemy spawn near authored anchors " + anchors + "; entity=" + enemy.getType());
     }
     private static boolean safe(ServerLevel level, Mob enemy, BlockPos candidate, Predicate<BlockPos> inRoom, List<Mob> prepared) {
+        return safe(level, enemy, candidate, inRoom, prepared, .15);
+    }
+    private static boolean safe(ServerLevel level, Mob enemy, BlockPos candidate, Predicate<BlockPos> inRoom, List<Mob> prepared, double spacing) {
         if (!inRoom.test(candidate) || !level.hasChunkAt(candidate)) { return false; }
         enemy.moveTo(candidate.getX() + .5, candidate.getY(), candidate.getZ() + .5, 180, 0);
         var box = enemy.getBoundingBox();
@@ -106,7 +136,7 @@ public final class RoomSpawnPlacement {
                     || !level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), net.minecraft.core.Direction.UP)) { return false; }
         } }
         return ReturnLocation.safe(level, enemy.getX(), enemy.getY(), enemy.getZ()) && level.noCollision(enemy)
-                && prepared.stream().noneMatch(other -> other.getBoundingBox().inflate(.15).intersects(enemy.getBoundingBox()));
+                && prepared.stream().noneMatch(other -> other.getBoundingBox().inflate(spacing).intersects(enemy.getBoundingBox()));
     }
     private RoomSpawnPlacement() {}
 }

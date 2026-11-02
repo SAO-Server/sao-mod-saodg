@@ -55,7 +55,10 @@ public final class RewardGameTest {
     private static RewardProfile profile(String version) {
         return new RewardProfile(version, List.of(new RewardProfile.Drop("saodg:trial_token", 2, 2, "")), List.of(
                 new RewardProfile.Chest("common", 0, 0, List.of(new RewardProfile.Drop("saodg:trial_token", 3, 4, ""))),
-                new RewardProfile.Chest("fine", 230, 0, List.of(new RewardProfile.Drop("saodg:trial_token", 5, 6, "")))));
+                new RewardProfile.Chest("fine", 180, 0, List.of(new RewardProfile.Drop("saodg:trial_token", 5, 6, ""))),
+                new RewardProfile.Chest("treasured", 230, 0, List.of(new RewardProfile.Drop("saodg:trial_token", 7, 8, ""))),
+                new RewardProfile.Chest("crimson", 270, 0, List.of(new RewardProfile.Drop("saodg:trial_token", 9, 10, ""))),
+                new RewardProfile.Chest("azure", 290, 0, List.of(new RewardProfile.Drop("saodg:trial_token", 11, 12, "")))));
     }
     private static RewardOperation prepare(RewardService service, ServerPlayer player, RewardProfile profile) throws Exception {
         UUID run = UUID.randomUUID();
@@ -99,9 +102,13 @@ public final class RewardGameTest {
 
             var chest = service.offers(player.getUUID()).stream().filter(o -> o.runId().equals(first.runId()) && o.kind() == RewardOperation.Kind.CHEST).findFirst().orElseThrow();
             var fixed = chest.choices();
+            helper.assertTrue(fixed.keySet().equals(Set.of("common", "fine", "treasured", "crimson", "azure")), "A 300-point run offers all five tiers in one personal operation");
             helper.assertTrue(service.claim(player, chest.id(), "fine", 0).status() == RewardService.Status.APPLIED, "Free chest choice must apply once");
             int afterChest = tokens(player);
             helper.assertTrue(service.claim(player, chest.id(), "common", 0).status() == RewardService.Status.REJECTED, "Another chest choice must be rejected");
+            for (String tier : List.of("treasured", "crimson", "azure")) {
+                helper.assertTrue(service.claim(player, chest.id(), tier, 0).status() == RewardService.Status.REJECTED, "All higher tiers must remain locked after claiming green");
+            }
             helper.assertTrue(tokens(player) == afterChest && service.operation(chest.id()).choices().equals(fixed), "Reopening or alternate choice must not reroll");
 
             player.getInventory().clearContent();

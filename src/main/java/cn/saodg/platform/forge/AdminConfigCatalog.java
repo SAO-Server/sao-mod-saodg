@@ -32,6 +32,19 @@ public final class AdminConfigCatalog {
     }
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>();
     static {
+        decimal(SaodgConfig.SPAWN_BODY_SPACING, "difficulty", 0, 2, Effect.NEW_RUN);
+        decimal(SaodgConfig.SPAWN_AVOID_PLAYERS_RADIUS, "difficulty", 0, 16, Effect.NEW_RUN);
+        bool(SaodgConfig.SPAWN_RANGED_HIGH_GROUND, "difficulty", Effect.NEW_RUN);
+        bool(SaodgConfig.REQUIRE_SAO_FLOORS, "difficulty", Effect.NEW_RUN);
+        SaodgConfig.DIFFICULTY.values().forEach(settings -> {
+            integer(settings.requiredFloor(), "difficulty", 0, 100, Effect.NEW_RUN);
+            add(settings.enemyType(), "difficulty", Kind.ENUM, Effect.NEW_RUN, 0, 0, cn.saodg.domain.encounter.EncounterTuning.TYPES);
+            integer(settings.enemyCount(), "difficulty", 0, 16, Effect.NEW_RUN);
+            decimal(settings.healthMultiplier(), "difficulty", .1, 10, Effect.NEW_RUN);
+            decimal(settings.attackMultiplier(), "difficulty", .1, 10, Effect.NEW_RUN);
+            bool(settings.supportMobs(), "difficulty", Effect.NEW_RUN);
+        });
+        integer(SaodgConfig.EXTREME_MAXIMUM_XP, "rewards", 0, 100000, Effect.NEW_RUN);
         bool(SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY, "runtime", Effect.IDLE);
         bool(SaodgConfig.ENABLE_DEVELOPMENT_RUNS, "runtime", Effect.IDLE);
         add(SaodgConfig.PRESET, "integration", Kind.ENUM, Effect.IDLE, 0, 0, List.of("STANDALONE", "SAO_SERVER"));
