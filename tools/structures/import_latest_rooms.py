@@ -108,7 +108,7 @@ def main():
     definition['layout']['room_pool'].extend(row['id'] for row in manifest if row['id'] not in definition['layout']['room_pool'])
     definition['content_version'] = 'ruins-sao-latest-23'
     dungeon.write_text(json.dumps(definition, ensure_ascii=False, indent=4) + '\n', encoding='utf-8')
-    report = ROOT / 'docs/validation/LATEST_ROOM_IMPORT_2026-10-30.json'
+    report = ROOT / 'docs/validation/authoring/LATEST_ROOM_IMPORT_2026-10-30.json'
     report.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print('Imported 20 existing 48-block 1x1 drafts, 40 original layer files; original refined multi-cell rooms retained.')
 

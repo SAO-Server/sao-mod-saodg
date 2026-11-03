@@ -27,7 +27,7 @@ from tools.structures.nbt_read import read_nbt
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'build/选择'
 DATA = ROOT / 'src/main/resources/data/saodg'
-REPORT = ROOT / 'docs/validation/SELECTED_ROOM_IMPORT_2026-10-30.json'
+REPORT = ROOT / 'docs/validation/authoring/SELECTED_ROOM_IMPORT_2026-10-30.json'
 AIR = {'minecraft:air', 'minecraft:cave_air', 'minecraft:void_air'}
 NAMES = {1: '十字铸造殿', 2: '十字墓庭', 3: '十字分拣厅', 4: '十字蓄水殿',
          5: '丁字装配殿', 49: '残破教堂转角走廊', 50: '残破教堂转角走廊',

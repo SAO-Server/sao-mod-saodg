@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SimpleCombatRetirementTest {
     @Test void retiredPrototypesAreAbsentAndOtherRoomFamiliesRemain() throws Exception {
         Path data = Path.of("src/main/resources/data/saodg");
-        var manifest = JsonParser.parseString(Files.readString(Path.of("docs/validation/SIMPLE_COMBAT_RETIREMENT_2026-10-30.json"))).getAsJsonObject();
+        var manifest = JsonParser.parseString(Files.readString(Path.of("docs/validation/authoring/SIMPLE_COMBAT_RETIREMENT_2026-10-30.json"))).getAsJsonObject();
         var dungeon = JsonParser.parseString(Files.readString(data.resolve("dungeons/ruins_01.json"))).getAsJsonObject();
         Set<String> pool = new HashSet<>(); dungeon.getAsJsonObject("layout").getAsJsonArray("room_pool").forEach(value -> pool.add(value.getAsString()));
         assertEquals(dungeon.getAsJsonObject("layout").getAsJsonArray("room_pool").size(), pool.size());

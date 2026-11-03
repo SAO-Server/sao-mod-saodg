@@ -1,25 +1,25 @@
 # 待安装兼容材料
 
-运行端已在停服状态从审核暂存同步：服务器本体和SAO-0.8客户端均安装0.41.45与各自兼容脚本，客户端0.41.15移出并备份。新增 `tools/install_staged_pack.py` 支持默认计划、精确散列安装和冲突保护回滚，不启动游戏或改世界；正式经济配置仍disabled。独立服已验证重卫实际预警伤害、两队遗迹冠军/最终Boss/回程，新安装运行端的冷启动和客户端画面仍待检查。[实际安装与回执](../docs/validation/NATIVE_TACTICS_AND_INSTALL_0.41.45_2026-10-30.md)。
+运行端已在停服状态从审核暂存同步：服务器本体和SAO-0.8客户端均安装0.41.45与各自兼容脚本，客户端0.41.15移出并备份。新增 `tools/install_staged_pack.py` 支持默认计划、精确散列安装和冲突保护回滚，不启动游戏或改世界；正式经济配置仍disabled。独立服已验证重卫实际预警伤害、两队遗迹冠军/最终Boss/回程，新安装运行端的冷启动和客户端画面仍待检查。[实际安装与回执](../docs/validation/integration/NATIVE_TACTICS_AND_INSTALL_0.41.45_2026-10-30.md)。
 
-三端旧收益/钱包补丁已按各自版本准备：`SOURCE_MANIFEST.json.pack_runtime_profiles`含开发9份、旧服6份、客户端6份及前后散列。开发源码已在2081609实际合入，客户端/服务器本体仍未部署；最终暂存为 `build/integration/0.41.45-ready-20261030`。客户端保留竞技场、楼层与双人交易API，并补模块分号/双方资产锁；开发旧币拒绝绑定材料。`prepare_pack_rollout.py`只读核对并暂存，已应用目标按明确散列识别，不覆盖手改版本。[验证与回滚范围](../docs/validation/PACK_RUNTIME_COMPAT_2026-10-30.md)。
+三端旧收益/钱包补丁已按各自版本准备：`SOURCE_MANIFEST.json.pack_runtime_profiles`含开发9份、旧服6份、客户端6份及前后散列。开发源码已在2081609实际合入，客户端/服务器本体仍未部署；最终暂存为 `build/integration/0.41.45-ready-20261030`。客户端保留竞技场、楼层与双人交易API，并补模块分号/双方资产锁；开发旧币拒绝绑定材料。`prepare_pack_rollout.py`只读核对并暂存，已应用目标按明确散列识别，不覆盖手改版本。[验证与回滚范围](../docs/validation/integration/PACK_RUNTIME_COMPAT_2026-10-30.md)。
 
-2026-10-30开始三端接入：开发源码 `Saomodpackdevidkwhy` 已本地提交optional桥与disabled配置；服务器 `SAO-server-0.7` 和用户确认的客户端 `SAO-0.8` 使用不同精确脚本基线。客户端保留竞技场排除，独立缩放补丁见 `saodg-sao-client-0.8-mob-scaling.patch`。`tools/prepare_pack_rollout.py` 只暂存角色专用文件和清单，不安装/启动；钱包及旧收益保护仍需逐端合并。[证据、路径和部署状态](../docs/validation/VANILLA_TACTICS_AND_PACK_ROLLOUT_0.41.44_2026-10-30.md)。
+2026-10-30开始三端接入：开发源码 `Saomodpackdevidkwhy` 已本地提交optional桥与disabled配置；服务器 `SAO-server-0.7` 和用户确认的客户端 `SAO-0.8` 使用不同精确脚本基线。客户端保留竞技场排除，独立缩放补丁见 `saodg-sao-client-0.8-mob-scaling.patch`。`tools/prepare_pack_rollout.py` 只暂存角色专用文件和清单，不安装/启动；钱包及旧收益保护仍需逐端合并。[证据、路径和部署状态](../docs/validation/integration/VANILLA_TACTICS_AND_PACK_ROLLOUT_0.41.44_2026-10-30.md)。
 
 普通怪维度缩放另有独立补丁：`sao_souls_difficulty.js` 对受管实体先退出，避免将副本已经应用的人数生命倍率再乘维度倍率；非受管怪、可选桥未安装时保留原逻辑。两份精确源见 `SOURCE_MANIFEST.json` 的 `managed_mob_scaling`，不混入既有六文件安装事务。先执行 `python tools/verify_compat_patches.py <源目录> --profile sao-server-0.7 --mob-scaling-only` 校验；新版源使用默认 `current`。私有验收副本可用 `python tools/compat_profile_install.py --target <私有目录> --scope mob-scaling --mode apply` 单独安装，回滚仍使用该次回执。真实多人运行结果另记验收文档，语法检查不等同运行通过。
 
-旧服 NPC 缺失 UI 基础依赖另有[单文件补入／回滚工具](../docs/LEGACY_UI_DEPENDENCY.md)。它与下面的六文件补丁安装器独立，补入现有项目的真实提供器，不导入新版商城/市场。
+旧服 NPC 缺失 UI 基础依赖另有[单文件补入／回滚工具](../docs/integration/LEGACY_UI_DEPENDENCY.md)。它与下面的六文件补丁安装器独立，补入现有项目的真实提供器，不导入新版商城/市场。
 
-旧服六个既有脚本可用[受控安装／回滚工具](../docs/COMPAT_INSTALL_ROLLBACK.md)处理，仅支持项目内已准备的私有验收副本，默认仅计划，不支持原服或强制覆盖已修改基线。
+旧服六个既有脚本可用[受控安装／回滚工具](../docs/operations/COMPAT_INSTALL_ROLLBACK.md)处理，仅支持项目内已准备的私有验收副本，默认仅计划，不支持原服或强制覆盖已修改基线。
 
-旧服 profile 现含钱包及五个实体/历史脚本，均只在私有副本接入；七个回调的顺序夹具和实际旧计数/收益对照通过。[验证范围](../docs/validation/LEGACY_KILLS_2026-10-28.md)。
+旧服 profile 现含钱包及五个实体/历史脚本，均只在私有副本接入；七个回调的顺序夹具和实际旧计数/收益对照通过。[验证范围](../docs/validation/integration/LEGACY_KILLS_2026-10-28.md)。
 
-私有副本另启用本工程无奖励 FTB 章节，已实际验证两人事实去重、冻结队伍和正常重启；准入脚本在六个隔离 Rhino 场景通过，真实入场仍关闭。[记录](../docs/validation/FTB_FACTS_2026-10-28.md)。
+私有副本另启用本工程无奖励 FTB 章节，已实际验证两人事实去重、冻结队伍和正常重启；准入脚本在六个隔离 Rhino 场景通过，真实入场仍关闭。[记录](../docs/validation/integration/FTB_FACTS_2026-10-28.md)。
 
-源码版本 `0.41.7-dev`，2026-10-28。100 项 JUnit / 43 项默认 GameTest 通过。本目录的 6 个新增脚本、4 个默认配置仅复制到已授权的私有整合包测试副本，实际冷启动与重载绑定检查通过；原整合包未部署。另为旧钱包新增独立的 sao-server-0.7 精确补丁，仅在同一私有副本安装，已通过一次真实事务与读盘检查；市场补丁未安装，外部资产 UNKNOWN 不放行。[钱包记录](../docs/validation/LEGACY_WALLET_2026-10-28.md)。[证据与限制](../docs/validation/KUBE_BINDING_2026-10-28.md)。
+源码版本 `0.41.7-dev`，2026-10-28。100 项 JUnit / 43 项默认 GameTest 通过。本目录的 6 个新增脚本、4 个默认配置仅复制到已授权的私有整合包测试副本，实际冷启动与重载绑定检查通过；原整合包未部署。另为旧钱包新增独立的 sao-server-0.7 精确补丁，仅在同一私有副本安装，已通过一次真实事务与读盘检查；市场补丁未安装，外部资产 UNKNOWN 不放行。[钱包记录](../docs/validation/integration/LEGACY_WALLET_2026-10-28.md)。[证据与限制](../docs/validation/integration/KUBE_BINDING_2026-10-28.md)。
 两份策略夹具、6 份独立脚本语法及 5 份实际源散列/补丁上下文/合并后语法检查通过；Rhino 绑定生命周期已有限实测，钱包/市场/FTB 完整运行验收仍未完成。
 正式 `SAO_SERVER` 开本仍阻断，奖励/准入默认关闭，外部资产检查默认要求保留。不要把语法或基础测试通过当作兼容能力认证。
-实测范围见[恢复验证记录](../docs/validation/BUILD_RESUMED_2026-10-28.md)。下文分批开发的“未构建/未执行”是当时状态。
+实测范围见[恢复验证记录](../docs/validation/releases/BUILD_RESUMED_2026-10-28.md)。下文分批开发的“未构建/未执行”是当时状态。
 
 ## 文件与目标
 
@@ -68,7 +68,7 @@ Java 端预检完整物品/成长/余额方案，世界意图落盘后再调用�
 
 原生救援钩子位于模组源码的可选 Mixin 中，散列与来源记录在 `SOURCE_MANIFEST.json` 的 `native_hooks`。
 它只作用于匹配的 r234 类文件，保留原生救援计时/状态与收益，在真实成功分支后等待存活确认。
-不同二进制、缺依赖、开发重映射资源或钩子未观察到时不声明可用；详见[集成实现说明](../docs/INTEGRATION_IMPLEMENTATION.md)。
+不同二进制、缺依赖、开发重映射资源或钩子未观察到时不声明可用；详见[集成实现说明](../docs/integration/INTEGRATION_IMPLEMENTATION.md)。
 新增 `global.saoDungeonCanSupport` 只提供隔离过滤，其他原生技能不会自动因此得到补丁。
 
 持久宠物租约由模组源码适配 `PetLedger`，保留原生台账/Owner/成长，台账保存回读成功前保留本局租约与资产锁。
@@ -76,7 +76,7 @@ Java 端预检完整物品/成长/余额方案，世界意图落盘后再调用�
 临时灵宠使用独立出生调用、nonce 与原生结束记录，不能因一个 Owner 标签就获准；既有坐骑和未知第三方宠物仍不自动接管。
 `SaoMount`、`SpiritPets` 和 `PetSkills` 也限定已读取的 r234 类散列，新增出生、到期和逐目标效果过滤均尚未运行验收。
 
-基础剑技与 TACZ 1.1.8-hotfix 的可选钩子也已写入源码。枪械连发/换弹/拉栓来源、Lua 回调/NBT 写入和弹丸/爆炸限制见[实现说明](../docs/INTEGRATION_IMPLEMENTATION.md)；全部未构建/运行，不是已安装兼容包。第三方直接 Java 资产写入与枪包重载仍待审计，本机 20 份数据端 Lua 的哈希仅记录于[来源清单](tacz/SOURCE_SCRIPT_MANIFEST.json)。
+基础剑技与 TACZ 1.1.8-hotfix 的可选钩子也已写入源码。枪械连发/换弹/拉栓来源、Lua 回调/NBT 写入和弹丸/爆炸限制见[实现说明](../docs/integration/INTEGRATION_IMPLEMENTATION.md)；全部未构建/运行，不是已安装兼容包。第三方直接 Java 资产写入与枪包重载仍待审计，本机 20 份数据端 Lua 的哈希仅记录于[来源清单](tacz/SOURCE_SCRIPT_MANIFEST.json)。
 `global.saoDungeonCanCast` / `global.saoDungeonCanHarm` 提供给其他脚本接入。职业/呼吸法新增实际效果与位移钩子、持续施法/火球/图腾来源绑定；其余剑技、目标枪械及市场直接写入仍需后续处理。
 原版投射物新增真实 setOwner 来源、对象/nonce 和命中/拾取隔离；可回收原物品新增独立托管、发射扣除凭证与固定回执归还。
 这些路径未构建/运行验收，不应据此宣布资产恢复通过；未知数据和旧扣除凭证缺失仍保留实体。

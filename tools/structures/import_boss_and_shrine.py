@@ -173,7 +173,7 @@ def main():
         for room_id, name, definition, source in rows:
             language[definition['identity']['display_name']] = name
         language['saodg.room.connections.portal'] = '传送入场'; language['saodg.room.theme.runes'] = '符文封印'; write(path, language)
-    write(ROOT / 'docs/validation/BOSS_AND_FIXED_SHRINE_IMPORT_2026-10-30.json',
+    write(ROOT / 'docs/validation/authoring/BOSS_AND_FIXED_SHRINE_IMPORT_2026-10-30.json',
           dict(boss_chat='01a18ca8-3fbf-7441-bb62-deb639797692', shrine_chat='01a18c9f-6889-73c3-abe0-b308058e47ee',
                final_source_threads_completed=True, shrine_door_authorization='给鸟居房开门洞',
                rune_chat='01a18ccf-11e1-70a1-a40f-66d1cda8c9ee', rune_source_stage='completed initial model; no refinement or NBT modification performed',
