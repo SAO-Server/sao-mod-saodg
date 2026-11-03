@@ -114,7 +114,7 @@ public final class SaodgConfig {
         REQUIRE_SAO_FLOORS = builder.comment("Require authoritative SAO cleared-floor progress even when unrestrictedDevelopmentEntry is enabled. Standalone tests may explicitly disable this.").define("requireSaoFloors", true);
         for (int i = 0; i < DIFFICULTIES.size(); i++) {
             builder.push(DIFFICULTIES.get(i));
-            var floor = builder.defineInRange("requiredFloor", (i + 1) * 5, 0, 100);
+            var floor = builder.defineInRange("requiredFloor", i * 5, 0, 100);
             ForgeConfigSpec.ConfigValue<String> type = builder.define("enemyType", "AUTO", value -> value instanceof String s && cn.saodg.domain.encounter.EncounterTuning.TYPES.contains(s));
             var count = builder.comment("0 uses authored population; 1-16 requests a per-wave count, clamped to mandatory stars and survivor budgets.").defineInRange("enemyCount", 0, 0, 16);
             double multiplier = new double[] {1, 1.25, 1.6, 2}[i];

@@ -943,7 +943,7 @@
     "saodg.progression.floor_locked": "SAO 已通关层数不足，未达到本难度要求。",
     "saodg.progression.floor_unavailable": "无法读取 SAO 已通关层数，暂不能入场。",
     "saodg.guide.required_floor": "需要 SAO 已通关：第 %s 层",
-    "saodg.guide.ruins.extreme": "极难：面向已通关SAO第20层的队伍，使用独立属性、密度和加权怪物池；原生适配可用时优先SAO、灾变生物，默认基础生命和攻击额外乘2倍。",
+    "saodg.guide.ruins.extreme": "极难：面向已通关SAO第15层的队伍，使用独立属性、密度和加权怪物池；原生适配可用时优先SAO、灾变生物，默认基础生命和攻击额外乘2倍。",
     "saodg.config.group.difficulty": "难度",
     "saodg.config.group.display": "显示",
     "saodg.config.setting.difficulty.requireSaoFloors": "SAO 通关层数门槛",

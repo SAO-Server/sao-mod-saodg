@@ -40,7 +40,7 @@ public final class AdminConfigGameTest {
             var changed = instances.configure(actor.player(), "extreme");
             helper.assertTrue(!instances.deathRiskConfirmed(actor.player(), changed), "Difficulty change invalidates previous consent");
             SaodgConfig.REQUIRE_SAO_FLOORS.set(true);
-            helper.assertTrue(instances.progression().rejection(actor.player(), instances.content().dungeons().get("saodg:ruins_01"), "trial").equals("saodg.progression.floor_unavailable"), "Missing FTB progress cannot silently unlock entry, even in development mode");
+            helper.assertTrue(instances.progression().rejection(actor.player(), instances.content().dungeons().get("saodg:ruins_01"), "standard").equals("saodg.progression.floor_unavailable"), "Missing FTB progress cannot silently unlock entry, even in development mode");
             var tuning = new cn.saodg.domain.encounter.EncounterTuning("minecraft:husk", 7, 2, 3, false);
             helper.assertTrue(EncounterTuningCodec.load(EncounterTuningCodec.save(tuning)).equals(tuning), "Frozen encounter configuration survives journal round-trip");
             var extreme = new RewardTuning(120, 240, 420, 60, 30, 900);
