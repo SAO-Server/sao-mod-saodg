@@ -25,7 +25,7 @@ __pycache__/
 !/gradle/wrapper/gradle-wrapper.jar
 *.whl
 *.tar.gz
-
+.nbtcreator
 # Local experimental room exports; production templates remain versioned.
 /src/main/resources/data/saodg/structures/beta/
 
