@@ -194,6 +194,7 @@ public final class UiSyncService {
             boolean readOnly = run.record.eliminated.contains(player.getUUID());
             CompoundTag view = new CompoundTag(); view.putUUID("id", run.record.id); view.putString("phase", run.record.phase.name()); view.putLong("revision", run.record.revision);
             view.putBoolean("read_only", readOnly);
+            view.put("enemy_highlights", EnemyHighlights.project(instances, run, player));
             if (run.record.phase == cn.saodg.domain.run.RunPhase.GENERATING && run.placer != null) {
                 view.putInt("generation_progress", run.placer.progressPercent());
                 view.putString("generation_stage", run.placer.stage());
