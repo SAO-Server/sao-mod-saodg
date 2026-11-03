@@ -55,6 +55,10 @@ public final class AdminConfigCatalog {
         integer(SaodgConfig.RECONNECT_WINDOW_TICKS, "runtime", 20, 72000, Effect.IDLE);
         integer(SaodgConfig.SETTLEMENT_STAY_TICKS, "runtime", 20, 72000, Effect.NEW_SCENE);
         integer(SaodgConfig.BLOCK_BUDGET, "performance", 128, 8192, Effect.LIVE);
+        decimal(SaodgConfig.GENERATION_SLICE_MS, "performance", .1, 20, Effect.LIVE);
+        decimal(SaodgConfig.BACKGROUND_GENERATION_SLICE_MS, "performance", .1, 20, Effect.LIVE);
+        bool(SaodgConfig.BACKGROUND_PREGENERATION, "performance", Effect.LIVE);
+        integer(SaodgConfig.BACKGROUND_BLOCK_BUDGET, "performance", 1, 8192, Effect.LIVE);
         integer(SaodgConfig.CLEANUP_BLOCK_BUDGET, "performance", 0, 8192, Effect.LIVE);
         integer(SaodgConfig.UI_SYNC_INTERVAL_TICKS, "performance", 2, 100, Effect.LIVE);
         bool(SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES, "runtime", Effect.IDLE);

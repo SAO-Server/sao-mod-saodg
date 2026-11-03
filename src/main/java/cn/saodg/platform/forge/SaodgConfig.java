@@ -30,6 +30,9 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_RUNS;
     public static final ForgeConfigSpec.BooleanValue UNRESTRICTED_DEVELOPMENT_ENTRY;
     public static final ForgeConfigSpec.IntValue BLOCK_BUDGET;
+    public static final ForgeConfigSpec.DoubleValue GENERATION_SLICE_MS, BACKGROUND_GENERATION_SLICE_MS;
+    public static final ForgeConfigSpec.BooleanValue BACKGROUND_PREGENERATION;
+    public static final ForgeConfigSpec.IntValue BACKGROUND_BLOCK_BUDGET;
     public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_REWARDS;
     public static final ForgeConfigSpec.BooleanValue DEVELOPMENT_MATERIAL_REWARDS;
     public static final ForgeConfigSpec.BooleanValue DEVELOPMENT_VANILLA_ENEMIES;
@@ -67,7 +70,15 @@ public final class SaodgConfig {
                 .define("nativeEncounterMobs", true);
         ALLOW_LEGACY_KILL_OBJECTIVES = builder.comment("Snapshot for new runs: count managed dungeon enemies in vanilla kill score/statistics, legacy FTB KillTask and pack kill history. Does not disable native SAO kill XP.")
                 .define("allowLegacyKillObjectives", false);
-        BLOCK_BUDGET = builder.defineInRange("blockChangesPerTick", 2048, 128, 8192);
+        BLOCK_BUDGET = builder.comment("Immediate generation block budget per working tick.").defineInRange("blockChangesPerTick", 2048, 128, 8192);
+        GENERATION_SLICE_MS = builder.comment("Cooperative foreground placement slice in milliseconds; block budget is an additional cap. Native callbacks may overrun a slice.")
+                .defineInRange("generationSliceMs", 3.0, 0.1, 20.0);
+        BACKGROUND_GENERATION_SLICE_MS = builder.comment("Cooperative background placement slice in milliseconds, independent of foreground generation.")
+                .defineInRange("backgroundGenerationSliceMs", 1.0, 0.1, 20.0);
+        BACKGROUND_PREGENERATION = builder.comment("Keep one spare ruins instance, initially standard difficulty, then the last requested difficulty. Uses a separate reserved slot; never admits players or grants rewards.")
+                .define("backgroundPregeneration", true);
+        BACKGROUND_BLOCK_BUDGET = builder.comment("Background generation blocks per working tick. Runs only when foreground placement/cleanup is idle.")
+                .defineInRange("backgroundBlockChangesPerTick", 128, 1, 8192);
         CLEANUP_BLOCK_BUDGET = builder.comment("Cleanup block changes per tick; 0 follows blockChangesPerTick. Ownership and foreign-content guards still apply.")
                 .defineInRange("cleanupBlockChangesPerTick", 0, 0, 8192);
         PRESET = builder.comment("SAO_SERVER requires verified adapters; mod presence alone is insufficient.")
@@ -75,7 +86,7 @@ public final class SaodgConfig {
         MAX_PLAYERS = builder.defineInRange("maxPlayers", 4, 1, 4);
         MAX_CONCURRENT_RUNS = builder.defineInRange("maxConcurrentRuns", 2, 1, 2);
         LOBBY_TIMEOUT_TICKS = builder.defineInRange("lobbyTimeoutTicks", 2400, 20, 72000);
-        GENERATION_TIMEOUT_TICKS = builder.defineInRange("generationTimeoutTicks", 600, 20, 72000);
+        GENERATION_TIMEOUT_TICKS = builder.comment("Working ticks without placement/inspection/loading progress before abort. Slow but advancing time-budgeted generation does not timeout; background uses 20x this stall window.").defineInRange("generationTimeoutTicks", 600, 20, 72000);
         RECONNECT_WINDOW_TICKS = builder.defineInRange("reconnectWindowTicks", 2400, 20, 72000);
         SETTLEMENT_STAY_TICKS = builder.comment("Duration is selected when a new settlement scene starts; existing deadlines stay unchanged.")
                 .defineInRange("settlementStayTicks", 2400, 20, 72000);

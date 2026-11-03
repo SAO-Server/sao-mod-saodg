@@ -11,6 +11,7 @@ public final class StandaloneGameTestEnvironment {
     @SubscribeEvent public static void started(ServerStartedEvent event) {
         if (event.getServer() instanceof net.minecraft.gametest.framework.GameTestServer) {
             SaodgConfig.REQUIRE_SAO_FLOORS.set(false);
+            SaodgConfig.BACKGROUND_PREGENERATION.set(false);
         }
     }
     private StandaloneGameTestEnvironment() {}

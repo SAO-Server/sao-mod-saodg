@@ -93,7 +93,7 @@ public final class InstanceEvents {
         }
         if (target instanceof ServerPlayer member && target.level() instanceof net.minecraft.server.level.ServerLevel world) {
             var service = InstanceService.find(world.getServer()); var run = service == null ? null : service.runForPlayer(member.getUUID());
-            if (run != null && run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) { event.setCanceled(true); return; }
+            if (run != null && (run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING || dungeon(member.level()) && (run.record.phase == cn.saodg.domain.run.RunPhase.GENERATING || run.record.phase == cn.saodg.domain.run.RunPhase.READY))) { event.setCanceled(true); return; }
         }
         if (target instanceof ServerPlayer player && AssetGuard.frozen(player)) { event.setCanceled(true); return; }
         Entity source = event.getSource().getEntity();

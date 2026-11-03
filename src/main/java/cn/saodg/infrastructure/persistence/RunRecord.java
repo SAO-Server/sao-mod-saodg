@@ -17,6 +17,7 @@ public final class RunRecord {
     public final UUID id;
     public final int slot;
     public final List<UUID> members;
+    public final boolean background;
     public final List<Region> regions;
     public final String dungeonId;
     public final String difficulty;
@@ -99,19 +100,25 @@ public final class RunRecord {
 
     public RunRecord(UUID id, int slot, List<UUID> members, Layout layout, DungeonContent.Snapshot snapshot,
                      DungeonContent.Definition definition, String difficulty) {
+        this(id, slot, members, layout, snapshot, definition, difficulty, false);
+    }
+
+    public RunRecord(UUID id, int slot, List<UUID> members, Layout layout, DungeonContent.Snapshot snapshot,
+                     DungeonContent.Definition definition, String difficulty, boolean background) {
         this(id, slot, members, layout.rooms().stream().flatMap(room -> room.occupied().stream()
                         .map(cell -> new Region(room.index(), cell, snapshot.rooms().get(room.definitionId()).height(), room.kind() == Layout.Kind.BOSS && room.origin().equals(Layout.BOSS_ARENA_ORIGIN), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE, snapshot.rooms().get(room.definitionId()).baseY()))).toList(),
                 definition.id(), difficulty, snapshot.hash(), definition.json(), layout.seed(),
-                definition.targets().get(difficulty), definition.limits().get(difficulty));
+                definition.targets().get(difficulty), definition.limits().get(difficulty), background);
         routePolicy = 1;
     }
 
     private RunRecord(UUID id, int slot, List<UUID> members, List<Region> regions, String dungeonId,
-                      String difficulty, String contentHash, String definitionJson, long seed, long targetTicks, long limitTicks) {
+                      String difficulty, String contentHash, String definitionJson, long seed, long targetTicks, long limitTicks, boolean background) {
+        this.background = background;
         this.id = Objects.requireNonNull(id); this.slot = slot; this.members = List.copyOf(members); this.regions = List.copyOf(regions);
         this.dungeonId = dungeonId; this.difficulty = difficulty; this.contentHash = contentHash;
         this.definitionJson = definitionJson; this.seed = seed; this.targetTicks = targetTicks; this.limitTicks = limitTicks;
-        if (slot < 0 || slot >= 4 || members.isEmpty() || members.size() > 4 || new HashSet<>(members).size() != members.size()
+        if (slot < 0 || slot >= 4 || (background ? !members.isEmpty() : members.isEmpty()) || members.size() > 4 || new HashSet<>(members).size() != members.size()
                 || regions.isEmpty() || regions.size() > 40 || regions.stream().map(Region::stride).distinct().count() != 1 || regions.stream().map(Region::cell).distinct().count() != regions.size()
                 || targetTicks < 0 || limitTicks <= targetTicks) { throw new IllegalArgumentException("invalid run snapshot"); }
         var arena = regions.stream().filter(Region::bossArena).toList();
@@ -148,6 +155,7 @@ public final class RunRecord {
         tag.put("pending_keys", keyList);
         tag.putBoolean("boss_gate_opened", bossGateOpened);
         tag.putBoolean("rewards_enabled", rewardsEnabled);
+        tag.putBoolean("background", background);
         tag.put("reward_tuning", RewardTuningCodec.save(rewardTuning));
         tag.put("encounter_tuning", EncounterTuningCodec.save(encounterTuning));
         tag.putBoolean("vanilla_enemies", vanillaEnemies);
@@ -226,6 +234,10 @@ public final class RunRecord {
             if (!tag.hasUUID("id") || !tag.contains("slot", Tag.TAG_INT) || !tag.contains("phase", Tag.TAG_STRING)) {
                 throw new IllegalArgumentException("missing run identity/phase");
             }
+            if (tag.contains("background") && (!tag.contains("background", Tag.TAG_BYTE)
+                    || tag.getByte("background") < 0 || tag.getByte("background") > 1)) {
+                throw new IllegalArgumentException("invalid background flag");
+            }
             List<UUID> members = new ArrayList<>();
             for (Tag entry : tag.getList("members", Tag.TAG_COMPOUND)) {
                 CompoundTag member = (CompoundTag) entry;
@@ -243,7 +255,7 @@ public final class RunRecord {
             }
             RunRecord run = new RunRecord(tag.getUUID("id"), tag.getInt("slot"), members, regions, tag.getString("dungeon"),
                     tag.getString("difficulty"), tag.getString("content_hash"), tag.getString("definition"), tag.getLong("seed"),
-                    tag.getLong("target_ticks"), tag.getLong("limit_ticks"));
+                    tag.getLong("target_ticks"), tag.getLong("limit_ticks"), tag.getBoolean("background"));
             run.phase = RunPhase.valueOf(tag.getString("phase")); run.revision = tag.getLong("revision");
             run.elapsed = tag.getLong("elapsed"); run.reason = tag.getString("reason");
             run.deaths = tag.getInt("deaths"); run.keys = tag.getInt("keys");
@@ -392,6 +404,10 @@ public final class RunRecord {
                     if (!Objects.equals(actor, lease.player) || actor == null && !run.managed.containsKey(parent)) { throw new IllegalArgumentException("unknown projectile parent"); }
                     if (members.contains(rootParent) && lease.serverGift || !members.contains(rootParent) && lease.debitGroup != null) { throw new IllegalArgumentException("projectile debit source mismatch"); }
                 }
+            }
+            if (run.background && (run.phase.isCombatTimed() || run.phase == RunPhase.SETTLING || run.rewardsEnabled
+                    || !run.managed.isEmpty() || !run.companions.isEmpty() || !run.projectiles.isEmpty())) {
+                throw new IllegalArgumentException("background instance contains gameplay state");
             }
             return run;
         } catch (RuntimeException error) { throw new IOException("corrupt run record preserved", error); }

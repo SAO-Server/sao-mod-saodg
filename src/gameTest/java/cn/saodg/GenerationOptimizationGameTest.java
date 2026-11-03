@@ -95,7 +95,11 @@ public final class GenerationOptimizationGameTest {
                 ticks[0]++;
                 if (!placer.tick(2048)) { return; }
                 cn.saodg.bootstrap.Saodg.LOGGER.info("SAODG generation optimization benchmark: originalWrites={}, inspectedUnique={}, finalSolid={}, serviceTicks={}", original, unique, solid, ticks[0]);
-                helper.assertTrue(ticks[0] < 600, "Actual failed seed must complete within 600 service ticks; actual=" + ticks[0]);
+                var stats = placer.stats();
+                helper.assertTrue(stats.inspected() + stats.skippedAir() == unique && stats.changedBlocks() == solid
+                        && stats.skippedAir() > 0 && stats.peakInFlight() <= 8,
+                        "The formerly stalled seed must inspect the entire plan, place every final solid, and respect bounded chunk IO");
+                cn.saodg.bootstrap.Saodg.LOGGER.info("SAODG bounded failed-seed regression stages: {}", stats);
                 cleanup[0] = new CleanupJob(level, record.id, 20, record.regions, entity -> false);
             }
             if (cleanup[0].tick(8192)) { cleanup[0].close(); placer.close(); helper.succeed(); }

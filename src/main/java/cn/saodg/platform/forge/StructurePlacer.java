@@ -28,100 +28,234 @@ public final class StructurePlacer implements AutoCloseable {
     public record Write(BlockPos position, BlockState state) {}
     private final ServerLevel level;
     private final UUID runId;
-    private final List<Write> writes;
-    private final List<BlockPos> inspectionPositions;
+    private List<Write> writes;
+    private List<BlockPos> inspectionPositions;
     private final it.unimi.dsi.fastutil.longs.LongOpenHashSet readyChunks = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-    private final List<ChunkPos> requiredChunks;
+    private List<ChunkPos> requiredChunks;
+    private int[] inspectionSectionEnds;
+    private int entranceChunks;
+    private static final int MAX_IN_FLIGHT = 8;
+    private final Map<Long, java.util.concurrent.CompletableFuture<com.mojang.datafixers.util.Either<net.minecraft.world.level.chunk.ChunkAccess, net.minecraft.server.level.ChunkHolder.ChunkLoadingFailure>>> pending = new HashMap<>();
+    private final Map<Long, net.minecraft.world.level.chunk.LevelChunk> loaded = new HashMap<>();
+    private final java.util.function.LongSupplier clock;
+    private long chunkNanos, checkingNanos, placingNanos, inspected, skippedAir, changedBlocks, chunkWaits, entityWaits, yields, workTicks, maxSliceNanos;
+    private final Map<Long, Set<BlockPos>> tickBlockEntities = new HashMap<>();
+    private int peakInFlight;
+    private long stalledTicks;
+    public long stalledTicks() { return stalledTicks; }
+    public record Stats(long chunkNanos, long checkingNanos, long placingNanos, long inspected, long skippedAir,
+                        long changedBlocks, long chunkWaits, long entityWaits, long yields, long workTicks, long maxSliceNanos, int peakInFlight) {}
+    public Stats stats() { return new Stats(chunkNanos, checkingNanos, placingNanos, inspected, skippedAir, changedBlocks,
+            chunkWaits, entityWaits, yields, workTicks, maxSliceNanos, peakInFlight); }
+    private static long chunkKey(BlockPos pos) { return ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4); }
+    private static long sectionKey(BlockPos pos) { return net.minecraft.core.SectionPos.asLong(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4); }
+    private static List<BlockPos> groupedInspections(List<BlockPos> source) {
+        var groups = new LinkedHashMap<Long, List<BlockPos>>();
+        source.forEach(pos -> groups.computeIfAbsent(sectionKey(pos), ignored -> new ArrayList<>()).add(pos));
+        var result = new ArrayList<BlockPos>(source.size()); groups.values().forEach(result::addAll); return result;
+    }
+    private static List<Write> groupedWrites(List<Write> source) {
+        // Solid blocks first, fluids last; preserve authored order within each chunk section.
+        var solid = new LinkedHashMap<Long, List<Write>>(); var fluids = new LinkedHashMap<Long, List<Write>>();
+        source.forEach(write -> (write.state().getFluidState().isEmpty() ? solid : fluids)
+                .computeIfAbsent(sectionKey(write.position()), ignored -> new ArrayList<>()).add(write));
+        var result = new ArrayList<Write>(source.size()); solid.values().forEach(result::addAll); fluids.values().forEach(result::addAll); return result;
+    }
+    private void indexInspections() {
+        inspectionSectionEnds = new int[inspectionPositions.size()];
+        for (int start = 0; start < inspectionPositions.size();) {
+            int end = start + 1; long section = sectionKey(inspectionPositions.get(start));
+            while (end < inspectionPositions.size() && sectionKey(inspectionPositions.get(end)) == section) { end++; }
+            Arrays.fill(inspectionSectionEnds, start, end, end); start = end;
+        }
+        var order = new LinkedHashSet<Long>(); inspectionPositions.forEach(pos -> order.add(chunkKey(pos)));
+        requiredChunks = order.stream().map(ChunkPos::new).toList();
+        var first = new HashSet<Long>();
+        for (int i = 0; i < entranceInspections; i++) { first.add(chunkKey(inspectionPositions.get(i))); }
+        entranceChunks = first.size();
+    }
     private final Set<ChunkPos> tickets = new HashSet<>();
     private final Set<ChunkPos> entityChecks = new HashSet<>();
     private int cursor;
     private int checked;
     private boolean preflight = true;
     private int primedChunks;
+    private int entranceInspections, entranceWrites;
+    private boolean entranceReady;
+    private final Map<BlockPos, BlockState> entranceGates = new LinkedHashMap<>();
 
-    public StructurePlacer(ServerLevel level, UUID runId, List<Write> writes) {
-        this.level = level; this.runId = runId;
+    public void prioritizeEntrance(int slot, Layout layout, DungeonContent.Snapshot snapshot) {
+        if (checked != 0 || cursor != 0) { throw new IllegalStateException("placement already started"); }
+        var room = layout.rooms().get(0); var def = snapshot.rooms().get(room.definitionId());
+        var base = origin(slot, room);
+        java.util.function.Predicate<BlockPos> inside = pos -> pos.getY() >= def.baseY() && pos.getY() < def.baseY() + def.height()
+                && room.occupied().stream().anyMatch(cell -> pos.getX() >= slot * 1024 + cell.x() * RoomGeometry.CELL_STRIDE
+                && pos.getX() < slot * 1024 + cell.x() * RoomGeometry.CELL_STRIDE + RoomGeometry.CELL_STRIDE
+                && pos.getZ() >= cell.z() * RoomGeometry.CELL_STRIDE && pos.getZ() < cell.z() * RoomGeometry.CELL_STRIDE + RoomGeometry.CELL_STRIDE);
+        var firstScans = new ArrayList<BlockPos>(); var restScans = new ArrayList<BlockPos>();
+        for (var pos : inspectionPositions) { (inside.test(pos) ? firstScans : restScans).add(pos); }
+        firstScans = new ArrayList<>(groupedInspections(firstScans));
+        entranceInspections = firstScans.size(); firstScans.addAll(groupedInspections(restScans)); inspectionPositions = List.copyOf(firstScans);
+        var first = new ArrayList<Write>(); var rest = new ArrayList<Write>();
+        for (var write : writes) { (inside.test(write.position()) ? first : rest).add(write); }
+        first = new ArrayList<>(groupedWrites(first));
+        entranceWrites = first.size(); first.addAll(groupedWrites(rest)); writes = List.copyOf(first);
+        indexInspections();
+        var inspected = new HashSet<>(inspectionPositions.subList(0, entranceInspections));
+        for (var port : room.ports()) {
+            var physical = RoomGeometry.port(port);
+            for (var pos : BlockPos.betweenClosed(base.offset(physical.min().x(), physical.min().y(), physical.min().z()),
+                    base.offset(physical.max().x(), physical.max().y(), physical.max().z()))) {
+                if (inspected.contains(pos)) {
+                    var at = pos.immutable();
+                    entranceGates.put(at, Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        for (var write : writes) { if (entranceGates.containsKey(write.position())) { entranceGates.put(write.position(), write.state()); } }
+    }
+    public boolean entranceReady() { return entranceReady; }
+    public void openEntrance() {
+        for (var entry : entranceGates.entrySet()) {
+            if (!level.getBlockState(entry.getKey()).is(Blocks.BARRIER)) { throw new ForeignContentException("entrance seal changed"); }
+            level.setBlock(entry.getKey(), entry.getValue(), 2 | 16);
+        }
+        entranceGates.clear();
+    }
+
+    public StructurePlacer(ServerLevel level, UUID runId, List<Write> writes) { this(level, runId, writes, System::nanoTime); }
+    /** Clock injection permits deterministic verification of cooperative deadlines. */
+    public StructurePlacer(ServerLevel level, UUID runId, List<Write> writes, java.util.function.LongSupplier clock) {
+        this(level, runId, writes, clock, false);
+    }
+    static StructurePlacer cached(ServerLevel level, UUID id, List<Write> writes, boolean groupedUnique) {
+        return new StructurePlacer(level, id, writes, System::nanoTime, groupedUnique);
+    }
+    private StructurePlacer(ServerLevel level, UUID runId, List<Write> writes, java.util.function.LongSupplier clock, boolean groupedUnique) {
+        this.level = level; this.runId = runId; this.clock = Objects.requireNonNull(clock);
         // Preserve last-write-wins gates/seals, but never place intermediate states or virgin air.
         var finalWrites = new it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap<Write>();
-        for (Write write : writes) { finalWrites.put(write.position().asLong(), write); }
-        var inspections = new ArrayList<BlockPos>(finalWrites.size()); var placement = new ArrayList<Write>(); var fluids = new ArrayList<Write>();
+        if (!groupedUnique) { for (Write write : writes) { finalWrites.put(write.position().asLong(), write); } }
+        Collection<Write> unique = groupedUnique ? writes : finalWrites.values();
+        var inspections = new ArrayList<BlockPos>(unique.size()); var placement = new ArrayList<Write>(); var fluids = new ArrayList<Write>();
         var chunkInspections = new it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap<List<BlockPos>>();
-        for (Write write : finalWrites.values()) {
+        for (Write write : unique) {
             BlockPos position = write.position().immutable();
             long chunk = ChunkPos.asLong(position.getX() >> 4, position.getZ() >> 4);
-            chunkInspections.computeIfAbsent(chunk, ignored -> new ArrayList<>()).add(position);
+            if (groupedUnique) { inspections.add(position); }
+            else { chunkInspections.computeIfAbsent(chunk, ignored -> new ArrayList<>()).add(position); }
             if (!write.state().isAir()) { (write.state().getFluidState().isEmpty() ? placement : fluids).add(new Write(position, write.state())); }
         }
         // Match inspection order to loading order: each ready chunk can be fully inspected
         // while later chunks load, instead of revisiting every chunk for each template layer.
         chunkInspections.values().forEach(inspections::addAll);
         placement.addAll(fluids);
-        this.inspectionPositions = List.copyOf(inspections); this.writes = List.copyOf(placement);
-        this.requiredChunks = chunkInspections.keySet().longStream().mapToObj(ChunkPos::new).toList();
+        this.inspectionPositions = List.copyOf(groupedUnique ? inspections : groupedInspections(inspections));
+        this.writes = List.copyOf(groupedUnique ? placement : groupedWrites(placement));
+        indexInspections();
     }
 
-    public boolean tick(int budget) {
+    public boolean tick(int budget) { return tick(budget, 4, SaodgConfig.GENERATION_SLICE_MS.get()); }
+    public boolean tick(int budget, int chunkBudget) { return tick(budget, chunkBudget, SaodgConfig.GENERATION_SLICE_MS.get()); }
+    public boolean tick(int budget, int chunkBudget, double sliceMs) {
         if (!level.getServer().isSameThread()) { throw new IllegalStateException("placement must run on the server thread"); }
-        // Prime a bounded pipeline instead of waiting serially for each chunk's entity IO.
-        // Serial waits across 90 chunks can exhaust the 600-tick generation deadline.
-        if (primedChunks < requiredChunks.size()) {
-            long primeStarted = System.nanoTime();
-            for (int i = 0; i < 4 && primedChunks < requiredChunks.size(); i++) {
-                ChunkPos chunk = requiredChunks.get(primedChunks++);
-                tickets.add(chunk);
-                level.getChunkSource().addRegionTicket(TICKET, chunk, 2, runId, true);
-                level.getChunk(chunk.x, chunk.z);
-                if (System.nanoTime() - primeStarted >= 2_000_000L) { break; }
-            }
-            // Inspect already-ready chunks while the remaining bounded loading pipeline advances.
-            // Full preflight still finishes before the first placement write.
+        if (budget < 1 || budget > 8192 || chunkBudget < 1 || chunkBudget > 4 || !Double.isFinite(sliceMs) || sliceMs <= 0) {
+            throw new IllegalArgumentException("invalid placement budget");
         }
-        int scans = budget * 8;
-        if (preflight) {
-            while (scans-- > 0 && checked < inspectionPositions.size()) {
-                BlockPos pos = inspectionPositions.get(checked);
-                if (!load(pos)) { return false; }
-                if (!level.getBlockState(pos).isAir() || level.getBlockEntity(pos) != null) {
-                    throw new ForeignContentException("slot preflight found foreign content at " + pos);
+        long started = clock.getAsLong(), allowance = Math.max(1, (long) (sliceMs * 1_000_000));
+        long loadingBefore = chunkNanos; boolean wasChecking = preflight;
+        long previousProgress = (long) checked + cursor + primedChunks + readyChunks.size();
+        workTicks++; tickBlockEntities.clear(); level.resetEmptyTime();
+        try {
+            long prime = clock.getAsLong();
+            int limit = !entranceReady && entranceInspections > 0 ? entranceChunks : requiredChunks.size();
+            try {
+                for (int i = 0; i < chunkBudget && primedChunks < limit && pending.size() < MAX_IN_FLIGHT; i++) {
+                    if (clock.getAsLong() - started >= allowance) { yields++; return false; }
+                    ChunkPos chunk = requiredChunks.get(primedChunks++);
+                    tickets.add(chunk); level.getChunkSource().addRegionTicket(TICKET, chunk, 2, runId, true);
+                    pending.put(chunk.toLong(), level.getChunkSource().getChunkFuture(chunk.x, chunk.z,
+                            net.minecraft.world.level.chunk.ChunkStatus.FULL, true));
+                    peakInFlight = Math.max(peakInFlight, pending.size());
                 }
-                checked++;
-            }
-            preflight = checked < inspectionPositions.size();
-            return false;
-        }
-        for (int count = 0; count < budget && scans-- > 0 && cursor < writes.size(); cursor++) {
-            Write write = writes.get(cursor);
-            if (!load(write.position())) { return false; }
-            if (!level.getBlockState(write.position()).equals(write.state())) {
-                if (!level.setBlock(write.position(), write.state(), 2 | 16)) {
-                    throw new IllegalStateException("block placement rejected at " + write.position());
+            } finally { chunkNanos += Math.max(0, clock.getAsLong() - prime); }
+            int scans = budget * 8;
+            if (preflight) {
+                int end = !entranceReady && entranceInspections > 0 ? entranceInspections : inspectionPositions.size();
+                while (scans > 0 && checked < end) {
+                    if (clock.getAsLong() - started >= allowance) { yields++; return false; }
+                    BlockPos pos = inspectionPositions.get(checked);
+                    if (!load(pos)) { return false; }
+                    var chunk = loaded.get(chunkKey(pos));
+                    int section = chunk.getSectionIndex(pos.getY());
+                    int groupEnd = Math.min(end, inspectionSectionEnds[checked]);
+                    // Never trust an old all-air result after yielding, or after the entrance has been built.
+                    // Pending block-entity NBT also counts, even when the actual BlockEntity isn't instantiated.
+                    var blockEntities = tickBlockEntities.computeIfAbsent(chunkKey(pos), ignored -> chunk.getBlockEntitiesPos());
+                    boolean empty = chunk.getSection(section).hasOnlyAir()
+                            && blockEntities.stream().noneMatch(at -> (at.getY() >> 4) == (pos.getY() >> 4));
+                    if (empty) {
+                        int skip = groupEnd - checked;
+                        checked = groupEnd; scans--; skippedAir += skip; // one actual section proof, not thousands of fictitious queries
+                    } else {
+                        if (!chunk.getBlockState(pos).isAir() || blockEntities.contains(pos) || chunk.getBlockEntity(pos) != null) {
+                            throw new ForeignContentException("slot preflight found foreign content at " + pos);
+                        }
+                        checked++; scans--; inspected++;
+                    }
                 }
-                count++;
+                preflight = checked < end;
+                return false;
             }
+            int end = !entranceReady && entranceInspections > 0 ? entranceWrites : writes.size();
+            int count = 0;
+            while (count < budget && scans-- > 0 && cursor < end) {
+                if ((scans & 31) == 0 && clock.getAsLong() - started >= allowance) { yields++; return false; }
+                Write write = writes.get(cursor);
+                if (!load(write.position())) { return false; }
+                if (!loaded.get(chunkKey(write.position())).getBlockState(write.position()).equals(write.state())) {
+                    if (!level.setBlock(write.position(), write.state(), 2 | 16)) { throw new IllegalStateException("block placement rejected at " + write.position()); }
+                    count++; changedBlocks++;
+                }
+                cursor++;
+            }
+            if (!entranceReady && entranceInspections > 0 && cursor == entranceWrites) {
+                entranceGates.keySet().forEach(pos -> level.setBlock(pos, Blocks.BARRIER.defaultBlockState(), 2 | 16));
+                entranceReady = true; preflight = true; return false;
+            }
+            return cursor == writes.size();
+        } finally {
+            long elapsed = Math.max(0, clock.getAsLong() - started);
+            long work = Math.max(0, elapsed - (chunkNanos - loadingBefore));
+            if (wasChecking) { checkingNanos += work; } else { placingNanos += work; }
+            maxSliceNanos = Math.max(maxSliceNanos, elapsed);
+            long progress = (long) checked + cursor + primedChunks + readyChunks.size();
+            stalledTicks = progress > previousProgress ? 0 : stalledTicks + 1;
         }
-        return cursor == writes.size();
     }
 
     private boolean load(BlockPos position) {
-        long key = ChunkPos.asLong(position.getX() >> 4, position.getZ() >> 4);
+        long key = chunkKey(position);
         if (readyChunks.contains(key)) { return true; }
-        ChunkPos chunk = new ChunkPos(key);
-        // Overlapped inspection must never bypass the per-tick chunk-loading budget.
-        if (primedChunks < requiredChunks.size() && !tickets.contains(chunk)) { return false; }
-        if (tickets.add(chunk)) {
-            level.getChunkSource().addRegionTicket(TICKET, chunk, 2, runId, true);
-            level.getChunk(chunk.x, chunk.z);
-        }
-        if (!level.areEntitiesLoaded(key)) { return false; }
-        if (preflight && entityChecks.add(chunk)) {
-            if (!level.getEntities((net.minecraft.world.entity.Entity) null,
-                    new net.minecraft.world.phys.AABB(chunk.getMinBlockX(), level.getMinBuildHeight(), chunk.getMinBlockZ(),
-                            chunk.getMaxBlockX() + 1, level.getMaxBuildHeight(), chunk.getMaxBlockZ() + 1)).isEmpty()) {
-                throw new ForeignContentException("slot preflight found foreign entities in " + chunk);
+        long started = clock.getAsLong();
+        try {
+            var future = pending.get(key);
+            if (future == null || !future.isDone()) { chunkWaits++; return false; }
+            var result = future.getNow(null); // isDone above: never wait on chunk IO on the server thread.
+            if (result == null || result.left().isEmpty()) { throw new IllegalStateException("chunk loading failed: " + key); }
+            ChunkPos pos = new ChunkPos(key);
+            var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+            if (chunk == null) { chunkWaits++; return false; }
+            if (!level.areEntitiesLoaded(key)) { entityWaits++; return false; }
+            if (preflight && entityChecks.add(pos)) {
+                if (!level.getEntities((net.minecraft.world.entity.Entity) null,
+                        new net.minecraft.world.phys.AABB(pos.getMinBlockX(), level.getMinBuildHeight(), pos.getMinBlockZ(),
+                                pos.getMaxBlockX() + 1, level.getMaxBuildHeight(), pos.getMaxBlockZ() + 1)).isEmpty()) {
+                    throw new ForeignContentException("slot preflight found foreign entities in " + pos);
+                }
             }
-        }
-        readyChunks.add(key);
-        return true;
+            loaded.put(key, chunk); pending.remove(key); readyChunks.add(key); return true;
+        } finally { chunkNanos += Math.max(0, clock.getAsLong() - started); }
     }
 
     public String stage() { return primedChunks < requiredChunks.size() ? "loading" : preflight ? "checking" : "placing"; }
@@ -142,7 +276,7 @@ public final class StructurePlacer implements AutoCloseable {
     public void close() {
         for (ChunkPos chunk : tickets) { level.getChunkSource().removeRegionTicket(TICKET, chunk, 2, runId, true); }
         tickets.clear();
-        entityChecks.clear(); readyChunks.clear();
+        entityChecks.clear(); readyChunks.clear(); pending.clear(); loaded.clear(); tickBlockEntities.clear();
     }
 
     public static BlockPos origin(int slot, Layout.PlacedRoom room) {

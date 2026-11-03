@@ -99,7 +99,9 @@ public final class AdminConfigGameTest {
             server.getPlayerList().deop(b.player().getGameProfile());
             rejected(helper, () -> service.apply(second, service.revision(first), Map.of("presentation.uiSyncIntervalTicks", "18")));
             helper.assertTrue(SaodgConfig.UI_SYNC_INTERVAL_TICKS.get() == 14, "Revoking OP invalidates a previously opened editor and cached command source");
-            helper.assertTrue(AdminConfigCatalog.entries().size() == 65, "Every supported server setting is in the explicit allowlist");
+            helper.assertTrue(AdminConfigCatalog.entries().size() == 69
+                    && AdminConfigCatalog.entry("dungeon.backgroundPregeneration") != null
+                    && AdminConfigCatalog.entry("dungeon.backgroundBlockChangesPerTick") != null, "Every supported server setting is in the explicit allowlist");
             helper.succeed();
         } finally {
             if (instances.lobbyFor(a.player().getUUID()) != null) { instances.leave(a.player()); }

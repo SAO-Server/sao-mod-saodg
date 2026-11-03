@@ -50,9 +50,9 @@ public final class SaodgCommands {
                         .then(Commands.argument("revision", LongArgumentType.longArg(0))
                         .executes(c -> execute(c, ctx -> runtime(ctx).confirm(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
                 .then(Commands.literal("start")
-                        .executes(c -> execute(c, ctx -> runtime(ctx).startLobby(ctx.getSource().getPlayerOrException(), currentLobbyRevision(ctx), new java.security.SecureRandom().nextLong())))
+                        .executes(c -> execute(c, ctx -> runtime(ctx).startLobby(ctx.getSource().getPlayerOrException(), currentLobbyRevision(ctx))))
                         .then(Commands.argument("revision", LongArgumentType.longArg(0))
-                                .executes(c -> start(c, new java.security.SecureRandom().nextLong()))
+                                .executes(c -> start(c))
                                 .then(Commands.argument("seed", LongArgumentType.longArg()).executes(c -> start(c, LongArgumentType.getLong(c, "seed"))))))
                 .then(Commands.literal("leave").executes(c -> execute(c, ctx -> runtime(ctx).leave(ctx.getSource().getPlayerOrException()))))
                 .then(Commands.literal("bossready").executes(c -> execute(c, ctx -> {
@@ -272,6 +272,14 @@ public final class SaodgCommands {
         var service = InstanceService.require(source.getServer());
         source.sendSuccess(() -> Component.translatable("saodg.admin.metrics.note"), false);
         metricLine(source, Component.translatable("saodg.admin.metrics.server"), cn.saodg.domain.metrics.TickWindow.summarize(source.getServer().tickTimes, true));
+        for (var run : service.runs()) {
+            if (run.placer == null) { continue; }
+            var s = run.placer.stats();
+            source.sendSuccess(() -> Component.translatable("saodg.admin.metrics.placement_stages", run.record.id,
+                    milliseconds(s.chunkNanos() / 1_000_000.0), milliseconds(s.checkingNanos() / 1_000_000.0), milliseconds(s.placingNanos() / 1_000_000.0),
+                    s.inspected(), s.skippedAir(), s.changedBlocks(), s.chunkWaits(), s.entityWaits(), s.yields(),
+                    milliseconds(s.maxSliceNanos() / 1_000_000.0), s.peakInFlight()), false);
+        }
         for (var phase : InstanceService.TimingPhase.values()) {
             metricLine(source, Component.translatable("saodg.admin.metrics." + phase.name().toLowerCase(java.util.Locale.ROOT)), service.timing(phase));
         }
@@ -284,6 +292,10 @@ public final class SaodgCommands {
     private static String milliseconds(double value) { return String.format(java.util.Locale.ROOT, "%.3f", value); }
     private static Object queryValue(cn.saodg.api.Query<?> value) {
         return value.known() ? String.valueOf(value.value()) : value.status().name() + " (" + value.reason() + ")";
+    }
+
+    private static int start(CommandContext<CommandSourceStack> context) {
+        return execute(context, ctx -> runtime(ctx).startLobby(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision")));
     }
 
     private static int start(CommandContext<CommandSourceStack> context, long seed) {
