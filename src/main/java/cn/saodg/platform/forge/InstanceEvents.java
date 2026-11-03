@@ -30,6 +30,13 @@ public final class InstanceEvents {
     private static boolean dungeon(Level level) { return level.dimension().equals(InstanceServiceDimension.KEY); }
 
     @SubscribeEvent
+    public static void nutrition(TickEvent.PlayerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player) {
+            DungeonNutrition.replenish(player);
+        }
+    }
+
+    @SubscribeEvent
     public static void mobGriefing(net.minecraftforge.event.entity.EntityMobGriefingEvent event) {
         if (dungeon(event.getEntity().level())) { event.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY); }
     }
@@ -223,6 +230,11 @@ public final class InstanceEvents {
         if (AssetGuard.frozen(event.getEntity())) { event.setCanceled(true); return; }
         if (dungeon(event.getLevel())) {
             event.setCanceled(true);
+            if (DungeonNutrition.consumable(event.getItemStack())) {
+                // PASS lets the normal right-click-item fallback eat/drink while the block stays protected.
+                event.setCancellationResult(net.minecraft.world.InteractionResult.PASS);
+                return;
+            }
             if (event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND && event.getEntity() instanceof ServerPlayer player) {
                 var service = InstanceService.find(player.server);
                 if (service != null) {
@@ -243,6 +255,10 @@ public final class InstanceEvents {
         if (AssetGuard.frozen(event.getEntity())) { event.setCanceled(true); return; }
         if (!dungeon(event.getLevel())) { return; }
         var stack = event.getItemStack();
+        if (DungeonNutrition.consumable(stack)) {
+            if (!DungeonNutrition.active(event.getEntity())) { event.setCanceled(true); }
+            return;
+        }
         if (!RangedUsePolicy.ranged(stack) || !RangedUsePolicy.ammunition(event.getEntity(), stack)) { event.setCanceled(true); return; }
         if (event.getEntity() instanceof ServerPlayer player) {
             var service = InstanceService.find(player.server);
