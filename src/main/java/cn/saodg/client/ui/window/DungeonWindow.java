@@ -467,7 +467,7 @@ final class DungeonWindow implements ScreenUi.Painter {
         for (var message : model.state().messages()) { if (message.key().startsWith("saodg.secret.") && !message.key().equals("saodg.secret.found")) { observed.add(message.body()); } }
         if (!observed.isEmpty()) {
             kit.section(tr("saodg.ui.clue_journal").getString(), cx, cy, cw); cy += 16;
-            for (int i = observed.size() - 1; i >= Math.max(0, observed.size() - 4); i--) { cy += kit.fact(observed.get(i), cx, cy, cw, kit.p.ink()) + 1; }
+            for (int i = Math.max(0, observed.size() - 4); i < observed.size(); i++) { cy += kit.fact(observed.get(i), cx, cy, cw, kit.p.ink()) + 1; }
         }
         flowEnd();
     }

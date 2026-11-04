@@ -155,9 +155,14 @@ public final class DungeonHudCard {
         if (font.width(text) <= room) { return text; }
         return font.plainSubstrByWidth(text, Math.max(8, (int) room - font.width("…"))) + "…";
     }
+    /** Chinese lines have no spaces to break at: cut by width. */
     private static List<String> wrap(Font font, String text, float room) {
-        var out = new ArrayList<String>();
-        for (var part : font.getSplitter().splitLines(text, Math.max(8, (int) room), net.minecraft.network.chat.Style.EMPTY)) { out.add(part.getString()); }
+        var out = new ArrayList<String>(); int width = Math.max(8, (int) room);
+        for (String rest = text.strip(); !rest.isEmpty(); ) {
+            String line = font.plainSubstrByWidth(rest, width);
+            if (line.isEmpty()) { line = rest.substring(0, 1); }
+            out.add(line); rest = rest.substring(line.length()).strip();
+        }
         return out;
     }
 

@@ -40,6 +40,8 @@ public final class ScreenUi {
         if (factory == null) { FACTORIES.remove(surface); } else { FACTORIES.put(surface, factory); }
         FAILURES.remove(surface);
     }
+    /** Whether a painter owns this surface, for another screen layer to step aside. */
+    public static boolean registered(Surface surface) { return FACTORIES.containsKey(surface); }
     public static Map<Surface, String> failures() { return Map.copyOf(FAILURES); }
     public UiControls controls() { return controls; }
     public boolean installed() { return !failed && FACTORIES.containsKey(surface); }

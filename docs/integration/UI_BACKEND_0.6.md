@@ -70,3 +70,7 @@ No font, texture, sound or third-party class is added by this backend. The inter
 ## Interface-mod coexistence
 
 All pre-existing public classes, constructors, fields and method descriptors are retained. New methods are additive. `ClientState.data/revision/waiting/timedOut/pendingKind/action/requestFull`, `ClientOptions` fields, `DungeonScreen.objective/drawMap`, and the native screen class identities continue to exist. The old interface painter uses historical tab-key and captured-layout assumptions that must be updated for the 0.6 section keys and new controls/data. After the standalone frontend lands, our interface should skip these surfaces when SAODG owns their painter, avoiding duplicate drawing and preserving its unrelated features. Runtime binding results and exact artefact hashes belong in the task report, not this contract document.
+
+## Registered windows
+
+SAODG registers its own painters at client setup (`cn.saodg.client.ui.window.Windows`, `cn.saodg.client.DungeonHudCard`). A layer that draws over these screens should stop when `ScreenUi.registered(surface)` or `HudUi.installed()` is true. The reward chest's lifted card and opening stay the host's native drawing and do not call the painter. Navigation is the three `saodg.ui.section.*` entries plus the header's cross-links.
