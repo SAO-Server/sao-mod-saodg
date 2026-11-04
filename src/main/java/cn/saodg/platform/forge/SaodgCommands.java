@@ -27,6 +27,7 @@ public final class SaodgCommands {
                     return 1;
                 })
                 .then(Commands.literal("guide").executes(c -> execute(c, ctx -> runtime(ctx).ui().openGuide(ctx.getSource().getPlayerOrException()))))
+                .then(Commands.literal("event").executes(c -> execute(c, ctx -> runtime(ctx).encounters().roomEvents().interact(ctx.getSource().getPlayerOrException()))))
                 .then(Commands.literal("secrets").executes(c -> execute(c, ctx -> runtime(ctx).encounters().secrets().recall(ctx.getSource().getPlayerOrException()))))
                 .then(createCommand())
                 .then(Commands.literal("party").executes(c -> execute(c, ctx -> runtime(ctx).ui().openParty(ctx.getSource().getPlayerOrException())))

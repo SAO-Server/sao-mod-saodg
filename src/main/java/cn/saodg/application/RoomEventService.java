@@ -1,0 +1,95 @@
+package cn.saodg.application;
+import cn.saodg.domain.exploration.RoomEvent;
+import cn.saodg.domain.layout.Layout;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.*;
+import java.io.IOException;
+import java.util.*;
+
+public final class RoomEventService {
+    private record Boon(UUID run, ServerPlayer player, MobEffectInstance effect, int duration) {}
+    private final InstanceService instances;
+    private final MinecraftServer server;
+    private final List<Boon> boons = new ArrayList<>();
+    public RoomEventService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; }
+    private boolean eligible(InstanceService.RuntimeRun run, int room) {
+        return server.isSameThread() && instances.healthy() && run != null && instances.run(run.record.id) == run
+                && run.record.phase.isCombatTimed() && run.layout != null && room >= 0 && room < run.layout.rooms().size()
+                && Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.PUZZLE).contains(run.layout.rooms().get(room).kind());
+    }
+    public boolean beforeClear(InstanceService.RuntimeRun run, int room) throws IOException {
+        if (!run.record.interactiveEvents || !eligible(run, room)) { return true; }
+        if (!run.record.roomEvents.containsKey(room)) {
+            var definition = run.snapshot.rooms().get(run.layout.rooms().get(room).definitionId());
+            var clue = definition.secretScenes().stream().filter(scene -> !run.record.secrets.contains(room + ":" + scene.index())).findFirst().orElse(null);
+            var event = run.record.eventSettings.draw(run.record.seed, room, clue != null, run.record.roomEvents);
+            run.record.eventClears.add(room); run.record.roomEvents.put(room, event); instances.checkpoint();
+            if (event == RoomEvent.WHISPER) { instances.notifyRun(run, clue.text()); }
+            if (event != RoomEvent.NONE) { instances.notifyRun(run, "saodg.event.pending", room + 1, Component.translatable("saodg.event.name." + event.name().toLowerCase(Locale.ROOT)), Component.translatable(run.record.eventSettings.rules().get(event).required() ? "saodg.event.required" : "saodg.event.optional")); }
+        }
+        var event = run.record.roomEvents.get(room);
+        return event == RoomEvent.NONE || !run.record.eventSettings.rules().get(event).required() || run.record.completedEvents.contains(room);
+    }
+    public void interact(ServerPlayer player) throws IOException {
+        var run = instances.runForPlayer(player.getUUID());
+        var placed = run == null ? null : instances.encounters().roomAt(run, player.blockPosition());
+        if (player.server != server || server.getPlayerList().getPlayer(player.getUUID()) != player || player.hasDisconnected() || placed == null || !eligible(run, placed.index()) || !instances.canAct(player.getUUID()) || !instances.encounters().legalPosition(run, player)) { throw new IllegalStateException("saodg.event.unavailable"); }
+        int room = placed.index(); var event = run.record.roomEvents.get(room);
+        if (!run.record.interactiveEvents || event == null || event == RoomEvent.NONE || run.record.completedEvents.contains(room)) { throw new IllegalStateException("saodg.event.unavailable"); }
+        if (event == RoomEvent.WHISPER) { player.sendSystemMessage(Component.translatable("saodg.event.find_secret")); return; }
+        var definition = run.snapshot.rooms().get(placed.definitionId());
+        var at = cn.saodg.platform.forge.StructurePlacer.world(run.record.slot, placed, definition, definition.arrival());
+        if (player.distanceToSqr(at.getX() + .5, at.getY(), at.getZ() + .5) > 36) { throw new IllegalStateException("saodg.event.approach"); }
+        finish(run, room, player);
+    }
+    public void secretFound(InstanceService.RuntimeRun run, int room, ServerPlayer player) throws IOException {
+        if (run.record.interactiveEvents && run.record.roomEvents.get(room) == RoomEvent.WHISPER && !run.record.completedEvents.contains(room)) { finish(run, room, player); }
+    }
+    private void finish(InstanceService.RuntimeRun run, int room, ServerPlayer actor) throws IOException {
+        if (!eligible(run, room) || !run.record.eventClears.contains(room) || !run.record.completedEvents.add(room)) { return; }
+        run.record.recordAction(actor.getUUID(), "room_event:" + room); instances.checkpoint();
+        apply(run, room, run.record.roomEvents.get(room));
+        instances.notifyRun(run, "saodg.event.completed", room + 1, run.record.eventSettings.rules().get(run.record.roomEvents.get(room)).experience());
+        if (!run.record.completed.contains(room)) { instances.encounters().completeRoom(run, room); }
+    }
+    public void cleared(InstanceService.RuntimeRun run, int room) throws IOException {
+        if (!eligible(run, room) || run.record.interactiveEvents || !run.record.completed.contains(room) || run.record.roomEvents.containsKey(room)) { return; }
+        var definition = run.snapshot.rooms().get(run.layout.rooms().get(room).definitionId());
+        var clue = definition.secretScenes().stream().filter(scene -> !run.record.secretReaders.containsKey(room + ":" + scene.index()) && !run.record.secrets.contains(room + ":" + scene.index())).findFirst().orElse(null);
+        var event = RoomEvent.draw(run.record.seed, room, clue != null, run.record.roomEvents);
+        run.record.roomEvents.put(room, event); instances.checkpoint();
+        if (event == RoomEvent.NONE) { return; }
+        instances.notifyRun(run, "saodg.event." + event.name().toLowerCase(Locale.ROOT), room + 1);
+        if (event == RoomEvent.WHISPER) { instances.notifyRun(run, clue.text()); } else { apply(run, room, event); }
+    }
+    private void apply(InstanceService.RuntimeRun run, int room, RoomEvent event) {
+        if (event == RoomEvent.WHISPER) { return; }
+        var type = event == RoomEvent.FLEET ? MobEffects.MOVEMENT_SPEED : MobEffects.DAMAGE_RESISTANCE;
+        int duration = run.record.eventSettings.seconds() * 20;
+        for (UUID member : run.record.members) {
+            var player = server.getPlayerList().getPlayer(member);
+            if (player == null || !instances.canAct(member) || !run.record.id.equals(instances.ownerOf(player)) || !instances.encounters().legalPosition(run, player) || instances.encounters().roomAt(run, player.blockPosition()).index() != room || player.hasEffect(type)) { continue; }
+            player.addEffect(new MobEffectInstance(type, duration, 0, false, true, true));
+            var actual = player.getEffect(type); if (actual != null) { boons.add(new Boon(run.record.id, player, actual, duration)); }
+        }
+    }
+    public void tick(InstanceService.RuntimeRun active) throws IOException {
+        if (active.record.interactiveEvents && active.record.phase.isCombatTimed() && instances.healthy()) { for (int room : Set.copyOf(active.record.completedEvents)) { if (!active.record.completed.contains(room)) { instances.encounters().completeRoom(active, room); } } }
+        boons.removeIf(boon -> {
+            var current = boon.player().getEffect(boon.effect().getEffect());
+            if (current != boon.effect() || current.getAmplifier() != 0 || current.getDuration() > boon.duration()) { return true; }
+            var run = instances.run(boon.run());
+            if (run != null && run.record.phase.isCombatTimed() && boon.run().equals(instances.ownerOf(boon.player())) && boon.player().isAlive() && !boon.player().hasDisconnected()) { return false; }
+            boon.player().removeEffect(current.getEffect()); return true;
+        });
+    }
+    public void closed(UUID run) {
+        boons.removeIf(boon -> {
+            if (!boon.run().equals(run)) { return false; }
+            if (boon.player().getEffect(boon.effect().getEffect()) == boon.effect() && boon.effect().getAmplifier() == 0 && boon.effect().getDuration() <= boon.duration()) { boon.player().removeEffect(boon.effect().getEffect()); }
+            return true;
+        });
+    }
+}

@@ -43,6 +43,11 @@ public final class RunRecord {
     public final Set<String> secrets = new HashSet<>();
     /** First decoder only; reading remains distinct from a confirmed discovery/action. */
     public final Map<String, UUID> secretReaders = new HashMap<>();
+    public cn.saodg.domain.exploration.EventSettings eventSettings = cn.saodg.domain.exploration.EventSettings.LEGACY;
+    public boolean interactiveEvents;
+    public final Set<Integer> eventClears = new HashSet<>(), completedEvents = new HashSet<>();
+    public int eventExperience() { return interactiveEvents ? completedEvents.stream().mapToInt(room -> eventSettings.rules().get(roomEvents.get(room)).experience()).sum() : 0; }
+    public final Map<Integer, cn.saodg.domain.exploration.RoomEvent> roomEvents = new HashMap<>();
     public final Map<UUID, Integer> actions = new HashMap<>();
     private final Map<UUID, Set<String>> actionProofs = new HashMap<>();
     public final Map<UUID, Long> present = new HashMap<>();
@@ -213,6 +218,16 @@ public final class RunRecord {
             var value = new CompoundTag(); value.putString("secret", entry.getKey()); value.putUUID("reader", entry.getValue()); readers.add(value);
         });
         tag.put("secret_readers", readers);
+        var events = new ListTag();
+        roomEvents.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+            var value = new CompoundTag(); value.putInt("room", entry.getKey()); value.putString("event", entry.getValue().name()); events.add(value);
+        });
+        tag.put("room_events", events);
+        if (interactiveEvents) {
+            tag.put("event_settings", EventSettingsCodec.save(eventSettings));
+            tag.putIntArray("event_clears", eventClears.stream().mapToInt(Integer::intValue).sorted().toArray());
+            tag.putIntArray("completed_events", completedEvents.stream().mapToInt(Integer::intValue).sorted().toArray());
+        }
         return tag;
     }
 
@@ -401,6 +416,35 @@ public final class RunRecord {
                         throw new IllegalArgumentException("invalid/duplicate secret reader");
                     }
                 }
+            }
+            if (tag.contains("event_settings")) {
+                if (!tag.contains("event_settings", Tag.TAG_COMPOUND) || !tag.contains("event_clears", Tag.TAG_INT_ARRAY) || !tag.contains("completed_events", Tag.TAG_INT_ARRAY)) { throw new IllegalArgumentException("missing event state"); }
+                run.interactiveEvents = true; run.eventSettings = EventSettingsCodec.load(tag.getCompound("event_settings"));
+                for (int room : tag.getIntArray("event_clears")) {
+                    if (regions.stream().noneMatch(region -> region.room() == room) || !run.eventClears.add(room)) { throw new IllegalArgumentException("invalid event clear"); }
+                }
+                for (int room : tag.getIntArray("completed_events")) { if (!run.completedEvents.add(room)) { throw new IllegalArgumentException("duplicate completed event"); } }
+            }
+            if (tag.contains("room_events")) {
+                RewardCodec.requireList(tag, "room_events");
+                for (Tag entry : tag.getList("room_events", Tag.TAG_COMPOUND)) {
+                    var value = (CompoundTag) entry; int room = value.getInt("room");
+                    if (!value.contains("room", Tag.TAG_INT) || !(run.completed.contains(room) || run.eventClears.contains(room))
+                            || regions.stream().noneMatch(region -> region.room() == room)
+                            || run.roomEvents.putIfAbsent(room, cn.saodg.domain.exploration.RoomEvent.valueOf(value.getString("event"))) != null) {
+                        throw new IllegalArgumentException("invalid/duplicate room event");
+                    }
+                }
+                if (run.roomEvents.values().stream().filter(event -> event != cn.saodg.domain.exploration.RoomEvent.NONE).count() > (run.interactiveEvents ? run.eventSettings.maximum() : 3)) {
+                    throw new IllegalArgumentException("too many room events");
+                }
+            }
+            if (run.interactiveEvents && (run.completedEvents.stream().anyMatch(room -> !run.eventClears.contains(room) || !run.roomEvents.containsKey(room) || run.roomEvents.get(room) == cn.saodg.domain.exploration.RoomEvent.NONE)
+                    || run.eventClears.stream().anyMatch(room -> !run.roomEvents.containsKey(room)))) { throw new IllegalArgumentException("inconsistent event completion"); }
+            if (run.interactiveEvents && run.roomEvents.entrySet().stream().anyMatch(entry -> entry.getValue() != cn.saodg.domain.exploration.RoomEvent.NONE
+                    && (!run.eventSettings.rules().get(entry.getValue()).enabled()
+                    || run.eventSettings.rules().get(entry.getValue()).required() && run.completed.contains(entry.getKey()) && !run.completedEvents.contains(entry.getKey())))) {
+                throw new IllegalArgumentException("event policy/completion mismatch");
             }
             if (tag.contains("projectiles")) {
                 RewardCodec.requireList(tag, "projectiles");

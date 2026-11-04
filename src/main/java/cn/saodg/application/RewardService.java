@@ -25,7 +25,10 @@ public final class RewardService {
     public enum Status { APPLIED, ALREADY_APPLIED, RETRY, REJECTED, UNCONFIRMED, CONFLICT }
     public record Result(Status status, String reason) {}
     public record Evidence(long presentTicks, int actions) {}
-    public record Completion(UUID runId, String dungeon, String difficulty, String contentHash, int score, long elapsed, Map<UUID, Evidence> members, int circuitBonuses, int mathBonuses, RewardTuning tuning) {
+    public record Completion(UUID runId, String dungeon, String difficulty, String contentHash, int score, long elapsed, Map<UUID, Evidence> members, int circuitBonuses, int mathBonuses, RewardTuning tuning, int eventExperience) {
+        public Completion(UUID runId, String dungeon, String difficulty, String contentHash, int score, long elapsed, Map<UUID, Evidence> members, int circuitBonuses, int mathBonuses, RewardTuning tuning) {
+            this(runId, dungeon, difficulty, contentHash, score, elapsed, members, circuitBonuses, mathBonuses, tuning, 0);
+        }
         public Completion(UUID runId, String dungeon, String difficulty, String contentHash, int score, long elapsed, Map<UUID, Evidence> members, int circuitBonuses, int mathBonuses) {
             this(runId, dungeon, difficulty, contentHash, score, elapsed, members, circuitBonuses, mathBonuses, RewardTuning.DEFAULT);
         }
@@ -37,7 +40,7 @@ public final class RewardService {
         }
         public Completion {
             members = Map.copyOf(members);
-            if (runId == null || tuning == null || score < 0 || score > 300 || elapsed < 0 || members.isEmpty() || members.size() > 4
+            if (eventExperience < 0 || eventExperience > 3600000 || runId == null || tuning == null || score < 0 || score > 300 || elapsed < 0 || members.isEmpty() || members.size() > 4
                     || circuitBonuses < 0 || circuitBonuses > 36 || mathBonuses < 0 || mathBonuses > 72) { throw new IllegalArgumentException("invalid completion snapshot"); }
         }
     }
@@ -120,6 +123,7 @@ public final class RewardService {
         if (completion.circuitBonuses() > 0) { identity += "|circuit_bonuses=" + completion.circuitBonuses(); }
         if (completion.mathBonuses() > 0) { identity += "|math_bonuses=" + completion.mathBonuses(); }
         if (!completion.tuning().equals(RewardTuning.DEFAULT)) { identity += "|reward_tuning=" + completion.tuning().fingerprint(); }
+        if (completion.eventExperience() > 0) { identity += "|event_xp=" + completion.eventExperience(); }
         String fingerprint = RewardPayload.sha256(identity + "|" + portId);
         String legacyFingerprint = RewardPayload.sha256(identity);
         var existing = facts.values().stream().filter(f -> f.runId().equals(completion.runId()) && f.type().equals("saodg:run_completed")).toList();
@@ -136,6 +140,7 @@ public final class RewardService {
             boolean eligible = Score.eligible(member.getValue().presentTicks(), completion.elapsed(), member.getValue().actions());
             if (eligible) {
                 RewardPayload base = profile.base(completion.difficulty(), completion.score(), random, member.getKey(), completion.circuitBonuses(), completion.mathBonuses(), completion.tuning());
+                if (completion.eventExperience() > 0) { base = new RewardPayload(base.version(), base.choice(), base.items(), base.dungeonXp() + completion.eventExperience(), base.kolDelta()); }
                 planned.add(new RewardOperation(UUID.randomUUID(), completion.runId(), member.getKey(), RewardOperation.Kind.BASE,
                         Map.of("base", base), RewardOperation.State.OFFERED, "", 0, portId));
                 planned.add(new RewardOperation(UUID.randomUUID(), completion.runId(), member.getKey(), RewardOperation.Kind.CHEST,

@@ -510,7 +510,7 @@ public final class InstanceService {
                 var definition = run.snapshot.dungeons().get(run.record.dungeonId);
                 try {
                     rewards.prepareCompletionForPort(new RewardService.Completion(run.record.id, run.record.dungeonId, run.record.difficulty,
-                            run.record.contentHash, score.total(), run.record.elapsed, evidence, run.record.circuitBonuses.size(), run.record.mathBonuses(), run.record.rewardTuning), run.snapshot.rewards().get(run.record.rewardProfile.isEmpty() ? definition.rewardProfile() : run.record.rewardProfile), run.record.rewardPort, false);
+                            run.record.contentHash, score.total(), run.record.elapsed, evidence, run.record.circuitBonuses.size(), run.record.mathBonuses(), run.record.rewardTuning, run.record.eventExperience()), run.snapshot.rewards().get(run.record.rewardProfile.isEmpty() ? definition.rewardProfile() : run.record.rewardProfile), run.record.rewardPort, false);
                 } catch (Exception error) { throw new IOException("reward plan preparation failed", error); }
             }
             results.add(result);
@@ -837,6 +837,7 @@ public final class InstanceService {
         RunRecord record = new RunRecord(runId, lease.slot(), roster.members(), layout, snapshot, definition, roster.selection().difficulty());
         record.rewardsEnabled = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
         record.rewardTuning = SaodgConfig.rewardTuning();
+        record.eventSettings = SaodgConfig.eventSettings(); record.interactiveEvents = true;
         record.encounterTuning = encounterTuning;
         record.vanillaEnemies = SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get()
                 || cn.saodg.domain.encounter.RoomEnemyRoster.VANILLA.contains(encounterTuning.enemyType())

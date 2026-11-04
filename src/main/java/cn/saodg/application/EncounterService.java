@@ -50,6 +50,7 @@ public final class EncounterService {
     private final SentinelCombatService sentinelCombat;
     private final RoomInteractionService roomInteraction;
     private final SecretService secrets;
+    private final RoomEventService roomEvents;
     private final MathChallengeService math;
     private final Map<UUID, Map<Integer, RoomRuntime>> rooms = new HashMap<>();
     private record MemberKey(UUID run, UUID player) {}
@@ -99,16 +100,17 @@ public final class EncounterService {
     private record DamageCandidate(UUID run, UUID actor, String proof, LivingDamageEvent event, float before, long due) {}
     private record RescueCandidate(UUID run, UUID actor, ServerPlayer rescued, long due) {}
 
-    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); sentinelCombat = new SentinelCombatService(server, instances, this); roomInteraction = new RoomInteractionService(server, instances, this); secrets = new SecretService(server, instances, this); math = new MathChallengeService(server, instances, this); }
+    public EncounterService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; enemyCombat = new EnemyCombatService(server, instances, this); sentinelCombat = new SentinelCombatService(server, instances, this); roomInteraction = new RoomInteractionService(server, instances, this); secrets = new SecretService(server, instances, this); roomEvents = new RoomEventService(server, instances); math = new MathChallengeService(server, instances, this); }
     public MathChallengeService math() { return math; }
     public RoomInteractionService roomInteraction() { return roomInteraction; }
+    public RoomEventService roomEvents() { return roomEvents; }
     public SecretService secrets() { return secrets; }
     public Map<Integer, RoomRuntime> rooms(UUID runId) { return Map.copyOf(rooms.getOrDefault(runId, Map.of())); }
     public void entered(InstanceService.RuntimeRun run) { run.record.members.forEach(id -> lastRoom.put(new MemberKey(run.record.id, id), 0)); }
     public void closed(UUID runId, List<UUID> members) {
         enemyCombat.close(runId);
         roomInteraction.closed(runId);
-        secrets.closed(runId);
+        secrets.closed(runId); roomEvents.closed(runId);
         math.closed(runId);
         rooms.getOrDefault(runId, Map.of()).values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } });
         rooms.remove(runId); lastRoom.keySet().removeIf(key -> key.run().equals(runId)); requestTicks.keySet().removeIf(key -> key.run().equals(runId));
@@ -157,6 +159,7 @@ public final class EncounterService {
     private Map<Integer, RoomRuntime> mutableRooms(InstanceService.RuntimeRun run) { return rooms.computeIfAbsent(run.record.id, ignored -> new HashMap<>()); }
 
     public void tick(InstanceService.RuntimeRun run) throws IOException {
+        roomEvents.tick(run);
         if (run.layout == null || !run.record.phase.isCombatTimed()) { return; }
         tickKeys(run);
         long tick = server.getTickCount();
@@ -582,7 +585,8 @@ public final class EncounterService {
     }
 
     private void completeRoom(InstanceService.RuntimeRun run, int index, BlockPos defeatedAt) throws IOException {
-        if (!run.record.completed.add(index)) { return; }
+        if (run.record.completed.contains(index) || !roomEvents.beforeClear(run, index)) { return; }
+        run.record.completed.add(index);
         Layout.PlacedRoom placed = run.layout.rooms().get(index);
         if (placed.kind() == Layout.Kind.OUTPOST) {
             // Completion is driven by confirmed final-wave star deaths. Keep the durable
@@ -606,6 +610,7 @@ public final class EncounterService {
             var definition = run.snapshot.rooms().get(placed.definitionId());
             DungeonSounds.at(run, level(), StructurePlacer.world(run.record.slot, placed, definition, definition.arrival()), Cue.ROOM_CLEAR);
         }
+        roomEvents.cleared(run, index);
         if (placed.kind() == Layout.Kind.BOSS) { instances.completePrototype(run, score(run)); }
     }
 

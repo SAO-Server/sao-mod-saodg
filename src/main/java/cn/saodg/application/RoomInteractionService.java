@@ -121,6 +121,11 @@ public final class RoomInteractionService {
         }
         var path = exitPath(scope); tag.putBoolean("exit_available", tag.getBoolean("can_act") && !path.isEmpty());
         if (placed.kind() == Layout.Kind.OUTPOST && run.record.phase == RunPhase.BOSS_READY && run.record.completed.contains(placed.index())) { objective = "saodg.objective.boss_portal"; }
+        var event = run.record.roomEvents.get(placed.index());
+        if (run.record.interactiveEvents && event != null && event != cn.saodg.domain.exploration.RoomEvent.NONE
+                && !run.record.completedEvents.contains(placed.index()) && run.record.eventSettings.rules().get(event).required()) {
+            objective = event == cn.saodg.domain.exploration.RoomEvent.WHISPER ? "saodg.objective.event_secret" : "saodg.objective.event_boon";
+        }
         tag.putString("objective", objective); tag.put("focus", focus(player, scope)); return tag;
     }
     private CompoundTag focus(ServerPlayer player, Scope scope) {

@@ -51,8 +51,27 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.BooleanValue ROOM_DISCOVERY_MESSAGES;
     public static final ForgeConfigSpec.IntValue TRIAL_MAXIMUM_XP, STANDARD_MAXIMUM_XP, ELITE_MAXIMUM_XP, CIRCUIT_BONUS_XP, MATH_BONUS_XP;
 
+    public static final ForgeConfigSpec.IntValue EVENT_CHANCE, EVENT_MAXIMUM, EVENT_SECONDS;
+    public record EventRule(ForgeConfigSpec.BooleanValue enabled, ForgeConfigSpec.BooleanValue required, ForgeConfigSpec.IntValue experience) {}
+    public static final java.util.Map<cn.saodg.domain.exploration.RoomEvent, EventRule> EVENTS = new java.util.EnumMap<>(cn.saodg.domain.exploration.RoomEvent.class);
+    public static cn.saodg.domain.exploration.EventSettings eventSettings() {
+        var rules = new java.util.EnumMap<cn.saodg.domain.exploration.RoomEvent, cn.saodg.domain.exploration.EventSettings.Rule>(cn.saodg.domain.exploration.RoomEvent.class);
+        EVENTS.forEach((event, rule) -> rules.put(event, new cn.saodg.domain.exploration.EventSettings.Rule(rule.enabled().get(), rule.required().get(), rule.experience().get())));
+        return new cn.saodg.domain.exploration.EventSettings(EVENT_CHANCE.get(), EVENT_MAXIMUM.get(), EVENT_SECONDS.get(), rules);
+    }
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+        builder.push("events");
+        EVENT_CHANCE = builder.defineInRange("chancePercent", 35, 0, 100);
+        EVENT_MAXIMUM = builder.defineInRange("maximumPerRun", 3, 0, 36);
+        EVENT_SECONDS = builder.defineInRange("boonSeconds", 45, 1, 600);
+        for (var event : cn.saodg.domain.exploration.RoomEvent.values()) {
+            if (event == cn.saodg.domain.exploration.RoomEvent.NONE) { continue; }
+            builder.push(event.name().toLowerCase(java.util.Locale.ROOT));
+            EVENTS.put(event, new EventRule(builder.define("enabled", true), builder.define("requiredForClear", false), builder.defineInRange("bonusExperience", 0, 0, 100000)));
+            builder.pop();
+        }
+        builder.pop();
         builder.push("dungeon");
         UNRESTRICTED_DEVELOPMENT_ENTRY = builder.comment("Open generation/start for development, including existing worlds: bypass the old opt-in, preset acceptance, level/clear prerequisites, minimum party size and script admission policy. Actual player, storage, asset, return and instance-isolation checks remain. Set false to restore restricted admission.")
                 .define("unrestrictedDevelopmentEntry", true);

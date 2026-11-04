@@ -32,6 +32,14 @@ public final class AdminConfigCatalog {
     }
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>();
     static {
+        integer(SaodgConfig.EVENT_CHANCE, "events", 0, 100, Effect.NEW_RUN);
+        integer(SaodgConfig.EVENT_MAXIMUM, "events", 0, 36, Effect.NEW_RUN);
+        integer(SaodgConfig.EVENT_SECONDS, "events", 1, 600, Effect.NEW_RUN);
+        SaodgConfig.EVENTS.values().forEach(rule -> {
+            bool(rule.enabled(), "events", Effect.NEW_RUN);
+            bool(rule.required(), "events", Effect.NEW_RUN);
+            integer(rule.experience(), "events", 0, 100000, Effect.NEW_RUN);
+        });
         decimal(SaodgConfig.SPAWN_BODY_SPACING, "difficulty", 0, 2, Effect.NEW_RUN);
         decimal(SaodgConfig.SPAWN_AVOID_PLAYERS_RADIUS, "difficulty", 0, 16, Effect.NEW_RUN);
         bool(SaodgConfig.SPAWN_RANGED_HIGH_GROUND, "difficulty", Effect.NEW_RUN);

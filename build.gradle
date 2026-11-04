@@ -56,6 +56,7 @@ minecraft {
             if (providers.gradleProperty('adminConfigPreview').isPresent()) {
                 workingDirectory project.file('run/client-admin-config-preview')
                 property 'saodg.adminConfigPreview', project.file('build/previews/admin-config').absolutePath
+                property 'saodg.eventsConfigPreview', providers.gradleProperty('eventsConfigPreview').isPresent().toString()
                 args '--width', '1280', '--height', '800'
                 mods { saodg { source sourceSets.gameTest } }
             }

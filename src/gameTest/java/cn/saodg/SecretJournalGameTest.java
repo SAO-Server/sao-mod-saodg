@@ -1,0 +1,178 @@
+package cn.saodg;
+
+import cn.saodg.application.*;
+import cn.saodg.domain.exploration.SecretProgress;
+import cn.saodg.domain.layout.*;
+import cn.saodg.domain.run.RunPhase;
+import cn.saodg.infrastructure.persistence.RunRecord;
+import cn.saodg.platform.forge.*;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.gametest.*;
+import java.util.*;
+
+@GameTestHolder("saodg_secrets")
+@PrefixGameTestTemplate(false)
+public final class SecretJournalGameTest {
+    @GameTest(template = "empty", batch = "secret_boundaries")
+    public static void unlistedActorsCannotRecallClues(GameTestHelper helper) throws Exception {
+        SecretSceneGameTest.aPlayerShapedObjectCannotReadOrCollectASecret(helper);
+    }
+    @GameTest(template = "empty", batch = "secret_markers")
+    public static void productionMarkersRemainDistinctAfterRotation(GameTestHelper helper) {
+        SecretSceneGameTest.currentRoomsKeepDistinctSecretAndPuzzleMarkersAndStandardObservationTargets(helper);
+    }
+    @GameTest(template = "empty", batch = "secret_inscription", timeoutTicks = 200)
+    public static void inscriptionDiscovery(GameTestHelper helper) throws Exception { verify(helper, SecretProgress.Kind.INSCRIPTION, cn.saodg.domain.exploration.RoomEvent.WHISPER); }
+
+    @GameTest(template = "empty", batch = "secret_cache", timeoutTicks = 200)
+    public static void optionalHintDiscovery(GameTestHelper helper) throws Exception { verify(helper, SecretProgress.Kind.CACHE, cn.saodg.domain.exploration.RoomEvent.FLEET); }
+
+    @SuppressWarnings("unchecked")
+    @GameTest(template = "empty", batch = "secret_guard", timeoutTicks = 200)
+    public static void guardingEvent(GameTestHelper helper) throws Exception { verify(helper, SecretProgress.Kind.CACHE, cn.saodg.domain.exploration.RoomEvent.GUARD); }
+
+    private static void verify(GameTestHelper helper, SecretProgress.Kind kind, cn.saodg.domain.exploration.RoomEvent eventKind) throws Exception {
+        try { verifyInternal(helper, kind, eventKind); }
+        catch (Exception error) { cn.saodg.bootstrap.Saodg.LOGGER.error("Secret/event fixture failure", error); throw error; }
+    }
+    @GameTest(template = "empty", batch = "optional_event", timeoutTicks = 200)
+    public static void optionalEventDoesNotBlockClear(GameTestHelper helper) throws Exception {
+        verifyInternal(helper, SecretProgress.Kind.CACHE, cn.saodg.domain.exploration.RoomEvent.GUARD, false);
+    }
+    private static void verifyInternal(GameTestHelper helper, SecretProgress.Kind kind, cn.saodg.domain.exploration.RoomEvent eventKind) throws Exception {
+        verifyInternal(helper, kind, eventKind, true);
+    }
+    private static void verifyInternal(GameTestHelper helper, SecretProgress.Kind kind, cn.saodg.domain.exploration.RoomEvent eventKind, boolean required) throws Exception {
+        var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
+        var snapshot = runtime.content();
+        var generated = new LayoutGenerator().generate(1, snapshot.hash(), snapshot.dungeons().get("saodg:ruins_01").sequences().get("trial"), snapshot.pool(snapshot.dungeons().get("saodg:ruins_01")));
+        var content = snapshot;
+        var placed = generated.rooms().stream().filter(room -> content.rooms().get(room.definitionId()).secretScenes().size() == 1).findFirst().orElseThrow();
+        int roomIndex = placed.index();
+        var definition = snapshot.rooms().get(placed.definitionId());
+        if (kind == SecretProgress.Kind.CACHE) {
+            var r = definition; var clue = r.secretScenes().get(0);
+            definition = new cn.saodg.infrastructure.content.DungeonContent.Room(r.id(), r.kind(), r.shape(), r.height(), r.ports(), r.rotations(),
+                    r.parts(), r.spawns(), r.arrival(), r.secrets(), r.controls(), r.bossSeals(), r.puzzle(), r.encounter(), r.boss(), r.json(),
+                    r.enemies(), r.health(), r.attack(), r.puzzleScene(), List.of(new cn.saodg.infrastructure.content.DungeonContent.SecretScene(
+                            clue.index(), kind, clue.clue(), clue.text())), r.doorY());
+            var rooms = new HashMap<>(snapshot.rooms()); rooms.put(definition.id(), definition);
+            snapshot = new cn.saodg.infrastructure.content.DungeonContent.Snapshot(snapshot.hash(), rooms, snapshot.dungeons(), snapshot.rewards(), snapshot.encounters(), snapshot.bosses());
+        }
+        long seed = java.util.stream.LongStream.range(0, 10000).filter(value -> cn.saodg.domain.exploration.RoomEvent.draw(value, roomIndex,
+                kind == SecretProgress.Kind.INSCRIPTION, Map.of()) == eventKind).findFirst().orElseThrow();
+        var layout = new Layout(seed, snapshot.hash(), generated.rooms(), generated.links());
+        var reader = ProcessRecoveryGameTest.login(server, UUID.randomUUID());
+        var finder = ProcessRecoveryGameTest.login(server, UUID.randomUUID());
+        var record = new RunRecord(UUID.randomUUID(), 3, List.of(reader.player().getUUID(), finder.player().getUUID()), layout,
+                snapshot, snapshot.dungeons().get("saodg:ruins_01"), "trial");
+        var eventRules = new EnumMap<cn.saodg.domain.exploration.RoomEvent, cn.saodg.domain.exploration.EventSettings.Rule>(cn.saodg.domain.exploration.RoomEvent.class);
+        for (var e : cn.saodg.domain.exploration.RoomEvent.values()) { if (e != cn.saodg.domain.exploration.RoomEvent.NONE) { eventRules.put(e, new cn.saodg.domain.exploration.EventSettings.Rule(e == eventKind, required, 25)); } }
+        record.eventSettings = new cn.saodg.domain.exploration.EventSettings(100, 1, 30, eventRules); record.interactiveEvents = true;
+        record.phase = RunPhase.EXPLORING; record.discovered.add(roomIndex);
+        var run = new InstanceService.RuntimeRun(record, layout, snapshot);
+        var runsField = InstanceService.class.getDeclaredField("runs"); runsField.setAccessible(true);
+        var runs = (Map<UUID, InstanceService.RuntimeRun>) runsField.get(runtime);
+        var playersField = InstanceService.class.getDeclaredField("playerRuns"); playersField.setAccessible(true);
+        var players = (Map<UUID, UUID>) playersField.get(runtime);
+        var world = server.getLevel(InstanceServiceDimension.KEY);
+        var clue = StructurePlacer.world(3, placed, definition, definition.secretScenes().get(0).clue());
+        var cache = StructurePlacer.world(3, placed, definition, definition.secrets().get(0));
+        var saved = new HashMap<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState>();
+        var travel = InstanceService.class.getDeclaredMethod("controlledTeleport", net.minecraft.server.level.ServerPlayer.class,
+                net.minecraft.server.level.ServerLevel.class, double.class, double.class, double.class, float.class, float.class);
+        travel.setAccessible(true);
+        try {
+            runs.put(record.id, run);
+            for (var actor : List.of(reader, finder)) {
+                players.put(actor.player().getUUID(), record.id);
+                actor.player().setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            }
+            runtime.encounters().entered(run);
+            var lastRoomField = EncounterService.class.getDeclaredField("lastRoom"); lastRoomField.setAccessible(true);
+            var lastRooms = (Map<Object, Integer>) lastRoomField.get(runtime.encounters());
+            var memberKey = Class.forName("cn.saodg.application.EncounterService$MemberKey").getDeclaredConstructors()[0]; memberKey.setAccessible(true);
+            for (var actor : List.of(reader, finder)) { lastRooms.put(memberKey.newInstance(record.id, actor.player().getUUID()), roomIndex); }
+            for (var pos : List.of(clue, cache)) {
+                for (var point : net.minecraft.core.BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 2, 2))) {
+                    var at = point.immutable(); saved.putIfAbsent(at, world.getBlockState(at)); world.setBlock(at, Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+            world.setBlock(clue, Blocks.GILDED_BLACKSTONE.defaultBlockState(), 2);
+            world.setBlock(cache, Blocks.LODESTONE.defaultBlockState(), 2);
+            var secrets = runtime.encounters().secrets();
+            var events = runtime.encounters().roomEvents();
+            travel.invoke(runtime, finder.player(), world, cache.getX() + .5, (double) cache.getY(), cache.getZ() + 2.5, 0F, 0F);
+            var clearMethod = EncounterService.class.getDeclaredMethod("completeRoom", InstanceService.RuntimeRun.class, int.class); clearMethod.setAccessible(true);
+            clearMethod.invoke(runtime.encounters(), run, roomIndex);
+            helper.assertTrue(record.completed.contains(roomIndex) == !required && record.roomEvents.get(roomIndex) == eventKind, "Required event blocks the actual room completion hook");
+            helper.assertTrue(RunRecord.load(record.save()).eventSettings.equals(record.eventSettings), "Pending event and its immutable settings survive readback");
+            if (kind == SecretProgress.Kind.INSCRIPTION) {
+                helper.assertTrue(record.secretReaders.isEmpty(), "A whispered hint does not unlock the inscription or credit a decoder");
+                helper.assertTrue(secrets.interact(run, placed, definition, finder.player(), cache) && record.secrets.isEmpty(), "Inscription cannot be claimed before reading");
+            }
+            travel.invoke(runtime, reader.player(), world, clue.getX() + .5, (double) clue.getY(), clue.getZ() + 2.5, 0F, 0F);
+            helper.assertTrue(secrets.interact(run, placed, definition, reader.player(), clue), "Physical clue accepts a live member");
+            helper.assertTrue(record.actions.isEmpty() && record.secretReaders.get(roomIndex + ":0").equals(reader.player().getUUID()), "Reading journals the first decoder without awarding participation");
+            secrets.recall(reader.player());
+            var restored = RunRecord.load(record.save());
+            helper.assertTrue(restored.secretReaders.equals(record.secretReaders), "Reader survives run readback");
+            secrets = new SecretService(server, runtime, runtime.encounters()); // Rebuilding the service must retain decoded clues.
+            helper.assertTrue(secrets.interact(run, placed, definition, reader.player(), clue), "Repeated read is harmless");
+            helper.assertTrue(secrets.interact(run, placed, definition, finder.player(), cache), "Another member may find the decoded cache");
+            helper.assertTrue(record.secrets.size() == 1 && record.actions.getOrDefault(reader.player().getUUID(), 0) == (kind == SecretProgress.Kind.INSCRIPTION ? 1 : 0)
+                    && record.actions.get(finder.player().getUUID()) == (kind == SecretProgress.Kind.INSCRIPTION ? 2 : 1), "Inscription credits decoder/finder once; optional hint credits only finder");
+            secrets.interact(run, placed, definition, finder.player(), cache);
+            helper.assertTrue(record.secrets.size() == 1 && record.actions.get(finder.player().getUUID()) == (kind == SecretProgress.Kind.INSCRIPTION ? 2 : 1), "Duplicate clicks never add score or actions");
+            var effectType = eventKind == cn.saodg.domain.exploration.RoomEvent.GUARD ? net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE : net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED;
+            var retained = new net.minecraft.world.effect.MobEffectInstance(effectType, 1200, 1);
+            reader.player().addEffect(retained);
+            if (kind == SecretProgress.Kind.CACHE) {
+                var arrival = StructurePlacer.world(3, placed, definition, definition.arrival());
+                travel.invoke(runtime, finder.player(), world, arrival.getX() + .5, (double) arrival.getY(), arrival.getZ() + .5, 0F, 0F);
+                events.interact(finder.player());
+            }
+            helper.assertTrue(record.completed.contains(roomIndex) && record.completedEvents.contains(roomIndex) && record.eventExperience() == 25, "Completing event opens room once and earns frozen bonus");
+            helper.assertTrue(record.roomEvents.get(roomIndex) == eventKind, "Eligible clear seals the deterministic event");
+            helper.assertTrue(RunRecord.load(record.save()).roomEvents.equals(record.roomEvents), "Event identity survives save/readback");
+            events.cleared(run, roomIndex);
+            if (kind == SecretProgress.Kind.CACHE) {
+                helper.assertTrue(finder.player().hasEffect(effectType), "Fleet event applies an actual boon");
+                events.closed(record.id);
+                helper.assertTrue(!finder.player().hasEffect(effectType)
+                        && reader.player().getEffect(effectType).getAmplifier() == 1,
+                        "Closing removes only event boons and retains preexisting effects");
+            }
+            reader.player().removeEffect(effectType);
+            var rewardState = new CompoundTag(); rewardState.put("rewards", new ListTag()); rewardState.put("outbox", new ListTag());
+            var rewardService = new RewardService(server, rewardState, () -> {}, () -> true, (cn.saodg.api.RewardTransactionPort) null);
+            var profile = new cn.saodg.domain.reward.RewardProfile("event-test", List.of(), List.of(new cn.saodg.domain.reward.RewardProfile.Chest("common", 0, 0, List.of())));
+            var completion = new RewardService.Completion(record.id, record.dungeonId, "trial", record.contentHash, 300, 1000,
+                    Map.of(finder.player().getUUID(), new RewardService.Evidence(1000, 1)), 0, 0, cn.saodg.domain.reward.RewardTuning.DEFAULT, record.eventExperience());
+            rewardService.prepareCompletionForPort(completion, profile, "saodg:native", true);
+            rewardService.prepareCompletionForPort(completion, profile, "saodg:native", true);
+            var base = rewardService.offers(finder.player().getUUID()).stream().filter(o -> o.kind() == cn.saodg.domain.reward.RewardOperation.Kind.BASE).toList();
+            helper.assertTrue(base.size() == 1 && base.get(0).choices().get("base").dungeonXp() == 145, "Event XP enters the single durable base offer without replay duplicates");
+            var old = record.save(); old.remove("secret_readers");
+            helper.assertTrue(RunRecord.load(old).secretReaders.isEmpty(), "Legacy records start without invented clues");
+            var invalid = record.save(); invalid.getList("secret_readers", Tag.TAG_COMPOUND).getCompound(0).putUUID("reader", UUID.randomUUID());
+            boolean rejected = false; try { RunRecord.load(invalid); } catch (java.io.IOException expected) { rejected = true; }
+            helper.assertTrue(rejected, "An outsider cannot be restored as decoder");
+            invalid = record.save();
+            var eventList = invalid.getList("room_events", Tag.TAG_COMPOUND);
+            eventList.add(eventList.getCompound(0).copy());
+            rejected = false; try { RunRecord.load(invalid); } catch (java.io.IOException expected) { rejected = true; }
+            helper.assertTrue(rejected, "Duplicate lottery results cannot be restored");
+        } finally {
+            saved.forEach((at, state) -> world.setBlock(at, state, 2));
+            runs.remove(record.id); runtime.encounters().closed(record.id, record.members);
+            for (var actor : List.of(reader, finder)) {
+                players.remove(actor.player().getUUID()); server.getPlayerList().remove(actor.player()); actor.channel().close();
+            }
+            runtime.checkpoint();
+        }
+        helper.succeed();
+    }
+}

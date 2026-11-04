@@ -4,6 +4,8 @@
 
 每条记录仅代表对应版本、环境和命令的结果，不将历史通过统计外推到当前工作区。JSON 是配套证据，保持原始内容。
 
+- [随机事件管理员配置与完成奖励](ADMIN_EVENTS_0.6_2026-11-04.md)
+
 - [固定起点、主路钥匙与实体门（0.36）](BLOOD_ROUTE_2026-10-28.md)
 - [封印大厅保留多轮（0.39.1）](BLOOD_WAVES_2026-10-28.md)
 - [继电机房 Y 清房与电动机 Δ 追加挑战](CIRCUIT_MOTOR_BONUS_2026-10-31.md)
@@ -19,6 +21,7 @@
 - [SAO 地牢怪物池扩充](EXPANDED_NATIVE_ROSTER_2026-11-04.md)
 - [五档奖励箱与按实体入口限定预览 — 2026-11-02](FIVE_TIER_REWARD_CHESTS_2026-11-02.md)
 - [房主调整本次大厅名单](LOBBY_MEMBERSHIP_2026-10-29.md)
+- [0.6 房间秘密机制](ROOM_SECRETS_0.6_2026-11-04.md)
 - [0.41.17 局域网开本原因与房主指引](LOBBY_START_DIAGNOSTICS_0.41.17_2026-10-29.md)
 - [MATH_CHALLENGE_2026-10-31.json](MATH_CHALLENGE_2026-10-31.json)
 - [挑战大积霸：精修与运行接入验收](MATH_CHALLENGE_2026-10-31.md)

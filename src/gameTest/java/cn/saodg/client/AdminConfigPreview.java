@@ -28,9 +28,23 @@ public final class AdminConfigPreview {
             client.getWindow().setWindowed(1280, 800); client.options.guiScale().set(2); client.resizeDisplay();
             var root = new CompoundTag(); root.putBoolean("permitted", true); root.putString("revision", "a".repeat(64));
             var entries = new ListTag(); AdminConfigCatalog.entries().forEach(entry -> entries.add(entry.view(true))); root.put("entries", entries);
-            client.setScreen(new AdminConfigScreen(root, client.screen)); ticks = 1; return;
+            client.setScreen(new AdminConfigScreen(root, client.screen)); if (Boolean.getBoolean("saodg.eventsConfigPreview")) { press(client, "saodg.config.group.events"); }
+            ticks = 1; return;
         }
         ticks++;
+        if (Boolean.getBoolean("saodg.eventsConfigPreview")) {
+            if (ticks == 41) { for (int i = 0; i < 6; i++) { client.screen.mouseScrolled(client.screen.width / 2.0, client.screen.height / 2.0, -1); } }
+            if (ticks == 71) { client.getWindow().setWindowed(640, 480); client.resizeDisplay(); }
+            String eventName = ticks == 40 ? "events" : ticks == 70 ? "events-more" : ticks == 100 ? "events-small" : "";
+            if (!eventName.isEmpty()) {
+                try {
+                    var file = Path.of(destination).resolve("admin-config-" + eventName + ".png"); Files.createDirectories(file.getParent());
+                    try (var image = Screenshot.takeScreenshot(client.getMainRenderTarget())) { image.writeToFile(file); }
+                } catch (Exception error) { Saodg.LOGGER.error("Event config preview", error); }
+                if (ticks == 100) { client.stop(); }
+            }
+            return;
+        }
         if (ticks == 41) { press(client, "saodg.config.group.rewards"); }
         if (ticks == 42) { for (int i = 0; i < 3; i++) { client.screen.mouseScrolled(client.screen.width / 2.0, client.screen.height / 2.0, -1); } }
         if (ticks == 43) { edit(client, "rewards.mathBonusXp", "45"); }

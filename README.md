@@ -10,7 +10,7 @@ Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17 的独立多人迷宫区模组，
 - 当前活动房池 80 间、引用 340 份生产模板；建筑制作资料与生产内容分开管理。
 - 后台三份持久化方案、最多一个实体备用实例，出生房先入后等待开门；生成和回收由服务器管理。
 - 生成支持数量/耗时双预算、空区段快检及分阶段指标；同实例星标怪提供远距定位。
-- 管理员使用 `/saodg admin config` 配置，`/saodg admin metrics` 查看指标；69 项服务端管理配置以源码 allowlist 为准。
+- 管理员使用 `/saodg admin config` 配置，`/saodg admin metrics` 查看指标；81 项服务端管理配置以源码 allowlist 为准。
 
 ## 开发
 

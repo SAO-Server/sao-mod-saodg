@@ -10,7 +10,8 @@ import java.util.*;
 
 /** Staged editor: category changes and scrolling preserve drafts; only Save sends a transaction. */
 public final class AdminConfigScreen extends Screen {
-    private static final List<String> GROUPS = List.of("runtime", "performance", "interaction", "rewards", "return", "integration", "difficulty", "display");
+    private int tabExtra;
+    private static final List<String> GROUPS = List.of("runtime", "performance", "interaction", "rewards", "return", "integration", "difficulty", "events", "display");
     private final Screen parent;
     private CompoundTag data;
     private final Map<String, String> drafts = new LinkedHashMap<>();
@@ -69,18 +70,20 @@ public final class AdminConfigScreen extends Screen {
         editWidgets.clear();
         panelWidth = Math.min(680, width - 16); panelHeight = Math.min(410, height - 16);
         left = (width - panelWidth) / 2; top = (height - panelHeight) / 2;
-        int tabWidth = (panelWidth - 24) / GROUPS.size();
+        int perRow = Math.max(1, Math.min(GROUPS.size(), (panelWidth - 24) / 48));
+        int tabWidth = (panelWidth - 24) / perRow;
+        tabExtra = ((GROUPS.size() + perRow - 1) / perRow - 1) * 22;
         for (int i = 0; i < GROUPS.size(); i++) {
             String category = GROUPS.get(i);
             var button = addRenderableWidget(Button.builder(Component.translatable("saodg.config.group." + category), ignored -> {
                 if (category.equals("display")) { minecraft.setScreen(new HudSettingsScreen(this)); return; }
                 group = category; scroll = 0; rebuildWidgets();
-            }).bounds(left + 12 + i * tabWidth, top + 46, tabWidth - 3, 20).build()); button.active = !group.equals(category);
+            }).bounds(left + 12 + (i % perRow) * tabWidth, top + 46 + (i / perRow) * 22, tabWidth - 3, 20).build()); button.active = !group.equals(category);
         }
-        var rows = entries(); visibleRows = Math.max(1, (panelHeight - 145) / 36);
+        var rows = entries(); visibleRows = Math.max(1, (panelHeight - 145 - tabExtra) / 36);
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() - visibleRows)));
         for (int i = scroll; i < Math.min(rows.size(), scroll + visibleRows); i++) {
-            var entry = rows.get(i); int y = top + 76 + (i - scroll) * 36;
+            var entry = rows.get(i); int y = top + 76 + tabExtra + (i - scroll) * 36;
             int fieldX = left + panelWidth - 151, fieldWidth = 106;
             AbstractWidget widget;
             if (entry.getString("kind").equals("BOOLEAN") || entry.getString("kind").equals("ENUM")) {
@@ -162,7 +165,7 @@ public final class AdminConfigScreen extends Screen {
         var entries = entries();
         CompoundTag hovered = null;
         for (int i = scroll; i < Math.min(entries.size(), scroll + visibleRows); i++) {
-            var entry = entries.get(i); int y = top + 78 + (i - scroll) * 36; int labelWidth = panelWidth - 180;
+            var entry = entries.get(i); int y = top + 78 + tabExtra + (i - scroll) * 36; int labelWidth = panelWidth - 180;
             String label = Component.translatable("saodg.config.setting." + entry.getString("key")).getString();
             if (drafts.containsKey(entry.getString("key"))) { label = "• " + label; }
             graphics.drawString(font, font.plainSubstrByWidth(label, labelWidth), left + 14, y, editable(entry) ? 0xE1F2FA : 0x8995A3);
