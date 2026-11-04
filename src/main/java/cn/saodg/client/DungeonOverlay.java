@@ -83,8 +83,13 @@ public final class DungeonOverlay {
                 Component.translatable("saodg.ui.hud_deaths", run.getInt("deaths")).getString(), run.getInt("deaths"),
                 objective, focus, minimap, team);
     }
+    private static cn.saodg.client.view.UiModels.State hudState;
+    private static long hudStateAt;
     public static cn.saodg.client.view.UiModels.Hud uiModel(int width, int height) {
-        var client = Minecraft.getInstance(); var state = cn.saodg.client.view.ClientUi.read();
+        var client = Minecraft.getInstance(); long time = net.minecraft.Util.getMillis();
+        // The whole projection is copied per read: at most four times a second here, and at once after a sync.
+        if (hudState == null || hudState.generation() != ClientState.generation() || time - hudStateAt >= 250) { hudState = cn.saodg.client.view.ClientUi.read(); hudStateAt = time; }
+        var state = hudState;
         boolean suppressed = client.screen instanceof DungeonScreen || client.screen instanceof HudSettingsScreen;
         boolean visible = client.player != null && width > 0 && height > 0 && !client.options.hideGui && !suppressed
                 && !state.run().empty() && !state.run().flag("read_only") && state.preferences().hud();
