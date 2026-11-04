@@ -155,14 +155,15 @@ final class ChestWindow implements ScreenUi.Painter {
         return out;
     }
     private void tier(WindowKit kit, Board board, Entry entry, String choice, UiData row, float bx, float by) {
-        String id = entry.key().substring("saodg.reward.choice.".length()); boolean selected = id.equals(choice), over = board.hot(bx, by, TIER_W, TIER_H), lit = selected || over && entry.active();
+        String id = entry.key().substring("saodg.reward.choice.".length()); boolean selected = id.equals(choice), over = board.hot(bx, by, TIER_W, TIER_H);
         board.place(entry, bx, by, TIER_W, TIER_H);
-        kit.s.fill(bx, by, bx + TIER_W, by + TIER_H, lit ? kit.p.amber() : entry.active() ? kit.plate : SaoPalette.alpha(kit.plate, selected ? 1 : .7F));
+        kit.s.fill(bx, by, bx + TIER_W, by + TIER_H, selected ? kit.p.amber() : entry.active() ? kit.plate : SaoPalette.alpha(kit.plate, .7F));
+        if (over && !selected && entry.active()) { cn.saodg.client.ui.SaoPainter.outline(kit.s, bx, by, TIER_W, TIER_H, 1, kit.p.amber()); }
         float bob = selected && !kit.still ? (float) Math.sin(kit.seconds() * 2.4F) * 1.4F : 0;
         var stack = new ItemStack(cn.saodg.platform.forge.SaodgRegistries.rewardChestIcon(id));
         kit.flush(); kit.g.pose().pushPose(); kit.g.pose().translate(bx + TIER_W / 2 - 12, by + 6 + bob, 0); kit.g.pose().scale(1.5F, 1.5F, 1); kit.g.renderItem(stack, 0, 0); kit.g.pose().popPose();
         String label = entry.label().getString();
-        kit.fit(label, bx + Math.max(2, (TIER_W - kit.width(label)) / 2), by + TIER_H - 14, TIER_W - 4, lit ? WindowKit.AMBER_INK : WindowKit.PLATE_INK);
+        kit.fit(label, bx + Math.max(2, (TIER_W - kit.width(label)) / 2), by + TIER_H - 14, TIER_W - 4, selected ? WindowKit.AMBER_INK : WindowKit.PLATE_INK);
         if (over && row != null) {
             board.hintLines(List.of(entry.label().getVisualOrderText(), (row.number("kol") < 0 ? tr("saodg.reward.chest_cost", -row.number("kol")) : tr("saodg.reward.chest_free")).getVisualOrderText()));
         }

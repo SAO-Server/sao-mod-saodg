@@ -123,9 +123,9 @@ public final class DungeonHudCard {
                 PIECES.add(new Piece(line, at, y, WHITE, 0, null, 0)); at += font.width(line) + 5;
             }
             var focus = room.child("focus");
-            if (!focus.text("label").isEmpty()) {
+            String text = focus.text("label").isEmpty() ? objective : focus.text("label").equals("saodg.objective.starred") ? starred(focus.integer("number")) : Component.translatable(focus.text("label"), focus.integer("number")).getString();
+            if (!text.equals(objective)) {
                 y += LINE; at = 0;
-                String text = focus.text("label").equals("saodg.objective.starred") ? starred(focus.integer("number")) : Component.translatable(focus.text("label"), focus.integer("number")).getString();
                 for (var line : wrap(font, text, inner - 8)) { PIECES.add(new Piece(line, at, y, GOLD, at == 0 ? FOCUS : 0, null, 0)); at = inner; y += LINE; }
                 y -= LINE;
             }
