@@ -459,8 +459,8 @@ public final class RewardChestScreen extends Screen {
             // the request was refused or never went out: the card goes back to the tiers and his notice shows
             if (stage.sent() && armed == null && opening == null) { stage.reset(); staging = null; rebuild(); }
         }
-        if (ui.installed()) { uiAdvanceOpening(now); }
-        if (ui.render(graphics, mouseX, mouseY, partial)) { return; }
+        // The lifted card and the opening stay this host's own painters; only the choosing page goes through the seam.
+        if (opening == null && !staged() && ui.render(graphics, mouseX, mouseY, partial)) { return; }
         var surface = new GuiSurface(graphics);
         if (minecraft != null && minecraft.level != null) { SaoPainter.backdrop(surface, palette, width, height, SaoPainter.fadeIn(now - opened)); surface.flush(); }
         else { renderBackground(graphics); }
@@ -517,6 +517,10 @@ public final class RewardChestScreen extends Screen {
         }
     }
 
+    /** The claim page's notice lines, cut as the host cuts them; empty while a quick opening waits for its grant. */
+    public List<String> uiNotice() {
+        return cn.saodg.client.ui.ChestStage.claimNoticeShown(pendingDirect, ClientState.waiting(), ClientState.timedOut()) ? noticeLines() : List.of();
+    }
     private String noticeKey() {
         boolean waiting = ClientState.waiting();
         String notice = waiting ? ClientState.timedOut() ? "saodg.ui.action_timeout" : "saodg.ui.action_pending" : root().getString("notice");
@@ -589,25 +593,6 @@ public final class RewardChestScreen extends Screen {
                         z -> count(graphics, stack, origin[0], origin[1], z, 1));
             }
         }
-    }
-
-    /** Non-drawing updates that the original opening painter normally drives. Only needed when it is replaced. */
-    private void uiAdvanceOpening(long now) {
-        if (opening == null) { return; }
-        var spec = opening.clock().spec(); long time = openingTime(now);
-        if (opening.skipTo()[0] < 0 && !spec.reduced()) {
-            for (long land : RewardOpening.rareLandings(spec)) {
-                if (opening.heard()[0] < land && land <= time && minecraft != null) {
-                    minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 1.25F, 1.0F));
-                    minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 1.6F, .35F));
-                }
-            }
-        }
-        opening.heard()[0] = time;
-        var next = time >= RewardOpening.end(spec) ? reopenOffer(spec.tier()) : null;
-        if (pendingPrior == null && next != null) {
-            if (again.update(now)) { againRing = 1; reopen(next, spec.tier()); }
-        } else if (pendingPrior == null) { again.cancel(); }
     }
 
     /** The opening, drawn in the window as it stood when 确认领取 was pressed; his widgets wait underneath until it is closed. */

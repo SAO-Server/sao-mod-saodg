@@ -253,6 +253,13 @@ public final class DungeonScreen extends Screen {
     }
     /** Original complete paragraphs, before wrapping/clipping, with their translation keys and arguments. */
     public java.util.List<Component> uiGuideText() { return java.util.List.copyOf(guideParagraphs()); }
+    /** The room page's own content (heading, objective, counts, board, hint) at this place; returns the text cut short under the pointer. */
+    public Component uiRenderRoom(GuiGraphics graphics, int left, int top, int width, int mouseX, int mouseY) {
+        int oldX = x, oldY = y, oldWidth = panelWidth;
+        x = left - 12; y = top - 58; panelWidth = width + 24; palette = SaodgTheme.palette(); pointerX = mouseX; pointerY = mouseY; overflowText = null; roomScroll = 0;
+        try { renderRoomContent(graphics); } finally { x = oldX; y = oldY; panelWidth = oldWidth; }
+        return overflowText;
+    }
     public void uiOpenDisplay() { if (minecraft != null && minecraft.screen == this) { minecraft.setScreen(new HudSettingsScreen(this)); } }
     public void uiOpenAdmin() { if (minecraft != null && minecraft.screen == this) { AdminConfigClient.open(); } }
     private java.util.List<net.minecraft.util.FormattedCharSequence> guideLines() {

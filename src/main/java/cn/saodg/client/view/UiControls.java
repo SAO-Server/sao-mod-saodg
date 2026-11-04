@@ -106,4 +106,10 @@ public final class UiControls {
         }
         return false;
     }
+    /** As above, with the hit box's height: the plate painted for a control and its hit target stay the same rectangle. */
+    public boolean place(Token token, int x, int y, int width, int height) {
+        if (height < 1 || !place(token, x, y, width)) { return false; }
+        for (var widget : widgets()) { if (identities.getOrDefault(widget, -1L) == token.identity()) { widget.setHeight(height); return true; } }
+        return false;
+    }
 }
