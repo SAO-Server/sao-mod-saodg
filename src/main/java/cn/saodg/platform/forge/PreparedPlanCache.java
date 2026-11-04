@@ -36,7 +36,7 @@ public final class PreparedPlanCache {
             try {
                 var tag = new AtomicNbtStore(path(i)).load();
                 if (tag != null && (tag.getInt("schema") == 2 || tag.getInt("schema") == 3)) { entries.put(i, header(tag)); }
-            } catch (IOException error) {
+            } catch (IOException | RuntimeException error) {
                 // A cache is never authority for world ownership. Retain corrupt files until replaced.
                 cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG ignoring unreadable blueprint {}", path(i), error);
             }
@@ -76,11 +76,19 @@ public final class PreparedPlanCache {
     }
     public Plan peek(ServerLevel level, DungeonContent.Snapshot snapshot, String dungeon, String difficulty) throws IOException {
         if (count(snapshot.hash(), dungeon, difficulty) == 0) { return null; }
-        int index = entries.keySet().iterator().next();
-        Plan plan;
-        try { plan = decode(level, snapshot, new AtomicNbtStore(path(index)).load()); }
-        catch (IOException | RuntimeException error) { entries.remove(index); throw new IOException("invalid cached blueprint", error); }
-        return plan;
+        for (int index : new ArrayList<>(entries.keySet())) {
+            try {
+                var tag = new AtomicNbtStore(path(index)).load();
+                if (tag == null || !entries.get(index).equals(header(tag))) {
+                    throw new IOException("blueprint identity changed after indexing");
+                }
+                return decode(level, snapshot, tag);
+            } catch (IOException | RuntimeException error) {
+                entries.remove(index);
+                cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG ignoring invalid blueprint {}", path(index), error);
+            }
+        }
+        return null;
     }
     private static CompoundTag encode(Plan plan) {
         var tag = new CompoundTag(); tag.putLong("seed", plan.layout().seed());

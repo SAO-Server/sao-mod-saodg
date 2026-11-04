@@ -14,6 +14,49 @@ import java.util.List;
 @PrefixGameTestTemplate(false)
 public final class PreparedPlanCacheGameTest {
     @GameTest(template = "empty", timeoutTicks = 200)
+    public static void changedAndCorruptPlansFallBackWithoutWorldWrites(GameTestHelper helper) throws Exception {
+        var snapshot = InstanceService.require(helper.getLevel().getServer()).content();
+        var definition = snapshot.dungeons().get("saodg:ruins_01");
+        var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
+        var directory = Files.createTempDirectory("saodg-blueprint-recovery-test");
+        try {
+            var cache = new PreparedPlanCache(directory);
+            var pos = new BlockPos(125, 66, 125); var before = level.getBlockState(pos);
+            for (int i = 0; i < 3; i++) {
+                var layout = new LayoutGenerator().generate(42 + i, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
+                cache.add(level, definition.id(), "trial", new PreparedPlanCache.Plan(layout,
+                        List.of(new StructurePlacer.Write(pos, Blocks.STONE.defaultBlockState()))));
+            }
+            for (String field : List.of("difficulty", "dungeon", "seed")) {
+                var store = new cn.saodg.infrastructure.persistence.AtomicNbtStore(directory.resolve("plan_0.nbt"));
+                var original = store.load(); var changed = original.copy();
+                if (field.equals("seed")) { changed.putLong(field, 999); }
+                else { changed.putString(field, "different"); }
+                var reader = new PreparedPlanCache(directory);
+                reader.count(snapshot.hash(), definition.id(), "trial");
+                store.save(changed);
+                helper.assertTrue(reader.peek(level, snapshot, definition.id(), "trial").layout().seed() == 43,
+                        "A changed " + field + " must be skipped in favor of the next intact plan");
+                store.save(original);
+            }
+            // Keep the index alive while files disappear or become unreadable.
+            Files.write(directory.resolve("plan_0.nbt"), new byte[] {1, 2, 3});
+            Files.delete(directory.resolve("plan_1.nbt"));
+            helper.assertTrue(cache.take(level, snapshot, definition.id(), "trial").layout().seed() == 44,
+                    "Corrupt and missing entries must not hide a healthy plan");
+            helper.assertTrue(cache.peek(level, snapshot, definition.id(), "trial") == null,
+                    "An exhausted invalid cache falls back to fresh generation");
+            helper.assertTrue(new PreparedPlanCache(directory).count(snapshot.hash(), definition.id(), "trial") == 0,
+                    "Restart ignores the retained corrupt file without reviving consumed entries");
+            helper.assertTrue(level.getBlockState(pos).equals(before), "Cache recovery never writes world blocks");
+        } finally {
+            for (int i = 0; i < 3; i++) { Files.deleteIfExists(directory.resolve("plan_" + i + ".nbt")); }
+            Files.delete(directory);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
     public static void threePersistentPlansOwnNoWorldAndShiftOnlyWhenAssigned(GameTestHelper helper) throws Exception {
         var runtime = InstanceService.require(helper.getLevel().getServer()); var snapshot = runtime.content();
         var definition = snapshot.dungeons().get("saodg:ruins_01");

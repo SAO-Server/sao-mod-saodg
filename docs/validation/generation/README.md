@@ -7,6 +7,7 @@
 - [独立首领区占地修正（0.41.14.1）](ARENA_BOUNDS_0.41.14.1_2026-10-29.md)
 - [后台备用实例与默认门槛验证](BACKGROUND_PREGENERATION_2026-11-02.md)
 - [三份磁盘清单与出生房先行验证](BLUEPRINT_CACHE_AND_EARLY_ENTRY_2026-11-03.md)
+- [蓝图缓存身份与损坏恢复](BLUEPRINT_CACHE_RECOVERY_2026-11-04.md)
 - [清理半途中断与恢复（2026-10-29）](CLEANUP_RECOVERY_2026-10-29.md)
 - [双实例实局隔离与槽位复用](CONCURRENT_INSTANCES_2026-10-28.md)
 - [一格连接下的双实例门禁与旧局请求（2026-10-29）](CONCURRENT_SPACING_2026-10-29.md)
