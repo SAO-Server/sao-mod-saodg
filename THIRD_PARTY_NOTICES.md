@@ -47,9 +47,9 @@ Minecraft、Forge、ForgeGradle、JUnit 由 Gradle 解析，不打包进 SAODG J
 - https://github.com/SAO-UI/sao-assets
 - https://www.deviantart.com/darkblackswords/art/Sword-Art-Online-Font-Download-426603647
 
-**此文件没有明确许可。** SAO UI 字体完全没有许可声明：字体名称表里没有版权或许可记录，下载包里也没有许可文件；同一下载包里的 GGO 和 ALO 字体是 SIL OFL，这几款没有标注。因此 TTF/OTF 的再分发权未确立。距离场是派生数据，不是字体文件本身，但同样适用这条未解决的许可说明。这里不主张任何许可，也不代表获得过作者授权；打包此文件是项目维护者 James 知情后的决定。SAODG 本身的许可不覆盖此文件。
+**此文件没有明确许可。** SAO UI 字体完全没有许可声明：字体名称表里没有版权或许可记录，下载包里也没有许可文件；同一下载包里的 GGO 和 ALO 字体是 SIL OFL，这几款没有标注。因此 TTF/OTF 的再分发权未确立。距离场是派生数据，不是字体文件本身，但同样适用这条未解决的许可说明。这里不主张任何许可，也不代表获得过作者授权；打包此文件是项目维护者 晚昼 知情后的决定。SAODG 本身的许可不覆盖此文件。
 
-读取它的 `cn.saodg.client.ui.type.SdfFace` 改写自 James 的 SAO Interface 代码（`SharpText`），不依赖该 mod。
+读取它的 `cn.saodg.client.ui.type.SdfFace` 改写自 晚昼 的 SAO Interface 代码（`SharpText`），不依赖该 mod。
 
 ## 可选集成
 
