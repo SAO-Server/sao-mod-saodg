@@ -12,12 +12,15 @@ public final class ClientOptions {
     public static final ForgeConfigSpec.DoubleValue Y;
     /** 跳过动画: the chest opening plays its quick version. */
     public static final ForgeConfigSpec.BooleanValue QUICK_OPENING;
+    /** Default preserves the current pack-following/dark fallback; standalone painters can choose either theme. */
+    public static final ForgeConfigSpec.ConfigValue<String> THEME;
     static {
         var builder = new ForgeConfigSpec.Builder(); builder.push("display");
         HUD = builder.define("showHud", true); MINIMAP = builder.define("showMinimap", true);
         TEAM = builder.define("showTeam", false);
         SCALE = builder.defineInRange("hudScale", .85, .5, 2.0);
         X = builder.defineInRange("hudAnchorX", HudDock.DEFAULT_X, 0, 1.0); Y = builder.defineInRange("hudAnchorY", HudDock.DEFAULT_Y, 0, 1.0);
+        THEME = builder.defineInList("theme", "follow_pack", java.util.List.of("follow_pack", "light", "dark", "auto"));
         builder.pop(); builder.push("reward");
         QUICK_OPENING = builder.comment("跳过动画: play the quick chest opening").define("quickChestOpening", false);
         builder.pop(); SPEC = builder.build();

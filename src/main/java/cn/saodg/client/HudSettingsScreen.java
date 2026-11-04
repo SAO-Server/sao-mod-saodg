@@ -17,6 +17,8 @@ import net.minecraftforge.common.ForgeConfigSpec;
 
 /** Local client preferences; no server request or change to gameplay rules. */
 public final class HudSettingsScreen extends Screen {
+    private final cn.saodg.client.view.ScreenUi ui = new cn.saodg.client.view.ScreenUi(this, cn.saodg.client.view.ScreenUi.Surface.DISPLAY, this::uiModel);
+    public cn.saodg.client.view.UiControls uiControls() { return ui.controls(); }
     private static final int ROWS = 6;
     private final Screen parent;
     private int left, top, panelWidth, panelHeight;
@@ -65,6 +67,7 @@ public final class HudSettingsScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.SCROLL, mouseX, mouseY, 0, delta, 0, 0, 0, (char) 0))) { return true; }
         if (visibleRows < ROWS && mouseX >= left && mouseX < left + panelWidth && mouseY >= top && mouseY < top + panelHeight && delta != 0) {
             rowScroll = Math.max(0, Math.min(ROWS - visibleRows, rowScroll + (delta > 0 ? -1 : 1))); rebuildWidgets(); return true;
         }
@@ -75,10 +78,17 @@ public final class HudSettingsScreen extends Screen {
         return Component.translatable(key, Component.translatable(enabled ? "options.on" : "options.off"));
     }
 
+    public cn.saodg.client.view.UiModels.Display uiModel() {
+        return new cn.saodg.client.view.UiModels.Display(cn.saodg.client.view.ClientUi.read(), rowScroll, visibleRows);
+    }
+    /** Call after programmatic preference actions to refresh the existing captions/slider handles. */
+    public void uiRefresh() { rebuildWidgets(); }
+
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void removed() { ClientOptions.SPEC.save(); }
+    @Override public void removed() { ui.removed(); ClientOptions.SPEC.save(); }
     @Override public void onClose() { if (minecraft != null) { minecraft.setScreen(parent); } }
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (ui.render(graphics, mouseX, mouseY, partialTick)) { return; }
         palette = SaodgTheme.palette(); hint = null; long now = net.minecraft.Util.getMillis(); if (opened == 0) { opened = now; }
         if (minecraft != null && minecraft.level != null) { var scrim = new GuiSurface(graphics); SaoPainter.backdrop(scrim, palette, width, height, SaoPainter.fadeIn(now - opened)); scrim.flush(); }
         else { renderBackground(graphics); }
@@ -117,5 +127,33 @@ public final class HudSettingsScreen extends Screen {
         @Override protected void applyValue() {
             preference.set(Math.round((minimum + value * (maximum - minimum)) * 100) / 100.0); updateMessage();
         }
+    }
+    @Override public boolean mouseClicked(double x, double y, int button) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.CLICK, x, y, 0, 0, button, 0, 0, (char) 0))) { return true; }
+        return super.mouseClicked(x, y, button);
+    }
+    @Override public boolean mouseReleased(double x, double y, int button) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.RELEASE, x, y, 0, 0, button, 0, 0, (char) 0))) { return true; }
+        return super.mouseReleased(x, y, button);
+    }
+    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.DRAG, x, y, dx, dy, button, 0, 0, (char) 0))) { return true; }
+        return super.mouseDragged(x, y, button, dx, dy);
+    }
+    @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.KEY, 0, 0, 0, 0, key, scan, modifiers, (char) 0))) { return true; }
+        return super.keyPressed(key, scan, modifiers);
+    }
+    @Override public boolean keyReleased(int key, int scan, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.KEY_RELEASE, 0, 0, 0, 0, key, scan, modifiers, (char) 0))) { return true; }
+        return super.keyReleased(key, scan, modifiers);
+    }
+    @Override public boolean charTyped(char character, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.CHARACTER, 0, 0, 0, 0, 0, 0, modifiers, character))) { return true; }
+        return super.charTyped(character, modifiers);
+    }
+    @Override public void mouseMoved(double x, double y) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.MOVE, x, y, 0, 0, 0, 0, 0, (char) 0))) { return; }
+        super.mouseMoved(x, y);
     }
 }

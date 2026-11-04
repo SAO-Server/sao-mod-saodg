@@ -93,6 +93,15 @@ public final class DungeonNotifications {
 
     public static void clear() { QUEUE.clear(); }
 
+    /** Full received text and original lifetime; a frontend chooses wrapping without observing the paint queue's internals. */
+    public static cn.saodg.client.view.UiMessages.Notice uiNotice(long now) {
+        var active = QUEUE.active(now);
+        if (active == null) { return null; }
+        var card = active.notice().value();
+        return new cn.saodg.client.view.UiMessages.Notice("saodg.notice.title." + card.policy.title(), card.body,
+                card.policy.group(), active.notice().priority(), active.age(), active.notice().duration());
+    }
+
     /** Persistent server-owned console step while no transient notice is occupying the card. */
     static Frame consoleFrame(net.minecraft.nbt.CompoundTag room, int cardWidth, long now) {
         if (!room.getString("puzzle").equals("circuit") || room.getString("console_step").isEmpty()) { return null; }

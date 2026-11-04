@@ -10,6 +10,8 @@ import java.util.*;
 
 /** Staged editor: category changes and scrolling preserve drafts; only Save sends a transaction. */
 public final class AdminConfigScreen extends Screen {
+    private final cn.saodg.client.view.ScreenUi ui = new cn.saodg.client.view.ScreenUi(this, cn.saodg.client.view.ScreenUi.Surface.ADMIN, this::uiModel);
+    public cn.saodg.client.view.UiControls uiControls() { return ui.controls(); }
     private int tabExtra;
     private static final List<String> GROUPS = List.of("runtime", "performance", "interaction", "rewards", "return", "integration", "difficulty", "events", "display");
     private final Screen parent;
@@ -146,18 +148,26 @@ public final class AdminConfigScreen extends Screen {
         }
     }
     @Override public boolean mouseScrolled(double x, double y, double delta) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.SCROLL, x, y, 0, delta, 0, 0, 0, (char) 0))) { return true; }
         if (x >= left && x < left + panelWidth && y >= top + 70 && y < top + panelHeight - 65 && delta != 0) {
             int next = Math.max(0, Math.min(Math.max(0, entries().size() - visibleRows), scroll + (delta > 0 ? -1 : 1)));
             if (next != scroll) { scroll = next; rebuildWidgets(); } return true;
         }
         return super.mouseScrolled(x, y, delta);
     }
+    public cn.saodg.client.view.UiModels.Admin uiModel() {
+        return new cn.saodg.client.view.UiModels.Admin(cn.saodg.client.view.ClientUi.read(), new cn.saodg.client.view.UiData(data),
+                GROUPS, group, drafts, status, scroll, visibleRows, AdminConfigClient.waiting(), allValid(), blockedDraft(), confirmClose, confirmRefresh);
+    }
+
+    @Override public void removed() { ui.removed(); super.removed(); }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void onClose() {
         if (!drafts.isEmpty() && !confirmClose) { confirmClose = true; status = "saodg.config.confirm_close"; return; }
         if (minecraft != null) { minecraft.setScreen(parent); }
     }
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (ui.render(graphics, mouseX, mouseY, partialTick)) { return; }
         renderBackground(graphics); graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xF0111D2B);
         graphics.renderOutline(left, top, panelWidth, panelHeight, 0xB55893AB);
         graphics.drawString(font, title, left + 12, top + 12, 0xEDFAFF);
@@ -180,5 +190,33 @@ public final class AdminConfigScreen extends Screen {
         if (entries.size() > visibleRows) { graphics.drawString(font, (scroll + 1) + "–" + Math.min(entries.size(), scroll + visibleRows) + "/" + entries.size(), left + panelWidth - 65, top + 12, 0x8CA9BE); }
         super.render(graphics, mouseX, mouseY, partialTick);
         if (hovered != null) { graphics.renderTooltip(font, font.split(help(hovered), Math.min(330, width - 25)), mouseX, mouseY); }
+    }
+    @Override public boolean mouseClicked(double x, double y, int button) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.CLICK, x, y, 0, 0, button, 0, 0, (char) 0))) { return true; }
+        return super.mouseClicked(x, y, button);
+    }
+    @Override public boolean mouseReleased(double x, double y, int button) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.RELEASE, x, y, 0, 0, button, 0, 0, (char) 0))) { return true; }
+        return super.mouseReleased(x, y, button);
+    }
+    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.DRAG, x, y, dx, dy, button, 0, 0, (char) 0))) { return true; }
+        return super.mouseDragged(x, y, button, dx, dy);
+    }
+    @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.KEY, 0, 0, 0, 0, key, scan, modifiers, (char) 0))) { return true; }
+        return super.keyPressed(key, scan, modifiers);
+    }
+    @Override public boolean keyReleased(int key, int scan, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.KEY_RELEASE, 0, 0, 0, 0, key, scan, modifiers, (char) 0))) { return true; }
+        return super.keyReleased(key, scan, modifiers);
+    }
+    @Override public boolean charTyped(char character, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.CHARACTER, 0, 0, 0, 0, 0, 0, modifiers, character))) { return true; }
+        return super.charTyped(character, modifiers);
+    }
+    @Override public void mouseMoved(double x, double y) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.MOVE, x, y, 0, 0, 0, 0, 0, (char) 0))) { return; }
+        super.mouseMoved(x, y);
     }
 }

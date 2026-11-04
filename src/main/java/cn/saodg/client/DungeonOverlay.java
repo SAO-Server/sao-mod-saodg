@@ -17,6 +17,7 @@ public final class DungeonOverlay {
     private static final DungeonHudPainter.Motion MOTION = new DungeonHudPainter.Motion();
 
     public static void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int width, int height) {
+        if (cn.saodg.client.view.HudUi.installed() && cn.saodg.client.view.HudUi.render(uiModel(width, height), graphics, partialTick, width, height)) { return; }
         var minecraft = Minecraft.getInstance(); var run = ClientState.data().getCompound("run");
         double guiScale = minecraft.getWindow().getGuiScale();
         boolean hud = !(minecraft.player == null || width <= 0 || height <= 0 || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen
@@ -81,6 +82,14 @@ public final class DungeonOverlay {
                 Component.translatable("saodg.ui.route_keys_secrets", run.getInt("route_keys"), run.getInt("keys"), run.getInt("secrets")).getString(),
                 Component.translatable("saodg.ui.hud_deaths", run.getInt("deaths")).getString(), run.getInt("deaths"),
                 objective, focus, minimap, team);
+    }
+    public static cn.saodg.client.view.UiModels.Hud uiModel(int width, int height) {
+        var client = Minecraft.getInstance(); var state = cn.saodg.client.view.ClientUi.read();
+        boolean suppressed = client.screen instanceof DungeonScreen || client.screen instanceof HudSettingsScreen;
+        boolean visible = client.player != null && width > 0 && height > 0 && !client.options.hideGui && !suppressed
+                && !state.run().empty() && !state.run().flag("read_only") && state.preferences().hud();
+        long now = net.minecraft.Util.getMillis();
+        return new cn.saodg.client.view.UiModels.Hud(state, visible, client.player != null, client.options.hideGui, suppressed, now, DungeonNotifications.uiNotice(now));
     }
     private DungeonOverlay() {}
 }

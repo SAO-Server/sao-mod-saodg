@@ -29,9 +29,13 @@ import java.util.UUID;
 
 /** Only the current run's reward choices, contents and claim action belong in this screen. */
 public final class RewardChestScreen extends Screen {
+    private final cn.saodg.client.view.ScreenUi ui = new cn.saodg.client.view.ScreenUi(this, cn.saodg.client.view.ScreenUi.Surface.REWARD_CHEST, this::uiModel);
+    public cn.saodg.client.view.UiControls uiControls() { return ui.controls(); }
     private static final int PANEL_WIDTH = 320, SLOT_SIZE = 26, ITEM_PAGE_SIZE = 21, TIER_PAGE_SIZE = 3, OFFER_PAGE_SIZE = 2;
     private final UUID runContext;
     private final String tierContext;
+    private cn.saodg.client.view.UiData uiArmedPayload = new cn.saodg.client.view.UiData(new CompoundTag());
+    private cn.saodg.client.view.UiData uiOpeningPayload = uiArmedPayload;
     private UUID offer = ClientState.EMPTY;
     private String choice = "", signature = "";
     private int tierPage, itemPage, offerPage;
@@ -59,6 +63,46 @@ public final class RewardChestScreen extends Screen {
         runContext = root.hasUUID("reward_chest_run") ? root.getUUID("reward_chest_run") : ClientState.uuid(root.getCompound("run"), "id");
         tierContext = root.getString("reward_chest_tier");
     }
+    public cn.saodg.client.view.UiModels.Chest uiModel() {
+        long now = net.minecraft.Util.getMillis();
+        return new cn.saodg.client.view.UiModels.Chest(cn.saodg.client.view.ClientUi.read(), runContext, tierContext,
+                new cn.saodg.client.view.UiData(listView("offers", offers())), new cn.saodg.client.view.UiData(selected()),
+                new cn.saodg.client.view.UiData(listView("choices", choices())), new cn.saodg.client.view.UiData(payload()),
+                choice, offerPage, tierPage, itemPage, confirm, staged(), stage.returning(), stage.sent(), stage.holding(),
+                stage.lift(now), stage.charge(now), stage.ring(now), opening != null,
+                opening == null ? 0 : openingTime(now), opening == null ? 0 : opening.clock().end(),
+                again.confirming(), again.progress(now), xpBalance(), kolBalance(), opening == null ? uiArmedPayload : uiOpeningPayload,
+                opening != null ? opening.clock().spec().tier() : staging == null ? "" : staging.spec().tier(),
+                opening != null ? opening.clock().spec().quick() : staging != null && staging.spec().quick(),
+                opening != null ? opening.clock().spec().reduced() : staging != null && staging.spec().reduced());
+    }
+    private static CompoundTag listView(String key, ListTag list) { var tag = new CompoundTag(); tag.put(key, list.copy()); return tag; }
+    /** Logical widget coordinates map to GUI screen coordinates through this existing scale. */
+    public float uiCoordinateScale() { return scale; }
+    public enum UiAction { HOLD, RELEASE, BACK, ADVANCE, AGAIN_HOLD, AGAIN_RELEASE, AGAIN_CONFIRM, AGAIN_CANCEL, SKIP }
+    /** The non-widget chest controls reuse the native state machine; never send an extra claim packet. */
+    public boolean uiAction(UiAction action) {
+        if (net.minecraft.client.Minecraft.getInstance().screen != this) { return false; }
+        long now = net.minecraft.Util.getMillis();
+        switch (action) {
+            case HOLD -> { if (!staged() || ClientState.waiting()) { return false; } stage.press(now); }
+            case RELEASE -> stage.release(now);
+            case BACK -> { if (!staged()) { return false; } stageBack(); }
+            case ADVANCE -> { if (opening == null || pendingPrior != null) { return false; } advanceOpening(); }
+            case AGAIN_HOLD -> {
+                if (opening == null || pendingPrior != null || openingTime(now) < opening.clock().end()
+                        || reopenOffer(opening.clock().spec().tier()) == null) { return false; }
+                again.press(now, SKIP.quick());
+            }
+            case AGAIN_RELEASE -> again.release(now);
+            case AGAIN_CONFIRM -> { if (opening == null || !again.confirming()) { return false; } confirmAgain(); }
+            case AGAIN_CANCEL -> again.cancel();
+            case SKIP -> SKIP.toggle();
+        }
+        return true;
+    }
+
+    @Override public void removed() { ui.removed(); super.removed(); }
     @Override public boolean isPauseScreen() { return false; }
     private CompoundTag root() { return ClientState.data(); }
     private ListTag offers() {
@@ -218,7 +262,11 @@ public final class RewardChestScreen extends Screen {
     }
     /** Pointer in screen pixels, for the confirm's hover. */
     private final double[] mouseXY = new double[2];
-    @Override public void mouseMoved(double x, double y) { mouseXY[0] = x; mouseXY[1] = y; super.mouseMoved(x / scale, y / scale); }
+    @Override public void mouseMoved(double x, double y) {
+        mouseXY[0] = x; mouseXY[1] = y;
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.MOVE, x, y, 0, 0, 0, 0, 0, (char) 0))) { return; }
+        super.mouseMoved(x / scale, y / scale);
+    }
     /** 开启 on the 再开一次 confirm (or Enter): the same request as the completed hold. */
     private void confirmAgain() {
         if (!again.confirm() || opening == null) { return; }
@@ -262,6 +310,7 @@ public final class RewardChestScreen extends Screen {
         armOpening(); claim();
     }
     private void claim() {
+        uiArmedPayload = new cn.saodg.client.view.UiData(payload());
         var current = selected(); ClientState.action(ClientAction.Kind.CLAIM, ClientState.uuid(current, "id"), current.getLong("revision"), choice);
         if (armed != null && ClientState.waiting()) { armed.sawWaiting()[0] = true; } else { armed = null; }
         confirm = false; rebuild();
@@ -306,6 +355,8 @@ public final class RewardChestScreen extends Screen {
     private static Component cost(CompoundTag payload) {
         return payload.getLong("kol") < 0 ? Component.translatable("saodg.reward.chest_cost", -payload.getLong("kol")) : Component.translatable("saodg.reward.chest_free");
     }
+    /** Uses the original safe item/tag decoder; the returned stack is detached from all client state. */
+    public static ItemStack uiItem(cn.saodg.client.view.UiData item) { return icon(item.copy()); }
     private static ItemStack icon(CompoundTag item) {
         try {
             var id = new ResourceLocation(item.getString("item"));
@@ -361,6 +412,7 @@ public final class RewardChestScreen extends Screen {
         if (!armed.sawWaiting()[0]) { armed = null; dropPending(); return; }
         long now = net.minecraft.Util.getMillis(); String notice = root().getString("notice");
         if (notice.equals("saodg.reward.applied")) {
+            uiOpeningPayload = uiArmedPayload;
             var granted = armed.spec(); RewardOpening.Leaving left = null; // the mode saved at 选择 / 再开一次 holds (ticking later is for the next one)
             if (pendingDirect) { granted = granted.again(lastWindowHeight); left = leaving(); pendingDirect = false; } // starts at the claim screen's last height
             opening = new Opening(armed, now, new long[] {-1}, new long[] {0}, pendingPrior, new OpeningClock(granted), left); armed = null; pendingPrior = null; stage.reset(); staging = null; rebuild(); return; }
@@ -376,6 +428,7 @@ public final class RewardChestScreen extends Screen {
         if (t < end) { opening.skipTo()[0] = end; } else { opening = null; wellsAt = -1; }
     }
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.KEY, 0, 0, 0, 0, key, scan, modifiers, (char) 0))) { return true; }
         if (opening != null && again.confirming()) { // the 再开一次 confirm: Enter = 开启, Esc = 取消
             if (key == 257 || key == 335) { confirmAgain(); return true; }
             if (key == 256) { again.cancel(); return true; }
@@ -389,6 +442,7 @@ public final class RewardChestScreen extends Screen {
         return super.keyPressed(key, scan, modifiers);
     }
     @Override public boolean keyReleased(int key, int scan, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.KEY_RELEASE, 0, 0, 0, 0, key, scan, modifiers, (char) 0))) { return true; }
         if (holdKey(key)) { stage.release(net.minecraft.Util.getMillis()); }
         return super.keyReleased(key, scan, modifiers);
     }
@@ -405,6 +459,8 @@ public final class RewardChestScreen extends Screen {
             // the request was refused or never went out: the card goes back to the tiers and his notice shows
             if (stage.sent() && armed == null && opening == null) { stage.reset(); staging = null; rebuild(); }
         }
+        if (ui.installed()) { uiAdvanceOpening(now); }
+        if (ui.render(graphics, mouseX, mouseY, partial)) { return; }
         var surface = new GuiSurface(graphics);
         if (minecraft != null && minecraft.level != null) { SaoPainter.backdrop(surface, palette, width, height, SaoPainter.fadeIn(now - opened)); surface.flush(); }
         else { renderBackground(graphics); }
@@ -535,6 +591,25 @@ public final class RewardChestScreen extends Screen {
         }
     }
 
+    /** Non-drawing updates that the original opening painter normally drives. Only needed when it is replaced. */
+    private void uiAdvanceOpening(long now) {
+        if (opening == null) { return; }
+        var spec = opening.clock().spec(); long time = openingTime(now);
+        if (opening.skipTo()[0] < 0 && !spec.reduced()) {
+            for (long land : RewardOpening.rareLandings(spec)) {
+                if (opening.heard()[0] < land && land <= time && minecraft != null) {
+                    minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 1.25F, 1.0F));
+                    minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 1.6F, .35F));
+                }
+            }
+        }
+        opening.heard()[0] = time;
+        var next = time >= RewardOpening.end(spec) ? reopenOffer(spec.tier()) : null;
+        if (pendingPrior == null && next != null) {
+            if (again.update(now)) { againRing = 1; reopen(next, spec.tier()); }
+        } else if (pendingPrior == null) { again.cancel(); }
+    }
+
     /** The opening, drawn in the window as it stood when 确认领取 was pressed; his widgets wait underneath until it is closed. */
     private void renderOpening(GuiGraphics graphics, GuiSurface surface, cn.saodg.client.ui.SaoPalette palette, long now) {
         var a = opening.armed(); var spec = opening.clock().spec(); long t = openingTime(now); // spec and t on the opening's clock (quick after a skip)
@@ -599,6 +674,7 @@ public final class RewardChestScreen extends Screen {
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.CLICK, x, y, 0, 0, button, 0, 0, (char) 0))) { return true; }
         if (opening != null) {
             var spec = opening.clock().spec(); float sx = (float) (x / opening.armed().scale()), sy = (float) (y / opening.armed().scale());
             float ax = opening.armed().left(), ay = opening.armed().top();
@@ -624,6 +700,7 @@ public final class RewardChestScreen extends Screen {
         return super.mouseClicked(x / scale, y / scale, button);
     }
     @Override public boolean mouseReleased(double x, double y, int button) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.RELEASE, x, y, 0, 0, button, 0, 0, (char) 0))) { return true; }
         if (button == 0) { stage.release(net.minecraft.Util.getMillis()); again.release(net.minecraft.Util.getMillis()); }
         return super.mouseReleased(x / scale, y / scale, button);
     }
@@ -705,5 +782,17 @@ public final class RewardChestScreen extends Screen {
             }
         }
         @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }
+    }
+    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.DRAG, x, y, dx, dy, button, 0, 0, (char) 0))) { return true; }
+        return super.mouseDragged(x, y, button, dx, dy);
+    }
+    @Override public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.SCROLL, mouseX, mouseY, 0, amount, 0, 0, 0, (char) 0))) { return true; }
+        return super.mouseScrolled(mouseX, mouseY, amount);
+    }
+    @Override public boolean charTyped(char character, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.CHARACTER, 0, 0, 0, 0, 0, 0, modifiers, character))) { return true; }
+        return super.charTyped(character, modifiers);
     }
 }
