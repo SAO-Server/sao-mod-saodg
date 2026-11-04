@@ -554,7 +554,11 @@ public final class RewardChestScreen extends Screen {
         // one fixed height (the opening's start height), so neither a notice nor the grant moves the window's bottom;
         // once the request is out the charged chest is the feedback: no pending line that would vanish at the grant
         var lines = !stage.sent() || ClientState.timedOut() ? noticeLines() : List.<String>of();
-        if (lines.size() > 1) { lines = lines.subList(0, 1); }
+        if (lines.size() > 1) {
+            // One line here: it ends in "…" so a cut notice reads as cut.
+            String first = lines.get(0); while (!first.isEmpty() && font.width(first + "…") > PANEL_WIDTH - 48) { first = first.substring(0, first.length() - 1); }
+            lines = List.of(first + "…");
+        }
         int windowHeight = RewardOpening.stagedHeight(spec, stagedFrom, stage.lift(now)); // eased over the lift, no step at 选择
         RewardChestPaint.window(surface, palette, a.left(), a.top(), PANEL_WIDTH, windowHeight, a.top() + a.height() - 66, now - opened, now);
         surface.flush();
