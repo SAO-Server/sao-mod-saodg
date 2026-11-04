@@ -20,7 +20,8 @@ public final class ClientOptions {
         TEAM = builder.define("showTeam", false);
         SCALE = builder.defineInRange("hudScale", .85, .5, 2.0);
         X = builder.defineInRange("hudAnchorX", HudDock.DEFAULT_X, 0, 1.0); Y = builder.defineInRange("hudAnchorY", HudDock.DEFAULT_Y, 0, 1.0);
-        THEME = builder.defineInList("theme", "follow_pack", java.util.List.of("follow_pack", "light", "dark", "auto"));
+        // Forge validates absent keys with null before supplying the default.
+        THEME = builder.defineInList("theme", "follow_pack", java.util.Arrays.asList("follow_pack", "light", "dark", "auto"));
         builder.pop(); builder.push("reward");
         QUICK_OPENING = builder.comment("跳过动画: play the quick chest opening").define("quickChestOpening", false);
         builder.pop(); SPEC = builder.build();
