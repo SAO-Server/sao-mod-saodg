@@ -94,6 +94,38 @@
         {
           "entity": "AUTO",
           "weight": 30
+        },
+        {
+          "entity": "mod_1cab0b39:goblin",
+          "weight": 18
+        },
+        {
+          "entity": "mod_1cab0b39:goblin_archer",
+          "weight": 8
+        },
+        {
+          "entity": "mod_1cab0b39:enderbruiser",
+          "weight": 2
+        },
+        {
+          "entity": "mod_1cab0b39:abyss_goblin",
+          "weight": 3
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_archer",
+          "weight": 2
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_mage",
+          "weight": 1
+        },
+        {
+          "entity": "mod_1cab0b39:empowered_enderbruiser",
+          "weight": 1
+        },
+        {
+          "entity": "mod_1cab0b39:endermauler",
+          "weight": 1
         }
       ],
       "entities": {
@@ -220,6 +252,38 @@
         {
           "entity": "AUTO",
           "weight": 30
+        },
+        {
+          "entity": "mod_1cab0b39:goblin",
+          "weight": 10
+        },
+        {
+          "entity": "mod_1cab0b39:goblin_archer",
+          "weight": 12
+        },
+        {
+          "entity": "mod_1cab0b39:enderbruiser",
+          "weight": 8
+        },
+        {
+          "entity": "mod_1cab0b39:abyss_goblin",
+          "weight": 7
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_archer",
+          "weight": 6
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_mage",
+          "weight": 3
+        },
+        {
+          "entity": "mod_1cab0b39:empowered_enderbruiser",
+          "weight": 4
+        },
+        {
+          "entity": "mod_1cab0b39:endermauler",
+          "weight": 2
         }
       ],
       "entities": {
@@ -346,6 +410,38 @@
         {
           "entity": "AUTO",
           "weight": 30
+        },
+        {
+          "entity": "mod_1cab0b39:goblin",
+          "weight": 4
+        },
+        {
+          "entity": "mod_1cab0b39:goblin_archer",
+          "weight": 10
+        },
+        {
+          "entity": "mod_1cab0b39:enderbruiser",
+          "weight": 14
+        },
+        {
+          "entity": "mod_1cab0b39:abyss_goblin",
+          "weight": 12
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_archer",
+          "weight": 10
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_mage",
+          "weight": 7
+        },
+        {
+          "entity": "mod_1cab0b39:empowered_enderbruiser",
+          "weight": 8
+        },
+        {
+          "entity": "mod_1cab0b39:endermauler",
+          "weight": 5
         }
       ],
       "entities": {
@@ -472,6 +568,38 @@
         {
           "entity": "AUTO",
           "weight": 30
+        },
+        {
+          "entity": "mod_1cab0b39:goblin",
+          "weight": 2
+        },
+        {
+          "entity": "mod_1cab0b39:goblin_archer",
+          "weight": 8
+        },
+        {
+          "entity": "mod_1cab0b39:enderbruiser",
+          "weight": 18
+        },
+        {
+          "entity": "mod_1cab0b39:abyss_goblin",
+          "weight": 16
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_archer",
+          "weight": 14
+        },
+        {
+          "entity": "mod_1cab0b39:skeleton_mage",
+          "weight": 10
+        },
+        {
+          "entity": "mod_1cab0b39:empowered_enderbruiser",
+          "weight": 12
+        },
+        {
+          "entity": "mod_1cab0b39:endermauler",
+          "weight": 8
         }
       ],
       "entities": {

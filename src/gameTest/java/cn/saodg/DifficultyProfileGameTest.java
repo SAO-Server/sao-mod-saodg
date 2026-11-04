@@ -94,7 +94,18 @@ public final class DifficultyProfileGameTest {
         var layout = new cn.saodg.domain.layout.LayoutGenerator().generate(81, content.hash(), dungeon.sequences().get("extreme"), content.pool(dungeon));
         var record = new RunRecord(UUID.randomUUID(), 0, List.of(UUID.randomUUID()), layout, content, dungeon, "extreme");
         record.encounterTuning = tuning;
+        record.nativeEntities = true;
+        for (String type : java.util.stream.Stream.concat(NativeEncounterIds.ORDINARY.stream(), NativeEncounterIds.MINIBOSSES.stream()).toList()) {
+            var registration = new RunRecord.ManagedEntity(UUID.randomUUID(), UUID.randomUUID(), 0, type, false, true,
+                    NativeEncounterIds.MINIBOSSES.contains(type), "a".repeat(64));
+            record.managed.put(registration.id(), registration);
+        }
         helper.assertTrue(RunRecord.load(record.save()).encounterTuning.equals(tuning), "Entire run readback retains combat and spatial policies");
+        helper.assertTrue(RunRecord.load(record.save()).managed.equals(record.managed), "Expanded ordinary/miniboss identities and birth fingerprints survive persistence");
+        var unapproved = record.save(); unapproved.putBoolean("native_entities", false);
+        boolean rejected = false;
+        try { RunRecord.load(unapproved); } catch (java.io.IOException error) { rejected = true; }
+        helper.assertTrue(rejected, "A restored native roster still requires its frozen native policy");
         var run = new cn.saodg.application.InstanceService.RuntimeRun(record, layout, content);
         var apply = cn.saodg.application.EncounterService.class.getDeclaredMethod("applyProfile", cn.saodg.application.InstanceService.RuntimeRun.class,
                 net.minecraft.world.entity.Mob.class, String.class, int.class); apply.setAccessible(true);

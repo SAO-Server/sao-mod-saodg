@@ -51,6 +51,28 @@ class EncounterProfileTest {
         var altered = new EncounterProfile(1, .02, .01, profile.roles(), profile.entities(), Map.of(3, override), profile.roster());
         assertEquals(override, altered.stats("boss", 2, "saodg:end_golem"));
     }
+    @Test void expandedNativeRosterIsReachableAndKeepsEveryRoleSeparate() throws Exception {
+        for (var profile : presets().values()) {
+            assertEquals(profile.roster().size(), profile.roster().stream().map(EncounterProfile.Entry::entity).distinct().count());
+            for (boolean miniboss : new boolean[] {false, true}) {
+                Set<String> seen = new HashSet<>();
+                var expected = new HashSet<>(miniboss ? NativeEncounterIds.MINIBOSSES : NativeEncounterIds.ORDINARY);
+                var random = new Random(42);
+                for (int i = 0; i < 10000; i++) {
+                    String selected = profile.select(random, true, true, miniboss);
+                    assertTrue(expected.contains(selected)); seen.add(selected);
+                }
+                assertEquals(expected, seen, "Every admitted native type has a nonzero default weight");
+            }
+        }
+        assertTrue(presets().get("trial").roster().stream().filter(e -> e.entity().equals("mod_1cab0b39:goblin")).findFirst().orElseThrow().weight()
+                > presets().get("extreme").roster().stream().filter(e -> e.entity().equals("mod_1cab0b39:goblin")).findFirst().orElseThrow().weight());
+        var heavy = new EncounterProfile.Entry("mod_1cab0b39:empowered_enderbruiser", 1);
+        var onlyHeavy = new EncounterProfile(1, 0, 0, Map.of(), Map.of(), Map.of(), List.of(heavy));
+        assertEquals("", onlyHeavy.select(new Random(1), true, true, false));
+        assertEquals(heavy.entity(), onlyHeavy.select(new Random(1), true, true, true));
+        assertEquals("", onlyHeavy.select(new Random(1), true, false, true));
+    }
     @Test void nativePreferenceWorksWithOldConstructOnlyFilesAndExcludesFinalBoss() throws Exception {
         var profile = presets().get("standard");
         var old = new EncounterProfile(profile.density(), profile.healthPerRoom(), profile.attackPerRoom(),
