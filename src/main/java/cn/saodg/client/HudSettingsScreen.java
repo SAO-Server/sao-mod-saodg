@@ -32,6 +32,7 @@ public final class HudSettingsScreen extends Screen {
     }
 
     @Override protected void init() {
+        font = cn.saodg.client.ui.type.SaoType.screen(font, ui);
         var layout = new HudSettingsLayout(width, height);
         panelWidth = layout.panelWidth(); panelHeight = layout.panelHeight();
         left = layout.left(); top = layout.top();

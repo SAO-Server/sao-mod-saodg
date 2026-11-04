@@ -68,6 +68,7 @@ public final class DungeonScreen extends Screen {
         }
     }
     @Override protected void init() {
+        font = cn.saodg.client.ui.type.SaoType.screen(font, ui);
         panelWidth = Math.min(600, width - 16); panelHeight = Math.min(340, height - 16);
         x = (width - panelWidth) / 2; y = (height - panelHeight) / 2; rebuild(); ClientState.requestFull();
     }
@@ -847,7 +848,7 @@ public final class DungeonScreen extends Screen {
             }
         }
         if (size >= 10) {
-            var mapFont = net.minecraft.client.Minecraft.getInstance().font;
+            var mapFont = cn.saodg.client.ui.type.SaoType.small();
             for (Tag value : run.getList("rooms", Tag.TAG_COMPOUND)) {
                 var room = (CompoundTag) value; var shape = roomShapes.get(room.getInt("id")); if (shape == null) { continue; }
                 if (size < 18 && !room.getString("kind").equals("UNKNOWN")) { continue; }

@@ -30,7 +30,7 @@ public final class DungeonHudCard {
     public static void install() { cn.saodg.client.view.HudUi.register(DungeonHudCard::render); }
 
     static final int WIDTH = 150, TALLEST = 111;
-    private static final float PAD = 5, LINE = 10, MAP = 34, MATE = 12, GAUGE = 3.5F;
+    private static final float PAD = 5, LINE = 11.5F, MAP = 34, MATE = 12.5F, GAUGE = 3.5F;
     private static final int BODY = 0xC4182029, WELL = 0xE0141A21, HALO = 0x50000000, LABEL = 0xFFCFD6DE, WHITE = 0xFFF9FBFC, CYAN = 0xFF7FDCEA, GOLD = 0xFFF0D693, DOWN = 0xFFFF8A7A;
     private static final int KEY = 1, BOSS_KEY = 2, SECRET = 3, DEATH = 4, FOCUS = 5;
     private record Piece(String text, float x, float y, int ink, int icon, String tail, float tailX) {}
@@ -46,7 +46,7 @@ public final class DungeonHudCard {
     private static final List<Mate> MATES = new ArrayList<>();
     private static long laidGeneration = -1, laidAt, lastFlash;
     private static String laidKeys = ""; private static int laidDeaths = -1;
-    private static float height, matesY, progress = -1;
+    private static float height, matesY, mateStep = MATE, progress = -1;
     private static boolean alert, showMap;
     private static CompoundTag mapRun; private static int bx0, bz0, span;
 
@@ -61,7 +61,7 @@ public final class DungeonHudCard {
             return;
         }
         long now = model.now();
-        if (model.state().generation() != laidGeneration || now - laidAt >= 250) { layout(model, minecraft.font, now); }
+        if (model.state().generation() != laidGeneration || now - laidAt >= 250) { layout(model, cn.saodg.client.ui.type.SaoType.hud(), now); }
         int[] size = {WIDTH, Math.round(height)};
         var place = HudDock.place(width, height0, guiScale, size, size, prefs.scale(), prefs.x(), prefs.y());
         var frame = DungeonNotifications.frame(width, height0, WIDTH);
@@ -73,7 +73,7 @@ public final class DungeonHudCard {
         }
         float scale = (float) place.scale();
         g.pose().pushPose(); g.pose().translate(place.x(), place.y(), 0); g.pose().scale(scale, scale, 1);
-        draw(g, minecraft.font, place.x(), place.y(), scale, guiScale, now);
+        draw(g, cn.saodg.client.ui.type.SaoType.hud(), place.x(), place.y(), scale, guiScale, now);
         g.pose().popPose();
         if (card != null) { notice(g, frame, card); }
         else { float y = (float) (place.y() + (height + HudDock.GAP) * scale); observedAt(model, g, place.x(), y, scale, now); }
@@ -111,11 +111,11 @@ public final class DungeonHudCard {
             PIECES.add(new Piece(label, at, y, LABEL, i < icons.length ? icons[i] : 0, number, font.width(label)));
             at += w + 4;
         }
-        y += LINE; at = 0;
         // Deaths and the objective share a row when they fit, in reading order.
         String deaths = Component.translatable("saodg.ui.hud_deaths", run.integer("deaths")).getString();
-        PIECES.add(new Piece(deaths, 0, y, run.integer("deaths") > 0 ? DOWN : LABEL, DEATH, null, 0));
-        at = 8 + font.width(deaths) + 5;
+        if (at + 8 + font.width(deaths) > inner) { y += LINE; at = 0; }
+        PIECES.add(new Piece(deaths, at, y, run.integer("deaths") > 0 ? DOWN : LABEL, DEATH, null, 0));
+        at += 8 + font.width(deaths) + 5;
         if (!room.empty()) {
             String objective = room.text("objective").equals("saodg.objective.starred") ? starred(room.integer("remaining")) : DungeonScreen.objective(room.copy()).getString();
             for (var line : wrap(font, objective, inner)) {
@@ -142,7 +142,9 @@ public final class DungeonHudCard {
                 MATES.add(new Mate(member.text("name"), detail, view.fraction(), view.status().equals("downed"), view.healthKnown()));
             }
         }
-        float block = Math.max(showMap ? MAP : 0, MATES.size() * MATE);
+        // Members close up rather than leave the card when the rows above took more lines.
+        mateStep = MATES.isEmpty() ? MATE : Math.max(11, Math.min(MATE, (TALLEST - (y + PAD - 1)) / MATES.size()));
+        float block = Math.max(showMap ? MAP : 0, MATES.size() * mateStep);
         height = Math.min(TALLEST, y + (block > 0 ? block : -2) + PAD - 1);
     }
     private static void bounds(UiData run) {
@@ -168,7 +170,7 @@ public final class DungeonHudCard {
 
     // ---- draw ----
     private static void draw(GuiGraphics g, Font font, double originX, double originY, float scale, double guiScale, long now) {
-        var s = new GuiSurface(g); boolean still = SaodgTheme.reducedMotion();
+        var s = new GuiSurface(g, font); boolean still = SaodgTheme.reducedMotion();
         float seconds = (now & 0xFFFFFFFL) / 1000F, h = height;
         s.fill(-.5F, -.5F, WIDTH + .5F, h + .5F, HALO); s.fill(0, 0, WIDTH, h, BODY);
         int edge = alert && !still ? SaoPalette.alpha(0xFFF4A908, .6F + .4F * (float) Math.sin(seconds * 5)) : 0xCCF4A908;
@@ -200,10 +202,10 @@ public final class DungeonHudCard {
             boolean blink = m.down() && !still && seconds % 1F < .35F;
             if (!blink) {
                 float shown = MOTION.ease("mate" + i, m.ratio(), still);
-                s.fill(tx, my + 9.1F, right, my + 10.2F, 0x70C4C5C2);
-                s.fill(tx, my + 9.1F, tx + room * shown, my + 10.2F, m.down() ? SaoPainter.HP_RED : SaoPainter.HP_GREEN);
+                s.fill(tx, my + 9.5F, right, my + 10.5F, 0x70C4C5C2);
+                s.fill(tx, my + 9.5F, tx + room * shown, my + 10.5F, m.down() ? SaoPainter.HP_RED : SaoPainter.HP_GREEN);
             }
-            my += MATE;
+            my += mateStep;
         }
         s.flush();
     }
@@ -244,7 +246,7 @@ public final class DungeonHudCard {
     /** Jun's notice card, paged and faded by its host, on the card's navy plate. */
     private static void notice(GuiGraphics g, DungeonNotifications.Frame frame, HudDock.Card place) {
         g.pose().pushPose(); g.pose().translate(place.x(), place.y(), 300); g.pose().scale((float) place.scale(), (float) place.scale(), 1);
-        var surface = new GuiSurface(g); var palette = SaodgTheme.dark() ? NOTICE_DARK : NOTICE_LIGHT;
+        var surface = new GuiSurface(g, cn.saodg.client.ui.type.SaoType.hud()); var palette = SaodgTheme.dark() ? NOTICE_DARK : NOTICE_LIGHT;
         if (frame.rows() != null) {
             float top = cn.saodg.client.ui.DungeonHudPainter.noticeFrame(surface, palette, place.width(), frame.height(), frame.heading(), frame.accent(), frame.opacity(), frame.age(), frame.page(), frame.pages());
             float rise = frame.page() > 0 ? Math.max(0, 1 - frame.pageAge() / 160F) * 3 : 0;
@@ -273,13 +275,13 @@ public final class DungeonHudCard {
         var message = observedMessage(model, now); if (message == null) { return; }
         observedPlate(g, message, lines(message), now, x, y, scale);
     }
-    private static List<String> lines(UiMessages.Message message) { return wrap(Minecraft.getInstance().font, message.body().getString(), WIDTH - 2 * cn.saodg.client.ui.DungeonHudPainter.NOTICE_PAD); }
+    private static List<String> lines(UiMessages.Message message) { return wrap(cn.saodg.client.ui.type.SaoType.hud(), message.body().getString(), WIDTH - 2 * cn.saodg.client.ui.DungeonHudPainter.NOTICE_PAD); }
     private static void observedPlate(GuiGraphics g, UiMessages.Message message, List<String> lines, long now, double x, double y, double scale) {
         long age = now - message.receivedAt(); float opacity = Math.min(1, Math.min(age / 140F, (OBSERVED_LIFE - age) / 400F)); if (opacity * 255 < 4) { return; }
         boolean secret = message.key().startsWith("saodg.secret.");
         String heading = Component.translatable(secret ? "saodg.notice.title.secret" : "saodg.config.group.events").getString();
         g.pose().pushPose(); g.pose().translate(x, y, 300); g.pose().scale((float) scale, (float) scale, 1);
-        var surface = new GuiSurface(g);
+        var surface = new GuiSurface(g, cn.saodg.client.ui.type.SaoType.hud());
         cn.saodg.client.ui.DungeonHudPainter.notice(surface, SaodgTheme.dark() ? NOTICE_DARK : NOTICE_LIGHT, WIDTH, heading, lines, secret ? 0xBDA0ED : 0xF1D58B, opacity, age, 0, 1, age);
         surface.flush(); g.pose().popPose();
     }

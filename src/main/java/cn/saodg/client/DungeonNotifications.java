@@ -108,7 +108,7 @@ public final class DungeonNotifications {
         String heading = Component.translatable("saodg.puzzle.type.circuit").getString();
         String text = Component.translatable(room.getString("console_step")).getString();
         if (room.getLong("window") > 0) { text += "。" + Component.translatable("saodg.ui.contactor_wait", String.format(java.util.Locale.ROOT, "%.1f", room.getLong("window") / 20.0)).getString(); }
-        var layout = cn.saodg.client.ui.PuzzleCardPainter.layout(cn.saodg.client.notice.PuzzleNoticeText.parse(text, heading), cardWidth, Minecraft.getInstance().font::width);
+        var layout = cn.saodg.client.ui.PuzzleCardPainter.layout(cn.saodg.client.notice.PuzzleNoticeText.parse(text, heading), cardWidth, cn.saodg.client.ui.type.SaoType.hud()::width);
         int pages = Math.max(1, layout.pages()), page = (int) ((now / 4000) % pages);
         return new Frame(heading, List.of(), 0xEED490, 1, 1000, page, pages, now % 4000, layout.page(page), layout.pageHeight());
     }
@@ -126,8 +126,9 @@ public final class DungeonNotifications {
         if (minecraft.options.hideGui || width < 120 || height < 90) { return null; }
         var active = QUEUE.active(Util.getMillis()); if (active == null) { return null; }
         var card = active.notice().value(); int textWidth = cardWidth - 2 * cn.saodg.client.ui.DungeonHudPainter.NOTICE_PAD;
-        if (card.width != textWidth || card.font != minecraft.font) {
-            card.width = textWidth; card.font = minecraft.font;
+        Font hudFont = cn.saodg.client.ui.type.SaoType.hud();
+        if (card.width != textWidth || card.font != hudFont) {
+            card.width = textWidth; card.font = hudFont;
             card.heading = Component.translatable("saodg.notice.title." + card.policy.title()).getString();
             card.lines = List.copyOf(card.font.split(card.body, textWidth));
         }
@@ -135,9 +136,9 @@ public final class DungeonNotifications {
         if (opacity * 255 < 4) { return null; }
         long span = Math.max(1, active.notice().duration() - 400);
         if (card.blocks != null) {
-            if (card.layout == null || card.width != cardWidth || card.font != minecraft.font) {
-                card.width = cardWidth; card.font = minecraft.font;
-                card.layout = cn.saodg.client.ui.PuzzleCardPainter.layout(card.blocks, cardWidth, minecraft.font::width);
+            if (card.layout == null || card.width != cardWidth || card.font != hudFont) {
+                card.width = cardWidth; card.font = hudFont;
+                card.layout = cn.saodg.client.ui.PuzzleCardPainter.layout(card.blocks, cardWidth, hudFont::width);
             }
             int pages = card.layout.pages(), page = (int) Math.min(pages - 1, active.age() * pages / span);
             return new Frame(card.heading, List.of(), card.accent, opacity, active.age(), page, pages, active.age() - page * span / pages,
@@ -160,7 +161,7 @@ public final class DungeonNotifications {
     /** Draws the card at its place in the HUD column, above the HUD (Z 300). */
     static void paint(GuiGraphics graphics, Frame frame, HudDock.Card place) {
         graphics.pose().pushPose(); graphics.pose().translate(place.x(), place.y(), 300); graphics.pose().scale((float) place.scale(), (float) place.scale(), 1);
-        var surface = new cn.saodg.client.ui.GuiSurface(graphics);
+        var surface = new cn.saodg.client.ui.GuiSurface(graphics, cn.saodg.client.ui.type.SaoType.hud());
         var palette = cn.saodg.client.ui.SaodgTheme.palette();
         if (frame.rows() != null) {
             float top = cn.saodg.client.ui.DungeonHudPainter.noticeFrame(surface, palette, place.width(), frame.height(), frame.heading(), frame.accent(),

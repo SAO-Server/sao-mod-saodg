@@ -4,7 +4,6 @@ import cn.saodg.client.ui.GuiSurface;
 import cn.saodg.client.ui.SaoPainter;
 import cn.saodg.client.ui.SaoPalette;
 import cn.saodg.client.ui.SaodgTheme;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -18,11 +17,11 @@ import java.util.regex.Pattern;
 
 /**
  * Parts of the SAO windows, one kit per frame: a see-through sheet, dark plates that turn amber, chips, section heads,
- * cards, gauges, switches and small vector marks. Everything is drawn in GUI units on {@link GuiSurface}; text uses the
- * game font. It takes no input: {@link Board} keeps each native widget under the plate painted for it.
+ * cards, gauges, switches and small vector marks. Everything is drawn in GUI units on {@link GuiSurface}; text is
+ * {@link cn.saodg.client.ui.type.SaoType}. It takes no input: {@link Board} keeps each native widget under the plate painted for it.
  */
 public final class WindowKit {
-    public static final int PAD = 10, HEAD = 32, TAIL = 34, BUTTON = 21, CHIP_H = 16, LINE = 12;
+    public static final int PAD = 10, HEAD = 32, TAIL = 34, BUTTON = 21, CHIP_H = 16, LINE = 13;
     public static final int LARGE_W = 640, TALL_H = 360, SMALL_W = 340;
     public static final int PLATE_INK = 0xFFF4F6F8, PLATE_FADED = 0xB8F4F6F8, AMBER_INK = 0xFF2B2105, AMBER_DOWN = 0xFFCF8E05;
     public static final int GREEN = 0xFF74B818, RED = 0xFFE84F70, GLYPH_DISC = 0xFF565753;
@@ -45,7 +44,7 @@ public final class WindowKit {
 
     public final GuiGraphics g;
     public final GuiSurface s;
-    public final Font font = Minecraft.getInstance().font;
+    public final Font font = cn.saodg.client.ui.type.SaoType.body();
     public final SaoPalette p;
     public final boolean dark, still;
     public final long now;
@@ -70,6 +69,7 @@ public final class WindowKit {
     public void text(FormattedCharSequence value, float x, float y, int ink) { g.drawString(font, value, x, y, ink, false); }
     public int width(Component value) { return font.width(value); }
     public int width(String value) { return font.width(value); }
+    public int titleWidth(Component value) { return cn.saodg.client.ui.type.SaoType.title().width(value); }
     /** One line that keeps every word: a line wider than {@code room} is drawn smaller rather than cut. */
     public void fit(String value, float x, float y, float room, int ink) {
         int w = font.width(value);
@@ -127,7 +127,7 @@ public final class WindowKit {
     }
     public void title(String icon, Component title, float x, float y, float head) {
         badge(icon, x + 7, y + head / 2F, 7, false);
-        text(title, x + 19, mid(y, head), p.title());
+        g.drawString(cn.saodg.client.ui.type.SaoType.title(), title.getVisualOrderText(), x + 19, mid(y, head), p.title(), false);
     }
     public void scrollbar(float x, float top, float bottom, float offset, float content) {
         float view = bottom - top; if (content <= view + .5F) { return; }

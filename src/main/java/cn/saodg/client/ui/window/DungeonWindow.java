@@ -84,7 +84,7 @@ final class DungeonWindow implements ScreenUi.Painter {
     // ---- frame ----
     private void head() {
         kit.title("boss", tr("saodg.ui.title"), x + WindowKit.PAD, y, WindowKit.HEAD);
-        float tx = x + WindowKit.PAD + 19 + kit.width(tr("saodg.ui.title")) + 8;
+        float tx = x + WindowKit.PAD + 19 + kit.titleWidth(tr("saodg.ui.title")) + 8;
         kit.chip(model.version(), tx, y + (WindowKit.HEAD - WindowKit.CHIP_H) / 2F, kit.chip, kit.p.muted());
         float right = x + w - WindowKit.PAD, by = y + (WindowKit.HEAD - WindowKit.BUTTON) / 2F;
         right = headAction(tr("saodg.config.open"), "settings", right, by, adminHit);

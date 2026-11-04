@@ -36,6 +36,11 @@ Minecraft、Forge、ForgeGradle、JUnit 由 Gradle 解析，不打包进 SAODG J
 配置方式参考 [MixinGradle 官方文档](https://github.com/SpongePowered/MixinGradle)，
 依赖从 SpongePowered/Forge Maven 解析。新增三份 Mixin 的游戏逻辑均为本项目自行编写。
 
+## 字体
+
+`assets/saodg/typeface/rounded-menu.bin` 是界面文字用的字形文件，由 `tools/typeface/build_typeface.py` 生成：汉字、假名、标点来自 Resource Han Rounded Medium 的子集（Cyano Hao；部分 © Adobe，保留字体名称 Source），西文来自同一字体的 CN Medium v0.990 官方发布包（`RHR-CN-0.990.7z`，SHA-256 `e7005f7b4a7a0b8352d32c4a1358ff47564eb73be7fdb2db00d9f792755e9dc7`）。
+该文件按 SIL Open Font License 1.1 分发，许可全文与版权声明见同目录的 `OFL-resource-han-rounded.txt`。文件名不含保留字体名称，符合 OFL 第 3 条；它不单独出售，也不改变 SAODG 本身的许可。
+
 ## 可选集成
 
 KubeJS `2001.6.5-build.26` 声明为可选编译依赖，不内嵌到发布 JAR。

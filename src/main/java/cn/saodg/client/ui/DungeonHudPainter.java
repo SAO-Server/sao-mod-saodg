@@ -128,7 +128,7 @@ public final class DungeonHudPainter {
     /** The card's default width: the HUD card's. Under a drawn HUD the card takes the HUD's own width. */
     public static final int NOTICE_W = CARD_W;
     /** Body inset and line pitch of the card. */
-    public static final int NOTICE_PAD = 6, NOTICE_LINE = 10;
+    public static final int NOTICE_PAD = 6, NOTICE_LINE = 12;
     public static int noticeHeight(int lines) { return noticeHeightFor(lines * NOTICE_LINE); }
     /** The card's height for a body of {@code body} units. */
     public static int noticeHeightFor(int body) { return HEADER + 4 + body + 3; }

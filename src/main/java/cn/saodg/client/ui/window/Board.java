@@ -65,7 +65,7 @@ public final class Board {
         if (entry.visible() && hot(x, y, w, h) && !entry.tooltip().isEmpty()) { hint = entry.tooltip(); }
     }
     public void park(UiControls.Entry entry) { if (entry != null) { frame.controls().place(entry.token(), -20000, -20000, Math.max(1, entry.width()), Math.max(1, entry.height())); } }
-    public void hint(Component text) { hint = Minecraft.getInstance().font.split(text, 260); }
+    public void hint(Component text) { hint = cn.saodg.client.ui.type.SaoType.body().split(text, 260); }
     public void hintLines(List<FormattedCharSequence> lines) { hint = lines; }
 
     /** Plate for one native control; {@code selected} is a state the page knows (the chosen difficulty, say). */

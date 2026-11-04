@@ -69,6 +69,7 @@ public final class AdminConfigScreen extends Screen {
         return false;
     }
     @Override protected void init() {
+        font = cn.saodg.client.ui.type.SaoType.screen(font, ui);
         editWidgets.clear();
         panelWidth = Math.min(680, width - 16); panelHeight = Math.min(410, height - 16);
         left = (width - panelWidth) / 2; top = (height - panelHeight) / 2;

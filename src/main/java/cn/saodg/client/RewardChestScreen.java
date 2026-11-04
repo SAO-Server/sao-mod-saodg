@@ -132,6 +132,7 @@ public final class RewardChestScreen extends Screen {
     }
     private boolean chest() { return selected().getString("kind").equals("CHEST"); }
     @Override protected void init() {
+        font = cn.saodg.client.ui.type.SaoType.screen(font, ui);
         // a resize moves the window: a staged card that has not been opened goes back to the tier cards
         if (stage.staged() && !stage.sent()) { stage.reset(); staging = null; }
         rebuild(); ClientState.requestFull();
@@ -476,8 +477,8 @@ public final class RewardChestScreen extends Screen {
         lastWindowHeight = windowHeight; lastLines = List.copyOf(lines);
         RewardChestPaint.window(surface, palette, left, top, PANEL_WIDTH, windowHeight, top + panelHeight - 66, now - opened, now);
         surface.flush();
-        RewardChestPaint.titleMarks(surface, palette, center, top + 12, font.width(title)); surface.flush();
-        graphics.drawString(font, title, center - font.width(title) / 2, top + 12, palette.title(), false);
+        RewardChestPaint.titleMarks(surface, palette, center, top + 12, cn.saodg.client.ui.type.SaoType.heading(font).width(title)); surface.flush();
+        graphics.drawString(cn.saodg.client.ui.type.SaoType.heading(font), title, center - cn.saodg.client.ui.type.SaoType.heading(font).width(title) / 2, top + 12, palette.title(), false);
         if (chest()) { balanceChips(surface, palette, left, top, -1, -1, 1); surface.flush(); }
         if (offers().size() == 1) { RewardChestPaint.subtitle(surface, palette, Component.translatable(!tierContext.isEmpty() ? "saodg.reward.one_per_run" : chest() ? "saodg.reward.choose_tier" : "saodg.reward.kind.base").getString(), center, top + 43); }
         int accent = RewardChestPaint.glow(chest() ? choice : "");
@@ -557,8 +558,8 @@ public final class RewardChestScreen extends Screen {
         int windowHeight = RewardOpening.stagedHeight(spec, stagedFrom, stage.lift(now)); // eased over the lift, no step at 选择
         RewardChestPaint.window(surface, palette, a.left(), a.top(), PANEL_WIDTH, windowHeight, a.top() + a.height() - 66, now - opened, now);
         surface.flush();
-        RewardChestPaint.titleMarks(surface, palette, center, a.top() + 12, font.width(title)); surface.flush();
-        graphics.drawString(font, title, center - font.width(title) / 2, a.top() + 12, palette.title(), false);
+        RewardChestPaint.titleMarks(surface, palette, center, a.top() + 12, cn.saodg.client.ui.type.SaoType.heading(font).width(title)); surface.flush();
+        graphics.drawString(cn.saodg.client.ui.type.SaoType.heading(font), title, center - cn.saodg.client.ui.type.SaoType.heading(font).width(title) / 2, a.top() + 12, palette.title(), false);
         balanceChips(surface, palette, a.left(), a.top(), -1, -1, 1); surface.flush();
         String hint = stage.hint(now) ? Component.translatable("saodg.reward.chest_hold_hint").getString() : null;
         var sprites = RewardOpening.staged(surface, palette, spec, stage.lift(now), stage.returning(), stage.charge(now), stage.ring(now), hint, now, now);
@@ -611,8 +612,8 @@ public final class RewardChestScreen extends Screen {
         graphics.pose().pushPose(); graphics.pose().scale(a.scale(), a.scale(), 1);
         int center = a.left() + PANEL_WIDTH / 2, windowHeight = RewardOpening.windowHeight(spec, t);
         RewardChestPaint.window(surface, palette, a.left(), a.top(), PANEL_WIDTH, windowHeight, a.top() + windowHeight, 10_000, now);
-        RewardChestPaint.titleMarks(surface, palette, center, a.top() + 12, font.width(title)); surface.flush();
-        graphics.drawString(font, title, center - font.width(title) / 2, a.top() + 12, palette.title(), false);
+        RewardChestPaint.titleMarks(surface, palette, center, a.top() + 12, cn.saodg.client.ui.type.SaoType.heading(font).width(title)); surface.flush();
+        graphics.drawString(cn.saodg.client.ui.type.SaoType.heading(font), title, center - cn.saodg.client.ui.type.SaoType.heading(font).width(title) / 2, a.top() + 12, palette.title(), false);
         // 跳过动画 stays in the title bar through the opening and the result (clickable there too), as on the claim screen
         RewardChestPaint.tick(surface, palette, a.left() + 10, a.top() + 11, SKIP.quick(), false); surface.flush();
         graphics.drawString(font, Component.translatable("saodg.reward.skip_anim"), a.left() + 23, a.top() + 12, palette.muted(), false);

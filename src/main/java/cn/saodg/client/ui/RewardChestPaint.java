@@ -267,7 +267,7 @@ public final class RewardChestPaint {
     public static void notice(SaoSurface s, SaoPalette p, List<String> lines, float cx, float y, boolean pending, long now) {
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i); float w = s.textWidth(line), x = Math.round(cx - w / 2);
-            s.text(line, x, y + i * 10, p.text(0xE7CA80));
+            s.text(line, x, y + i * 13, p.text(0xE7CA80));
             if (i == 0 && pending) { SaoPainter.spinner(s, p.amber(), x - 8, y + 3.5F, 3, now); }
         }
     }
