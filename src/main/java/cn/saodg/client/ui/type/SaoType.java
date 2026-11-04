@@ -12,14 +12,16 @@ import java.lang.reflect.Field;
 import java.util.function.Function;
 
 /**
- * The windows' lettering: four sizes of one rounded face. Sizes are the text heights the SAO windows use for the same kind
- * of label. A character the face does not have comes from the game's own font set, on its own, so nothing goes missing.
+ * The windows' lettering: four sizes of the SAO face for what it has (Latin, figures, European punctuation) with the rounded
+ * face for Chinese, chosen per character as the interface does. Sizes are the text heights the SAO windows use for the same
+ * kind of label. A character neither face has comes from the game's own font set, on its own, so nothing goes missing.
  */
 public final class SaoType {
     private SaoType() {}
     private static final float BODY_SIZE = 8 * 1.047F, TITLE_SIZE = 10 * 1.047F, SMALL_SIZE = 8, HUD_SCALE = .85F;
     private static boolean tried;
     private static OutlineFace face;
+    private static SdfFace sao;
     private static SaoFont body, title, small, hud;
     private static Function<net.minecraft.resources.ResourceLocation, FontSet> gameFonts;
 
@@ -30,10 +32,14 @@ public final class SaoType {
                 if (in == null) { throw new java.io.IOException("resource not found"); }
                 face = OutlineFace.read(in);
             } catch (java.io.IOException | RuntimeException e) { LogUtils.getLogger().error("SAODG lettering could not be read; using the game font", e); }
+            try (InputStream in = SaoType.class.getResourceAsStream("/assets/saodg/typeface/saoui.sdf")) {
+                if (in == null) { throw new java.io.IOException("resource not found"); }
+                sao = SdfFace.read(in);
+            } catch (java.io.IOException | RuntimeException e) { LogUtils.getLogger().error("SAODG SAO lettering could not be read; Latin stays in the rounded face", e); }
         }
         return face != null;
     }
-    private static Font make(float size, float metricFactor) { return new SaoFont(face, SaoType::fallback, size, metricFactor); }
+    private static Font make(float size, float metricFactor) { return new SaoFont(face, sao, SaoType::fallback, size, metricFactor); }
     private static Font game() { return Minecraft.getInstance().font; }
 
     /** Row labels, buttons, paragraphs: every label without a role of its own. */

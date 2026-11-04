@@ -25,6 +25,7 @@ final class SaoFont extends Font {
     private static final int SIBLINGS = 6;
     private final SaoFontSet set;
     private final OutlineFace face;
+    private final SdfFace sao;
     private final Function<Integer, FontSet> fallback;
     private final float size, metricFactor;
     private final Map<Integer, SaoFont> siblings = new LinkedHashMap<>(8, .75F, true) {
@@ -34,10 +35,10 @@ final class SaoFont extends Font {
         }
     };
 
-    SaoFont(OutlineFace face, Function<Integer, FontSet> fallback, float size, float metricFactor) { this(new SaoFontSet(face, fallback, size, metricFactor, 0), face, fallback, size, metricFactor); }
-    private SaoFont(SaoFontSet set, OutlineFace face, Function<Integer, FontSet> fallback, float size, float metricFactor) {
+    SaoFont(OutlineFace face, SdfFace sao, Function<Integer, FontSet> fallback, float size, float metricFactor) { this(new SaoFontSet(face, sao, fallback, size, metricFactor, 0), face, sao, fallback, size, metricFactor); }
+    private SaoFont(SaoFontSet set, OutlineFace face, SdfFace sao, Function<Integer, FontSet> fallback, float size, float metricFactor) {
         super(ignored -> set, false);
-        this.set = set; this.face = face; this.fallback = fallback; this.size = size; this.metricFactor = metricFactor;
+        this.set = set; this.face = face; this.sao = sao; this.fallback = fallback; this.size = size; this.metricFactor = metricFactor;
     }
 
     /** Line starts that read wrong in Chinese: closing marks stay with the glyph before them, opening marks with the one after. */
@@ -93,7 +94,7 @@ final class SaoFont extends Font {
         int key = Math.round(device * 16);
         SaoFont sibling = siblings.get(key);
         if (sibling == null) {
-            sibling = new SaoFont(new SaoFontSet(face, fallback, size, metricFactor, key / 16F), face, fallback, size, metricFactor);
+            sibling = new SaoFont(new SaoFontSet(face, sao, fallback, size, metricFactor, key / 16F), face, sao, fallback, size, metricFactor);
             siblings.put(key, sibling);
         }
         return sibling;

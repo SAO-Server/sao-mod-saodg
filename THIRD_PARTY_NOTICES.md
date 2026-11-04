@@ -41,6 +41,16 @@ Minecraft、Forge、ForgeGradle、JUnit 由 Gradle 解析，不打包进 SAODG J
 `assets/saodg/typeface/rounded-menu.bin` 是界面文字用的字形文件，由 `tools/typeface/build_typeface.py` 生成：汉字、假名、标点来自 Resource Han Rounded Medium 的子集（Cyano Hao；部分 © Adobe，保留字体名称 Source），西文来自同一字体的 CN Medium v0.990 官方发布包（`RHR-CN-0.990.7z`，SHA-256 `e7005f7b4a7a0b8352d32c4a1358ff47564eb73be7fdb2db00d9f792755e9dc7`）。
 该文件按 SIL Open Font License 1.1 分发，许可全文与版权声明见同目录的 `OFL-resource-han-rounded.txt`。文件名不含保留字体名称，符合 OFL 第 3 条；它不单独出售，也不改变 SAODG 本身的许可。
 
+`assets/saodg/typeface/saoui.sdf` 是界面西文和数字用的 SAO 字形，3,417,340 字节，SHA-256 `0ad506b4d6f35a39f64e401639b431c47901743ba2174244def4190d75770f05`，原样复制自 SAO Interface 的 `assets/sao/typeface/saoui.sdf`。它是 SAOUITT-Regular.ttf（SAO UI TT，作者 Darkblackswords）字形轮廓的有符号距离场（每 em 192 个采样，16 位），带各字形的直线笔干和横杠数据，由 SAO Interface 的 `tools/build_font_master.py` 生成。TTF 本身不随 JAR 分发。
+
+来源：
+- https://github.com/SAO-UI/sao-assets
+- https://www.deviantart.com/darkblackswords/art/Sword-Art-Online-Font-Download-426603647
+
+**此文件没有明确许可。** SAO UI 字体完全没有许可声明：字体名称表里没有版权或许可记录，下载包里也没有许可文件；同一下载包里的 GGO 和 ALO 字体是 SIL OFL，这几款没有标注。因此 TTF/OTF 的再分发权未确立。距离场是派生数据，不是字体文件本身，但同样适用这条未解决的许可说明。这里不主张任何许可，也不代表获得过作者授权；打包此文件是项目维护者 James 知情后的决定。SAODG 本身的许可不覆盖此文件。
+
+读取它的 `cn.saodg.client.ui.type.SdfFace` 改写自 James 的 SAO Interface 代码（`SharpText`），不依赖该 mod。
+
 ## 可选集成
 
 KubeJS `2001.6.5-build.26` 声明为可选编译依赖，不内嵌到发布 JAR。
