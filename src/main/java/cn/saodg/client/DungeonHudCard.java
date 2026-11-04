@@ -157,13 +157,11 @@ public final class DungeonHudCard {
         if (font.width(text) <= room) { return text; }
         return font.plainSubstrByWidth(text, Math.max(8, (int) room - font.width("…"))) + "…";
     }
-    /** Chinese lines have no spaces to break at: cut by width. */
+    /** Whole lines by width, with the font's Chinese line-start rule. */
     private static List<String> wrap(Font font, String text, float room) {
-        var out = new ArrayList<String>(); int width = Math.max(8, (int) room);
-        for (String rest = text.strip(); !rest.isEmpty(); ) {
-            String line = font.plainSubstrByWidth(rest, width);
-            if (line.isEmpty()) { line = rest.substring(0, 1); }
-            out.add(line); rest = rest.substring(line.length()).strip();
+        var out = new ArrayList<String>();
+        for (var line : font.split(Component.literal(text.strip()), Math.max(8, (int) room))) {
+            var plain = new StringBuilder(); line.accept((index, style, cp) -> { plain.appendCodePoint(cp); return true; }); out.add(plain.toString());
         }
         return out;
     }

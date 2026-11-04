@@ -85,7 +85,8 @@ final class SaoFontSet extends FontSet {
         for (int row = 0; row < h; row++) { for (int col = 0; col < w; col++) { image.setPixelRGBA(x + col, y + row, (raster.alpha[row * w + col] & 255) << 24 | 0xFFFFFF); } }
         page.texture.bind(); image.upload(0, x, y, x, y, w, h, false, false);
         page.x += w + 1; page.shelf = Math.max(page.shelf, h);
-        float left = raster.left / rasterK, up = (baseline - raster.top) / rasterK, s = page.size;
+        // BakedGlyph.render draws at up - 3 and down - 3.
+        float left = raster.left / rasterK, up = (baseline - raster.top) / rasterK + 3, s = page.size;
         return new BakedGlyph(page.types, x / s, (x + w) / s, y / s, (y + h) / s, left, left + w / rasterK, up, up + h / rasterK);
     }
     /** The open page with room for w x h, moved to a fresh shelf if needed. */

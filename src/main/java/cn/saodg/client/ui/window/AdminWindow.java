@@ -39,7 +39,7 @@ final class AdminWindow implements ScreenUi.Painter {
         kit.window(x, y, w, h, WindowKit.HEAD, WindowKit.TAIL);
         kit.title("settings", frame.host().getTitle(), x + pad, y, WindowKit.HEAD);
         String idle = tr(model.schema().flag("busy") ? "saodg.config.busy_hint" : "saodg.config.idle_hint").getString();
-        float hintX = x + pad + 19 + kit.width(frame.host().getTitle()) + 8;
+        float hintX = x + pad + 19 + kit.titleWidth(frame.host().getTitle()) + 8;
         kit.fit(idle, hintX, WindowKit.mid(y, WindowKit.HEAD), x + w - pad - hintX - 40, kit.p.muted());
         if (rows.size() > model.visibleRows()) {
             String count = (model.scroll() + 1) + "–" + Math.min(rows.size(), model.scroll() + model.visibleRows()) + "/" + rows.size();
@@ -63,8 +63,8 @@ final class AdminWindow implements ScreenUi.Painter {
         for (var entry : actions) { float bw = kit.plateWidth(entry.label(), null); board.plate(kit, entry, null, ax, barY, bw, WindowKit.BUTTON, false); ax += bw + 4; }
         String message = model.waiting() ? "saodg.config.waiting" : !model.status().isEmpty() ? model.status() : !model.valid() ? "saodg.config.invalid" : model.drafts().isEmpty() ? "saodg.config.hint" : "saodg.config.unsaved";
         var lines = kit.wrap(tr(message), cw - actionsW - 8);
-        float ly = barY + (WindowKit.BUTTON - lines.size() * 10) / 2F + 1;
-        for (var line : lines) { kit.text(line, cx, ly, message.equals("saodg.config.saved") ? kit.p.text(0x8EE3AC) : kit.p.muted()); ly += 10; }
+        float ly = barY + (WindowKit.BUTTON - lines.size() * WindowKit.LINE) / 2F + 2;
+        for (var line : lines) { kit.text(line, cx, ly, message.equals("saodg.config.saved") ? kit.p.text(0x8EE3AC) : kit.p.muted()); ly += WindowKit.LINE; }
         // Rows: the host's field or button, then its 默认, in the order it dealt them.
         float y0 = top; int pair = 0;
         for (int i = 0; i < visible; i++) {
