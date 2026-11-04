@@ -41,6 +41,8 @@ public final class RunRecord {
     public int mathBonuses() { return mathChallenges.values().stream().mapToInt(cn.saodg.domain.puzzle.MathChallenge::bonuses).sum(); }
     public final Set<Integer> discovered = new HashSet<>();
     public final Set<String> secrets = new HashSet<>();
+    /** First decoder only; reading remains distinct from a confirmed discovery/action. */
+    public final Map<String, UUID> secretReaders = new HashMap<>();
     public final Map<UUID, Integer> actions = new HashMap<>();
     private final Map<UUID, Set<String>> actionProofs = new HashMap<>();
     public final Map<UUID, Long> present = new HashMap<>();
@@ -206,6 +208,11 @@ public final class RunRecord {
         tag.put("math_challenges", math);
         tag.putIntArray("discovered", discovered.stream().mapToInt(Integer::intValue).sorted().toArray());
         ListTag secretList = new ListTag(); secrets.stream().sorted().forEach(s -> secretList.add(StringTag.valueOf(s))); tag.put("secrets", secretList);
+        var readers = new ListTag();
+        secretReaders.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+            var value = new CompoundTag(); value.putString("secret", entry.getKey()); value.putUUID("reader", entry.getValue()); readers.add(value);
+        });
+        tag.put("secret_readers", readers);
         return tag;
     }
 
@@ -383,6 +390,18 @@ public final class RunRecord {
             }
             for (int i : tag.getIntArray("discovered")) { run.discovered.add(i); }
             for (Tag entry : tag.getList("secrets", Tag.TAG_STRING)) { run.secrets.add(entry.getAsString()); }
+            if (tag.contains("secret_readers")) {
+                RewardCodec.requireList(tag, "secret_readers");
+                for (Tag entry : tag.getList("secret_readers", Tag.TAG_COMPOUND)) {
+                    var value = (CompoundTag) entry; String key = value.getString("secret");
+                    if (!key.matches("(?:[0-9]|[12][0-9]|3[0-5]):(?:[0-9]|[12][0-9]|3[01])")
+                            || !value.hasUUID("reader") || !members.contains(value.getUUID("reader"))
+                            || regions.stream().noneMatch(region -> region.room() == Integer.parseInt(key.split(":")[0]))
+                            || run.secretReaders.putIfAbsent(key, value.getUUID("reader")) != null) {
+                        throw new IllegalArgumentException("invalid/duplicate secret reader");
+                    }
+                }
+            }
             if (tag.contains("projectiles")) {
                 RewardCodec.requireList(tag, "projectiles");
                 for (Tag value : tag.getList("projectiles", Tag.TAG_COMPOUND)) {

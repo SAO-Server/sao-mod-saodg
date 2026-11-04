@@ -9,5 +9,6 @@
 - [队伍准备、难度与 NPC 入口](DIFFICULTY_AND_PREPARATION.md)
 - [难度、刷怪 JSON 与地牢等级纪念品](DIFFICULTY_JSON.md)
 - [房间怪物与副本内战斗成长](ENCOUNTER_BALANCE.md)
+- [房间秘密与团队线索笔记](ROOM_SECRETS.md)
 - [副本事件音效](EVENT_SOUNDS.md)
 - [副本队伍](PARTY_USAGE.md)

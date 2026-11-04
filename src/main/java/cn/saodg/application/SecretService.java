@@ -14,20 +14,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.UUID;
 
 /** Physical exploration only. No client-supplied answer/position, item grant, teleport or standalone reading credit. */
 public final class SecretService {
-    private record Key(UUID run, int room, int index) {}
     private final MinecraftServer server;
     private final InstanceService instances;
     private final EncounterService encounters;
-    private final Map<Key, SecretProgress> progress = new HashMap<>();
     public SecretService(MinecraftServer server, InstanceService instances, EncounterService encounters) { this.server = server; this.instances = instances; this.encounters = encounters; }
-    public void closed(UUID run) { progress.keySet().removeIf(key -> key.run().equals(run)); }
+    public void closed(UUID run) { /* State belongs to the durable run record. */ }
     private boolean allowed(InstanceService.RuntimeRun run, Layout.PlacedRoom room, ServerPlayer player) {
         return server.isSameThread() && instances.healthy() && player.server == server && server.getPlayerList().getPlayer(player.getUUID()) == player
                 && run != null && instances.run(run.record.id) == run && room != null && run.record.phase.isCombatTimed() && run.record.phase != RunPhase.BOSS_ACTIVE
@@ -37,7 +33,9 @@ public final class SecretService {
                 && encounters.roomAt(run, player.blockPosition()) != null && encounters.roomAt(run, player.blockPosition()).equals(room);
     }
     private SecretProgress state(InstanceService.RuntimeRun run, int room, DungeonContent.SecretScene scene) {
-        return progress.computeIfAbsent(new Key(run.record.id, room, scene.index()), ignored -> new SecretProgress(scene.kind(), new HashSet<>(run.record.members)));
+        var state = new SecretProgress(scene.kind(), new HashSet<>(run.record.members));
+        state.read(run.record.secretReaders.get(id(room, scene.index())));
+        return state;
     }
     private static String id(int room, int index) { return room + ":" + index; }
     public int found(InstanceService.RuntimeRun run, int room, int total) {
@@ -51,8 +49,15 @@ public final class SecretService {
             if (run.record.secrets.contains(id(placed.index(), scene.index()))) { player.sendSystemMessage(Component.translatable("saodg.secret.already")); return true; }
             if (!player.level().getBlockState(position).is(Blocks.GILDED_BLACKSTONE)) { player.sendSystemMessage(Component.translatable("saodg.secret.changed")); return true; }
             boolean advanced = state(run, placed.index(), scene).read(player.getUUID());
+            if (advanced || scene.kind() == SecretProgress.Kind.CACHE && !run.record.secretReaders.containsKey(id(placed.index(), scene.index()))) {
+                String key = id(placed.index(), scene.index());
+                run.record.secretReaders.put(key, player.getUUID());
+                try { instances.checkpoint(); }
+                catch (IOException error) { run.record.secretReaders.remove(key); throw error; }
+            }
             player.sendSystemMessage(Component.translatable(scene.text()));
             player.sendSystemMessage(Component.translatable(scene.kind() == SecretProgress.Kind.INSCRIPTION ? advanced ? "saodg.secret.read_shared" : "saodg.secret.read_known" : "saodg.secret.read_hint"));
+            player.sendSystemMessage(Component.translatable("saodg.secret.recall_tip"));
             return true;
         }
         for (int index = 0; index < definition.secrets().size(); index++) {
@@ -74,10 +79,28 @@ public final class SecretService {
                 cn.saodg.platform.forge.DungeonSounds.party(server, run, cn.saodg.platform.forge.DungeonSounds.Cue.SECRET_FOUND);
                 if (scene != null && player.level().getBlockState(position).is(Blocks.LODESTONE)) { player.serverLevel().setBlock(position, Blocks.CHISELED_STONE_BRICKS.defaultBlockState(), 2); }
                 instances.notifyRun(run, "saodg.secret.found", player.getDisplayName(), run.record.secrets.size());
+                if (found(run, placed.index(), definition.secrets().size()) == definition.secrets().size()) {
+                    instances.notifyRun(run, "saodg.secret.room_complete", placed.index() + 1, definition.secrets().size());
+                }
             }
             return true;
         }
         return false;
+    }
+    /** Recall only read clues in the actor's current discovered room; no hidden coordinates. */
+    public void recall(ServerPlayer player) {
+        var run = instances.runForPlayer(player.getUUID());
+        var placed = run == null || run.layout == null ? null : encounters.roomAt(run, player.blockPosition());
+        if (!allowed(run, placed, player)) { throw new IllegalStateException("saodg.secret.recall_unavailable"); }
+        var definition = run.snapshot.rooms().get(placed.definitionId());
+        player.sendSystemMessage(Component.translatable("saodg.secret.recall_header", placed.index() + 1,
+                found(run, placed.index(), definition.secrets().size()), definition.secrets().size()));
+        int shown = 0;
+        for (var scene : definition.secretScenes()) {
+            if (!run.record.secretReaders.containsKey(id(placed.index(), scene.index()))) { continue; }
+            player.sendSystemMessage(Component.translatable(scene.text())); shown++;
+        }
+        if (shown == 0) { player.sendSystemMessage(Component.translatable("saodg.secret.recall_empty")); }
     }
     /** Only a block the sender is already looking at; never a list of hidden targets, clues or coordinates. */
     public CompoundTag focus(InstanceService.RuntimeRun run, Layout.PlacedRoom placed, DungeonContent.Room definition, ServerPlayer player, BlockPos position) {

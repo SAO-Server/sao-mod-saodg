@@ -1040,5 +1040,10 @@
     "saodg.ui.wiring.star": "星点",
     "saodg.ui.wiring.y": "Y 形",
     "saodg.ui.wiring.motor": "电动机",
-    "saodg.ui.wiring.delta": "Δ 形"
+    "saodg.ui.wiring.delta": "Δ 形",
+    "saodg.secret.recall_tip": "已读线索已记入本队笔记，可用 /saodg secrets 回顾当前房间的线索。",
+    "saodg.secret.recall_unavailable": "请在地牢探索阶段、已发现的房间内回顾线索。",
+    "saodg.secret.recall_header": "房间 %s · 秘密 %s / %s · 本队已读线索",
+    "saodg.secret.recall_empty": "本房尚无已读线索。请先观察房内地标并右键读取金纹黑石。",
+    "saodg.secret.room_complete": "房间 %s 的 %s 处秘密已全部发现！"
 }

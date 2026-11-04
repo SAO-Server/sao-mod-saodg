@@ -57,6 +57,9 @@ public final class SecretSceneGameTest {
         var before = actor.getPersistentData().copy(); var target = new BlockPos(10, 2, 10);
         helper.assertTrue(!runtime.encounters().interact(actor, target), "The common physical endpoint must reject an unlisted actor");
         helper.assertTrue(runtime.encounters().secrets().focus(null, null, null, actor, target).isEmpty(), "No secret projection can come from a player-shaped object");
+        boolean rejected = false;
+        try { runtime.encounters().secrets().recall(actor); } catch (IllegalStateException expected) { rejected = true; }
+        helper.assertTrue(rejected, "Unlisted actors cannot recall team clues");
         helper.assertTrue(actor.getPersistentData().equals(before), "Rejected discovery cannot create a private or shared proof"); helper.succeed();
     }
 }
