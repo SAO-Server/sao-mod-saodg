@@ -601,6 +601,7 @@ public final class InstanceService {
         if (existing != null && !existing.lobby().equals(lobby.id())) { throw new IllegalStateException("saodg.party.invitation_pending"); }
         Invitation invitation = existing != null ? existing : new Invitation(UUID.randomUUID(), lobby.id(), owner.getUUID(), ticks + 2400);
         invitations.put(member.getUUID(), invitation);
+        if (existing == null) { lobbyActivity(lobby); }
         member.sendSystemMessage(Component.translatable("saodg.party.received", owner.getDisplayName())
                 .append(Component.translatable("saodg.party.accept_chat").withStyle(style -> style.withColor(net.minecraft.ChatFormatting.GREEN)
                         .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/saodg accept " + invitation.id()))))
@@ -634,7 +635,7 @@ public final class InstanceService {
                 || lobby.members().size() >= SaodgConfig.MAX_PLAYERS.get()) { throw new IllegalStateException("saodg.error.busy"); }
         List<UUID> next = new ArrayList<>(lobby.members()); next.add(member.getUUID());
         Lobby changed = lobby.configure(lobby.owner(), lobby.revision(), lobby.selection(), next);
-        lobbies.put(changed.id(), changed); invitations.remove(member.getUUID());
+        lobbies.put(changed.id(), changed); invitations.remove(member.getUUID()); lobbyActivity(changed);
         broadcast(changed.members(), "saodg.lobby.invited", member.getDisplayName(), changed.revision());
         return changed;
     }
@@ -662,6 +663,7 @@ public final class InstanceService {
         List<UUID> members = new ArrayList<>(lobby.members()); members.remove(member);
         Lobby changed = lobby.configure(owner.getUUID(), expectedRevision, lobby.selection(), members);
         lobbies.put(changed.id(), changed);
+        lobbyActivity(changed);
         broadcast(changed.members(), "saodg.lobby.changed", changed.revision());
         var removed = server.getPlayerList().getPlayer(member);
         if (removed != null) { removed.sendSystemMessage(Component.translatable("saodg.lobby.removed")); }
@@ -669,11 +671,15 @@ public final class InstanceService {
     }
 
     public Lobby configure(ServerPlayer actor, String difficulty) {
+        assertThread(); requireOnlineActor(actor);
         Lobby lobby = requireLobby(actor.getUUID());
         var definition = catalog.snapshot().dungeons().get(lobby.selection().dungeonId());
         if (definition == null || !definition.sequences().containsKey(difficulty)) { throw new IllegalArgumentException("saodg.error.content"); }
         Lobby next = lobby.configure(actor.getUUID(), lobby.revision(), new Lobby.Selection(definition.id(), difficulty, catalog.snapshot().hash()), lobby.members());
-        lobbies.put(next.id(), next); broadcast(next.members(), "saodg.lobby.changed", next.revision()); return next;
+        if (next != lobby) {
+            lobbies.put(next.id(), next); lobbyActivity(next); broadcast(next.members(), "saodg.lobby.changed", next.revision());
+        }
+        return next;
     }
 
     public void confirm(ServerPlayer actor, long revision) {
@@ -687,6 +693,7 @@ public final class InstanceService {
         deathRiskConfirmations.remove(actor.getUUID());
         if (changed == lobby) { return; }
         lobbies.put(lobby.id(), changed);
+        lobbyActivity(changed);
         broadcast(lobby.members(), "saodg.lobby.unready", actor.getDisplayName(), changed.ready().size(), changed.members().size());
     }
     private final Map<UUID, String> deathRiskConfirmations = new HashMap<>();
@@ -703,14 +710,20 @@ public final class InstanceService {
         return deathRiskContext(player, lobby).equals(deathRiskConfirmations.get(player.getUUID()));
     }
     public void confirm(ServerPlayer actor, long revision, boolean acceptDeathRisk) {
+        assertThread(); requireOnlineActor(actor);
         Lobby lobby = requireLobby(actor.getUUID());
         if (lobby.revision() != revision) { throw new IllegalStateException("saodg.ui.stale_context"); }
         if (deathRisk(actor) && !acceptDeathRisk) { throw new IllegalStateException("saodg.ui.death_risk_required"); }
         if (!lobby.selection().contentVersion().equals(catalog.snapshot().hash())) { throw new IllegalStateException("saodg.error.content_changed"); }
         requireProgressionMembers(actor, List.of(actor.getUUID()), catalog.snapshot().dungeons().get(lobby.selection().dungeonId()), lobby.selection().difficulty());
-        Lobby confirmed = lobby.confirm(actor.getUUID(), revision); lobbies.put(lobby.id(), confirmed);
+        Lobby confirmed = lobby.confirm(actor.getUUID(), revision);
+        boolean changed = !confirmed.equals(lobby) || !deathRiskConfirmed(actor, lobby);
+        lobbies.put(lobby.id(), confirmed);
         deathRiskConfirmations.put(actor.getUUID(), deathRiskContext(actor, confirmed));
-        broadcast(lobby.members(), "saodg.lobby.ready", actor.getDisplayName(), confirmed.ready().size(), confirmed.members().size(), confirmed.revision());
+        if (changed) {
+            lobbyActivity(confirmed);
+            broadcast(lobby.members(), "saodg.lobby.ready", actor.getDisplayName(), confirmed.ready().size(), confirmed.members().size(), confirmed.revision());
+        }
     }
 
     private void requireEntryMembers(List<UUID> members) {
@@ -745,6 +758,17 @@ public final class InstanceService {
     }
 
     public long lobbyRemaining(UUID id) { return Math.max(0, lobbyExpiry.getOrDefault(id, ticks) - ticks); }
+    private void lobbyActivity(Lobby lobby) {
+        // Never resurrect a deadline that has already elapsed, including a late leave operation.
+        if (lobbyExpiry.getOrDefault(lobby.id(), 0L) > ticks) {
+            lobbyExpiry.put(lobby.id(), ticks + SaodgConfig.LOBBY_TIMEOUT_TICKS.get());
+        }
+    }
+    private void expireLobby(Lobby lobby) {
+        lobbies.remove(lobby.id()); lobbyExpiry.remove(lobby.id());
+        lobby.members().forEach(deathRiskConfirmations::remove);
+        broadcast(lobby.members(), "saodg.lobby.expired");
+    }
 
     /** Shared server-owned environment rejection for both the menu and the actual start command. */
     public String startEnvironmentBlocker() {
@@ -899,7 +923,9 @@ public final class InstanceService {
     }
 
     private Lobby requireLobby(UUID player) {
-        Lobby lobby = lobbyFor(player); if (lobby == null) { throw new IllegalStateException("saodg.error.no_lobby"); } return lobby;
+        Lobby lobby = lobbyFor(player); if (lobby == null) { throw new IllegalStateException("saodg.error.no_lobby"); }
+        if (lobbyRemaining(lobby.id()) == 0) { expireLobby(lobby); throw new IllegalStateException("saodg.lobby.expired"); }
+        return lobby;
     }
 
     public void tick() {
@@ -932,7 +958,9 @@ public final class InstanceService {
         if (nativeExperience != null) { nativeExperience.tick(); }
         for (UUID id : new ArrayList<>(lobbies.keySet())) {
             if (lobbyExpiry.getOrDefault(id, 0L) <= ticks) {
-                broadcast(lobbies.get(id).members(), "saodg.lobby.expired"); lobbies.remove(id); lobbyExpiry.remove(id);
+                expireLobby(lobbies.get(id));
+            } else if (lobbyExpiry.get(id) - ticks == 600) {
+                broadcast(lobbies.get(id).members(), "saodg.lobby.expiring");
             }
         }
         boolean worldJobUsed = false;
@@ -1227,7 +1255,7 @@ public final class InstanceService {
     }
 
     public void leave(ServerPlayer player) throws IOException {
-        assertThread(); deathRiskConfirmations.remove(player.getUUID());
+        assertThread(); requireOnlineActor(player); deathRiskConfirmations.remove(player.getUUID());
         try {
             if (returnAuthoringVisitor(player)) { return; }
         } catch (Exception error) { throw new IOException("authoring return pending", error); }
@@ -1240,6 +1268,7 @@ public final class InstanceService {
                 } else {
                     List<UUID> members = new ArrayList<>(lobby.members()); members.remove(player.getUUID());
                     Lobby next = lobby.configure(lobby.owner(), lobby.revision(), lobby.selection(), members); lobbies.put(next.id(), next);
+                    lobbyActivity(next);
                     broadcast(next.members(), "saodg.lobby.changed", next.revision());
                 }
                 return;

@@ -104,7 +104,7 @@ public final class SaodgConfig {
                 .defineEnum("preset", Preset.STANDALONE);
         MAX_PLAYERS = builder.defineInRange("maxPlayers", 4, 1, 4);
         MAX_CONCURRENT_RUNS = builder.defineInRange("maxConcurrentRuns", 2, 1, 2);
-        LOBBY_TIMEOUT_TICKS = builder.defineInRange("lobbyTimeoutTicks", 2400, 20, 72000);
+        LOBBY_TIMEOUT_TICKS = builder.comment("Idle preparation timeout. Successful roster, selection, readiness or new invitation changes renew it; reads and no-ops do not.").defineInRange("lobbyTimeoutTicks", 2400, 20, 72000);
         GENERATION_TIMEOUT_TICKS = builder.comment("Working ticks without placement/inspection/loading progress before abort. Slow but advancing time-budgeted generation does not timeout; background uses 20x this stall window.").defineInRange("generationTimeoutTicks", 600, 20, 72000);
         RECONNECT_WINDOW_TICKS = builder.defineInRange("reconnectWindowTicks", 2400, 20, 72000);
         SETTLEMENT_STAY_TICKS = builder.comment("Duration is selected when a new settlement scene starts; existing deadlines stay unchanged.")

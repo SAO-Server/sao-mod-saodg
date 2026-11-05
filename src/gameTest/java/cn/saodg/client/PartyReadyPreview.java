@@ -19,6 +19,7 @@ public final class PartyReadyPreview {
     private static boolean started, requested;
     private static int ticks, readyAt = -1, canceledAt = -1;
     private static int recoveryPhase, recoveredAt, delayedAt;
+    private static long remainingBeforeCancel;
     private static cn.saodg.platform.forge.network.ClientAction delayed;
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) throws Exception {
         String output = System.getProperty("saodg.partyReadyPreview");
@@ -49,7 +50,9 @@ public final class PartyReadyPreview {
             var cancel = find(client, "saodg.ui.unready");
             if (cancel != null && cancel.active && readyAt < 0) { readyAt = ticks; }
             boolean recovery = Boolean.getBoolean("saodg.refreshRecoveryPreview");
-            if (!recovery && readyAt >= 0 && ticks == readyAt + 4) {
+            boolean idle = Boolean.getBoolean("saodg.lobbyActivityPreview");
+            if (!recovery && readyAt >= 0 && ticks == readyAt + (idle ? 40 : 4)) {
+                remainingBeforeCancel = ClientState.data().getLong("lobby_remaining");
                 capture(output, "ready.png"); cancel.onPress();
             }
             if (recovery && readyAt >= 0) {
@@ -78,7 +81,9 @@ public final class PartyReadyPreview {
             if (readyAt >= 0 && cancel == null && canceledAt < 0 && (find(client, "saodg.ui.ready") != null || find(client, "saodg.ui.confirm_loss_ready") != null)) { canceledAt = ticks; }
             if (canceledAt >= 0 && ticks == canceledAt + 4) {
                 if (ClientState.data().getCompound("lobby").getBoolean("all_ready")) { throw new AssertionError("Cancellation did not reach the server"); }
+                if (idle && ClientState.data().getLong("lobby_remaining") <= remainingBeforeCancel + 10) { throw new AssertionError("Actual cancellation did not renew idle time"); }
                 capture(output, "canceled.png"); Saodg.LOGGER.info("SAODG readiness preview: real cancel request acknowledged and departure blocked"); client.stop();
+                if (idle) { Saodg.LOGGER.info("SAODG lobby inactivity preview: successful cancellation renewed countdown from {} to {} without restoring readiness", remainingBeforeCancel, ClientState.data().getLong("lobby_remaining")); }
                 if (recovery) { Saodg.LOGGER.info("SAODG refresh recovery verified: timeout released by actual refresh, late packet rejected, new explicit cancellation succeeded"); }
             }
         }
