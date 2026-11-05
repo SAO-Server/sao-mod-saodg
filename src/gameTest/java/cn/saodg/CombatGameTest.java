@@ -131,7 +131,7 @@ public final class CombatGameTest {
                 successfulRuns, endurance, server.getPlayerList().getPlayerCount());
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "saodg admin metrics");
         helper.onEachTick(() -> {
-            if (server.getTickCount() % 5 != 0 && (chargeProbe[0] == null || chargeProbe[0].done())) { return; }
+            if (!portalPending[0] && server.getTickCount() % 5 != 0 && (chargeProbe[0] == null || chargeProbe[0].done())) { return; }
             try {
                 if (active[0] == null) {
                     SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set((endurance && iteration[0] < successfulRuns) || iteration[0] == 2 || settlementRecovery);
@@ -286,6 +286,7 @@ public final class CombatGameTest {
                     player.hurt(level.damageSources().generic(), 100000); deathInjected[0] = true; return;
                 }
                 if (run.record.phase == RunPhase.BOSS_ACTIVE) {
+                    portalPending[0] = false;
                     var bossEntry = runtime.encounters().rooms(run.record.id).entrySet().stream().filter(e -> e.getValue().boss != null).findFirst().orElseThrow();
                     var bossState = bossEntry.getValue().boss;
                     var boss = (LivingEntity) level.getEntity(bossState.entity);
@@ -294,7 +295,7 @@ public final class CombatGameTest {
                         helper.assertTrue(peer.level() == level && peerRoom != null && peerRoom.index() == bossEntry.getKey()
                                         && runtime.encounters().roomAt(run, player.blockPosition()).index() == bossEntry.getKey()
                                         && run.record.keys == 0 && run.record.bossGateOpened,
-                                "A single portal contact must warp the other member and consume only one team key");
+                                "One member's confirmed portal dwell must warp the other member and consume only one team key");
                         helper.assertTrue(peerRoom.origin().equals(Layout.BOSS_ARENA_ORIGIN) && peerRoom.origin().x() >= 6,
                                 "Both actual players must arrive in the extra detached arena outside the exploration grid");
                         var projection = cn.saodg.platform.forge.UiSyncService.class.getDeclaredMethod("snapshot", ServerPlayer.class, String.class); projection.setAccessible(true);
@@ -522,7 +523,40 @@ public final class CombatGameTest {
                 if (target.isEmpty()) { target = run.layout.rooms().stream().filter(r -> r.kind() != Layout.Kind.BOSS && !run.record.completed.contains(r.index())).findFirst(); }
                 if (target.isEmpty()) {
                     helper.assertTrue(run.record.phase == RunPhase.BOSS_READY && run.record.keys == 1, "Completed outpost must award one shared key");
-                    if (portalPending[0]) { helper.assertTrue(server.getTickCount() - portalSince[0] < 60, "Entering the real portal must start the boss promptly"); return; }
+                    if (portalPending[0]) {
+                        long elapsed = server.getTickCount() - portalSince[0];
+                        if (iteration[0] == 0) {
+                            if (elapsed == 10) {
+                                var bloodRoom = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
+                                runtime.teleportToRoom(run, player, bloodRoom.index());
+                            }
+                            if (elapsed == 20) {
+                                player.setShiftKeyDown(true);
+                                var at = activatedPortal[0]; player.teleportTo(level, at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
+                            }
+                            if (elapsed == 30) {
+                                player.setShiftKeyDown(false);
+                                var peer = portalPeer[0].player();
+                                var bloodRoom = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
+                                runtime.teleportToRoom(run, peer, bloodRoom.index()); runtime.encounters().authorizedSkillLocation(run, peer);
+                                var at = activatedPortal[0]; peer.teleportTo(level, at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
+                            }
+                            if (elapsed < 90) {
+                                helper.assertTrue(run.record.keys == 1 && !run.record.bossGateOpened,
+                                        "Leaving and sneaking must cancel prior contact without spending the team key");
+                            }
+                        } else if (elapsed < 60) {
+                            helper.assertTrue(run.record.keys == 1 && !run.record.bossGateOpened, "Brief contact must never transfer the party");
+                        }
+                        // Embedded peers have no incoming movement packets. A zero-distance engine move
+                        // executes real block contact callbacks without adding AI/knockback travel to this fixture.
+                        player.move(net.minecraft.world.entity.MoverType.SELF, net.minecraft.world.phys.Vec3.ZERO);
+                        if (portalPeer[0] != null) {
+                            portalPeer[0].player().move(net.minecraft.world.entity.MoverType.SELF, net.minecraft.world.phys.Vec3.ZERO);
+                        }
+                        helper.assertTrue(elapsed < 140, "Continuous portal contact must transfer after the confirmation delay; player="
+                                + player.position() + ", portal=" + activatedPortal[0] + ", actionable=" + runtime.canAct(player.getUUID())); return;
+                    }
                     var blood = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
                     var bossLink = run.layout.links().stream().filter(Layout.Link::bossLock).findFirst().orElseThrow();
                     var port = RoomGeometry.port(Layout.port(blood, bossLink.a() == blood.index() ? bossLink.portA() : bossLink.portB()));

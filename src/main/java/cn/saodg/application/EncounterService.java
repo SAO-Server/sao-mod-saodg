@@ -12,6 +12,7 @@ import cn.saodg.domain.layout.Point;
 import cn.saodg.domain.layout.RoomGeometry;
 import cn.saodg.domain.puzzle.PuzzleProgress;
 import cn.saodg.domain.run.RunPhase;
+import cn.saodg.domain.run.PortalEntryCharge;
 import cn.saodg.domain.score.Score;
 import cn.saodg.infrastructure.persistence.RunRecord;
 import cn.saodg.platform.forge.ReturnLocation;
@@ -56,6 +57,8 @@ public final class EncounterService {
     private record MemberKey(UUID run, UUID player) {}
     private final Map<MemberKey, Integer> lastRoom = new HashMap<>();
     private final Map<MemberKey, Integer> requestTicks = new HashMap<>();
+    private final Map<MemberKey, PortalEntryCharge> portalCharges = new HashMap<>();
+    private final Map<UUID, Long> portalWarnings = new HashMap<>();
     private final Map<UUID, DeathCandidate> deaths = new LinkedHashMap<>();
     private final Map<UUID, List<DeathCandidate>> enemyDeaths = new LinkedHashMap<>();
     private final Set<UUID> ambiguousEnemyRuns = new HashSet<>();
@@ -112,6 +115,7 @@ public final class EncounterService {
         roomInteraction.closed(runId);
         secrets.closed(runId); roomEvents.closed(runId);
         math.closed(runId);
+        portalCharges.keySet().removeIf(key -> key.run().equals(runId)); portalWarnings.remove(runId);
         rooms.getOrDefault(runId, Map.of()).values().forEach(room -> { if (room.boss != null) { room.boss.bar.removeAllPlayers(); } });
         rooms.remove(runId); lastRoom.keySet().removeIf(key -> key.run().equals(runId)); requestTicks.keySet().removeIf(key -> key.run().equals(runId));
         deaths.values().removeIf(candidate -> candidate.runId().equals(runId));
@@ -159,6 +163,16 @@ public final class EncounterService {
     private Map<Integer, RoomRuntime> mutableRooms(InstanceService.RuntimeRun run) { return rooms.computeIfAbsent(run.record.id, ignored -> new HashMap<>()); }
 
     public void tick(InstanceService.RuntimeRun run) throws IOException {
+        portalCharges.entrySet().removeIf(entry -> {
+            if (!entry.getKey().run().equals(run.record.id)) { return false; }
+            if (run.record.phase != RunPhase.BOSS_READY) { return true; }
+            if (!entry.getValue().expired(server.getTickCount())) { return false; }
+            var player = server.getPlayerList().getPlayer(entry.getKey().player());
+            if (player != null && instances.runForPlayer(player.getUUID()) == run) {
+                player.displayClientMessage(Component.translatable("saodg.portal.canceled"), true);
+            }
+            return true;
+        });
         roomEvents.tick(run);
         if (run.layout == null || !run.record.phase.isCombatTimed()) { return; }
         tickKeys(run);
@@ -1029,6 +1043,31 @@ public final class EncounterService {
                 || player.level() != level() || !level().getBlockState(position).is(SaodgRegistries.BLOOD_PORTAL.get())) { return false; }
         var run = instances.runForPlayer(player.getUUID());
         if (run == null || run.record.eliminated.contains(player.getUUID()) || !run.record.members.contains(player.getUUID()) || !isBossPortal(run, position)) { return false; }
+        var key = new MemberKey(run.record.id, player.getUUID());
+        if (player.isShiftKeyDown()) {
+            if (portalCharges.remove(key) != null) { player.displayClientMessage(Component.translatable("saodg.portal.canceled"), true); }
+            return false;
+        }
+        var progress = portalCharges.computeIfAbsent(key, ignored -> new PortalEntryCharge()).touch(server.getTickCount());
+        if (progress == null) { return false; }
+        if (progress.started() && server.getTickCount() - portalWarnings.getOrDefault(run.record.id, -100L) >= 100) {
+            portalWarnings.put(run.record.id, (long) server.getTickCount());
+            int combat = 0, puzzles = 0, remainingSecrets = 0;
+            for (var room : run.layout.rooms()) {
+                if (!run.record.completed.contains(room.index())) {
+                    if (room.kind() == Layout.Kind.COMBAT || room.kind() == Layout.Kind.ELITE) { combat++; }
+                    if (room.kind() == Layout.Kind.PUZZLE) { puzzles++; }
+                }
+                remainingSecrets += run.snapshot.rooms().get(room.definitionId()).secrets().size();
+            }
+            broadcast(run, "saodg.portal.charging_party", player.getDisplayName(), combat, puzzles,
+                    Math.max(0, remainingSecrets - run.record.secrets.size()));
+        }
+        if (progress.announce() && !progress.complete()) {
+            player.displayClientMessage(Component.translatable("saodg.portal.charging", progress.secondsRemaining()), true);
+        }
+        if (!progress.complete()) { return false; }
+        portalCharges.remove(key);
         startBoss(run); return true;
     }
     /** Shared physical identity for the entry trigger and its non-mutating warning projection. */
@@ -1086,6 +1125,7 @@ public final class EncounterService {
     }
 
     public void rejoined(InstanceService.RuntimeRun run, ServerPlayer player) throws IOException {
+        portalCharges.remove(new MemberKey(run.record.id, player.getUUID()));
         int room;
         if (run.record.phase == RunPhase.BOSS_ACTIVE) { room = bossRoom(run).index(); }
         else {
