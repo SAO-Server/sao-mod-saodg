@@ -5,7 +5,7 @@
 1. `/saodg party` 打开队伍页；点击难度创建，或使用 `/saodg party create`（默认试炼）。`/saodg create standard` 可指定难度。
 2. 队长在队伍页点击附近玩家的邀请按钮，或使用 `/saodg invite <玩家>` / `/saodg party invite <玩家>`。
 3. 被邀请者点击聊天的“接受邀请”或队伍页的“接受邀请并加入”；也可使用 `/saodg join <队长>` / `/saodg party join <队长>`。没有邀请时不能加入。可点击拒绝，邀请最多保留 120 秒。
-4. 全员在队伍页点击准备，或使用 `/saodg ready`。成员和难度变化后全部准备状态清空。
+4. 全员在队伍页点击准备，或使用 `/saodg ready`。成员和难度变化后全部准备状态清空。已准备时可点击“取消准备”或使用 `/saodg unready`（别名 `/saodg party unready`），不需退队；再次准备需重新确认死亡遗失风险。
 5. 队长点击开始，或使用 `/saodg start`。不需要 OP；其他成员不能代替队长开始。按钮不可用时悬停查看原因。
 6. `/saodg party leave` 或 `/saodg leave` 退出。
 

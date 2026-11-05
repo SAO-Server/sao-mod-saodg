@@ -1,6 +1,6 @@
 # 开发与构建
 
-当前工作区为 `0.6`，Minecraft 1.20.1 / NeoForge 47.1.106 / ForgeGradle 6.0.54 / Gradle 8.8 / Java 17，网络协议29。NeoForge 1.20.1 继续使用 `net.minecraftforge.*`、`META-INF/mods.toml` 和运行时 `forge` ID。
+当前工作区为 `0.6`，Minecraft 1.20.1 / NeoForge 47.1.106 / ForgeGradle 6.0.54 / Gradle 8.8 / Java 17，网络协议30。NeoForge 1.20.1 继续使用 `net.minecraftforge.*`、`META-INF/mods.toml` 和运行时 `forge` ID。
 
 ## 标准命令
 

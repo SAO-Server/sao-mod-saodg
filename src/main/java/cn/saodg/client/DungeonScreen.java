@@ -330,8 +330,8 @@ public final class DungeonScreen extends Screen {
             return;
         }
         if (root().contains("lobby")) {
-            var ready = mutationButton(selfReady() ? "saodg.ui.ready_yes" : lobby().getBoolean("death_risk") ? "saodg.ui.confirm_loss_ready" : "saodg.ui.ready", x + 12, bottom, actionWidth, this::requestReady);
-            ready.active = !selfReady() && lobby().getBoolean("content_current") && lobby().getList("members", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
+            var ready = mutationButton(selfReady() ? "saodg.ui.unready" : lobby().getBoolean("death_risk") ? "saodg.ui.confirm_loss_ready" : "saodg.ui.ready", x + 12, bottom, actionWidth, this::requestReady);
+            ready.active = selfReady() || lobby().getBoolean("content_current") && lobby().getList("members", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
                     .filter(value -> minecraft != null && minecraft.player != null && ClientState.uuid(value, "id").equals(minecraft.player.getUUID()))
                     .anyMatch(value -> value.getString("admission").isEmpty());
             var start = mutationButton(ClientState.pendingKind().equals("START") ? "saodg.ui.start_pending" : "saodg.ui.start", x + 18 + actionWidth, bottom, actionWidth, () -> request(ClientAction.Kind.START));
@@ -376,6 +376,7 @@ public final class DungeonScreen extends Screen {
                 bottom, root().contains("lobby") ? actionWidth : 158, this::requestLeave);
     }
     private void requestReady() {
+        if (selfReady()) { request(ClientAction.Kind.UNREADY); return; }
         if (!lobby().getBoolean("death_risk")) { request(ClientAction.Kind.READY); return; }
         UUID lobbyId = ClientState.uuid(lobby(), "id"); long revision = lobby().getLong("revision");
         minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(accepted -> {

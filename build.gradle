@@ -53,6 +53,11 @@ minecraft {
             }
         }
         client {
+            if (providers.gradleProperty('partyReadyPreview').isPresent()) {
+                workingDirectory project.file('run/client-notification-preview')
+                property 'saodg.partyReadyPreview', project.file('build/previews/party-ready').absolutePath
+                mods { saodg { source sourceSets.gameTest } }
+            }
             if (providers.gradleProperty('notificationPreview').isPresent()) {
                 workingDirectory project.file('run/client-notification-preview')
                 property 'saodg.notificationPreview', project.file('build/previews/notifications').absolutePath

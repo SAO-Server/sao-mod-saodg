@@ -82,4 +82,23 @@ class LobbyTest {
         assertThrows(UnsupportedOperationException.class, () -> frozen.members().clear());
         assertThrows(UnsupportedOperationException.class, () -> party.ready().clear());
     }
+
+    @Test void withdrawingBlocksDepartureWithoutChangingAnyoneElsesConfirmation() {
+        var party = lobby().configure(owner, 0, trial, List.of(owner, member)).confirm(owner, 1).confirm(member, 1);
+        var waiting = party.unconfirm(member, 1);
+        assertEquals(Set.of(owner), waiting.ready());
+        assertEquals(party.members(), waiting.members());
+        assertEquals(party.selection(), waiting.selection());
+        assertEquals(party.revision(), waiting.revision());
+        assertThrows(IllegalStateException.class, () -> waiting.freeze(owner, 1));
+        assertSame(waiting, waiting.unconfirm(member, 1));
+        assertEquals(party.freeze(owner, 1), waiting.confirm(member, 1).freeze(owner, 1));
+    }
+
+    @Test void withdrawalsCannotTargetAnotherRosterOrUseAnOldConfiguration() {
+        var party = lobby().configure(owner, 0, trial, List.of(owner, member)).confirm(owner, 1).confirm(member, 1);
+        assertThrows(SecurityException.class, () -> party.unconfirm(UUID.randomUUID(), 1));
+        assertThrows(IllegalStateException.class, () -> party.unconfirm(member, 0));
+        assertEquals(Set.of(owner, member), party.ready());
+    }
 }

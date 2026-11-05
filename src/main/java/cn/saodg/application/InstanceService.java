@@ -679,6 +679,16 @@ public final class InstanceService {
     public void confirm(ServerPlayer actor, long revision) {
         confirm(actor, revision, false);
     }
+    public void unconfirm(ServerPlayer actor, long revision) {
+        assertThread(); requireOnlineActor(actor);
+        Lobby lobby = requireLobby(actor.getUUID());
+        if (lobby.revision() != revision) { throw new IllegalStateException("saodg.ui.stale_context"); }
+        Lobby changed = lobby.unconfirm(actor.getUUID(), revision);
+        deathRiskConfirmations.remove(actor.getUUID());
+        if (changed == lobby) { return; }
+        lobbies.put(lobby.id(), changed);
+        broadcast(lobby.members(), "saodg.lobby.unready", actor.getDisplayName(), changed.ready().size(), changed.members().size());
+    }
     private final Map<UUID, String> deathRiskConfirmations = new HashMap<>();
     public boolean deathRisk(ServerPlayer player) {
         return !player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)

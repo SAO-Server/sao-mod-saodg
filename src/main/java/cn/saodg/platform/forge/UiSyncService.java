@@ -97,6 +97,7 @@ public final class UiSyncService {
                 }
                 case REMOVE_MEMBER -> instances.removeLobbyMember(player, UUID.fromString(action.choice()), action.revision());
                 case READY -> instances.confirm(player, action.revision(), action.choice().equals("accept_death_risk"));
+                case UNREADY -> instances.unconfirm(player, action.revision());
                 case START -> instances.startLobby(player, action.revision());
                 case BOSS_READY -> instances.encounters().readyBoss(player, action.revision());
                 case LEAVE -> {

@@ -67,6 +67,16 @@ public record Lobby(UUID id, UUID owner, Selection selection, List<UUID> members
         return new Lobby(id, owner, selection, members, confirmed, revision);
     }
 
+    /** Readiness is personal: withdrawing it leaves configuration and other confirmations intact. */
+    public Lobby unconfirm(UUID actor, long expectedRevision) {
+        requireRevision(expectedRevision);
+        if (!members.contains(actor)) { throw new SecurityException("only selected members may withdraw readiness"); }
+        if (!ready.contains(actor)) { return this; }
+        Set<UUID> confirmed = new HashSet<>(ready);
+        confirmed.remove(actor);
+        return new Lobby(id, owner, selection, members, confirmed, revision);
+    }
+
     /** Snapshot only; a future application service must atomically consume the lobby once. */
     public Roster freeze(UUID actor, long expectedRevision) {
         requireOwner(actor);

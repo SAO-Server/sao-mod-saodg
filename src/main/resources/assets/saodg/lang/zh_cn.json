@@ -137,6 +137,8 @@
     "saodg.ui.introduction": "选择难度创建副本队伍，再邀请成员。对方接受后加入，最多 4 人；全员准备后由队长开始。",
     "saodg.ui.development_gate": "创建队伍后邀请成员，全员准备即可由队长开始。若提示测试入口未开启，请联系房主检查服务器配置。",
     "saodg.ui.member": "%s · %s",
+    "saodg.ui.unready": "取消准备",
+    "saodg.lobby.unready": "%s 已取消准备 · 当前 %s/%s 人准备。",
     "saodg.ui.ready_yes": "已准备",
     "saodg.ui.ready_no": "未准备",
     "saodg.ui.member.online": "在线",

@@ -31,7 +31,7 @@ public final class SaodgCommands {
                 .then(Commands.literal("secrets").executes(c -> execute(c, ctx -> runtime(ctx).encounters().secrets().recall(ctx.getSource().getPlayerOrException()))))
                 .then(createCommand())
                 .then(Commands.literal("party").executes(c -> execute(c, ctx -> runtime(ctx).ui().openParty(ctx.getSource().getPlayerOrException())))
-                        .then(createCommand()).then(joinCommand())
+                        .then(createCommand()).then(joinCommand()).then(unreadyCommand())
                         .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player())
                                 .executes(c -> execute(c, ctx -> runtime(ctx).invite(ctx.getSource().getPlayerOrException(), EntityArgument.getPlayer(ctx, "player"))))))
                         .then(Commands.literal("leave").executes(c -> execute(c, ctx -> runtime(ctx).leave(ctx.getSource().getPlayerOrException())))))
@@ -51,6 +51,7 @@ public final class SaodgCommands {
                         .then(Commands.literal("confirm_loss").executes(c -> execute(c, ctx -> runtime(ctx).confirm(ctx.getSource().getPlayerOrException(), currentLobbyRevision(ctx), true))))
                         .then(Commands.argument("revision", LongArgumentType.longArg(0))
                         .executes(c -> execute(c, ctx -> runtime(ctx).confirm(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision"))))))
+                .then(unreadyCommand())
                 .then(Commands.literal("start")
                         .executes(c -> execute(c, ctx -> runtime(ctx).startLobby(ctx.getSource().getPlayerOrException(), currentLobbyRevision(ctx))))
                         .then(Commands.argument("revision", LongArgumentType.longArg(0))
@@ -176,6 +177,11 @@ public final class SaodgCommands {
                                 })))))));
     }
 
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> unreadyCommand() {
+        return Commands.literal("unready").executes(c -> execute(c, ctx -> runtime(ctx).unconfirm(ctx.getSource().getPlayerOrException(), currentLobbyRevision(ctx))))
+                .then(Commands.argument("revision", LongArgumentType.longArg(0))
+                        .executes(c -> execute(c, ctx -> runtime(ctx).unconfirm(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "revision")))));
+    }
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> createCommand() {
         return Commands.literal("create").executes(c -> create(c, "trial"))
                 .then(Commands.argument("difficulty", StringArgumentType.word()).suggests((c, b) -> {
