@@ -66,6 +66,13 @@ public final class RoomInteractionService {
         tag.putBoolean("completed", run.record.completed.contains(placed.index()));
         tag.putInt("secrets_total", scope.definition().secrets().size());
         tag.putInt("secrets_found", encounters.secrets().found(run, placed.index(), scope.definition().secrets().size()));
+        var event = run.record.roomEvents.get(placed.index());
+        if (run.record.phase != RunPhase.BOSS_ACTIVE && run.record.interactiveEvents && event != null && event != cn.saodg.domain.exploration.RoomEvent.NONE && !run.record.completedEvents.contains(placed.index())) {
+            tag.putBoolean("event_pending", true); tag.putString("event", event.name().toLowerCase(java.util.Locale.ROOT));
+            tag.putBoolean("event_required", run.record.eventSettings.rules().get(event).required());
+            String blocker = encounters.roomEvents().rejection(player);
+            tag.putBoolean("event_available", blocker.isEmpty()); tag.putString("event_blocker", blocker);
+        }
         String objective = "saodg.objective.explore";
         if (tag.getBoolean("completed")) { objective = "saodg.objective.completed"; }
         else if (placed.kind() == Layout.Kind.OUTPOST && room == null) { objective = "saodg.objective.outpost_locked"; }
@@ -121,7 +128,6 @@ public final class RoomInteractionService {
         }
         var path = exitPath(scope); tag.putBoolean("exit_available", tag.getBoolean("can_act") && !path.isEmpty());
         if (placed.kind() == Layout.Kind.OUTPOST && run.record.phase == RunPhase.BOSS_READY && run.record.completed.contains(placed.index())) { objective = "saodg.objective.boss_portal"; }
-        var event = run.record.roomEvents.get(placed.index());
         if (run.record.interactiveEvents && event != null && event != cn.saodg.domain.exploration.RoomEvent.NONE
                 && !run.record.completedEvents.contains(placed.index()) && run.record.eventSettings.rules().get(event).required()) {
             objective = event == cn.saodg.domain.exploration.RoomEvent.WHISPER ? "saodg.objective.event_secret" : "saodg.objective.event_boon";
@@ -167,8 +173,9 @@ public final class RoomInteractionService {
         var scope = scope(player);
         if (scope == null || !scope.run().record.id.equals(runId) || scope.run().record.revision != runRevision || !instances.canAct(player.getUUID())) { throw new IllegalStateException("saodg.ui.stale_context"); }
         String[] parts = choice.split(":", -1);
-        if (parts.length != 3 || !java.util.Set.of("hint", "reset", "motor", "exit").contains(parts[0]) || !parts[1].matches("[0-9]{1,2}") || !parts[2].matches("[0-9]{1,19}")) { throw new IllegalArgumentException("saodg.error.request"); }
+        if (parts.length != 3 || !java.util.Set.of("hint", "reset", "motor", "exit", "event").contains(parts[0]) || !parts[1].matches("[0-9]{1,2}") || !parts[2].matches("[0-9]{1,19}")) { throw new IllegalArgumentException("saodg.error.request"); }
         if (Integer.parseInt(parts[1]) != scope.placed().index()) { throw new IllegalStateException("saodg.ui.stale_context"); }
+        if (parts[0].equals("event")) { encounters.roomEvents().interact(player); return; }
         if (parts[0].equals("exit")) { showExit(player, scope); return; }
         if (scope.room() == null || scope.room().puzzle == null || scope.run().record.phase == cn.saodg.domain.run.RunPhase.BOSS_ACTIVE) { throw new IllegalStateException("saodg.error.puzzle_state"); }
         var puzzle = scope.room().puzzle;

@@ -109,6 +109,32 @@ public final class SecretJournalGameTest {
             clearMethod.invoke(runtime.encounters(), run, roomIndex);
             helper.assertTrue(record.completed.contains(roomIndex) == !required && record.roomEvents.get(roomIndex) == eventKind, "Required event blocks the actual room completion hook");
             helper.assertTrue(RunRecord.load(record.save()).eventSettings.equals(record.eventSettings), "Pending event and its immutable settings survive readback");
+            var interaction = runtime.encounters().roomInteraction();
+            var view = interaction.view(finder.player());
+            helper.assertTrue(view.getBoolean("event_pending") && view.getString("event").equals(eventKind.name().toLowerCase(Locale.ROOT))
+                    && view.getBoolean("event_required") == required, "Actual room view shows optional and required pending events");
+            String eventAction = "event:" + roomIndex + ":0";
+            record.phase = RunPhase.BOSS_ACTIVE;
+            helper.assertTrue(events.rejection(finder.player()).equals("saodg.event.unavailable") && !interaction.view(finder.player()).getBoolean("event_pending"), "Boss transition ends exploration event access");
+            record.phase = RunPhase.EXPLORING;
+            boolean rejectedContext = false;
+            try { interaction.action(finder.player(), UUID.randomUUID(), record.revision, eventAction); } catch (IllegalStateException expected) { rejectedContext = true; }
+            helper.assertTrue(rejectedContext && !record.completedEvents.contains(roomIndex), "Another run cannot activate this event");
+            if (eventKind == cn.saodg.domain.exploration.RoomEvent.WHISPER) {
+                interaction.action(finder.player(), record.id, record.revision, eventAction);
+                helper.assertTrue(!record.completedEvents.contains(roomIndex) && record.secrets.isEmpty() && record.secretReaders.isEmpty(), "Whisper menu only explains the real discovery requirement");
+            } else {
+                var arrival = StructurePlacer.world(3, placed, definition, definition.arrival());
+                var far = List.of(arrival.offset(8, 0, 0), arrival.offset(-8, 0, 0), arrival.offset(0, 0, 8), arrival.offset(0, 0, -8)).stream()
+                        .filter(at -> placed.equals(runtime.encounters().roomAt(run, at))).findFirst().orElseThrow();
+                travel.invoke(runtime, finder.player(), world, far.getX() + .5, (double) far.getY(), far.getZ() + .5, 0F, 0F);
+                view = interaction.view(finder.player());
+                helper.assertTrue(!view.getBoolean("event_available") && view.getString("event_blocker").equals("saodg.event.approach"), "Distant menu shows the same six-block restriction as the command");
+                boolean rejectedDistance = false;
+                try { interaction.action(finder.player(), record.id, record.revision, eventAction); } catch (IllegalStateException expected) { rejectedDistance = expected.getMessage().equals("saodg.event.approach"); }
+                helper.assertTrue(rejectedDistance && !record.completedEvents.contains(roomIndex), "Forged distant button requests cannot finish an event");
+                travel.invoke(runtime, finder.player(), world, cache.getX() + .5, (double) cache.getY(), cache.getZ() + 2.5, 0F, 0F);
+            }
             if (kind == SecretProgress.Kind.INSCRIPTION) {
                 helper.assertTrue(record.secretReaders.isEmpty(), "A whispered hint does not unlock the inscription or credit a decoder");
                 helper.assertTrue(secrets.interact(run, placed, definition, finder.player(), cache) && record.secrets.isEmpty(), "Inscription cannot be claimed before reading");
@@ -132,9 +158,15 @@ public final class SecretJournalGameTest {
             if (kind == SecretProgress.Kind.CACHE) {
                 var arrival = StructurePlacer.world(3, placed, definition, definition.arrival());
                 travel.invoke(runtime, finder.player(), world, arrival.getX() + .5, (double) arrival.getY(), arrival.getZ() + .5, 0F, 0F);
-                events.interact(finder.player());
+                helper.assertTrue(interaction.view(finder.player()).getBoolean("event_available"), "Menu becomes available at the real arrival point");
+                interaction.action(finder.player(), record.id, record.revision, eventAction);
             }
             helper.assertTrue(record.completed.contains(roomIndex) && record.completedEvents.contains(roomIndex) && record.eventExperience() == 25, "Completing event opens room once and earns frozen bonus");
+            helper.assertTrue(!interaction.view(finder.player()).getBoolean("event_pending"), "Completed events no longer offer a claim button");
+            int actionsBeforeRepeat = record.actions.getOrDefault(finder.player().getUUID(), 0);
+            boolean rejectedRepeat = false;
+            try { interaction.action(finder.player(), record.id, record.revision, eventAction); } catch (IllegalStateException expected) { rejectedRepeat = true; }
+            helper.assertTrue(rejectedRepeat && record.eventExperience() == 25 && record.actions.getOrDefault(finder.player().getUUID(), 0) == actionsBeforeRepeat, "Duplicate menu actions never grant experience or participation twice");
             helper.assertTrue(record.roomEvents.get(roomIndex) == eventKind, "Eligible clear seals the deterministic event");
             helper.assertTrue(RunRecord.load(record.save()).roomEvents.equals(record.roomEvents), "Event identity survives save/readback");
             events.cleared(run, roomIndex);

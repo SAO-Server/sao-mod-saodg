@@ -124,8 +124,9 @@ public final class DungeonScreen extends Screen {
                     () -> { tab = value; page = 0; resultId = ClientState.EMPTY; resultScroll = 0; confirmLeave = false; resetRevision = -1; rebuild(); }, Role.TAB);
             tabButton.active = tab == Tab.GUIDE || value != DungeonMenuContext.section(tab);
         }
+        int headerActionWidth = Math.min(132, Math.max(60, panelWidth / 3));
         if (tab == Tab.MAP || tab == Tab.ROOM) {
-            button(tab == Tab.MAP ? "saodg.ui.room_details" : "saodg.ui.map_overview", x + panelWidth - 142, y + 3, 132,
+            button(tab == Tab.MAP ? "saodg.ui.room_details" : "saodg.ui.map_overview", x + panelWidth - headerActionWidth - 10, y + 3, headerActionWidth,
                     () -> { tab = tab == Tab.MAP ? Tab.ROOM : Tab.MAP; rebuild(); });
         }
         button("gui.done", x + panelWidth - 82, y + panelHeight - 25, 74, this::onClose, Role.DONE);
@@ -135,7 +136,7 @@ public final class DungeonScreen extends Screen {
         if (tab == Tab.REWARDS) { rewardButtons(); }
         if (tab == Tab.RESULTS) { resultButtons(); }
         if (tab == Tab.REWARDS || tab == Tab.RESULTS) {
-            var details = button(tab == Tab.REWARDS ? "saodg.ui.result_report" : "saodg.ui.result_rewards", x + panelWidth - 142, y + 3, 132,
+            var details = button(tab == Tab.REWARDS ? "saodg.ui.result_report" : "saodg.ui.result_rewards", x + panelWidth - headerActionWidth - 10, y + 3, headerActionWidth,
                     () -> { if (tab == Tab.REWARDS) { showOfferReport(); } else { showResultRewards(); } });
             UUID viewedRun = tab == Tab.REWARDS ? ClientState.uuid(selectedOffer(), "run") : ClientState.uuid(selectedResult(), "id");
             details.active = tab == Tab.REWARDS
@@ -403,8 +404,11 @@ public final class DungeonScreen extends Screen {
     }
     private void roomButtons() {
         if (room().isEmpty()) { return; } int bottom = y + panelHeight - 50, width = Math.min(120, Math.max(40, (panelWidth - 36) / 3));
-        var hint = mutationButton("saodg.ui.puzzle_hint", x + 12, bottom, width, () -> roomAction("hint", room().getLong("puzzle_revision")));
-        hint.active = room().getBoolean("hint_available");
+        boolean event = room().getBoolean("event_pending");
+        var hint = mutationButton(event ? room().getString("event").equals("whisper") ? "saodg.ui.event_guide" : "saodg.ui.event_claim" : "saodg.ui.puzzle_hint", x + 12, bottom, width,
+                () -> roomAction(event ? "event" : "hint", event ? 0 : room().getLong("puzzle_revision")));
+        hint.active = room().getBoolean(event ? "event_available" : "hint_available");
+        if (event && !room().getString("event_blocker").isEmpty()) { hint.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(room().getString("event_blocker")))); }
         boolean motor = room().getBoolean("motor_available");
         var reset = mutationButton(motor ? "saodg.ui.motor_start" : resetRevision >= 0 ? "saodg.ui.puzzle_reset_confirm" : "saodg.ui.puzzle_reset", x + 18 + width, bottom, width, () -> {
             if (motor) { roomAction("motor", room().getLong("puzzle_revision")); return; }
@@ -511,6 +515,11 @@ public final class DungeonScreen extends Screen {
             hint = Component.translatable(room.contains("boss_phase") ? nativeBoss ? "saodg.ui.boss_native_hint" : "saodg.ui.boss_seals_hint"
                     : room.getString("kind").equals("OUTPOST") ? room.getBoolean("completed") ? "saodg.ui.blood_exit_hint" : "saodg.ui.blood_wave_hint"
                     : room.getString("kind").equals("SAFE") ? "saodg.ui.safe_room_hint" : "saodg.ui.combat_room_hint").getString();
+        }
+        if (room.getBoolean("event_pending")) {
+            stats.add(new RoomColumnPainter.Stat(Component.translatable("saodg.ui.room_event", Component.translatable("saodg.event.name." + room.getString("event")),
+                    Component.translatable(room.getBoolean("event_required") ? "saodg.event.required" : "saodg.event.optional")).getString(), "", "", RoomColumnPainter.Tone.WARN));
+            hint = Component.translatable(room.getString("event").equals("whisper") ? "saodg.ui.event_whisper_help" : "saodg.ui.event_boon_help").getString();
         }
         var column = new GuiSurface(graphics);
         RoomColumnPainter.column(column, palette, x + 12, y + BODY_Y, columnWidth, objectiveText, stats, hint, boardBottom);

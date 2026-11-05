@@ -16,7 +16,8 @@ public final class RoomEventService {
     public RoomEventService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; }
     private boolean eligible(InstanceService.RuntimeRun run, int room) {
         return server.isSameThread() && instances.healthy() && run != null && instances.run(run.record.id) == run
-                && run.record.phase.isCombatTimed() && run.layout != null && room >= 0 && room < run.layout.rooms().size()
+                && run.record.phase.isCombatTimed() && run.record.phase != cn.saodg.domain.run.RunPhase.BOSS_ACTIVE
+                && run.layout != null && room >= 0 && room < run.layout.rooms().size()
                 && Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.PUZZLE).contains(run.layout.rooms().get(room).kind());
     }
     public boolean beforeClear(InstanceService.RuntimeRun run, int room) throws IOException {
@@ -32,16 +33,23 @@ public final class RoomEventService {
         var event = run.record.roomEvents.get(room);
         return event == RoomEvent.NONE || !run.record.eventSettings.rules().get(event).required() || run.record.completedEvents.contains(room);
     }
-    public void interact(ServerPlayer player) throws IOException {
+    /** Shared non-mutating admission for the physical command and room-menu button. */
+    public String rejection(ServerPlayer player) {
         var run = instances.runForPlayer(player.getUUID());
         var placed = run == null ? null : instances.encounters().roomAt(run, player.blockPosition());
-        if (player.server != server || server.getPlayerList().getPlayer(player.getUUID()) != player || player.hasDisconnected() || placed == null || !eligible(run, placed.index()) || !instances.canAct(player.getUUID()) || !instances.encounters().legalPosition(run, player)) { throw new IllegalStateException("saodg.event.unavailable"); }
+        if (player.server != server || server.getPlayerList().getPlayer(player.getUUID()) != player || player.hasDisconnected() || placed == null || !eligible(run, placed.index()) || !instances.canAct(player.getUUID()) || !instances.encounters().legalPosition(run, player)) { return "saodg.event.unavailable"; }
         int room = placed.index(); var event = run.record.roomEvents.get(room);
-        if (!run.record.interactiveEvents || event == null || event == RoomEvent.NONE || run.record.completedEvents.contains(room)) { throw new IllegalStateException("saodg.event.unavailable"); }
-        if (event == RoomEvent.WHISPER) { player.sendSystemMessage(Component.translatable("saodg.event.find_secret")); return; }
+        if (!run.record.interactiveEvents || event == null || event == RoomEvent.NONE || run.record.completedEvents.contains(room)) { return "saodg.event.unavailable"; }
+        if (event == RoomEvent.WHISPER) { return ""; }
         var definition = run.snapshot.rooms().get(placed.definitionId());
         var at = cn.saodg.platform.forge.StructurePlacer.world(run.record.slot, placed, definition, definition.arrival());
-        if (player.distanceToSqr(at.getX() + .5, at.getY(), at.getZ() + .5) > 36) { throw new IllegalStateException("saodg.event.approach"); }
+        return player.distanceToSqr(at.getX() + .5, at.getY(), at.getZ() + .5) > 36 ? "saodg.event.approach" : "";
+    }
+    public void interact(ServerPlayer player) throws IOException {
+        String reason = rejection(player); if (!reason.isEmpty()) { throw new IllegalStateException(reason); }
+        var run = instances.runForPlayer(player.getUUID());
+        int room = instances.encounters().roomAt(run, player.blockPosition()).index();
+        if (run.record.roomEvents.get(room) == RoomEvent.WHISPER) { player.sendSystemMessage(Component.translatable("saodg.event.find_secret")); return; }
         finish(run, room, player);
     }
     public void secretFound(InstanceService.RuntimeRun run, int room, ServerPlayer player) throws IOException {

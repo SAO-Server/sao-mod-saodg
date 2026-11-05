@@ -80,7 +80,8 @@ minecraft {
             }
             if (providers.gradleProperty('puzzlePreview').isPresent()) {
                 workingDirectory project.file('run/client-puzzle-preview')
-                property 'saodg.puzzlePreview', project.file('build/previews/puzzles').absolutePath
+                property 'saodg.puzzlePreview', project.file(providers.gradleProperty('eventMenuPreview').isPresent() ? 'build/previews/room-events' : 'build/previews/puzzles').absolutePath
+                property 'saodg.eventMenuPreview', providers.gradleProperty('eventMenuPreview').isPresent().toString()
                 args '--width', '1280', '--height', '720'
                 mods { saodg { source sourceSets.gameTest } }
             }

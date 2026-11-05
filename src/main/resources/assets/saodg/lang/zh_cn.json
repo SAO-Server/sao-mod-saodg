@@ -375,6 +375,11 @@
     "saodg.ui.room_heading": "房间 %s · %s",
     "saodg.ui.room_unavailable": "当前不在可交互的已探索房间。回程、淘汰或资料未确认时仍可查看地图和战绩。",
     "saodg.ui.room_scroll": "滚轮浏览房间说明",
+    "saodg.ui.event_claim": "领取房间回响",
+    "saodg.ui.event_guide": "查看事件指引",
+    "saodg.ui.room_event": "房间事件：%s · %s",
+    "saodg.ui.event_boon_help": "前往本房入口六格范围内，点击“领取房间回响”完成事件。本房有效队员获得回响增益；必做事件完成后才能清房。",
+    "saodg.ui.event_whisper_help": "低语需要实地找到本房尚未发现的秘密。可点击“查看事件指引”回顾要求；点击本身不会解锁秘密或完成事件。",
     "saodg.ui.puzzle_hint": "读取房内线索",
     "saodg.ui.puzzle_reset": "重置谜题",
     "saodg.ui.puzzle_reset_confirm": "确认重置",
@@ -1055,7 +1060,7 @@
     "saodg.event.guard": "房间 %s · 守护残响：在本房的有效队员获得45秒抗性 I。已有同类效果不覆盖。",
     "saodg.event.whisper": "房间 %s · 隐秘低语：遗迹透露一条探索提示，仍需亲自读取铭文和调查藏物。",
     "saodg.config.group.events": "随机事件",
-    "saodg.event.pending": "房间 %s · %s（%s）。疾风/守护：到本房入口附近使用 /saodg event 领取；低语：找到本房秘密。",
+    "saodg.event.pending": "房间 %s · %s（%s）。疾风/守护：入口六格内，在房间详情领取；低语：找到本房秘密。",
     "saodg.event.required": "必须完成才能清房",
     "saodg.event.optional": "可选挑战",
     "saodg.event.completed": "房间 %s 的事件已完成，额外地牢经验 %s 将在通关奖励中结算。",
@@ -1090,6 +1095,6 @@
     "saodg.config.setting.events.whisper.bonusExperience": "隐秘低语 · 完成额外地牢经验",
     "saodg.config.help.events.whisper.bonusExperience": "仅已完成事件计入通关基础奖励，沿用资格与重复领取保护，失败离场不单独发奖。新副本生效。",
     "saodg.objective.event_secret": "必做事件：找到本房秘密后才能清房。",
-    "saodg.objective.event_boon": "必做事件：入口六格内使用 /saodg event 领取回响。",
+    "saodg.objective.event_boon": "必做事件：入口六格内，可在房间详情领取回响。",
     "saodg.notice.title.event": "房间事件"
 }

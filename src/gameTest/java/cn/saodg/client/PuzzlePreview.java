@@ -19,6 +19,8 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = Saodg.MOD_ID, value = Dist.CLIENT)
 public final class PuzzlePreview {
     private static final List<String> CASES = List.of("circuit_delta", "circuit_partial", "circuit_star", "circuit_accelerating", "circuit_gap", "circuit_transfer_ready", "circuit_delta_ready", "circuit_stopped", "circuit_done", "balance", "flow");
+    private static final List<String> EVENT_CASES = List.of("event_fleet_ready", "event_guard_far", "event_whisper", "event_optional_small");
+    private static List<String> cases() { return Boolean.getBoolean("saodg.eventMenuPreview") ? EVENT_CASES : CASES; }
     private static int ticks, current;
     private static String waitingScreen = "";
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
@@ -33,14 +35,14 @@ public final class PuzzlePreview {
             client.options.fullscreen().set(false);
             if (client.getWindow().isFullscreen()) { client.getWindow().toggleFullScreen(); }
             client.getWindow().setWindowed(1280, 720); client.options.guiScale().set(2); client.resizeDisplay();
-            show(CASES.get(current)); ticks = 1; return;
+            show(cases().get(current)); ticks = 1; return;
         }
         if (++ticks % 30 != 0) { return; }
         try {
-            Path path = Path.of(destination).resolve(CASES.get(current) + ".png"); Files.createDirectories(path.getParent());
+            Path path = Path.of(destination).resolve(cases().get(current) + ".png"); Files.createDirectories(path.getParent());
             try (var image = Screenshot.takeScreenshot(client.getMainRenderTarget())) { image.writeToFile(path); }
             Saodg.LOGGER.info("Puzzle projected-state preview saved: {}", path);
-            if (++current == CASES.size()) { client.stop(); } else { show(CASES.get(current)); }
+            if (++current == cases().size()) { client.stop(); } else { show(cases().get(current)); }
         } catch (Exception error) { Saodg.LOGGER.error("Puzzle preview failed", error); client.stop(); }
     }
     private static void show(String name) {
@@ -84,6 +86,15 @@ public final class PuzzlePreview {
         } else {
             room.putIntArray("controls", new int[]{2, 0, 1}); room.putIntArray("values", new int[]{2, 3, 1}); room.putIntArray("targets", new int[]{1, 2, 3});
         }
+        if (name.startsWith("event_")) {
+            boolean whisper = name.equals("event_whisper"), far = name.equals("event_guard_far"), optional = name.equals("event_optional_small");
+            room.remove("puzzle"); room.putString("kind", "COMBAT"); room.putBoolean("hint_available", false); room.putBoolean("reset_available", false);
+            room.putBoolean("event_pending", true); room.putString("event", whisper ? "whisper" : far ? "guard" : "fleet");
+            room.putBoolean("event_available", !far); room.putString("event_blocker", far ? "saodg.event.approach" : "");
+            room.putBoolean("event_required", !optional); room.putBoolean("completed", optional);
+            room.putString("objective", optional ? "saodg.objective.completed" : whisper ? "saodg.objective.event_secret" : "saodg.objective.event_boon");
+            if (optional) { Minecraft.getInstance().getWindow().setWindowed(640, 480); Minecraft.getInstance().resizeDisplay(); }
+        }
         run.put("room_objective", room);
         ClientState.accept(StateUpdate.diff(UUID.randomUUID(), 0, true, true, new CompoundTag(), root));
         // Exercise the actual public navigation; the menu now opens on the map by default.
@@ -94,6 +105,12 @@ public final class PuzzlePreview {
                         && button.getMessage().getString().equals(net.minecraft.network.chat.Component.translatable("saodg.ui.room_details").getString())) {
                     button.onPress(); break;
                 }
+            }
+            if (name.startsWith("event_")) {
+                String label = net.minecraft.network.chat.Component.translatable(name.equals("event_whisper") ? "saodg.ui.event_guide" : "saodg.ui.event_claim").getString();
+                var button = screen.children().stream().filter(child -> child instanceof net.minecraft.client.gui.components.AbstractButton widget && widget.getMessage().getString().equals(label))
+                        .map(child -> (net.minecraft.client.gui.components.AbstractButton) child).findFirst().orElseThrow();
+                if (button.active == name.equals("event_guard_far")) { throw new AssertionError("Event menu availability disagrees with projected state: " + name); }
             }
         }
     }
