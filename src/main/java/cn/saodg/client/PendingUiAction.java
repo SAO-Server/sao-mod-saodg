@@ -13,6 +13,7 @@ public final class PendingUiAction {
     public boolean waiting() { return !kind.isEmpty(); }
     public String kind() { return kind; }
     public boolean timedOut(long now) { return waiting() && now - started >= 10000; }
+    /** Releases input only; the accompanying authoritative state determines the operation's result. */
     public void acknowledge(long request) { if (request >= sequence) { clear(); } }
     public void clear() { sequence = 0; started = 0; kind = ""; }
 }

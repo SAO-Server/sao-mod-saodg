@@ -66,8 +66,10 @@ public final class UiSyncService {
         Session session = sessions.computeIfAbsent(player.getUUID(), ignored -> new Session());
         if (action.sequence() <= session.request) { session.fullRequested = true; return; }
         session.request = action.sequence();
-        if (action.kind() == ClientAction.Kind.SNAPSHOT) { session.fullRequested = true; return; }
+        // A fresh full snapshot reconciles all earlier requests. The sequence fence above
+        // rejects any late mutation it overtakes; refreshing never retries that mutation.
         session.acknowledged = action.sequence();
+        if (action.kind() == ClientAction.Kind.SNAPSHOT) { session.fullRequested = true; return; }
         if (server.getTickCount() - session.lastAction < 4) {
             session.notice = "saodg.ui.action_throttled"; send(player, false, false); return;
         }
