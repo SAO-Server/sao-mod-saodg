@@ -5,6 +5,18 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GameplayNoticeTest {
+    @Test void eventAndSecretCompletionMessagesHaveVisiblePoliciesAndRetainActionInstructions() {
+        for (String key : new String[] {"saodg.event.pending", "saodg.event.completed", "saodg.event.fleet", "saodg.event.guard", "saodg.event.whisper", "saodg.secret.room_complete"}) {
+            var policy = NotificationPolicy.forKey(key);
+            assertNotNull(policy, key); assertFalse(policy.silent(), key); assertTrue(policy.keepChat(), key);
+        }
+        var queue = new TransientNoticeQueue<String>();
+        var event = NotificationPolicy.forKey("saodg.event.pending");
+        var clear = NotificationPolicy.forKey("saodg.room.completed");
+        queue.offer(new TransientNoticeQueue.Notice<>(event.group(), event.priority(), 5200, "event instructions"), 0);
+        queue.offer(new TransientNoticeQueue.Notice<>(clear.group(), clear.priority(), 3400, "room cleared"), 1);
+        assertEquals("event instructions", queue.active(2).notice().value());
+    }
     @Test void changingInstanceDiscardsActiveAndPendingCardsButSameInstanceUpdatesPreserveThem() {
         var queue = new TransientNoticeQueue<String>();
         var first = java.util.UUID.randomUUID();

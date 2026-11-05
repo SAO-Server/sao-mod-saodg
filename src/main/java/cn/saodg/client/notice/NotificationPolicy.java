@@ -16,6 +16,10 @@ public record NotificationPolicy(String group, String title, int color, int prio
             case "saodg.run.aborted", "saodg.run.failed" -> new NotificationPolicy("result", "ended", 0xF08C8C, 3, true, false);
             case "saodg.settlement.begin" -> new NotificationPolicy("settlement", "complete", 0xF1D58B, 3, true, false);
             case "saodg.secret.found" -> new NotificationPolicy("progress", "secret", 0xBDA0ED, 1, false, false);
+            case "saodg.secret.room_complete" -> new NotificationPolicy("secret", "secret", 0xBDA0ED, 2, true, false);
+            case "saodg.event.pending" -> new NotificationPolicy("event", "event", 0xF1D58B, 2, true, false);
+            case "saodg.event.completed" -> new NotificationPolicy("event_result", "event", 0x86DBAE, 2, true, false);
+            case "saodg.event.fleet", "saodg.event.guard", "saodg.event.whisper" -> new NotificationPolicy("event", "event", 0xF1D58B, 1, true, false);
             default -> null;
         };
     }

@@ -34,6 +34,7 @@ public final class ClientEvents {
     }
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void chat(net.minecraftforge.client.event.ClientChatReceivedEvent event) {
+        if (DungeonNotifications.forwardingScopedChat()) { return; }
         boolean overlay = event instanceof net.minecraftforge.client.event.ClientChatReceivedEvent.System system && system.isOverlay();
         if (DungeonNotifications.receive(event.getMessage(), overlay)) { event.setCanceled(true); return; }
         // A puzzle instruction goes to the card in the HUD column; chat keeps one line of it.

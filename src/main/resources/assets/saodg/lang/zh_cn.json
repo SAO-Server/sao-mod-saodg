@@ -1085,5 +1085,6 @@
     "saodg.config.setting.events.whisper.bonusExperience": "隐秘低语 · 完成额外地牢经验",
     "saodg.config.help.events.whisper.bonusExperience": "仅已完成事件计入通关基础奖励，沿用资格与重复领取保护，失败离场不单独发奖。新副本生效。",
     "saodg.objective.event_secret": "必做事件：找到本房秘密后才能清房。",
-    "saodg.objective.event_boon": "必做事件：入口六格内使用 /saodg event 领取回响。"
+    "saodg.objective.event_boon": "必做事件：入口六格内使用 /saodg event 领取回响。",
+    "saodg.notice.title.event": "房间事件"
 }

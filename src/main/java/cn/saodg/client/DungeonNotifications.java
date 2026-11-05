@@ -17,13 +17,22 @@ public final class DungeonNotifications {
     private static final TransientNoticeQueue<Card> QUEUE = new TransientNoticeQueue<>();
     /** Lines the docked card shows at once (its size before notices were paged). */
     static final int PAGE_LINES = 3;
+    private static boolean forwardingScopedChat;
+    static boolean forwardingScopedChat() { return forwardingScopedChat; }
     public static void context(java.util.UUID context) { QUEUE.context(context); }
     public static void receiveScoped(cn.saodg.platform.forge.network.DungeonNotice notice) {
         var minecraft = Minecraft.getInstance();
         if (minecraft.player == null) { return; }
         context(notice.run());
-        // Keep Forge chat hooks, system chat logging and narration; ClientEvents applies the card policy once.
-        minecraft.getChatListener().handleSystemMessage(notice.message(), false);
+        // A dedicated packet must not rely on chat events: pack chat handlers may cancel them first.
+        // Apply presentation once, then forward retained chat through the normal logging/narration path.
+        boolean previous = forwardingScopedChat;
+        try {
+            forwardingScopedChat = true;
+            if (receive(notice.message(), false)) { return; }
+            var line = puzzle(notice.message(), false);
+            minecraft.getChatListener().handleSystemMessage(line == null ? notice.message() : line, false);
+        } finally { forwardingScopedChat = previous; }
     }
     private static final class Card {
         final NotificationPolicy policy;

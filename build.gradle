@@ -53,6 +53,11 @@ minecraft {
             }
         }
         client {
+            if (providers.gradleProperty('notificationPreview').isPresent()) {
+                workingDirectory project.file('run/client-notification-preview')
+                property 'saodg.notificationPreview', project.file('build/previews/notifications').absolutePath
+                mods { saodg { source sourceSets.gameTest } }
+            }
             if (providers.gradleProperty('adminConfigPreview').isPresent()) {
                 workingDirectory project.file('run/client-admin-config-preview')
                 property 'saodg.adminConfigPreview', project.file('build/previews/admin-config').absolutePath
