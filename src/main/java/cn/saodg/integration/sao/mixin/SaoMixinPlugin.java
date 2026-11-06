@@ -1,6 +1,7 @@
 package cn.saodg.integration.sao.mixin;
 
 import cn.saodg.integration.sao.SaoHookStatus;
+import cn.saodg.integration.sao.SaoEventsBinary;
 import cn.saodg.integration.sao.PatchedHealingGuard;
 import cn.saodg.integration.sao.PatchedDamageGuard;
 import org.objectweb.asm.tree.ClassNode;
@@ -33,7 +34,7 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
             Map.entry("cn.blockforge.generated.mod1cab0b39.VoidArts", "d4ef2f8214d92ac4abb85775648141c5a23a18f57159aaafa9aa44b961901a71"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.ElementalArts", "ae80272be01e87bb43fc2dd27f61c0468bd55b0a58bab2f731f2c892cef7bd85"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.WeaponPresentation", "39f7d7ff417baa11c57d0a7aea21e224b5d47fc2922e557f2ad3d4c78b570290"),
-            Map.entry("cn.blockforge.generated.mod1cab0b39.SaoEvents", "6daf0eb184452b7520d54b1624c063cb06e14edcedc3223b88edc05d59164691"),
+            Map.entry(SaoEventsBinary.CLASS_NAME, SaoEventsBinary.LEGACY_SHA256),
             Map.entry("cn.blockforge.generated.mod1cab0b39.KubeJsCompat", "d2e2e9feb7ddf7afadf162c515d67292d7e86bbb31447c2959cce7871c4a4f72"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.IceBowArts", "e20e1f388696ec21280a3a93ec07b50520a9f9a131441540efc531d24cf391e9"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.IceBowArts$Cast", "9a0be64ce58ef7f9a40e730d3e433872c9c46504cb971dbf34c5a13887f8972e"),
@@ -53,7 +54,9 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
         try (var input = getClass().getClassLoader().getResourceAsStream(targetClassName.replace('.', '/') + ".class")) {
             if (input == null) { SaoHookStatus.binary(targetClassName, "TARGET_UNAVAILABLE"); return false; }
             byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
-            if (bytes.length > 2 * 1024 * 1024 || !hash.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)))) {
+            String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            boolean supported = SaoEventsBinary.CLASS_NAME.equals(targetClassName) ? SaoEventsBinary.supported(digest) : hash.equals(digest);
+            if (bytes.length > 2 * 1024 * 1024 || !supported) {
                 SaoHookStatus.binary(targetClassName, "UNSUPPORTED_BINARY"); return false;
             }
             SaoHookStatus.binary(targetClassName, "BINARY_MATCH_HOOKS_UNOBSERVED"); return true;

@@ -67,6 +67,7 @@ public final class RoomInteractionService {
         tag.putInt("secrets_total", scope.definition().secrets().size());
         tag.putInt("secrets_found", encounters.secrets().found(run, placed.index(), scope.definition().secrets().size()));
         var event = run.record.roomEvents.get(placed.index());
+        if (placed.kind() == Layout.Kind.SAFE && encounters.roomEvents().rejection(player).isEmpty()) { event = cn.saodg.domain.exploration.RoomEvent.RELIC; }
         if (run.record.phase != RunPhase.BOSS_ACTIVE && run.record.interactiveEvents && event != null && event != cn.saodg.domain.exploration.RoomEvent.NONE && !run.record.completedEvents.contains(placed.index())) {
             tag.putBoolean("event_pending", true); tag.putString("event", event.name().toLowerCase(java.util.Locale.ROOT));
             tag.putBoolean("event_required", run.record.eventSettings.rules().get(event).required());

@@ -46,7 +46,8 @@ public final class RunRecord {
     public cn.saodg.domain.exploration.EventSettings eventSettings = cn.saodg.domain.exploration.EventSettings.LEGACY;
     public boolean interactiveEvents;
     public final Set<Integer> eventClears = new HashSet<>(), completedEvents = new HashSet<>();
-    public int eventExperience() { return interactiveEvents ? completedEvents.stream().mapToInt(room -> eventSettings.rules().get(roomEvents.get(room)).experience()).sum() : 0; }
+    public final Map<Integer, Integer> eventRewardRounds = new HashMap<>();
+    public int eventExperience() { return interactiveEvents ? completedEvents.stream().mapToInt(room -> eventSettings.rules().get(roomEvents.get(room)).experience() * eventRewardRounds.getOrDefault(room, 1)).sum() : 0; }
     public final Map<Integer, cn.saodg.domain.exploration.RoomEvent> roomEvents = new HashMap<>();
     public final Map<UUID, Integer> actions = new HashMap<>();
     private final Map<UUID, Set<String>> actionProofs = new HashMap<>();
@@ -223,6 +224,8 @@ public final class RunRecord {
             var value = new CompoundTag(); value.putInt("room", entry.getKey()); value.putString("event", entry.getValue().name()); events.add(value);
         });
         tag.put("room_events", events);
+        var rounds = new CompoundTag(); eventRewardRounds.forEach((room, count) -> rounds.putInt(Integer.toString(room), count));
+        tag.put("event_reward_rounds", rounds);
         if (interactiveEvents) {
             tag.put("event_settings", EventSettingsCodec.save(eventSettings));
             tag.putIntArray("event_clears", eventClears.stream().mapToInt(Integer::intValue).sorted().toArray());
@@ -437,6 +440,16 @@ public final class RunRecord {
                 }
                 if (run.roomEvents.values().stream().filter(event -> event != cn.saodg.domain.exploration.RoomEvent.NONE).count() > (run.interactiveEvents ? run.eventSettings.maximum() : 3)) {
                     throw new IllegalArgumentException("too many room events");
+                }
+            }
+            if (tag.contains("event_reward_rounds")) {
+                if (!tag.contains("event_reward_rounds", Tag.TAG_COMPOUND)) { throw new IllegalArgumentException("invalid event rounds"); }
+                var rounds = tag.getCompound("event_reward_rounds");
+                for (String key : rounds.getAllKeys()) {
+                    int room = Integer.parseInt(key); int count = rounds.getInt(key);
+                    if (!rounds.contains(key, Tag.TAG_INT) || count < 1 || count > 3 || !run.completedEvents.contains(room)
+                            || run.roomEvents.get(room) != cn.saodg.domain.exploration.RoomEvent.GARRISON) { throw new IllegalArgumentException("invalid event round proof"); }
+                    run.eventRewardRounds.put(room, count);
                 }
             }
             if (run.interactiveEvents && (run.completedEvents.stream().anyMatch(room -> !run.eventClears.contains(room) || !run.roomEvents.containsKey(room) || run.roomEvents.get(room) == cn.saodg.domain.exploration.RoomEvent.NONE)

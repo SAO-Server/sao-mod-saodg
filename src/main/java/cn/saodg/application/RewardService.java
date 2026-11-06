@@ -40,7 +40,7 @@ public final class RewardService {
         }
         public Completion {
             members = Map.copyOf(members);
-            if (eventExperience < 0 || eventExperience > 3600000 || runId == null || tuning == null || score < 0 || score > 300 || elapsed < 0 || members.isEmpty() || members.size() > 4
+            if (eventExperience < 0 || eventExperience > 3800000 || runId == null || tuning == null || score < 0 || score > 300 || elapsed < 0 || members.isEmpty() || members.size() > 4
                     || circuitBonuses < 0 || circuitBonuses > 36 || mathBonuses < 0 || mathBonuses > 72) { throw new IllegalArgumentException("invalid completion snapshot"); }
         }
     }

@@ -33,6 +33,37 @@ public final class SecretJournalGameTest {
     @GameTest(template = "empty", batch = "secret_guard", timeoutTicks = 200)
     public static void guardingEvent(GameTestHelper helper) throws Exception { verify(helper, SecretProgress.Kind.CACHE, cn.saodg.domain.exploration.RoomEvent.GUARD); }
 
+    @GameTest(template = "empty", batch = "adventure_hunter", timeoutTicks = 200)
+    public static void hunterAdventure(GameTestHelper helper) throws Exception { verifyAdventure(helper, cn.saodg.domain.exploration.RoomEvent.HUNTER); }
+    @GameTest(template = "empty", batch = "adventure_relic", timeoutTicks = 200)
+    public static void relicAdventure(GameTestHelper helper) throws Exception { verifyAdventure(helper, cn.saodg.domain.exploration.RoomEvent.RELIC); }
+    @GameTest(template = "empty", batch = "adventure_legacy", timeoutTicks = 200)
+    public static void legacyAdventure(GameTestHelper helper) throws Exception { verifyAdventure(helper, cn.saodg.domain.exploration.RoomEvent.LEGACY); }
+    @GameTest(template = "empty", batch = "adventure_garrison", timeoutTicks = 200)
+    public static void garrisonAdventure(GameTestHelper helper) throws Exception { verifyAdventure(helper, cn.saodg.domain.exploration.RoomEvent.GARRISON); }
+
+    private static void verifyAdventure(GameTestHelper helper, cn.saodg.domain.exploration.RoomEvent event) throws Exception {
+        var runtime = InstanceService.require(helper.getLevel().getServer()); var snapshot = runtime.content();
+        var dungeon = snapshot.dungeons().get("saodg:ruins_01");
+        var layout = new LayoutGenerator().generate(1, snapshot.hash(), dungeon.sequences().get("trial"), snapshot.pool(dungeon));
+        var room = layout.rooms().stream().filter(r -> snapshot.rooms().get(r.definitionId()).secretScenes().size() == 1).findFirst().orElseThrow();
+        var definition = snapshot.rooms().get(room.definitionId());
+        var anchor = StructurePlacer.world(3, room, definition, definition.arrival());
+        var world = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
+        Map<Long, Boolean> forced = new HashMap<>();
+        for (int x = (anchor.getX() >> 4) - 6; x <= (anchor.getX() >> 4) + 6; x++) {
+            for (int z = (anchor.getZ() >> 4) - 6; z <= (anchor.getZ() >> 4) + 6; z++) {
+                long key = net.minecraft.world.level.ChunkPos.asLong(x, z); forced.put(key, world.getForcedChunks().contains(key));
+                world.setChunkForced(x, z, true); world.getChunk(x, z);
+            }
+        }
+        helper.runAfterDelay(20, () -> {
+            try { verifyInternal(helper, SecretProgress.Kind.CACHE, event, false); }
+            catch (Exception error) { throw new GameTestAssertException("Adventure fixture failed: " + error); }
+            finally { forced.forEach((key, value) -> { var chunk = new net.minecraft.world.level.ChunkPos(key); world.setChunkForced(chunk.x, chunk.z, value); }); }
+        });
+    }
+
     private static void verify(GameTestHelper helper, SecretProgress.Kind kind, cn.saodg.domain.exploration.RoomEvent eventKind) throws Exception {
         try { verifyInternal(helper, kind, eventKind); }
         catch (Exception error) { cn.saodg.bootstrap.Saodg.LOGGER.error("Secret/event fixture failure", error); throw error; }
@@ -61,7 +92,7 @@ public final class SecretJournalGameTest {
             var rooms = new HashMap<>(snapshot.rooms()); rooms.put(definition.id(), definition);
             snapshot = new cn.saodg.infrastructure.content.DungeonContent.Snapshot(snapshot.hash(), rooms, snapshot.dungeons(), snapshot.rewards(), snapshot.encounters(), snapshot.bosses());
         }
-        long seed = java.util.stream.LongStream.range(0, 10000).filter(value -> cn.saodg.domain.exploration.RoomEvent.draw(value, roomIndex,
+        long seed = eventKind.adventure() ? 1 : java.util.stream.LongStream.range(0, 10000).filter(value -> cn.saodg.domain.exploration.RoomEvent.draw(value, roomIndex,
                 kind == SecretProgress.Kind.INSCRIPTION, Map.of()) == eventKind).findFirst().orElseThrow();
         var layout = new Layout(seed, snapshot.hash(), generated.rooms(), generated.links());
         var reader = ProcessRecoveryGameTest.login(server, UUID.randomUUID());
@@ -72,6 +103,7 @@ public final class SecretJournalGameTest {
         for (var e : cn.saodg.domain.exploration.RoomEvent.values()) { if (e != cn.saodg.domain.exploration.RoomEvent.NONE) { eventRules.put(e, new cn.saodg.domain.exploration.EventSettings.Rule(e == eventKind, required, 25)); } }
         record.eventSettings = new cn.saodg.domain.exploration.EventSettings(100, 1, 30, eventRules); record.interactiveEvents = true;
         record.phase = RunPhase.EXPLORING; record.discovered.add(roomIndex);
+        if (eventKind == cn.saodg.domain.exploration.RoomEvent.LEGACY) { finder.player().setHealth(4); }
         var run = new InstanceService.RuntimeRun(record, layout, snapshot);
         var runsField = InstanceService.class.getDeclaredField("runs"); runsField.setAccessible(true);
         var runs = (Map<UUID, InstanceService.RuntimeRun>) runsField.get(runtime);
@@ -120,6 +152,53 @@ public final class SecretJournalGameTest {
             boolean rejectedContext = false;
             try { interaction.action(finder.player(), UUID.randomUUID(), record.revision, eventAction); } catch (IllegalStateException expected) { rejectedContext = true; }
             helper.assertTrue(rejectedContext && !record.completedEvents.contains(roomIndex), "Another run cannot activate this event");
+            if (eventKind.adventure()) {
+                var arrival = StructurePlacer.world(3, placed, definition, definition.arrival());
+                travel.invoke(runtime, finder.player(), world, arrival.getX() + .5, (double) arrival.getY(), arrival.getZ() + .5, 0F, 0F);
+                events.interact(finder.player());
+                if (eventKind == cn.saodg.domain.exploration.RoomEvent.LEGACY) {
+                    helper.assertTrue(record.completedEvents.contains(roomIndex) && finder.player().hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE), "Legacy supplies a real tracked boon after a setback");
+                } else if (eventKind == cn.saodg.domain.exploration.RoomEvent.RELIC) {
+                    helper.assertTrue(!record.completedEvents.contains(roomIndex), "Accepting a relic never grants an immediate reward");
+                    var safe = layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.SAFE).findFirst().orElseThrow();
+                    record.discovered.add(safe.index());
+                    var at = StructurePlacer.world(3, safe, snapshot.rooms().get(safe.definitionId()), snapshot.rooms().get(safe.definitionId()).arrival());
+                    travel.invoke(runtime, finder.player(), world, at.getX() + .5, (double) at.getY(), at.getZ() + .5, 0F, 0F);
+                    runtime.encounters().authorizedSkillLocation(run, finder.player());
+                    helper.assertTrue(events.rejection(finder.player()).isEmpty() && interaction.view(finder.player()).getBoolean("event_available"), "A safe room exposes the return action");
+                    events.interact(finder.player());
+                    helper.assertTrue(record.eventExperience() == 0 && !events.rejection(finder.player()).isEmpty(), "Returning a relic is final and cannot award XP");
+                } else {
+                    var anchor = StructurePlacer.world(3, placed, definition, definition.spawns().isEmpty() ? definition.arrival() : definition.spawns().get(0));
+                    for (var point : net.minecraft.core.BlockPos.betweenClosed(anchor.offset(-5, -1, -5), anchor.offset(5, 2, 5))) {
+                        var at = point.immutable(); saved.putIfAbsent(at, world.getBlockState(at));
+                        world.setBlock(at, at.getY() == anchor.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+                    }
+                    helper.assertTrue(!record.completedEvents.contains(roomIndex), "Warning never completes a combat event");
+                    for (int i = 0; i < 201; i++) { events.tick(run); }
+                    helper.assertTrue(!record.managed.isEmpty(), "Event spawns registered enemies after the warning");
+                    for (var id : record.managed.keySet()) {
+                        var enemy = world.getEntity(id);
+                        helper.assertTrue(enemy != null && runtime.isRegisteredEnemy(run, enemy), "Event enemies use real instance registration");
+                        enemy.discard();
+                    }
+                    events.tick(run);
+                    helper.assertTrue(!record.completedEvents.contains(roomIndex), "Discarding enemies is not confirmed death");
+                    // Inject the death journal here; death cancellation itself has separate combat fixtures.
+                    record.confirmedEnemyDeaths.addAll(record.managed.keySet()); events.tick(run);
+                    if (eventKind == cn.saodg.domain.exploration.RoomEvent.GARRISON) {
+                        helper.assertTrue(!record.completedEvents.contains(roomIndex), "First round offers a real cash-out decision");
+                        finder.player().setShiftKeyDown(true); events.interact(finder.player()); finder.player().setShiftKeyDown(false);
+                    }
+                    helper.assertTrue(record.completedEvents.contains(roomIndex), "Verified round completion awards the event once");
+                }
+                var restoredEvent = RunRecord.load(record.save());
+                helper.assertTrue(restoredEvent.eventExperience() == record.eventExperience(), "Adventure reward survives journal readback");
+                int earned = record.eventExperience();
+                try { events.interact(finder.player()); } catch (IllegalStateException expected) { }
+                helper.assertTrue(earned == record.eventExperience(), "Repeated interaction cannot duplicate adventure XP");
+                helper.succeed(); return;
+            }
             if (eventKind == cn.saodg.domain.exploration.RoomEvent.WHISPER) {
                 interaction.action(finder.player(), record.id, record.revision, eventAction);
                 helper.assertTrue(!record.completedEvents.contains(roomIndex) && record.secrets.isEmpty() && record.secretReaders.isEmpty(), "Whisper menu only explains the real discovery requirement");
@@ -199,6 +278,7 @@ public final class SecretJournalGameTest {
             helper.assertTrue(rejected, "Duplicate lottery results cannot be restored");
         } finally {
             saved.forEach((at, state) -> world.setBlock(at, state, 2));
+            for (var id : record.managed.keySet()) { var entity = world.getEntity(id); if (entity != null) { entity.discard(); } }
             runs.remove(record.id); runtime.encounters().closed(record.id, record.members);
             for (var actor : List.of(reader, finder)) {
                 players.remove(actor.player().getUUID()); server.getPlayerList().remove(actor.player()); actor.channel().close();

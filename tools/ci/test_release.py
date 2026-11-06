@@ -65,6 +65,19 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Checkout"):
             validate_tag(self.root, "v1.2.3-dev")
 
+    def test_two_component_release_tag_matches_the_requested_version(self):
+        path = self.root / "gradle.properties"
+        path.write_text(path.read_text().replace("1.2.3-dev", "6.1"), encoding="utf-8")
+        self.repository()
+        self.git("-c", "tag.gpgSign=false", "tag", "-a", "v6.1", "-m", "fixture")
+        self.assertEqual(validate_tag(self.root, "v6.1")["version"], "6.1")
+        self.assertEqual(validate_tag(self.root, "v6.1")["prerelease"], "false")
+        for invalid in ["6", "6.1.0.0", "6.1.", "6.1beta-bad"]:
+            path.write_text(path.read_text().replace(properties(self.root)["mod_version"], invalid), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Invalid mod version"):
+                properties(self.root)
+            path.write_text(path.read_text().replace(invalid, "6.1"), encoding="utf-8")
+
     def test_notes_are_one_exact_version_section(self):
         notes = release_notes(self.root, "1.2.3-dev")
         self.assertIn("The new behavior", notes)

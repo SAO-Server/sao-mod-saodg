@@ -733,6 +733,11 @@ public final class InstanceService {
                     || player.isSpectator() || playerRuns.containsKey(member) || returns.containsKey(member) || pendingRespawns.containsKey(member)
                     || cn.saodg.platform.forge.AssetGuard.frozen(player) || cn.saodg.platform.forge.AssetGuard.writing(player)
                     || player.level().dimension().equals(InstanceServiceDimension.KEY)) { throw new IllegalStateException("saodg.error.busy"); }
+            // Reject before reserving a slot or placing blocks; arrival rechecks mutable rules.
+            if (!player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)
+                    || !dimension().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
+                throw new IllegalStateException("saodg.error.death_assets");
+            }
             if (profiles.detected()) {
                 String readiness = nativeExperience == null ? "saodg.native_xp.owner_unavailable" : nativeExperience.readiness(player);
                 if (!readiness.isEmpty()) { throw new IllegalStateException(readiness); }
@@ -837,10 +842,10 @@ public final class InstanceService {
         if (runs.values().stream().anyMatch(r -> !r.record.background && r.record.phase == RunPhase.GENERATING)) { throw new IllegalStateException("saodg.error.generation_busy"); }
         backgroundDifficulty = roster.selection().difficulty(); backgroundSelectionRestored = true;
         RuntimeRun spare = backgroundRun();
-        if (!useBackground || !SaodgConfig.BACKGROUND_PREGENERATION.get() || spare == null
+        if (!useBackground || !backgroundPregenerationEnabled() || spare == null
                 || !spare.record.dungeonId.equals(definition.id()) || !spare.record.difficulty.equals(backgroundDifficulty)
                 || !spare.record.contentHash.equals(snapshot.hash())) { spare = null; }
-        var preparedPlan = spare == null && useBackground && SaodgConfig.BACKGROUND_PREGENERATION.get()
+        var preparedPlan = spare == null && useBackground && backgroundPregenerationEnabled()
                 ? takePreparedPlan(roster.selection().difficulty()) : null;
         long layoutStarted = System.nanoTime();
         Layout layout = spare != null ? spare.layout : preparedPlan != null ? preparedPlan.layout()
@@ -850,7 +855,7 @@ public final class InstanceService {
                 .withProfile(cn.saodg.infrastructure.content.EncounterProfiles.load(roster.selection().difficulty()));
         int nativeXpReserve = 0;
         if (profiles.detected()) {
-            nativeXpReserve = nativeExperienceBudget(layout, snapshot, encounterTuning);
+            nativeXpReserve = nativeExperienceBudget(layout, snapshot, encounterTuning) + SaodgConfig.eventSettings().maximumEnemies();
             int activeReserve = runs.values().stream().filter(run -> run.record.phase == RunPhase.GENERATING || run.record.phase == RunPhase.READY || run.record.phase.isCombatTimed())
                     .mapToInt(run -> Math.max(0, run.record.nativeExperienceReserved - run.record.confirmedEnemyDeaths.size())).sum();
             if (!nativeExperience.hasCapacity(nativeXpReserve + activeReserve)) { throw new IllegalStateException("saodg.native_xp.capacity"); }
@@ -1056,22 +1061,27 @@ public final class InstanceService {
         catch (Exception error) { Saodg.LOGGER.warn("SAODG blueprint unavailable; preparing a fresh plan", error); return null; }
     }
 
+    private boolean backgroundPregenerationEnabled() {
+        return SaodgConfig.BACKGROUND_PREGENERATION.get()
+                && (server.isDedicatedServer() || SaodgConfig.SINGLEPLAYER_BACKGROUND_PREGENERATION.get());
+    }
+
     private boolean tickBackground() {
         if (!data.healthy() || ticks < backgroundRetryAfter) { return false; }
         RuntimeRun spare = backgroundRun();
         try {
-            if (!backgroundSelectionRestored && SaodgConfig.BACKGROUND_PREGENERATION.get()) {
+            if (!backgroundSelectionRestored && backgroundPregenerationEnabled()) {
                 backgroundDifficulty = preparedPlans.restoredDifficulty(catalog.snapshot().hash(), "saodg:ruins_01");
                 backgroundSelectionRestored = true;
             }
-            if (spare != null && (!SaodgConfig.BACKGROUND_PREGENERATION.get()
+            if (spare != null && (!backgroundPregenerationEnabled()
                     || !spare.record.contentHash.equals(catalog.snapshot().hash())
                     || !spare.record.difficulty.equals(backgroundDifficulty))) {
                 abort(spare.record.id, "background_invalidated");
                 return true;
             }
             // Three unused instances in total: at most one has world blocks; the others are disk-only plans.
-            if (SaodgConfig.BACKGROUND_PREGENERATION.get() && ticks % 200 == 0) {
+            if (backgroundPregenerationEnabled() && ticks % 200 == 0) {
                 try {
                     var snapshot = catalog.snapshot(); var definition = snapshot.dungeons().get("saodg:ruins_01");
                     int target = 3;
@@ -1088,7 +1098,7 @@ public final class InstanceService {
                     Saodg.LOGGER.warn("SAODG blueprint refill deferred", error); return true;
                 }
             }
-            if (!SaodgConfig.BACKGROUND_PREGENERATION.get() || !startEnvironmentBlocker().isEmpty()) { return false; }
+            if (!backgroundPregenerationEnabled() || !startEnvironmentBlocker().isEmpty()) { return false; }
             if (spare == null) {
                 // Leave a physical slot available for a nonmatching or explicitly seeded start.
                 if (allocator.snapshot().values().stream().filter(l -> l.state() == SlotAllocator.State.FREE).count() < 2

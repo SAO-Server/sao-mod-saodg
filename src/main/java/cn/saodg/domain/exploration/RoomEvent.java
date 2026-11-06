@@ -5,7 +5,9 @@ import java.util.SplittableRandom;
 
 /** Stable room lottery. NONE is also journaled so a revisit cannot reroll. */
 public enum RoomEvent {
-    NONE, FLEET, GUARD, WHISPER;
+    NONE, FLEET, GUARD, WHISPER, HUNTER, RELIC, LEGACY, GARRISON;
+
+    public boolean adventure() { return ordinal() >= HUNTER.ordinal(); }
 
     public static RoomEvent draw(long seed, int room, boolean hasUnreadClue, Map<Integer, RoomEvent> history) {
         if (history.containsKey(room)) { return history.get(room); }

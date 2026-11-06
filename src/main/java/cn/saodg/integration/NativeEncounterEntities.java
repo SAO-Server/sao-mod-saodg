@@ -18,7 +18,7 @@ public final class NativeEncounterEntities {
     private static final String CATA = "com.github.L_Ender.cataclysm.entity.InternalAnimationMonster.";
     private static final String MISSILE = "com.github.L_Ender.cataclysm.entity.projectile.Wither_Homing_Missile_Entity";
     private static final Map<String, String> HASHES = Map.of(
-            "cn.blockforge.generated.mod1cab0b39.SaoEvents", "6daf0eb184452b7520d54b1624c063cb06e14edcedc3223b88edc05d59164691",
+            cn.saodg.integration.sao.SaoEventsBinary.CLASS_NAME, cn.saodg.integration.sao.SaoEventsBinary.LEGACY_SHA256,
             SAO, "5b0356fc643c342560027431d94b32385ad18ba633bfd89a982beace18ee63cb",
             CATA + "Draugar.Draugr_Entity", "23089b548ed8fe17958aee7dd114b6cef8adb6f89ce93627e4258e521d017193",
             CATA + "Draugar.Royal_Draugr_Entity", "e115232bef60780bc38204ed165eed1e9de0d5f80f414f7cc5aa83ade47fc233",
@@ -41,7 +41,12 @@ public final class NativeEncounterEntities {
         if (!HASHES.containsKey(name)) { return false; }
         return VERIFIED.computeIfAbsent(name, key -> {
             try (var input = NativeEncounterEntities.class.getClassLoader().getResourceAsStream(key.replace('.', '/') + ".class")) {
-                return input != null && HASHES.get(key).equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(input.readNBytes(2 * 1024 * 1024 + 1))));
+                if (input == null) { return false; }
+                byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
+                if (bytes.length > 2 * 1024 * 1024) { return false; }
+                String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+                return cn.saodg.integration.sao.SaoEventsBinary.CLASS_NAME.equals(key)
+                        ? cn.saodg.integration.sao.SaoEventsBinary.supported(digest) : HASHES.get(key).equals(digest);
             } catch (Exception unavailable) { return false; }
         });
     }

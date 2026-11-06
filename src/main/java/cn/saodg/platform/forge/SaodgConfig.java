@@ -31,7 +31,7 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.BooleanValue UNRESTRICTED_DEVELOPMENT_ENTRY;
     public static final ForgeConfigSpec.IntValue BLOCK_BUDGET;
     public static final ForgeConfigSpec.DoubleValue GENERATION_SLICE_MS, BACKGROUND_GENERATION_SLICE_MS;
-    public static final ForgeConfigSpec.BooleanValue BACKGROUND_PREGENERATION;
+    public static final ForgeConfigSpec.BooleanValue BACKGROUND_PREGENERATION, SINGLEPLAYER_BACKGROUND_PREGENERATION;
     public static final ForgeConfigSpec.IntValue BACKGROUND_BLOCK_BUDGET;
     public static final ForgeConfigSpec.BooleanValue ENABLE_DEVELOPMENT_REWARDS;
     public static final ForgeConfigSpec.BooleanValue DEVELOPMENT_MATERIAL_REWARDS;
@@ -68,7 +68,7 @@ public final class SaodgConfig {
         for (var event : cn.saodg.domain.exploration.RoomEvent.values()) {
             if (event == cn.saodg.domain.exploration.RoomEvent.NONE) { continue; }
             builder.push(event.name().toLowerCase(java.util.Locale.ROOT));
-            EVENTS.put(event, new EventRule(builder.define("enabled", true), builder.define("requiredForClear", false), builder.defineInRange("bonusExperience", 0, 0, 100000)));
+            EVENTS.put(event, new EventRule(builder.define("enabled", true), builder.define("requiredForClear", false), builder.defineInRange("bonusExperience", event.adventure() ? 60 : 0, 0, 100000)));
             builder.pop();
         }
         builder.pop();
@@ -96,6 +96,8 @@ public final class SaodgConfig {
                 .defineInRange("backgroundGenerationSliceMs", 1.0, 0.1, 20.0);
         BACKGROUND_PREGENERATION = builder.comment("Keep one spare ruins instance, initially standard difficulty, then the last requested difficulty. Uses a separate reserved slot; never admits players or grants rewards.")
                 .define("backgroundPregeneration", true);
+        SINGLEPLAYER_BACKGROUND_PREGENERATION = builder.comment("Allow background pregeneration in integrated singleplayer worlds, including LAN worlds. Also requires backgroundPregeneration.")
+                .define("singleplayerBackgroundPregeneration", false);
         BACKGROUND_BLOCK_BUDGET = builder.comment("Background generation blocks per working tick. Runs only when foreground placement/cleanup is idle.")
                 .defineInRange("backgroundBlockChangesPerTick", 128, 1, 8192);
         CLEANUP_BLOCK_BUDGET = builder.comment("Cleanup block changes per tick; 0 follows blockChangesPerTick. Ownership and foreign-content guards still apply.")

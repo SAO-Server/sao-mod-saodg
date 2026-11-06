@@ -382,7 +382,7 @@ public final class EncounterService {
         else if (!boss) { broadcast(run, "saodg.encounter.fixed", roomId + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
     }
 
-    private void applyProfile(InstanceService.RuntimeRun run, Mob enemy, String role, int room) {
+    void applyProfile(InstanceService.RuntimeRun run, Mob enemy, String role, int room) {
         var tuning = run.record.encounterTuning; var profile = tuning.profile(); var stats = profile.stats(role, room, String.valueOf(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(enemy.getType())));
         if (stats != null) {
             setAttribute(enemy, Attributes.MAX_HEALTH, stats.health() == 0 ? enemy.getMaxHealth() : stats.health());
