@@ -46,3 +46,4 @@ __pycache__/
 /tools/pdf/**/*.pdf
 /tools/pdf/**/*.txt
 /tools/pdf/qa/page-*.png
+/serverpacks/*.zip

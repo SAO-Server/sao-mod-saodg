@@ -1,7 +1,7 @@
 // priority: 97
 // Additional trade constraints for SAODG's own materials. Never grants an asset operation permission.
 (function () {
-  global.saoDungeonMaterials = null;
+  global.saoDungeonMaterials = false;
   var Tag = Java.loadClass('net.minecraft.nbt.CompoundTag');
   var Parser = Java.loadClass('net.minecraft.nbt.TagParser');
   var IDS = ['saodg:ruins_fragment', 'saodg:seal_core'];

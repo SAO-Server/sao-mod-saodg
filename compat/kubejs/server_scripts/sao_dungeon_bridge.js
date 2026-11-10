@@ -33,7 +33,7 @@
     try { return Boolean(api.canCast(source)); } catch (ignored) {}
     try { return Boolean(api.canCast(source.getMinecraftEntity())); } catch (ignored) { return false; }
   };
-  if (typeof saodg === 'undefined') { global.saodg = null; return; }
+  if (typeof saodg === 'undefined') { global.saodg = false; return; }
   global.saodg = saodg;
   function install() {
     var current = global.saodg;

@@ -1,7 +1,7 @@
 // priority: -89
 // Resolve the current owner at every query. Never cache CLEAR or mark another module's transaction complete.
 (function () {
-  global.saoDungeonExternalAssetsRegistration = null;
+  global.saoDungeonExternalAssetsRegistration = false;
   if (typeof saodg === 'undefined') return;
   var cfg = JSON.parse(String(JsonIO.readString('kubejs/config/sao_dungeon_asset_fence.json')));
   if (!cfg || cfg.schema !== 1 || ['market', 'none', 'legacy_wallet'].indexOf(cfg.owner) < 0) throw Error('saodg.external_assets.config');

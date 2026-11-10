@@ -487,14 +487,25 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
     }
     private static RewardProfile parseRewards(JsonObject json) throws Exception {
         int schema = integer(json, "schema_version", -1);
-        if (schema != 1 && schema != 2) { throw new IllegalArgumentException("unknown reward profile schema"); }
+        if (schema != 1 && schema != 2 && schema != 3) { throw new IllegalArgumentException("unknown reward profile schema"); }
         List<RewardProfile.Drop> base = drops(json.getAsJsonArray("base"), schema);
         List<RewardProfile.Chest> chests = new ArrayList<>();
         for (JsonElement value : json.getAsJsonArray("chests")) {
             JsonObject chest = value.getAsJsonObject();
             long delta = chest.get("kol_delta").getAsLong();
             if (delta != 0) { throw new IllegalArgumentException("paid/currency rewards require a verified wallet adapter and are disabled"); }
-            chests.add(new RewardProfile.Chest(chest.get("id").getAsString(), integer(chest, "minimum_score", -1), delta, drops(chest.getAsJsonArray("items"), schema)));
+            List<RewardProfile.WeightedDrop> pool = new ArrayList<>();
+            if (chest.has("pool") || chest.has("rolls")) {
+                if (schema != 3 || !chest.has("pool") || !chest.has("rolls")) { throw new IllegalArgumentException("weighted pools require schema 3, pool and rolls"); }
+                for (var entry : chest.getAsJsonArray("pool")) {
+                    var weighted = entry.getAsJsonObject().deepCopy();
+                    int weight = integer(weighted, "weight", -1); weighted.remove("weight");
+                    var singleton = new JsonArray(); singleton.add(weighted);
+                    pool.add(new RewardProfile.WeightedDrop(drops(singleton, schema).get(0), weight));
+                }
+            }
+            chests.add(new RewardProfile.Chest(chest.get("id").getAsString(), integer(chest, "minimum_score", -1), delta,
+                    drops(chest.getAsJsonArray("items"), schema), integer(chest, "rolls", 0), pool));
         }
         return new RewardProfile(json.get("content_version").getAsString(), base, chests);
     }
