@@ -74,6 +74,6 @@ public final class BoundMaterialPolicy {
         }
         return false;
     }
-    public static void denied(Player player) { player.displayClientMessage(Component.translatable("saodg.material.not_owner"), true); }
+    public static void denied(Player player) { player.displayClientMessage(Component.translatable("saodg.material.not_owner"), false); }
     private BoundMaterialPolicy() {}
 }

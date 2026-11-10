@@ -47,6 +47,14 @@ public record ReturnLocation(ResourceKey<Level> dimension, double x, double y, d
     }
 
     public ReturnLocation safeDestination(MinecraftServer server) throws IOException {
+        return safeDestination(server, null);
+    }
+
+    /**
+     * Same chain, plus the player's own respawn anchor (bed/respawn anchor) before the overworld-spawn search.
+     * Any destination must still pass {@link #safe}, so a hazardous bed never becomes the return point.
+     */
+    public ReturnLocation safeDestination(MinecraftServer server, ServerPlayer player) throws IOException {
         ServerLevel original = server.getLevel(dimension);
         if (original != null && !dimension.equals(InstanceServiceDimension.KEY) && safe(original, x, y, z)) { return this; }
         if (SaodgConfig.RETURN_HUB_ENABLED.get()) {
@@ -61,24 +69,51 @@ public record ReturnLocation(ResourceKey<Level> dimension, double x, double y, d
                 }
             }
         }
+        if (player != null) {
+            var anchor = playerRespawn(player);
+            if (anchor != null && !anchor.dimension().equals(InstanceServiceDimension.KEY)) {
+                ServerLevel level = server.getLevel(anchor.dimension());
+                if (level != null && safe(level, anchor.x(), anchor.y(), anchor.z())) {
+                    return new ReturnLocation(anchor.dimension(), anchor.x(), anchor.y(), anchor.z(), yaw, pitch, gameMode);
+                }
+            }
+        }
         ServerLevel overworld = server.overworld();
         BlockPos spawn = overworld.getSharedSpawnPos();
-        // Bounded fallback search, never overwrites a player's existing world.
-        for (int radius = 0; radius <= 16; radius++) {
+        // Bounded fallback search, never overwrites a player's existing world. Widened rings keep a blocked spawn
+        // centre from stranding a returning player when the immediate area is covered by hazards or builds.
+        ReturnLocation found = searchSpawn(overworld, spawn, 16, false);
+        if (found == null) { found = searchSpawn(overworld, spawn, 32, true); }
+        if (found != null) { return new ReturnLocation(found.dimension(), found.x(), found.y(), found.z(), yaw, pitch, gameMode); }
+        throw new IOException("no verified safe return location near overworld spawn");
+    }
+
+    /** Wider rings only consider already-loaded chunks, so a blocked spawn centre cannot force chunk generation. */
+    private ReturnLocation searchSpawn(ServerLevel overworld, BlockPos spawn, int limit, boolean loadedOnly) {
+        for (int radius = 0; radius <= limit; radius++) {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) { continue; }
                     int xx = spawn.getX() + dx, zz = spawn.getZ() + dz;
+                    if (loadedOnly && !overworld.hasChunkAt(new BlockPos(xx, spawn.getY(), zz))) { continue; }
                     int surface = overworld.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, xx, zz);
-                    for (int yy : new int[] {spawn.getY(), surface}) {
+                    for (int yy : new int[] {spawn.getY(), surface, surface + 1, spawn.getY() + 1, spawn.getY() - 1}) {
                         if (safe(overworld, xx + 0.5, yy, zz + 0.5)) {
-                            return new ReturnLocation(Level.OVERWORLD, xx + 0.5, yy, zz + 0.5, yaw, pitch, gameMode);
+                            return new ReturnLocation(Level.OVERWORLD, xx + 0.5, yy, zz + 0.5, 0, 0, gameMode);
                         }
                     }
                 }
             }
         }
-        throw new IOException("no verified safe return location near overworld spawn");
+        return null;
+    }
+
+    /** The player's own respawn anchor; null when none is set or the anchor is not a usable dimension. */
+    private static ReturnLocation playerRespawn(ServerPlayer player) {
+        BlockPos position = player.getRespawnPosition();
+        ResourceKey<Level> dimension = player.getRespawnDimension();
+        if (position == null || dimension == null) { return null; }
+        return new ReturnLocation(dimension, position.getX() + .5, position.getY(), position.getZ() + .5, 0, 0, GameType.SURVIVAL);
     }
 
     public static boolean safe(ServerLevel level, double x, double y, double z) {

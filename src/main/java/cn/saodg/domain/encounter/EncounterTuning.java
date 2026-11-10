@@ -17,7 +17,7 @@ public record EncounterTuning(String enemyType, int enemyCount, double healthMul
     public static final List<String> TYPES = List.of("AUTO", "CONSTRUCTS", "minecraft:zombie", "minecraft:husk", "minecraft:spider", "minecraft:vindicator");
     public static final EncounterTuning DEFAULT = new EncounterTuning("AUTO", 0, 1, 1, true);
     public EncounterTuning {
-        if (profile == null || placement == null || !TYPES.contains(enemyType) || enemyCount < 0 || enemyCount > 16
+        if (profile == null || placement == null || !TYPES.contains(enemyType) || enemyCount < 0 || enemyCount > EncounterBalance.WAVE_CAP
                 || !Double.isFinite(healthMultiplier) || healthMultiplier < .1 || healthMultiplier > 10
                 || !Double.isFinite(attackMultiplier) || attackMultiplier < .1 || attackMultiplier > 10) {
             throw new IllegalArgumentException("invalid encounter tuning");
@@ -25,6 +25,6 @@ public record EncounterTuning(String enemyType, int enemyCount, double healthMul
     }
     public int population(int authored, int cells, int starred, int waves) {
         int requested = enemyCount == 0 ? (int) Math.ceil(EncounterBalance.population(authored, cells) * profile.density()) : enemyCount;
-        return Math.min(Math.max(starred, requested), Math.min(16, Math.max(cells, starred + 48 / waves)));
+        return Math.min(Math.max(starred, requested), Math.min(EncounterBalance.WAVE_CAP, Math.max(cells, starred + EncounterBalance.OPTIONAL_BUDGET / waves)));
     }
 }

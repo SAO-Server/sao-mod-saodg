@@ -2,7 +2,7 @@
   "schema_version": 1,
   "difficulties": {
     "trial": {
-      "density": 0.6,
+      "density": 1.2,
       "healthPerRoom": 0.01,
       "attackPerRoom": 0.005,
       "roles": {
@@ -160,7 +160,7 @@
       }
     },
     "standard": {
-      "density": 0.85,
+      "density": 1.7,
       "healthPerRoom": 0.015,
       "attackPerRoom": 0.01,
       "roles": {
@@ -318,7 +318,7 @@
       }
     },
     "elite": {
-      "density": 1.1,
+      "density": 2.2,
       "healthPerRoom": 0.02,
       "attackPerRoom": 0.015,
       "roles": {
@@ -476,7 +476,7 @@
       }
     },
     "extreme": {
-      "density": 1.4,
+      "density": 2.8,
       "healthPerRoom": 0.03,
       "attackPerRoom": 0.02,
       "roles": {

@@ -1348,7 +1348,7 @@ public final class InstanceService {
         assertThread(); CompoundTag marker = returns.get(player.getUUID());
         if (marker == null) { return; }
         if (player.connection == null || player.connection.player != player) { throw new IOException("player connection is not yet attached to the current player object"); }
-        ReturnLocation location = ReturnLocation.load(marker.getCompound("location")).safeDestination(server);
+        ReturnLocation location = ReturnLocation.load(marker.getCompound("location")).safeDestination(server, player);
         ServerLevel level = server.getLevel(location.dimension());
         controlledTeleport(player, level, location.x(), location.y(), location.z(), location.yaw(), location.pitch());
         if (player.level() != level || player.position().distanceToSqr(location.x(), location.y(), location.z()) > 4) { throw new IOException("return teleport rejected"); }
@@ -1536,6 +1536,8 @@ public final class InstanceService {
         SERVICES.remove(server);
         cn.saodg.platform.forge.ProjectileDebits.stopped(server);
         cn.saodg.integration.sao.SaoSkillHooks.stopped(server);
+        cn.saodg.integration.sao.SaoAbilityItems.stopped(server);
+        cn.saodg.application.InstanceMessages.stopped(server);
         cn.saodg.integration.sao.SaoProfessionAreaHooks.stopped(server);
         cn.saodg.integration.sao.SaoEpicHooks.stopped(server);
         cn.saodg.integration.sao.SaoIceBowHooks.stopped(server);
@@ -1557,7 +1559,7 @@ public final class InstanceService {
     private void emergencySpawnReturn(ServerPlayer player) throws IOException {
         var spawn = server.overworld().getSharedSpawnPos();
         ReturnLocation destination = new ReturnLocation(net.minecraft.world.level.Level.OVERWORLD,
-                spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 0, 0, GameType.SURVIVAL).safeDestination(server);
+                spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 0, 0, GameType.SURVIVAL).safeDestination(server, player);
         controlledTeleport(player, server.overworld(), destination.x(), destination.y(), destination.z(), 0, 0);
     }
     private boolean returnAuthoringVisitor(ServerPlayer player) throws Exception {

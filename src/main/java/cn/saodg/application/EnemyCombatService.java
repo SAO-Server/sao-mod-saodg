@@ -187,7 +187,7 @@ public final class EnemyCombatService {
                 delivered |= ((ServerLevel) c.entity.level()).sendParticles(viewer, ParticleTypes.END_ROD, true, point.x, point.y + .15, point.z, 1, 0, 0, 0, 0);
             }
             if (started) {
-                viewer.displayClientMessage(Component.translatable("saodg.enemy.warning." + c.behavior.role().name().toLowerCase(java.util.Locale.ROOT)), true);
+                InstanceMessages.chat(viewer, 20, "saodg.enemy.warning." + c.behavior.role().name().toLowerCase(java.util.Locale.ROOT));
                 viewer.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, .45F, c.behavior.role() == EnemyBehavior.Role.CHANNELER ? .6F : 1.1F);
             }
         }

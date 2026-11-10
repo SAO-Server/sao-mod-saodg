@@ -4,11 +4,12 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EncounterBalanceTest {
-    @Test void roomAreaIncreasesPopulationWithinExistingSixteenBodyLimit() {
-        assertEquals(8, EncounterBalance.population(4, 1));
-        assertEquals(12, EncounterBalance.population(4, 3));
-        assertEquals(16, EncounterBalance.population(4, 5));
+    @Test void roomAreaIncreasesPopulationWithinTheWaveBodyLimit() {
+        assertEquals(12, EncounterBalance.population(4, 1));
+        assertEquals(18, EncounterBalance.population(4, 3));
+        assertEquals(24, EncounterBalance.population(4, 5));
         assertEquals(16, EncounterBalance.population(16, 1));
+        assertEquals(EncounterBalance.WAVE_CAP, EncounterBalance.population(EncounterBalance.WAVE_CAP, 36));
     }
 
     @Test void starOnlyClearsCannotExhaustTheRunBudgetAcrossCurrentLongRoutes() {
@@ -19,9 +20,9 @@ class EncounterBalanceTest {
                 int count = EncounterBalance.population(4, 5, starred, waves);
                 assertTrue(count >= 5 && count > 4);
                 optional += count - starred;
-                assertTrue(optional + starred + 2 <= 64);
+                assertTrue(optional + starred + 2 <= EncounterBalance.RUN_CAP);
             }
-            assertTrue(optional <= 48);
+            assertTrue(optional <= EncounterBalance.OPTIONAL_BUDGET);
         }
     }
 }

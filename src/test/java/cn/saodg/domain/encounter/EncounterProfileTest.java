@@ -25,7 +25,8 @@ class EncounterProfileTest {
             var tuning = new EncounterTuning("AUTO", 0, 1, 1, true, profile);
             for (int waves = 1; waves <= 64; waves++) {
                 int count = tuning.population(5, 1, 3, waves);
-                assertTrue(count >= 3 && count <= 16); assertTrue((count - 3) * waves <= 48);
+                assertTrue(count >= 3 && count <= EncounterBalance.WAVE_CAP);
+                assertTrue((count - 3) * waves <= EncounterBalance.OPTIONAL_BUDGET);
             }
         }
         assertTrue(presets.get("extreme").roster().stream().anyMatch(e -> e.entity().equals("cataclysm:draugr")));

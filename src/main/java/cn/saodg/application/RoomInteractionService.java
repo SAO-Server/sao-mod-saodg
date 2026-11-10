@@ -227,7 +227,7 @@ public final class RoomInteractionService {
             for (UUID id : run.record.members) {
                 var viewer = server.getPlayerList().getPlayer(id); var scope = viewer == null ? null : scope(viewer);
                 if (scope != null && scope.run() == run && instances.canAct(id) && !portalFocus(viewer, scope).isEmpty()) {
-                    viewer.displayClientMessage(Component.translatable("saodg.focus.boss_portal"), true);
+                    InstanceMessages.chat(viewer, 100, "saodg.focus.boss_portal");
                 }
             }
         }

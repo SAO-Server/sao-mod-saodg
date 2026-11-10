@@ -140,7 +140,7 @@ public final class SentinelCombatService {
     private void finish(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, BossDefinition definition, SentinelStages.Phase phase, State state, long now, boolean notify) {
         int recovery = state.attack == null ? interval(definition, phase) : definition.cadence().recovery(phase, state.attack.ordinal(), definition);
         state.attack = null; state.charge = null; state.expected = null; state.struck.clear(); state.recovering = true; state.readyAt = now + recovery;
-        if (notify) { for (var player : targets(run, room, boss)) { player.displayClientMessage(Component.translatable("saodg.boss.recovery", recovery / 20.0), true); } }
+        if (notify) { for (var player : targets(run, room, boss)) { InstanceMessages.chat(player, 20, "saodg.boss.recovery", recovery / 20.0); } }
     }
     private boolean valid(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, BossDefinition definition, SentinelStages.Phase phase) {
         var registration = run.record.managed.get(boss.getUUID());
@@ -167,7 +167,7 @@ public final class SentinelCombatService {
             for (var point : points) { delivered |= ((ServerLevel) boss.level()).sendParticles(viewer, ParticleTypes.END_ROD, true, point.x, point.y + .15, point.z, 1, 0, 0, 0, 0); }
             if (started) {
                 var locked = server.getPlayerList().getPlayer(attack.target());
-                viewer.displayClientMessage(Component.translatable(attack.kind() == 2 ? "saodg.boss.charge_target" : "saodg.boss.telegraph." + attack.kind(), locked == null ? Component.translatable("saodg.boss.target_unknown") : locked.getDisplayName()), true);
+                InstanceMessages.chat(viewer, 20, attack.kind() == 2 ? "saodg.boss.charge_target" : "saodg.boss.telegraph." + attack.kind(), locked == null ? Component.translatable("saodg.boss.target_unknown") : locked.getDisplayName());
                 viewer.playNotifySound(SoundEvents.IRON_GOLEM_ATTACK, SoundSource.HOSTILE, .8F, attack.kind() == 2 ? .65F : 1.1F);
             }
         }

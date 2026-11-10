@@ -89,7 +89,7 @@ public final class SettlementService {
             var boss = run.layout.rooms().stream().filter(value -> value.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
             if (room == null || room.index() != boss.index()) { instances.teleportToRoom(run, player, boss.index()); }
             if (server.getTickCount() % 20 == 0) {
-                player.displayClientMessage(Component.translatable(run.exitPortal == null ? "saodg.settlement.remaining_fallback" : "saodg.settlement.remaining", (run.rewardUntil - server.getTickCount() + 19) / 20), true);
+                InstanceMessages.chat(player, 40, run.exitPortal == null ? "saodg.settlement.remaining_fallback" : "saodg.settlement.remaining", (run.rewardUntil - server.getTickCount() + 19) / 20);
             }
         }
     }

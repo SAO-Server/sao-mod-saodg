@@ -169,7 +169,7 @@ public final class EncounterService {
             if (!entry.getValue().expired(server.getTickCount())) { return false; }
             var player = server.getPlayerList().getPlayer(entry.getKey().player());
             if (player != null && instances.runForPlayer(player.getUUID()) == run) {
-                player.displayClientMessage(Component.translatable("saodg.portal.canceled"), true);
+                InstanceMessages.chat(player, "saodg.portal.canceled");
             }
             return true;
         });
@@ -288,8 +288,9 @@ public final class EncounterService {
         int totalWaves = boss ? 0 : run.layout.rooms().stream().map(room -> run.snapshot.rooms().get(room.definitionId()).encounter())
                 .filter(id -> !id.isEmpty()).mapToInt(id -> run.snapshot.encounters().get(id).waves().size()).sum();
         int count = boss ? 1 : Math.min(run.record.encounterTuning.population(waveDefinition.count(), definition.shape().cells().size(), waveDefinition.starredCount(), totalWaves),
-                Math.min(64 - aliveRegistered(run), 160 - globalAlive()));
-        if (count < (boss ? 1 : waveDefinition.starredCount()) || count > 16 || aliveRegistered(run) + count > 64 || globalAlive() + count > 160) {
+                Math.min(EncounterBalance.RUN_CAP - aliveRegistered(run), EncounterBalance.GLOBAL_CAP - globalAlive()));
+        if (count < (boss ? 1 : waveDefinition.starredCount()) || count > EncounterBalance.WAVE_CAP
+                || aliveRegistered(run) + count > EncounterBalance.RUN_CAP || globalAlive() + count > EncounterBalance.GLOBAL_CAP) {
             throw new IOException("managed enemy budget or encounter definition invalid");
         }
         List<Mob> prepared = new ArrayList<>();
@@ -827,7 +828,7 @@ public final class EncounterService {
             if (run.record.openedRouteDoors.contains(door)) { return true; }
             if (!run.bloodRoute.canOpen(door, run.record.availableKeyRooms(), run.record.openedRouteDoors)) {
                 DungeonSounds.personal(player, Cue.DOOR_LOCKED);
-                player.displayClientMessage(Component.translatable("saodg.route.need_key"), true); return true;
+                InstanceMessages.chat(player, 20, "saodg.route.need_key"); return true;
             }
             verifyDoorBlocks(run);
             run.record.openedRouteDoors.add(door); run.record.revision++; instances.checkpoint(); updateDoors(run);
@@ -1045,7 +1046,7 @@ public final class EncounterService {
         if (run == null || run.record.eliminated.contains(player.getUUID()) || !run.record.members.contains(player.getUUID()) || !isBossPortal(run, position)) { return false; }
         var key = new MemberKey(run.record.id, player.getUUID());
         if (player.isShiftKeyDown()) {
-            if (portalCharges.remove(key) != null) { player.displayClientMessage(Component.translatable("saodg.portal.canceled"), true); }
+            if (portalCharges.remove(key) != null) { InstanceMessages.chat(player, "saodg.portal.canceled"); }
             return false;
         }
         var progress = portalCharges.computeIfAbsent(key, ignored -> new PortalEntryCharge()).touch(server.getTickCount());
@@ -1064,7 +1065,7 @@ public final class EncounterService {
                     Math.max(0, remainingSecrets - run.record.secrets.size()));
         }
         if (progress.announce() && !progress.complete()) {
-            player.displayClientMessage(Component.translatable("saodg.portal.charging", progress.secondsRemaining()), true);
+            InstanceMessages.chat(player, 10, "saodg.portal.charging", progress.secondsRemaining());
         }
         if (!progress.complete()) { return false; }
         portalCharges.remove(key);
@@ -1194,7 +1195,7 @@ public final class EncounterService {
         var placed = run.layout.rooms().get(roomId); var definition = run.snapshot.rooms().get(placed.definitionId());
         List<net.minecraft.world.entity.monster.Zombie> prepared = new ArrayList<>();
         var boss = run.snapshot.bosses().get(definition.boss());
-        if (aliveRegistered(run) + boss.guardCount() > 64 || globalAlive() + boss.guardCount() > 160) { throw new IOException("guard budget exceeded"); }
+        if (aliveRegistered(run) + boss.guardCount() > EncounterBalance.RUN_CAP || globalAlive() + boss.guardCount() > EncounterBalance.GLOBAL_CAP) { throw new IOException("guard budget exceeded"); }
         for (int i = 1; i <= boss.guardCount(); i++) {
             var enemy = run.record.vanillaEnemies ? net.minecraft.world.entity.EntityType.ZOMBIE.create(level()) : SaodgRegistries.ENEMY.get().create(level());
             if (enemy == null) { throw new IOException("guard factory failed"); }

@@ -251,6 +251,17 @@ public final class InstanceEvents {
     @SubscribeEvent
     public static void interactItem(PlayerInteractEvent.RightClickItem event) {
         if (AssetGuard.frozen(event.getEntity())) { event.setCanceled(true); return; }
+        // SAO's own skill weapons cast from Item#use; the instance gate must let that native entry run.
+        if (cn.saodg.integration.sao.SaoAbilityItems.ability(event.getItemStack())) {
+            // Outside a playable run the click still reaches SAO, so say why nothing happens.
+            if (dungeon(event.getLevel()) && event.getEntity() instanceof ServerPlayer player) {
+                var service = InstanceService.find(player.server);
+                var run = service == null ? null : service.runForPlayer(player.getUUID());
+                if (run == null || !service.healthy() || !run.record.phase.isCombatTimed() || !service.canAct(player.getUUID())
+                        || !service.encounters().legalPosition(run, player)) { cn.saodg.integration.sao.SaoAbilityItems.blocked(player); }
+            }
+            return;
+        }
         if (!dungeon(event.getLevel())) { return; }
         var stack = event.getItemStack();
         if (edible(stack)) { return; }

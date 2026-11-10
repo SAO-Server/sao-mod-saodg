@@ -138,7 +138,9 @@ public final class AdventureEventService {
         int count = trial.event == RoomEvent.HUNTER ? 1 : trial.event == RoomEvent.GARRISON ? trial.rounds + 2 : 2;
         long alive = run.record.managed.keySet().stream().filter(id -> !run.record.confirmedEnemyDeaths.contains(id)).count();
         long global = instances.runs().stream().mapToLong(r -> r.record.managed.keySet().stream().filter(id -> !r.record.confirmedEnemyDeaths.contains(id)).count()).sum();
-        if (alive + count > 64 || global + count > 160 || run.record.managed.size() + count > 512) { return false; }
+        if (alive + count > cn.saodg.domain.encounter.EncounterBalance.RUN_CAP
+                || global + count > cn.saodg.domain.encounter.EncounterBalance.GLOBAL_CAP
+                || run.record.managed.size() + count > 512) { return false; }
         var level = server.getLevel(InstanceServiceDimension.KEY);
         var placed = run.layout.rooms().get(trial.targetRoom);
         var definition = run.snapshot.rooms().get(placed.definitionId());

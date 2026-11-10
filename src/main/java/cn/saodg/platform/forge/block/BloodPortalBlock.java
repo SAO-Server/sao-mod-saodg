@@ -35,7 +35,7 @@ public final class BloodPortalBlock extends Block {
             if (error instanceof IllegalStateException) { Saodg.LOGGER.debug("SAODG blood portal is not ready for {}", player.getUUID(), error); }
             else { Saodg.LOGGER.error("SAODG blood portal could not complete for {}", player.getUUID(), error); }
             String reason = error.getMessage() != null && error.getMessage().startsWith("saodg.") ? error.getMessage() : "saodg.portal.failed";
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(reason), true);
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(reason), false);
         }
     }
 }

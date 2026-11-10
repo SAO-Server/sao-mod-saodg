@@ -33,7 +33,7 @@ public final class ExitPortalBlock extends Block {
         try { runtime.settlement().enterExitPortal(player, pos); }
         catch (Exception error) {
             Saodg.LOGGER.error("SAODG victory gate return pending for {}", player.getUUID(), error);
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("saodg.error.return_pending"), true);
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("saodg.error.return_pending"), false);
         }
     }
     @Override public void animateTick(BlockState state, Level world, BlockPos pos, net.minecraft.util.RandomSource random) {
