@@ -11,7 +11,6 @@
         "ServerAssetPacketMixin",
         "InventoryAssetTickMixin",
         "LivingItemUseAssetMixin",
-        "DungeonEatingMixin",
         "BoundMaterialPickupMixin",
         "BoundMaterialRecipeMixin",
         "BoundMaterialMerchantMixin",

@@ -29,11 +29,9 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 public final class InstanceEvents {
     private static boolean dungeon(Level level) { return level.dimension().equals(InstanceServiceDimension.KEY); }
 
-    @SubscribeEvent
-    public static void nutrition(TickEvent.PlayerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player) {
-            DungeonNutrition.replenish(player);
-        }
+    /** Food and drinks keep their unmodified vanilla use; no extra nutrition or full-hunger bypass is granted. */
+    private static boolean edible(net.minecraft.world.item.ItemStack stack) {
+        return stack.isEdible() || stack.getUseAnimation() == net.minecraft.world.item.UseAnim.DRINK;
     }
 
     @SubscribeEvent
@@ -229,16 +227,11 @@ public final class InstanceEvents {
     public static void interact(PlayerInteractEvent.RightClickBlock event) {
         if (AssetGuard.frozen(event.getEntity())) { event.setCanceled(true); return; }
         if (dungeon(event.getLevel())) {
-            event.setCanceled(true);
-            if (DungeonNutrition.consumable(event.getItemStack())) {
-                // PASS lets the normal right-click-item fallback eat/drink while the block stays protected.
-                event.setCancellationResult(net.minecraft.world.InteractionResult.PASS);
-                return;
-            }
+            boolean handled = false;
             if (event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND && event.getEntity() instanceof ServerPlayer player) {
                 var service = InstanceService.find(player.server);
                 if (service != null) {
-                    try { service.encounters().interact(player, event.getPos()); }
+                    try { handled = service.encounters().interact(player, event.getPos()); }
                     catch (Exception error) {
                         Saodg.LOGGER.error("SAODG interaction failed for {}", player.getUUID(), error);
                         var run = service.run(service.ownerOf(player));
@@ -248,6 +241,11 @@ public final class InstanceEvents {
                     }
                 }
             }
+            event.setCanceled(true);
+            if (!handled && edible(event.getItemStack())) {
+                // Scenery stays protected, while unconsumed food/drink clicks fall through to vanilla item use.
+                event.setCancellationResult(net.minecraft.world.InteractionResult.PASS);
+            }
         }
     }
     @SubscribeEvent
@@ -255,10 +253,7 @@ public final class InstanceEvents {
         if (AssetGuard.frozen(event.getEntity())) { event.setCanceled(true); return; }
         if (!dungeon(event.getLevel())) { return; }
         var stack = event.getItemStack();
-        if (DungeonNutrition.consumable(stack)) {
-            if (!DungeonNutrition.active(event.getEntity())) { event.setCanceled(true); }
-            return;
-        }
+        if (edible(stack)) { return; }
         if (!RangedUsePolicy.ranged(stack) || !RangedUsePolicy.ammunition(event.getEntity(), stack)) { event.setCanceled(true); return; }
         if (event.getEntity() instanceof ServerPlayer player) {
             var service = InstanceService.find(player.server);
