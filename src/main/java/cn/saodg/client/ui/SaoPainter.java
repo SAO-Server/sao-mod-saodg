@@ -85,7 +85,8 @@ public final class SaoPainter {
 
     /** Title centred in a band, in the title ink. */
     public static void title(SaoSurface s, SaoPalette p, String text, float cx, float y, float available) {
-        String fitted = fit(s, text, available); s.text(fitted, Math.round(cx - s.textWidth(fitted) / 2F), y, p.title());
+        String fitted = text; if (s.headingWidth(text) > available) { fitted = fit(s, text, available); }
+        s.heading(fitted, Math.round(cx - s.headingWidth(fitted) / 2F), y, p.title());
     }
     /**
      * The whole label, counts included: drawn as is when it fits, else shrunk to {@code available} and centred on the
@@ -243,7 +244,7 @@ public final class SaoPainter {
         s.fill(x, y + h - .5F, x + w, y + h, SaoPalette.alpha(p.rule(), .35F));
     }
 
-    public static final int HINT_PAD = 5, HINT_LINE = 10;
+    public static final int HINT_PAD = 5, HINT_LINE = 13;
     /** Hint card size for the widest line and the line count: {width, height, heading band}. */
     public static int[] hintSize(int widest, int lines) {
         int header = lines > 1 ? HINT_PAD + HINT_LINE + 1 : 0;

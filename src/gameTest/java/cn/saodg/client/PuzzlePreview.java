@@ -26,7 +26,9 @@ public final class PuzzlePreview {
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         String destination = System.getProperty("saodg.puzzlePreview");
         if (destination == null || event.phase != TickEvent.Phase.END) { return; }
+        if (System.getProperty("saodg.uiPreviewTheme") != null) { destination = Path.of(destination).resolve(System.getProperty("saodg.uiPreviewTheme")).toString(); }
         var client = Minecraft.getInstance();
+        if (System.getProperty("saodg.uiPreviewTheme") != null) { ClientOptions.THEME.set(System.getProperty("saodg.uiPreviewTheme")); }
         if (ticks == 0) {
             String screen = client.screen == null ? "none" : client.screen.getClass().getSimpleName();
             if (!screen.equals(waitingScreen)) { waitingScreen = screen; Saodg.LOGGER.info("Puzzle preview waiting on screen {}", screen); }
@@ -39,6 +41,8 @@ public final class PuzzlePreview {
         }
         if (++ticks % 30 != 0) { return; }
         try {
+            UiPreviewAssertions.painter(cn.saodg.client.view.ScreenUi.Surface.DUNGEON);
+            UiPreviewAssertions.actions(client.screen, "saodg.ui.event_claim", "saodg.ui.event_guide", "saodg.ui.puzzle_hint", "saodg.ui.exit_hint", "gui.done");
             Path path = Path.of(destination).resolve(cases().get(current) + ".png"); Files.createDirectories(path.getParent());
             try (var image = Screenshot.takeScreenshot(client.getMainRenderTarget())) { image.writeToFile(path); }
             Saodg.LOGGER.info("Puzzle projected-state preview saved: {}", path);

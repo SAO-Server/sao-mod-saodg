@@ -2,7 +2,7 @@
 
 Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17 的独立多人迷宫区模组，接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。
 
-当前工作区开发版本 **0.6**，网络协议 **30**，分支 `codex/contactor-console-neoforge`。客户端和服务端需同步更新。开发分支及工作区验证不等于正式发布或生产验收。
+当前工作区开发版本 **6.2-beta**，网络协议 **30**。客户端和服务端需同步更新。开发分支及工作区验证不等于正式发布或生产验收。
 
 [文档总目录](docs/README.md) · [版本变更](CHANGELOG.md) · [开发说明](docs/development/DEVELOPMENT.md) · [CI/CD](docs/development/CI_CD.md) · [工具分类](tools/README.md)
 
@@ -51,3 +51,5 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 按实际安装位置调整。
 6.2-beta 容量修复（Agent 辅助）：可选残留怪路线预算由96提高到256，管理配置每波敌人数支持0至64。容量不足时保持波次并等待重试，不增加星标击杀、钥匙或奖励；首领转场先检查容量。保留旧存档，尚未解除日志中的旧槽位隔离，也未删除未知箭或旧盔甲架。高密度与多实例性能仍需实机验收。
 
 房间引导（Agent 辅助）：入口金色符文覆盖所有已发现的探索房间，右键显示房型规则、当前波次与必杀数、秘密进度及下一步。符文、宝箱、机关、书页和重置标识均使用专用模型，不使用盔甲架或装备渲染。模型外观和引导落点尚需游戏内验收；客户端与服务端需同步更新。
+
+SAO 风格窗口与 HUD 已默认接入；界面工厂失败时回退原生绘制。新增客户端主题配置 `display.theme` 默认跟随整合包，保留已有 HUD 设置。开发入口及实测范围见 [UI 接入说明](docs/integration/UI_BACKEND_0.6.md) 和 [6.2-beta UI 验证](docs/validation/ui/SAO_UI_INTEGRATION_6.2_BETA_2026-11-11.md)。

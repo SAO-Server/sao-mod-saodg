@@ -25,6 +25,8 @@ import cn.saodg.client.ui.SaoTierCard;
 import cn.saodg.client.ui.SaodgTheme;
 
 public final class DungeonScreen extends Screen {
+    private final cn.saodg.client.view.ScreenUi ui = new cn.saodg.client.view.ScreenUi(this, cn.saodg.client.view.ScreenUi.Surface.DUNGEON, this::uiModel);
+    public cn.saodg.client.view.UiControls uiControls() { return ui.controls(); }
     private final String clientVersion = net.minecraftforge.fml.ModList.get().getModContainerById("saodg")
             .map(container -> container.getModInfo().getVersion().toString()).orElse("dev");
     private Tab tab;
@@ -66,9 +68,19 @@ public final class DungeonScreen extends Screen {
         }
     }
     @Override protected void init() {
+        font = cn.saodg.client.ui.type.SaoType.screen(font, ui);
         panelWidth = Math.min(600, width - 16); panelHeight = Math.min(340, height - 16);
         x = (width - panelWidth) / 2; y = (height - panelHeight) / 2; rebuild(); ClientState.requestFull();
     }
+    public cn.saodg.client.view.UiModels.Dungeon uiModel() {
+        return new cn.saodg.client.view.UiModels.Dungeon(cn.saodg.client.view.ClientUi.read(), clientVersion, tab,
+                new cn.saodg.client.view.UiData(guideDifficulty()), new cn.saodg.client.view.UiData(selectedOffer()),
+                new cn.saodg.client.view.UiData(chosenPayload()), new cn.saodg.client.view.UiData(uiSelectedResult()),
+                offer, choice, page, guideScroll, roomScroll, rewardScroll, resultScroll, invitePage, memberScroll, mapMemberScroll,
+                confirmLeave, resetRevision >= 0, guideBlocker(), startBlocker());
+    }
+
+    @Override public void removed() { ui.removed(); super.removed(); }
     @Override public boolean isPauseScreen() { return false; }
     private Button button(String key, int bx, int by, int w, Runnable action) { return button(key, bx, by, w, action, Role.PLAIN); }
     private Button button(String key, int bx, int by, int w, Runnable action, Role role) {
@@ -205,7 +217,7 @@ public final class DungeonScreen extends Screen {
         return y + 99 + (count > 4 ? 2 : 1) * 23;
     }
     private int guideBottom() { return Math.max(guideTop() + 11, y + panelHeight - 70); }
-    private java.util.List<net.minecraft.util.FormattedCharSequence> guideLines() {
+    private java.util.List<Component> guideParagraphs() {
         java.util.List<Component> paragraphs = new java.util.ArrayList<>();
         var guide = root().getCompound("guide"); var difficulty = guideDifficulty();
         String notice = root().getString("notice");
@@ -239,8 +251,25 @@ public final class DungeonScreen extends Screen {
             paragraphs.add(Component.translatable("saodg.guide.qualification"));
             paragraphs.add(Component.translatable("saodg.ui.development_gate"));
         }
+        return paragraphs;
+    }
+    /** Original complete paragraphs, before wrapping/clipping, with their translation keys and arguments. */
+    public java.util.List<Component> uiGuideText() { return java.util.List.copyOf(guideParagraphs()); }
+    /** The room page's own content (heading, objective, counts, board, hint) at this place; returns the text cut short under the pointer. */
+    private int renderedRoomHeight = 110;
+    public int uiRoomHeight() { return renderedRoomHeight; }
+    public Component uiRenderRoom(GuiGraphics graphics, int left, int top, int width, int mouseX, int mouseY) {
+        int oldX = x, oldY = y, oldWidth = panelWidth;
+        x = left - 12; y = top - 58; panelWidth = width + 24; palette = SaodgTheme.palette(); pointerX = mouseX; pointerY = mouseY; overflowText = null; roomScroll = 0;
+        renderedRoomHeight = 110;
+        try { renderRoomContent(graphics); } finally { x = oldX; y = oldY; panelWidth = oldWidth; }
+        return overflowText;
+    }
+    public void uiOpenDisplay() { if (minecraft != null && minecraft.screen == this) { minecraft.setScreen(new HudSettingsScreen(this)); } }
+    public void uiOpenAdmin() { if (minecraft != null && minecraft.screen == this) { AdminConfigClient.open(); } }
+    private java.util.List<net.minecraft.util.FormattedCharSequence> guideLines() {
         java.util.List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
-        for (Component paragraph : paragraphs) { lines.addAll(font.split(paragraph, Math.max(40, panelWidth - 26))); }
+        for (Component paragraph : guideParagraphs()) { lines.addAll(font.split(paragraph, Math.max(40, panelWidth - 26))); }
         return lines;
     }
     private static int mapStride(CompoundTag run) { return run.getInt("cell_stride") == 49 ? 49 : 48; }
@@ -263,6 +292,7 @@ public final class DungeonScreen extends Screen {
         if (lines.size() > visible) { line(graphics, Component.translatable("saodg.guide.scroll", guideScroll + 1, lines.size()), x + 12, y + panelHeight - 65, panelWidth - 24, 0x93ACBD); }
     }
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.SCROLL, mouseX, mouseY, 0, amount, 0, 0, 0, (char) 0))) { return true; }
         if (tab == Tab.MAP && !run().isEmpty() && amount != 0) {
             var layout = new MapPanelLayout(panelWidth, panelHeight);
             if (mouseX >= x + layout.memberX() && mouseX < x + panelWidth - 12
@@ -522,7 +552,8 @@ public final class DungeonScreen extends Screen {
             hint = Component.translatable(room.getString("event").equals("whisper") ? "saodg.ui.event_whisper_help" : "saodg.ui.event_boon_help").getString();
         }
         var column = new GuiSurface(graphics);
-        RoomColumnPainter.column(column, palette, x + 12, y + BODY_Y, columnWidth, objectiveText, stats, hint, boardBottom);
+        float columnBottom = RoomColumnPainter.column(column, palette, x + 12, y + BODY_Y, columnWidth, objectiveText, stats, hint, boardBottom);
+        renderedRoomHeight = Math.max(110, (int) Math.ceil(Math.max(columnBottom, boardBottom) - (y + 58)) + 8);
         column.flush();
     }
     /** A formatted count line as chips: its arguments become the large counts; " · " parts become separate chips. */
@@ -650,6 +681,7 @@ public final class DungeonScreen extends Screen {
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (ui.render(graphics, mouseX, mouseY, partialTick)) { return; }
         pointerX = mouseX; pointerY = mouseY; overflowText = null;
         palette = SaodgTheme.palette(); hint = null; long now = net.minecraft.Util.getMillis(); if (opened == 0) { opened = now; }
         if (minecraft != null && minecraft.level != null) { var scrim = new GuiSurface(graphics); SaoPainter.backdrop(scrim, palette, width, height, SaoPainter.fadeIn(now - opened)); scrim.flush(); }
@@ -830,7 +862,7 @@ public final class DungeonScreen extends Screen {
             }
         }
         if (size >= 10) {
-            var mapFont = net.minecraft.client.Minecraft.getInstance().font;
+            var mapFont = cn.saodg.client.ui.type.SaoType.small();
             for (Tag value : run.getList("rooms", Tag.TAG_COMPOUND)) {
                 var room = (CompoundTag) value; var shape = roomShapes.get(room.getInt("id")); if (shape == null) { continue; }
                 if (size < 18 && !room.getString("kind").equals("UNKNOWN")) { continue; }
@@ -915,6 +947,15 @@ public final class DungeonScreen extends Screen {
             return net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id).getDescription();
         }
         return Component.literal(item.getString("item"));
+    }
+    private CompoundTag uiSelectedResult() {
+        var results = root().getList("results", Tag.TAG_COMPOUND);
+        if (results.isEmpty()) { return new CompoundTag(); }
+        for (var raw : results) {
+            var value = (CompoundTag) raw;
+            if (!resultId.equals(ClientState.EMPTY) && ClientState.uuid(value, "id").equals(resultId)) { return value; }
+        }
+        return results.getCompound(Math.max(0, Math.min(page, results.size() - 1)));
     }
     private CompoundTag selectedResult() {
         var results = root().getList("results", Tag.TAG_COMPOUND);
@@ -1027,5 +1068,33 @@ public final class DungeonScreen extends Screen {
         int screenY = y - (tab == Tab.ROOM ? roomScroll : 0);
         if (parts.size() > count && pointerX >= x && pointerX < x + maxWidth
                 && pointerY >= screenY && pointerY < screenY + count * 11) { overflowText = text; }
+    }
+    @Override public boolean mouseClicked(double x, double y, int button) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.CLICK, x, y, 0, 0, button, 0, 0, (char) 0))) { return true; }
+        return super.mouseClicked(x, y, button);
+    }
+    @Override public boolean mouseReleased(double x, double y, int button) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.RELEASE, x, y, 0, 0, button, 0, 0, (char) 0))) { return true; }
+        return super.mouseReleased(x, y, button);
+    }
+    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.DRAG, x, y, dx, dy, button, 0, 0, (char) 0))) { return true; }
+        return super.mouseDragged(x, y, button, dx, dy);
+    }
+    @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.KEY, 0, 0, 0, 0, key, scan, modifiers, (char) 0))) { return true; }
+        return super.keyPressed(key, scan, modifiers);
+    }
+    @Override public boolean keyReleased(int key, int scan, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.KEY_RELEASE, 0, 0, 0, 0, key, scan, modifiers, (char) 0))) { return true; }
+        return super.keyReleased(key, scan, modifiers);
+    }
+    @Override public boolean charTyped(char character, int modifiers) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.CHARACTER, 0, 0, 0, 0, 0, 0, modifiers, character))) { return true; }
+        return super.charTyped(character, modifiers);
+    }
+    @Override public void mouseMoved(double x, double y) {
+        if (ui.input(new cn.saodg.client.view.ScreenUi.Input(cn.saodg.client.view.ScreenUi.Event.MOVE, x, y, 0, 0, 0, 0, 0, (char) 0))) { return; }
+        super.mouseMoved(x, y);
     }
 }

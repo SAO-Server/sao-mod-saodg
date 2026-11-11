@@ -25,6 +25,7 @@ public final class ClientRegistration {
                 () -> new net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> new HudSettingsScreen(parent)));
     }
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) { event.enqueueWork(() -> {
+        cn.saodg.client.ui.window.Windows.install(); DungeonHudCard.install();
         SaodgNetwork.clientReceiver(ClientState::accept);
         SaodgNetwork.noticeReceiver(DungeonNotifications::receiveScoped);
         SaodgNetwork.configReceiver(AdminConfigClient::accept);

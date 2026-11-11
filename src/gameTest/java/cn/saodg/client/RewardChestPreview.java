@@ -22,7 +22,9 @@ public final class RewardChestPreview {
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         String destination = System.getProperty("saodg.rewardChestPreview");
         if (destination == null || event.phase != TickEvent.Phase.END) { return; }
+        if (System.getProperty("saodg.uiPreviewTheme") != null) { var original = Path.of(destination); destination = original.getParent().resolve("reward-chest").resolve(System.getProperty("saodg.uiPreviewTheme")).resolve(original.getFileName()).toString(); }
         var client = Minecraft.getInstance();
+        if (System.getProperty("saodg.uiPreviewTheme") != null) { ClientOptions.THEME.set(System.getProperty("saodg.uiPreviewTheme")); }
         if (ticks == 0) {
             if (client.screen != null && client.screen.getClass().getSimpleName().equals("AccessibilityOnboardingScreen") && client.getOverlay() == null) { client.setScreen(new TitleScreen()); return; }
             if (!(client.screen instanceof TitleScreen) || client.getOverlay() != null) { return; }
@@ -68,6 +70,7 @@ public final class RewardChestPreview {
         if (ticks == 66) { client.setScreen(new ModelPreviewScreen()); return; }
         if (ticks != 40 && ticks != 65 && ticks != 90) { return; }
         try {
+            if (client.screen instanceof RewardChestScreen) { UiPreviewAssertions.painter(cn.saodg.client.view.ScreenUi.Surface.REWARD_CHEST); }
             Path path = Path.of(destination);
             if (ticks == 65) { path = path.resolveSibling("reward-chest-confirmation.png"); }
             if (ticks == 90) { path = path.resolveSibling("reward-models.png"); }

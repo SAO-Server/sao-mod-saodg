@@ -21,7 +21,9 @@ public final class AdminConfigPreview {
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         String destination = System.getProperty("saodg.adminConfigPreview");
         if (destination == null || event.phase != TickEvent.Phase.END) { return; }
+        if (System.getProperty("saodg.uiPreviewTheme") != null) { destination = Path.of(destination).resolve(System.getProperty("saodg.uiPreviewTheme")).toString(); }
         var client = Minecraft.getInstance();
+        if (System.getProperty("saodg.uiPreviewTheme") != null) { ClientOptions.THEME.set(System.getProperty("saodg.uiPreviewTheme")); }
         if (ticks == 0) {
             if (!(client.screen instanceof TitleScreen) || client.getOverlay() != null) { return; }
             client.options.fullscreen().set(false); if (client.getWindow().isFullscreen()) { client.getWindow().toggleFullScreen(); }
@@ -64,13 +66,18 @@ public final class AdminConfigPreview {
             client.setScreen(new AdminConfigScreen(data, client.screen)); press(client, "saodg.config.group.difficulty");
         }
         if (ticks == 251) { client.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(accepted -> {}, Component.translatable("saodg.ui.death_risk_title"), Component.translatable("saodg.ui.death_risk_warning"))); }
-        String name = switch (ticks) { case 40 -> "runtime"; case 70 -> "rewards"; case 100 -> "performance"; case 130 -> "small"; case 160 -> "lobby-risk"; case 190 -> "exploration"; case 220 -> "report"; case 250 -> "difficulty"; case 280 -> "confirm-loss"; default -> ""; };
+        if (ticks == 281) { client.setScreen(new HudSettingsScreen(client.screen)); }
+        if (ticks == 311) { client.getWindow().setWindowed(640, 480); client.resizeDisplay(); }
+        String name = switch (ticks) { case 40 -> "runtime"; case 70 -> "rewards"; case 100 -> "performance"; case 130 -> "small"; case 160 -> "lobby-risk"; case 190 -> "exploration"; case 220 -> "report"; case 250 -> "difficulty"; case 280 -> "confirm-loss"; case 310 -> "display"; case 340 -> "display-small"; default -> ""; };
         if (name.isEmpty()) { return; }
         try {
+            if (client.screen instanceof AdminConfigScreen) { UiPreviewAssertions.painter(cn.saodg.client.view.ScreenUi.Surface.ADMIN); }
+            if (client.screen instanceof DungeonScreen) { UiPreviewAssertions.painter(cn.saodg.client.view.ScreenUi.Surface.DUNGEON); }
+            if (client.screen instanceof HudSettingsScreen) { UiPreviewAssertions.painter(cn.saodg.client.view.ScreenUi.Surface.DISPLAY); }
             Path path = Path.of(destination).resolve("admin-config-" + name + ".png"); Files.createDirectories(path.getParent());
             try (var image = Screenshot.takeScreenshot(client.getMainRenderTarget())) { image.writeToFile(path); }
         } catch (Exception error) { Saodg.LOGGER.error("Admin config preview failed", error); }
-        finally { if (ticks == 280) { client.stop(); } }
+        finally { if (ticks == 340) { client.stop(); } }
     }
     private static void showMenu(Minecraft client, String section) {
         var root = new CompoundTag(); root.putBoolean("development_enabled", true);
@@ -106,8 +113,17 @@ public final class AdminConfigPreview {
     }
     private static void edit(Minecraft client, String key, String value) {
         String label = Component.translatable("saodg.config.setting." + key).getString();
-        client.screen.children().stream().filter(child -> child instanceof net.minecraft.client.gui.components.EditBox field && field.getMessage().getString().equals(label))
-                .map(child -> (net.minecraft.client.gui.components.EditBox) child).findFirst().orElseThrow().setValue(value);
+        var screen = (AdminConfigScreen) client.screen;
+        for (int attempt = 0; attempt <= screen.uiModel().schema().rows("entries").size(); attempt++) {
+            var field = screen.children().stream().filter(child -> child instanceof net.minecraft.client.gui.components.EditBox box && box.getMessage().getString().equals(label))
+                    .map(child -> (net.minecraft.client.gui.components.EditBox) child).findFirst();
+            if (field.isPresent()) { field.get().setValue(value); return; }
+            var model = screen.uiModel();
+            var rows = model.schema().rows("entries").stream().filter(entry -> entry.text("group").equals(model.group())).toList();
+            int target = java.util.stream.IntStream.range(0, rows.size()).filter(i -> rows.get(i).text("key").equals(key)).findFirst().orElseThrow();
+            screen.mouseScrolled(screen.width / 2.0, screen.height / 2.0, target < model.scroll() ? 1 : -1);
+        }
+        throw new AssertionError("Preview field unavailable after scrolling: " + key);
     }
     private AdminConfigPreview() {}
 }

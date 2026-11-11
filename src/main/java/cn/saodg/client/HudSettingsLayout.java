@@ -9,6 +9,8 @@ public record HudSettingsLayout(int screenWidth, int screenHeight) {
     public int top() { return (screenHeight - panelHeight()) / 2; }
     /** Every row that fits above the footer; the local note never takes a row's place (it hides instead). */
     public int visibleRows() { return Math.max(0, Math.min(ROWS, (panelHeight() - 60) / 23)); }
+    /** SAO painter: reserve title/footer, local hint and a scroll range line before 26-pixel rows. */
+    public int saoVisibleRows() { return Math.max(1, Math.min(ROWS, (panelHeight() - 112) / 26)); }
     public int rowY(int visibleIndex) { return top() + 35 + visibleIndex * 23; }
     /** The local-only note, just above the footer (upstream 0.41.66 moved it off the rows). */
     public int hintY() { return top() + panelHeight() - 56; }

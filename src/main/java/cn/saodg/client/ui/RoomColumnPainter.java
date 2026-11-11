@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 public final class RoomColumnPainter {
     private RoomColumnPainter() {}
 
-    public static final int LINE = 10, STAT_H = 18, STAT_GAP = 4, GAP = 6;
+    public static final int LINE = 13, STAT_H = 18, STAT_GAP = 4, GAP = 6;
     public static final float COUNT_SCALE = 1.35F;
     public enum Tone { PLAIN, SECRET, WARN, GOOD }
     /** One count: their label, the count itself and what follows it ({@code 本题失误记录：} {@code 0 / 1} {@code （重置不清除）}). */
