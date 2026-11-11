@@ -13,7 +13,7 @@ import java.util.Properties;
 /**
  * Which SAO palette SAODG's windows and HUD use. With the SAO interface pack edition installed, SAODG follows that
  * pack's window theme by reading its client preferences file read-only (theme=light|dark|auto; Auto follows the world
- * clock and caves with the pack's thresholds). Without it SAODG stays Dark. No class of the pack is referenced.
+ * clock and caves with the pack's thresholds). The local theme override works without the pack; its default stays Dark. No class of the pack is referenced.
  */
 public final class SaodgTheme {
     /** The pack edition's mod id: sao_interface_packui in the release jars, sao in older builds. */
@@ -36,6 +36,10 @@ public final class SaodgTheme {
 
     public static boolean dark() {
         refresh();
+        String local = cn.saodg.client.ClientOptions.THEME.get();
+        if (local.equals("light")) { return false; }
+        if (local.equals("dark")) { return true; }
+        if (local.equals("auto")) { return auto(); }
         if (!present) { return true; }
         return switch (mode) { case "light" -> false; case "dark" -> true; default -> auto(); };
     }

@@ -1,6 +1,5 @@
 package cn.saodg.client.ui;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -13,7 +12,7 @@ public final class SaoHint {
 
     public static void render(GuiGraphics graphics, List<FormattedCharSequence> lines, int mouseX, int mouseY) {
         if (lines == null || lines.isEmpty()) { return; }
-        var font = Minecraft.getInstance().font; var palette = SaodgTheme.palette();
+        var font = cn.saodg.client.ui.type.SaoType.body(); var palette = SaodgTheme.palette();
         int widest = 0; for (var line : lines) { widest = Math.max(widest, font.width(line)); }
         int[] size = SaoPainter.hintSize(widest, lines.size());
         int[] at = SaoPainter.hintPlace(mouseX, mouseY, size[0], size[1], graphics.guiWidth(), graphics.guiHeight());

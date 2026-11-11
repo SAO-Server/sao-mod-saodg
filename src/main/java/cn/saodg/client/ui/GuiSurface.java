@@ -1,21 +1,22 @@
 package cn.saodg.client.ui;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import cn.saodg.client.ui.type.SaoType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.registries.ForgeRegistries;
 
-/** The SAO painter on the game's GuiGraphics: polygons go to the GUI buffer in draw order, text in the game font. */
+/** The SAO painter on the game's GuiGraphics: polygons go to the GUI buffer in draw order, text in {@link SaoType}. */
 public final class GuiSurface implements SaoSurface {
     private final GuiGraphics graphics;
     private final Font font;
 
-    public GuiSurface(GuiGraphics graphics) { this.graphics = graphics; this.font = Minecraft.getInstance().font; }
+    public GuiSurface(GuiGraphics graphics) { this(graphics, SaoType.body()); }
+    public GuiSurface(GuiGraphics graphics, Font font) { this.graphics = graphics; this.font = font; }
 
     @Override public void fill(float x0, float y0, float x1, float y1, int argb) {
         if (x1 <= x0 || y1 <= y0 || (argb >>> 24) == 0) { return; }
@@ -43,6 +44,8 @@ public final class GuiSurface implements SaoSurface {
 
     @Override public void text(String text, float x, float y, int argb) { if (!text.isEmpty()) { graphics.drawString(font, text, x, y, argb, false); } }
     @Override public int textWidth(String text) { return font.width(text); }
+    @Override public void heading(String text, float x, float y, int argb) { if (!text.isEmpty()) { graphics.drawString(SaoType.title(), text, x, y, argb, false); } }
+    @Override public int headingWidth(String text) { return SaoType.title().width(text); }
     @Override public void text(String text, float x, float y, int argb, float scale) {
         if (Math.abs(scale - 1) < 1e-4) { text(text, x, y, argb); return; }
         graphics.pose().pushPose(); graphics.pose().translate(x, y, 0); graphics.pose().scale(scale, scale, 1);

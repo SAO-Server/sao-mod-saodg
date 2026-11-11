@@ -6,9 +6,12 @@ public interface SaoSurface {
     void fill(float x0, float y0, float x1, float y1, int argb);
     /** Convex polygon, x/y pairs. */
     void poly(int argb, float... xy);
-    /** The game font, no drop shadow (the SAO sheets never shadow their ink). */
+    /** The window lettering, no drop shadow (the SAO sheets never shadow their ink). */
     void text(String text, float x, float y, int argb);
     int textWidth(String text);
+    /** A window title, larger than other labels; surfaces with one size draw it as text. */
+    default void heading(String text, float x, float y, int argb) { text(text, x, y, argb); }
+    default int headingWidth(String text) { return textWidth(text); }
     /** Text drawn at {@code scale} from its top-left corner; surfaces that cannot scale draw it full size. */
     default void text(String text, float x, float y, int argb, float scale) { text(text, x, y, argb); }
     /** An item sprite at a 16x16 origin; the preview draws a stand-in. */

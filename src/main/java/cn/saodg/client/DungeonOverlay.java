@@ -17,6 +17,7 @@ public final class DungeonOverlay {
     private static final DungeonHudPainter.Motion MOTION = new DungeonHudPainter.Motion();
 
     public static void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int width, int height) {
+        if (cn.saodg.client.view.HudUi.installed() && cn.saodg.client.view.HudUi.render(uiModel(width, height), graphics, partialTick, width, height)) { return; }
         var minecraft = Minecraft.getInstance(); var run = ClientState.data().getCompound("run");
         if (minecraft.player != null && !minecraft.options.hideGui && run.contains("settlement_remaining")) {
             graphics.drawCenteredString(minecraft.font, Component.translatable("saodg.notice.rewards", (run.getLong("settlement_remaining") + 19) / 20), width / 2, height - 82, 0xF1D58B);
@@ -84,6 +85,19 @@ public final class DungeonOverlay {
                 Component.translatable("saodg.ui.route_keys_secrets", run.getInt("route_keys"), run.getInt("keys"), run.getInt("secrets")).getString(),
                 Component.translatable("saodg.ui.hud_deaths", run.getInt("deaths")).getString(), run.getInt("deaths"),
                 objective, focus, minimap, team);
+    }
+    private static cn.saodg.client.view.UiModels.State hudState;
+    private static long hudStateAt;
+    public static cn.saodg.client.view.UiModels.Hud uiModel(int width, int height) {
+        var client = Minecraft.getInstance(); long time = net.minecraft.Util.getMillis();
+        // The whole projection is copied per read: at most four times a second here, and at once after a sync.
+        if (hudState == null || hudState.generation() != ClientState.generation() || time - hudStateAt >= 250) { hudState = cn.saodg.client.view.ClientUi.read(); hudStateAt = time; }
+        var state = hudState;
+        boolean suppressed = client.screen instanceof DungeonScreen || client.screen instanceof HudSettingsScreen;
+        boolean visible = client.player != null && width > 0 && height > 0 && !client.options.hideGui && !suppressed
+                && !state.run().empty() && !state.run().flag("read_only") && state.preferences().hud();
+        long now = net.minecraft.Util.getMillis();
+        return new cn.saodg.client.view.UiModels.Hud(state, visible, client.player != null, client.options.hideGui, suppressed, now, DungeonNotifications.uiNotice(now));
     }
     private DungeonOverlay() {}
 }
