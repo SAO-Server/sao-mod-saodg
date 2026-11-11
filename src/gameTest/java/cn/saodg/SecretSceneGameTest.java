@@ -29,8 +29,8 @@ public final class SecretSceneGameTest {
             if (!Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.PUZZLE).contains(room.kind())) { continue; }
             helper.assertTrue(room.secrets().size() == room.secretScenes().size(), "Every authored secret must have an explicit scene: " + room.id());
             if (room.kind() == Layout.Kind.PUZZLE || room.kind() == Layout.Kind.ELITE) {
-                helper.assertTrue(room.secretScenes().size() == 1 && room.secretScenes().get(0).kind() == SecretProgress.Kind.INSCRIPTION,
-                        "Puzzle/elite slots guarantee observation objectives: " + room.id());
+                helper.assertTrue(room.secretScenes().size() == 1 && room.secretScenes().get(0).kind() == SecretProgress.Kind.CACHE,
+                        "Puzzle/elite secrets use direct discovery after inscriptions retire: " + room.id());
             }
             var markers = new ArrayList<Point>(room.secrets()); room.secretScenes().forEach(scene -> markers.add(scene.clue()));
             markers.addAll(room.controls()); markers.addAll(room.bossSeals());

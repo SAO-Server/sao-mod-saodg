@@ -30,6 +30,7 @@ public final class DungeonMarker extends Entity {
             case "saodg.marker.puzzle" -> 3;
             case "saodg.marker.reset" -> 4;
             case "saodg.marker.opened" -> 5;
+            case "saodg.marker.clue" -> 6;
             default -> 0;
         });
     }

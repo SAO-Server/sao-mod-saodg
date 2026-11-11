@@ -21,8 +21,8 @@ import net.minecraft.resources.ResourceLocation;
 public final class DungeonMarkerRenderer extends EntityRenderer<DungeonMarker> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(new ResourceLocation("saodg", "dungeon_marker"), "main");
     private static final ResourceLocation TEXTURE = new ResourceLocation("saodg", "textures/entity/dungeon_marker.png");
-    private static final String[] PARTS = {"rune", "chest", "switch", "book", "reset", "opened"};
-    private static final int[] COLORS = {0xFFD779, 0xF6BB55, 0x62E4EF, 0xBAA0FF, 0xFF927F, 0x8CADA1};
+    private static final String[] PARTS = {"rune", "chest", "switch", "book", "reset", "opened", "clue"};
+    private static final int[] COLORS = {0xFFD779, 0xF6BB55, 0x62E4EF, 0xBAA0FF, 0xFF927F, 0x8CADA1, 0x9FD8FF};
     private final ModelPart model;
 
     public DungeonMarkerRenderer(EntityRendererProvider.Context context) { super(context); model = context.bakeLayer(LAYER); }
@@ -43,13 +43,16 @@ public final class DungeonMarkerRenderer extends EntityRenderer<DungeonMarker> {
                 .addBox(3, -3, -1, 2, 4, 2).addBox(1, -1, -1.5F, 5, 2, 3), PartPose.ZERO);
         var opened = root.addOrReplaceChild("opened", CubeListBuilder.create().addBox(-5, -1, -3, 10, 4, 6), PartPose.ZERO);
         opened.addOrReplaceChild("lid", CubeListBuilder.create().addBox(-5.5F, -1, 0, 11, 2, 7), PartPose.offsetAndRotation(0, -2, -3.5F, -1.1F, 0, 0));
+        root.addOrReplaceChild("clue", CubeListBuilder.create().addBox(-2, -2, -2, 4, 4, 4)
+                .addBox(-4, 0, 0, 2, 2, 2).addBox(2, 0, 0, 2, 2, 2)
+                .addBox(0, 2, 0, 2, 2, 2).addBox(0, -4, 0, 2, 2, 2), PartPose.ZERO);
         return LayerDefinition.create(mesh, 32, 32);
     }
     @Override public void render(DungeonMarker entity, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
-        int variant = Math.max(0, Math.min(5, entity.variant())); float age = entity.tickCount + partial;
+        int variant = Math.max(0, Math.min(6, entity.variant())); float age = entity.tickCount + partial;
         for (int i = 0; i < PARTS.length; i++) { model.getChild(PARTS[i]).visible = i == variant; }
         pose.pushPose(); pose.translate(0, .45 + Math.sin(age * .08) * .08, 0);
-        pose.mulPose(Axis.YP.rotationDegrees(age * (variant == 0 ? 2 : .7F)));
+        pose.mulPose(Axis.YP.rotationDegrees(age * (variant == 0 ? 2 : variant == 6 ? 1.4F : .7F)));
         if (variant == 0) { pose.mulPose(Axis.ZP.rotationDegrees(45)); }
         int color = COLORS[variant];
         model.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,

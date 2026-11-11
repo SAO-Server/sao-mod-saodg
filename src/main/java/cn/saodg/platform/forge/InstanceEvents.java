@@ -276,7 +276,12 @@ public final class InstanceEvents {
         if (event.getTarget() instanceof cn.saodg.platform.forge.entity.DungeonMarker || event.getTarget().getTags().contains("saodg_secret_guide") || event.getTarget().getTags().contains("saodg_room_prop")) {
             if (event.getEntity() instanceof ServerPlayer player && event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND && !AssetGuard.frozen(player)) {
                 var service = InstanceService.find(player.server);
-                try { if (service != null) { if (event.getTarget().getTags().contains("saodg_room_prop")) { service.encounters().secrets().prop(player, event.getTarget()); } else { service.encounters().secrets().guide(player, event.getTarget()); } } }
+                try { if (service != null) {
+                    var secrets = service.encounters().secrets();
+                    if (event.getTarget().getTags().contains("saodg_secret_clue")) { secrets.clue(player, event.getTarget()); }
+                    else if (event.getTarget().getTags().contains("saodg_room_prop")) { secrets.prop(player, event.getTarget()); }
+                    else { secrets.guide(player, event.getTarget()); }
+                } }
                 catch (java.io.IOException error) { player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.secret.changed")); }
             }
             event.setCanceled(true); event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS); return;
@@ -298,7 +303,12 @@ public final class InstanceEvents {
         if (event.getTarget() instanceof cn.saodg.platform.forge.entity.DungeonMarker || event.getTarget().getTags().contains("saodg_secret_guide") || event.getTarget().getTags().contains("saodg_room_prop")) {
             if (event.getEntity() instanceof ServerPlayer player && event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND && !AssetGuard.frozen(player)) {
                 var service = InstanceService.find(player.server);
-                try { if (service != null) { if (event.getTarget().getTags().contains("saodg_room_prop")) { service.encounters().secrets().prop(player, event.getTarget()); } else { service.encounters().secrets().guide(player, event.getTarget()); } } }
+                try { if (service != null) {
+                    var secrets = service.encounters().secrets();
+                    if (event.getTarget().getTags().contains("saodg_secret_clue")) { secrets.clue(player, event.getTarget()); }
+                    else if (event.getTarget().getTags().contains("saodg_room_prop")) { secrets.prop(player, event.getTarget()); }
+                    else { secrets.guide(player, event.getTarget()); }
+                } }
                 catch (java.io.IOException error) { player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.secret.changed")); }
             }
             event.setCanceled(true); event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS); return;

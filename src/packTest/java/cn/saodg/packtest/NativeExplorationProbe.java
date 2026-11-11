@@ -1,7 +1,6 @@
 package cn.saodg.packtest;
 
 import cn.saodg.application.InstanceService;
-import cn.saodg.domain.exploration.SecretProgress;
 import cn.saodg.domain.layout.Layout;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.platform.forge.ReturnLocation;
@@ -22,11 +21,11 @@ import java.util.*;
 /** Explore the generated side rooms before the blood portal, using actual right-click packets. */
 final class NativeExplorationProbe {
     final Map<String, Object> report = new LinkedHashMap<>();
-    private final Set<String> read = new HashSet<>(), lockedChecked = new HashSet<>();
+    private final Set<String> read = new HashSet<>();
     private List<Layout.PlacedRoom> rooms;
     private Set<Integer> foreignCompleted;
     private Set<String> foreignSecrets;
-    private int roomIndex, entered, since, sequence, clicks, duplicates, inscriptions;
+    private int roomIndex, entered, since, sequence, clicks, duplicates;
     private int soloSealInputs;
     private boolean sealResetChecked;
     private BlockPos duplicate;
@@ -105,31 +104,23 @@ final class NativeExplorationProbe {
             String key = placed.index() + ":" + index; if (run.record.secrets.contains(key)) { continue; }
             int selected = index; var scene = definition.secretScenes().stream().filter(value -> value.index() == selected).findFirst().orElse(null);
             var at = StructurePlacer.world(run.record.slot, placed, definition, definition.secrets().get(index));
-            if (scene != null && scene.kind() == SecretProgress.Kind.INSCRIPTION && !lockedChecked.contains(key)) {
-                int before = run.record.secrets.size(); var actions = Map.copyOf(run.record.actions); click(runtime, team.actors.get(Math.min(1, team.actors.size() - 1)).player(), at);
-                require(run.record.secrets.size() == before && run.record.actions.equals(actions), "Inscription cache was claimed without reading its clue");
-                lockedChecked.add(key); return false;
-            }
             if (scene != null && !read.contains(key)) {
                 var actions = Map.copyOf(run.record.actions); click(runtime, owner, StructurePlacer.world(run.record.slot, placed, definition, scene.clue()));
                 require(run.record.actions.equals(actions), "Clue-only reading granted participation"); read.add(key); return false;
             }
-            int before = run.record.secrets.size(), oldReader = run.record.actions.getOrDefault(owner.getUUID(), 0);
+            int before = run.record.secrets.size();
             var finder = team.actors.get(Math.min(1, team.actors.size() - 1)).player(); int oldFinder = run.record.actions.getOrDefault(finder.getUUID(), 0); click(runtime, finder, at);
             require(run.record.secrets.contains(key) && run.record.secrets.size() == before + 1 && run.record.actions.getOrDefault(finder.getUUID(), 0) == oldFinder + 1, "Physical secret claim did not produce one shared fact and finder action");
-            if (scene != null && scene.kind() == SecretProgress.Kind.INSCRIPTION) {
-                require(run.record.actions.getOrDefault(owner.getUUID(), 0) == oldReader + 1, "Shared inscription decoder did not receive its one contribution"); inscriptions++;
-            }
             duplicate = at; duplicateSecrets = run.record.secrets.size(); duplicateActions = Map.copyOf(run.record.actions); return false;
         }
         require(run.record.completed.contains(placed.index()), "Explored room did not complete: " + placed.definitionId());
         if (++roomIndex < rooms.size()) { soloSealInputs = 0; sealResetChecked = false; enter(runtime, team, rooms.get(roomIndex)); entered = tick; return false; }
         int total = rooms.stream().mapToInt(room -> run.snapshot.rooms().get(room.definitionId()).secrets().size()).sum();
-        require(run.record.secrets.size() == total && duplicates == total && inscriptions > 0, "Full secrets, duplicate controls or inscription sharing missing");
+        require(run.record.secrets.size() == total && duplicates == total, "Full direct secret discovery or duplicate controls missing");
         require(puzzles.size() == rooms.stream().filter(room -> room.kind() == Layout.Kind.PUZZLE).count()
                 && puzzles.values().stream().allMatch(puzzle -> Boolean.TRUE.equals(puzzle.get("completed"))), "Not every generated puzzle was completed");
         report.put("all_exploration_rooms_completed", rooms.size()); report.put("all_secrets", total); report.put("duplicate_packets_unchanged", duplicates);
-        report.put("inscription_decoders", inscriptions); report.put("shared_inscription_decoders", team.actors.size() > 1 ? inscriptions : 0);
+        report.put("inscription_decoders", 0); report.put("shared_inscription_decoders", 0);
         report.put("physical_use_item_on_packets", clicks); report.put("foreign_progress_unchanged", true);
         var blood = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow(); enter(runtime, team, blood);
         done = true; return true;

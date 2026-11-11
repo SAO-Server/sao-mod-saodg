@@ -5,6 +5,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RoomGuidanceTest {
+    @Test void roomGuidanceIsLimitedToTheSpawnDoorAndPuzzleRooms() {
+        assertTrue(RoomGuidance.hasRoomGuide(Layout.Kind.ENTRANCE));
+        assertTrue(RoomGuidance.hasRoomGuide(Layout.Kind.PUZZLE));
+        for (var kind : new Layout.Kind[]{Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.SAFE, Layout.Kind.OUTPOST, Layout.Kind.BOSS}) {
+            assertFalse(RoomGuidance.hasRoomGuide(kind), kind.name());
+        }
+    }
     @Test void activeRoomsExplainTheirOwnMechanics() {
         for (var kind : Layout.Kind.values()) { assertFalse(RoomGuidance.next(kind, false, false, false, false).isBlank()); }
         assertEquals("saodg.room.guide.elite", RoomGuidance.next(Layout.Kind.ELITE, false, false, false, false));

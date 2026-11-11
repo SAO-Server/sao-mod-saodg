@@ -9,6 +9,7 @@ build/
 run-data/
 
 # Local tools and IDE state; never publish optional mod binaries or worlds.
+mise.local.toml
 libs/
 .idea/
 .vscode/

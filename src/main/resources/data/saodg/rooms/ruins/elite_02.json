@@ -126,7 +126,7 @@
     "secret_scenes": [
         {
             "index": 0,
-            "kind": "inscription",
+            "kind": "cache",
             "clue": [
                 43,
                 2,

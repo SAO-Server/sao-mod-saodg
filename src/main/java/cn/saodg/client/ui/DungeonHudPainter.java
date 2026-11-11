@@ -13,6 +13,7 @@ public final class DungeonHudPainter {
     private DungeonHudPainter() {}
 
     public static final int CARD_W = 132, CARD_H = 82, HEADER = 13, GAP = 4, MAP_CELL = 10, MAP_TILE = MAP_CELL * 6 + 4, MEMBER_H = 17;
+    public static final double MAP_SCALE_MIN = .75, MAP_SCALE_MAX = 1.25;
     /** Key chip accents: route (withered) keys, boss keys, secrets. */
     public static final int[] KEY_ACCENTS = {0xFFE0AA22, 0xFFE84F70, 0xFF8865B4};
 
@@ -39,11 +40,30 @@ public final class DungeonHudPainter {
         float flash(long at, long now) { long age = now - at; return age < 0 || age > 1600 ? 0 : 1 - age / 1600F; }
     }
 
+    /** The map slider changes the map block only; non-finite or stale values fall back to its original size. */
+    public static double normalizeMapScale(double scale) {
+        return Double.isFinite(scale) ? Math.max(MAP_SCALE_MIN, Math.min(MAP_SCALE_MAX, scale)) : 1;
+    }
+
+    public static int scaledMapDimension(int base, double scale) {
+        return Math.max(1, (int) Math.round(base * normalizeMapScale(scale)));
+    }
+
+    public static int mapTile(double scale) { return scaledMapDimension(MAP_TILE, scale); }
+
+    public static int mapCell(double scale) { return Math.max(1, (mapTile(scale) - 4) / 6); }
+
     /** Block size {width, height} for the arrangement. */
     public static int[] size(boolean map, int members, boolean horizontal) {
+        return size(map, members, horizontal, 1);
+    }
+
+    /** Block size {width, height} for the arrangement at the independent map size. */
+    public static int[] size(boolean map, int members, boolean horizontal, double mapScale) {
         boolean side = horizontal && map;
-        int w = side ? CARD_W + GAP + MAP_TILE : CARD_W;
-        int h = side ? Math.max(CARD_H, MAP_TILE) : CARD_H + (map ? GAP + MAP_TILE : 0);
+        int tile = mapTile(mapScale);
+        int w = side ? CARD_W + GAP + tile : CARD_W;
+        int h = side ? Math.max(CARD_H, tile) : CARD_H + (map ? GAP + tile : 0);
         if (members > 0) { h += GAP + members * MEMBER_H; }
         return new int[] {w, h};
     }
@@ -53,10 +73,18 @@ public final class DungeonHudPainter {
         if (out.isEmpty()) { out.add(text); } return out;
     }
 
-    /** Paints at the origin; returns where the room map goes {x, y} (drawMap's origin at MAP_CELL), or null without a map. */
+    /** Paints at the origin with the original map size. */
     public static int[] paint(SaoSurface s, SaoPalette p, Data d, Motion m, boolean horizontal, long now) {
+        return paint(s, p, d, m, horizontal, now, 1);
+    }
+
+    /**
+     * Paints at the origin; returns where the room map goes {x, y, cell size}, or null without a map.
+     * The fixed card text and team rows keep their dimensions while only the map tile follows {@code mapScale}.
+     */
+    public static int[] paint(SaoSurface s, SaoPalette p, Data d, Motion m, boolean horizontal, long now, double mapScale) {
         int members = Math.min(4, d.team().size());
-        int[] size = size(d.map(), members, horizontal);
+        int[] size = size(d.map(), members, horizontal, mapScale);
         // ---- card ----
         SaoPainter.hudPlate(s, p, 0, 0, CARD_W, CARD_H, HEADER);
         if (d.alert()) { s.fill(0, 0, CARD_W, HEADER, SaoPalette.alpha(p.amber(), .10F + .16F * SaoPainter.pulse(now, 1400))); s.fill(0, 0, 1.5F, HEADER, p.amber()); }
@@ -99,14 +127,15 @@ public final class DungeonHudPainter {
         // ---- map tile ----
         int[] map = null;
         if (d.map()) {
+            int tile = mapTile(mapScale);
             int mx = horizontal ? CARD_W + GAP : 0, my = horizontal ? 0 : CARD_H + GAP;
-            s.fill(mx - 1, my, mx + MAP_TILE + 1, my + MAP_TILE + 1.2F, 0x18000000);
-            s.fill(mx, my, mx + MAP_TILE, my + MAP_TILE, p.hudBody());
-            SaoPainter.outline(s, mx, my, MAP_TILE, MAP_TILE, .5F, SaoPalette.alpha(p.rule(), .7F));
+            s.fill(mx - 1, my, mx + tile + 1, my + tile + 1.2F, 0x18000000);
+            s.fill(mx, my, mx + tile, my + tile, p.hudBody());
+            SaoPainter.outline(s, mx, my, tile, tile, .5F, SaoPalette.alpha(p.rule(), .7F));
             int tick = SaoPalette.alpha(p.amber(), .7F + .3F * SaoPainter.pulse(now, 2400));
             s.fill(mx, my, mx + 6, my + 1, tick); s.fill(mx, my, mx + 1, my + 6, tick);
-            s.fill(mx + MAP_TILE - 6, my + MAP_TILE - 1, mx + MAP_TILE, my + MAP_TILE, tick); s.fill(mx + MAP_TILE - 1, my + MAP_TILE - 6, mx + MAP_TILE, my + MAP_TILE, tick);
-            map = new int[] {mx + 2, my + 2};
+            s.fill(mx + tile - 6, my + tile - 1, mx + tile, my + tile, tick); s.fill(mx + tile - 1, my + tile - 6, mx + tile, my + tile, tick);
+            map = new int[] {mx + 2, my + 2, mapCell(mapScale)};
         }
         // ---- team rows ----
         if (members > 0) {

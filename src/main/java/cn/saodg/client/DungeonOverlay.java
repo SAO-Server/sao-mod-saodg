@@ -47,11 +47,12 @@ public final class DungeonOverlay {
             return;
         }
         var data = data(run, ClientOptions.MINIMAP.get(), ClientOptions.TEAM.get());
+        double mapScale = ClientOptions.MAP_SIZE.get();
         int members = Math.min(4, data.team().size());
         var place = HudDock.place(width, height, guiScale,
-                DungeonHudPainter.size(data.map(), members, false), DungeonHudPainter.size(data.map(), members, true),
+                DungeonHudPainter.size(data.map(), members, false, mapScale), DungeonHudPainter.size(data.map(), members, true, mapScale),
                 ClientOptions.SCALE.get(), ClientOptions.X.get(), ClientOptions.Y.get());
-        int[] size = DungeonHudPainter.size(data.map(), members, place.horizontal());
+        int[] size = DungeonHudPainter.size(data.map(), members, place.horizontal(), mapScale);
         // The card is one more block of the HUD column: the HUD's width, left edge, scale and gap.
         var notice = DungeonNotifications.frame(width, height, size[0]);
         if (notice == null) { notice = DungeonNotifications.consoleFrame(run.getCompound("room_objective"), size[0], Util.getMillis()); }
@@ -64,9 +65,9 @@ public final class DungeonOverlay {
         long now = Util.getMillis(); MOTION.update(data, now);
         graphics.pose().pushPose(); graphics.pose().translate(place.x(), place.y(), 0); graphics.pose().scale((float) place.scale(), (float) place.scale(), 1);
         var surface = new GuiSurface(graphics);
-        int[] map = DungeonHudPainter.paint(surface, SaodgTheme.palette(), data, MOTION, place.horizontal(), now);
+        int[] map = DungeonHudPainter.paint(surface, SaodgTheme.palette(), data, MOTION, place.horizontal(), now, mapScale);
         surface.flush();
-        if (map != null) { DungeonScreen.drawMap(graphics, run, map[0], map[1], DungeonHudPainter.MAP_CELL); }
+        if (map != null) { DungeonScreen.drawMap(graphics, run, map[0], map[1], map[2]); }
         graphics.pose().popPose();
         if (card != null) { DungeonNotifications.paint(graphics, notice, card); }
     }
