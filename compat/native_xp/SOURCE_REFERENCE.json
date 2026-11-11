@@ -42,5 +42,11 @@
       "local.sao.gameplay.mixin.ProgressionDataMixin": "c9dfe842d4bc50dc41f101ffc3ecf307f045e6ae163899f3a0feab3bdbb76c5a"
     },
     "verification": "2026-11-01 static javap comparison: mixin instructions identical after constant-pool normalization; GrowthPolicy differs only by equivalent loop-back jump. Runtime pack acceptance pending. Same curve-v2 owner ID retained."
+  },
+  "oath_08_base_variant": {
+    "file": "mod_1cab0b39_1cab0b39-1.2.0-r234-neoforge.jar",
+    "sha256": "d951db01777c30802b7f0fe48aa9cbba29ebe2b26024814687d3a26b5ceba421",
+    "player_data_sha256": "714d12e48c4c8c6bc4b83692297e1da3b8e35f0b49b8bb31210eb3ac3d4c14f3",
+    "verification": "2026-11-11: javap confirms native xp(ServerPlayer,int), SaoProgress/xp storage and base cap 245025; ExternalKillXp is byte-identical to the pinned original. Installed NeoForge GrowthPolicy and both curve mixins match the existing allowlist. Same native owner IDs and receipt rules retained. Runtime pack acceptance pending. Agent assisted."
   }
 }

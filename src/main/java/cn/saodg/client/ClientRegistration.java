@@ -31,6 +31,7 @@ public final class ClientRegistration {
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.BLOOD_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.EXIT_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
     }); }
+    @SubscribeEvent public static void markerLayer(net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) { event.registerLayerDefinition(DungeonMarkerRenderer.LAYER, DungeonMarkerRenderer::layer); }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.register(MENU); }
     @SubscribeEvent public static void overlays(RegisterGuiOverlaysEvent event) { event.registerAboveAll("dungeon", DungeonOverlay::render); }
     @SubscribeEvent
@@ -42,6 +43,7 @@ public final class ClientRegistration {
         event.registerEntityRenderer(SaodgRegistries.ENEMY.get(), RuinsEnemyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.DUELIST.get(), RuinsEnemyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.CHANNELER.get(), RuinsEnemyRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.MARKER.get(), DungeonMarkerRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.DUNGEON_KEY.get(), DungeonKeyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.REWARD_CHEST_ENTITY.get(), DungeonRewardChestRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.MATH_NPC.get(), net.minecraft.client.renderer.entity.VillagerRenderer::new);

@@ -43,6 +43,7 @@ public final class RunRecord {
     public final Set<String> secrets = new HashSet<>();
     /** First decoder only; reading remains distinct from a confirmed discovery/action. */
     public final Map<String, UUID> secretReaders = new HashMap<>();
+    public final Set<Long> openedLootChests = new HashSet<>();
     public cn.saodg.domain.exploration.EventSettings eventSettings = cn.saodg.domain.exploration.EventSettings.LEGACY;
     public boolean interactiveEvents;
     public final Set<Integer> eventClears = new HashSet<>(), completedEvents = new HashSet<>();
@@ -219,6 +220,7 @@ public final class RunRecord {
             var value = new CompoundTag(); value.putString("secret", entry.getKey()); value.putUUID("reader", entry.getValue()); readers.add(value);
         });
         tag.put("secret_readers", readers);
+        tag.putLongArray("opened_loot_chests", openedLootChests.stream().sorted().mapToLong(Long::longValue).toArray());
         var events = new ListTag();
         roomEvents.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
             var value = new CompoundTag(); value.putInt("room", entry.getKey()); value.putString("event", entry.getValue().name()); events.add(value);
@@ -408,6 +410,12 @@ public final class RunRecord {
             }
             for (int i : tag.getIntArray("discovered")) { run.discovered.add(i); }
             for (Tag entry : tag.getList("secrets", Tag.TAG_STRING)) { run.secrets.add(entry.getAsString()); }
+            if (tag.contains("opened_loot_chests")) {
+                if (!tag.contains("opened_loot_chests", Tag.TAG_LONG_ARRAY) || tag.getLongArray("opened_loot_chests").length > 4096) { throw new IllegalArgumentException("invalid loot chest receipts"); }
+                for (long position : tag.getLongArray("opened_loot_chests")) {
+                    if (!run.openedLootChests.add(position)) { throw new IllegalArgumentException("duplicate loot chest receipt"); }
+                }
+            }
             if (tag.contains("secret_readers")) {
                 RewardCodec.requireList(tag, "secret_readers");
                 for (Tag entry : tag.getList("secret_readers", Tag.TAG_COMPOUND)) {

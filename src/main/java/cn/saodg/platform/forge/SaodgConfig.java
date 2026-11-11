@@ -148,7 +148,7 @@ public final class SaodgConfig {
             builder.push(DIFFICULTIES.get(i));
             var floor = builder.defineInRange("requiredFloor", i * 5, 0, 100);
             ForgeConfigSpec.ConfigValue<String> type = builder.define("enemyType", "AUTO", value -> value instanceof String s && cn.saodg.domain.encounter.EncounterTuning.TYPES.contains(s));
-            var count = builder.comment("0 uses authored population; 1-16 requests a per-wave count, clamped to mandatory stars and survivor budgets.").defineInRange("enemyCount", 0, 0, 16);
+            var count = builder.comment("0 uses area-scaled population; 1-64 requests a per-wave count, clamped to mandatory stars and survivor budgets.").defineInRange("enemyCount", 0, 0, cn.saodg.domain.encounter.EncounterBalance.WAVE_CAP);
             double multiplier = new double[] {1, 1.25, 1.6, 2}[i];
             var health = builder.defineInRange("healthMultiplier", multiplier, .1, 10);
             var attack = builder.defineInRange("attackMultiplier", multiplier, .1, 10);

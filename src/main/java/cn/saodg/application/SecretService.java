@@ -23,7 +23,7 @@ public final class SecretService {
     private final InstanceService instances;
     private final EncounterService encounters;
     public SecretService(MinecraftServer server, InstanceService instances, EncounterService encounters) { this.server = server; this.instances = instances; this.encounters = encounters; }
-    public void closed(UUID run) { /* State belongs to the durable run record. */ }
+    public void closed(UUID run) { var entities = guides.remove(run); if (entities != null) { entities.values().forEach(net.minecraft.world.entity.Entity::discard); } var markers = props.remove(run); if (markers != null) { markers.values().forEach(net.minecraft.world.entity.Entity::discard); } }
     private boolean allowed(InstanceService.RuntimeRun run, Layout.PlacedRoom room, ServerPlayer player) {
         return server.isSameThread() && instances.healthy() && player.server == server && server.getPlayerList().getPlayer(player.getUUID()) == player
                 && run != null && instances.run(run.record.id) == run && room != null && run.record.phase.isCombatTimed() && run.record.phase != RunPhase.BOSS_ACTIVE
@@ -40,6 +40,133 @@ public final class SecretService {
     private static String id(int room, int index) { return room + ":" + index; }
     public int found(InstanceService.RuntimeRun run, int room, int total) {
         int count = 0; for (int index = 0; index < total; index++) { if (run.record.secrets.contains(id(room, index))) { count++; } } return count;
+    }
+    private final java.util.Map<UUID, java.util.Map<String, cn.saodg.platform.forge.entity.DungeonMarker>> props = new java.util.HashMap<>();
+    private final java.util.Map<UUID, java.util.Map<Integer, cn.saodg.platform.forge.entity.DungeonMarker>> guides = new java.util.HashMap<>();
+    public void tick(InstanceService.RuntimeRun run) {
+        if (server.getTickCount() % 20 != 0 || run.layout == null) { return; }
+        var level = server.getLevel(InstanceServiceDimension.KEY);
+        if (level == null) { return; }
+        var active = guides.computeIfAbsent(run.record.id, ignored -> new java.util.HashMap<>());
+        for (int room : run.record.discovered) {
+            var placed = run.layout.rooms().stream().filter(candidate -> candidate.index() == room).findFirst().orElse(null);
+            if (placed == null) { continue; }
+            var definition = run.snapshot.rooms().get(placed.definitionId());
+            for (int index = 0; index < definition.secrets().size(); index++) {
+                var target = StructurePlacer.world(run.record.slot, placed, definition, definition.secrets().get(index));
+                boolean found = run.record.secrets.contains(id(room, index));
+                if (level.getBlockState(target).is(Blocks.LODESTONE)) {
+                    level.setBlock(target, Blocks.CHEST.defaultBlockState(), 2);
+                }
+                prop(run, placed, target, "secret:" + index, found ? "saodg.marker.opened" : "saodg.marker.treasure");
+            }
+            for (int index = 0; index < definition.controls().size(); index++) {
+                prop(run, placed, StructurePlacer.world(run.record.slot, placed, definition, definition.controls().get(index)), "control:" + index, "saodg.marker.control");
+            }
+            if (definition.puzzleScene() != null) {
+                prop(run, placed, StructurePlacer.world(run.record.slot, placed, definition, definition.puzzleScene().clue()), "puzzle", "saodg.marker.puzzle");
+                prop(run, placed, StructurePlacer.world(run.record.slot, placed, definition, definition.puzzleScene().reset()), "reset", "saodg.marker.reset");
+            }
+            var at = StructurePlacer.world(run.record.slot, placed, definition, definition.arrival());
+            var guide = active.get(room);
+            if (guide == null || guide.isRemoved()) {
+                for (var old : level.getEntitiesOfClass(cn.saodg.platform.forge.entity.DungeonMarker.class, new net.minecraft.world.phys.AABB(at).inflate(3), e -> e.getTags().contains("saodg_secret_guide"))) { old.discard(); }
+                guide = cn.saodg.platform.forge.SaodgRegistries.MARKER.get().create(level);
+                guide.setPos(at.getX() + .5, at.getY() + .3, at.getZ() + .5);
+                guide.appearance("saodg.room.guide");
+                guide.setCustomName(Component.translatable("saodg.room.guide")); guide.setCustomNameVisible(true);
+                guide.addTag("saodg_secret_guide");
+                guide.getPersistentData().putUUID("run", run.record.id); guide.getPersistentData().putInt("room", room);
+                level.addFreshEntity(guide); active.put(room, guide);
+                for (var scene : definition.secretScenes()) {
+                    var clue = StructurePlacer.world(run.record.slot, placed, definition, scene.clue());
+                    if (level.getBlockState(clue).is(Blocks.GILDED_BLACKSTONE)) { level.setBlock(clue, Blocks.AIR.defaultBlockState(), 2); }
+                }
+            }
+            guide.setPos(at.getX() + .5, at.getY() + .3, at.getZ() + .5);
+            guide.setYRot((server.getTickCount() * 3) % 360);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANT, guide.getX(), guide.getY() + 1, guide.getZ(), 6, 0.3, 0.2, 0.3, 0.02);
+        }
+    }
+    private void prop(InstanceService.RuntimeRun run, Layout.PlacedRoom placed, BlockPos at, String key,
+                      String label) {
+        var level = server.getLevel(InstanceServiceDimension.KEY);
+        var markers = props.computeIfAbsent(run.record.id, ignored -> new java.util.HashMap<>());
+        String identity = placed.index() + ":" + key;
+        var entity = markers.get(identity);
+        if (entity == null || entity.isRemoved()) {
+            for (var old : level.getEntitiesOfClass(cn.saodg.platform.forge.entity.DungeonMarker.class, new net.minecraft.world.phys.AABB(at).inflate(2), e -> e.getTags().contains("saodg_room_prop") && identity.equals(e.getPersistentData().getString("identity")))) { old.discard(); }
+            entity = cn.saodg.platform.forge.SaodgRegistries.MARKER.get().create(level);
+            entity.setPos(at.getX() + .5, at.getY() + .8, at.getZ() + .5);
+            entity.addTag("saodg_room_prop"); entity.getPersistentData().putUUID("run", run.record.id);
+            entity.getPersistentData().putInt("room", placed.index()); entity.getPersistentData().putLong("target", at.asLong());
+            entity.getPersistentData().putString("identity", identity); level.addFreshEntity(entity); markers.put(identity, entity);
+        }
+        entity.appearance(label);
+        entity.setCustomName(Component.translatable(label)); entity.setCustomNameVisible(true);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, at.getX() + .5, at.getY() + 1.5, at.getZ() + .5, 2, .15, .2, .15, 0);
+    }
+    public boolean prop(ServerPlayer player, net.minecraft.world.entity.Entity entity) throws IOException {
+        var run = instances.runForPlayer(player.getUUID());
+        var placed = run == null ? null : encounters.roomAt(run, player.blockPosition());
+        if (!allowed(run, placed, player) || !entity.getTags().contains("saodg_room_prop")
+                || !entity.getPersistentData().hasUUID("run") || !run.record.id.equals(entity.getPersistentData().getUUID("run"))
+                || placed.index() != entity.getPersistentData().getInt("room") || player.distanceToSqr(entity) > 36) { return false; }
+        return encounters.interact(player, BlockPos.of(entity.getPersistentData().getLong("target")));
+    }
+    private void openChest(ServerPlayer player, BlockPos position) throws IOException {
+        var run = instances.runForPlayer(player.getUUID());
+        if (run != null && player.serverLevel().getBlockEntity(position) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
+            long receipt = position.asLong();
+            if (!run.record.openedLootChests.contains(receipt)) {
+                run.record.openedLootChests.add(receipt);
+                try { instances.checkpoint(); } catch (IOException error) { run.record.openedLootChests.remove(receipt); throw error; }
+                chest.setLootTable(new net.minecraft.resources.ResourceLocation("saodg", "chests/secret"), run.record.id.getLeastSignificantBits() ^ position.asLong());
+            }
+            var placed = encounters.roomAt(run, position);
+            player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, actor) ->
+                    new net.minecraft.world.inventory.ChestMenu(net.minecraft.world.inventory.MenuType.GENERIC_9x3, id, inventory, chest, 3) {
+                        @Override public boolean stillValid(net.minecraft.world.entity.player.Player viewer) {
+                            return viewer instanceof ServerPlayer member && allowed(run, placed, member)
+                                    && !cn.saodg.platform.forge.AssetGuard.frozen(member) && super.stillValid(viewer);
+                        }
+                    }, Component.translatable("saodg.marker.treasure")));
+
+        }
+    }
+    public boolean guide(ServerPlayer player, net.minecraft.world.entity.Entity entity) throws IOException {
+        var run = instances.runForPlayer(player.getUUID());
+        var placed = run == null ? null : encounters.roomAt(run, player.blockPosition());
+        if (!allowed(run, placed, player) || !entity.getTags().contains("saodg_secret_guide")
+                || !entity.getPersistentData().hasUUID("run") || !run.record.id.equals(entity.getPersistentData().getUUID("run"))
+                || placed.index() != entity.getPersistentData().getInt("room") || player.distanceToSqr(entity) > 25 || !player.hasLineOfSight(entity)) { return false; }
+        var definition = run.snapshot.rooms().get(placed.definitionId());
+        var view = encounters.roomInteraction().view(player);
+        player.sendSystemMessage(Component.translatable("saodg.room.guide.header", placed.index() + 1,
+                Component.translatable("saodg.room.kind." + placed.kind().name().toLowerCase(java.util.Locale.ROOT))));
+        player.sendSystemMessage(Component.translatable(cn.saodg.domain.exploration.RoomGuidance.next(placed.kind(),
+                run.record.completed.contains(placed.index()), view.getBoolean("event_pending") && view.getBoolean("event_required"),
+                run.record.phase == RunPhase.BOSS_READY, definition.puzzle().equals("math"))));
+        if (view.contains("wave")) {
+            player.sendSystemMessage(Component.translatable("saodg.room.guide.wave", view.getInt("wave"), view.getInt("waves"), view.getInt("remaining")));
+        }
+        if (placed.kind() == Layout.Kind.PUZZLE && !definition.puzzle().isEmpty()) {
+            player.sendSystemMessage(Component.translatable("saodg.room.guide.puzzle_type", Component.translatable("saodg.puzzle.type." + definition.puzzle())));
+        }
+        player.sendSystemMessage(Component.translatable("saodg.room.guide.legend"));
+        if (definition.secrets().isEmpty()) { player.sendSystemMessage(Component.translatable("saodg.room.guide.no_secrets")); return true; }
+        player.sendSystemMessage(Component.translatable("saodg.room.guide.secrets", found(run, placed.index(), definition.secrets().size()), definition.secrets().size()));
+        player.sendSystemMessage(Component.translatable("saodg.secret.mechanics"));
+        for (var scene : definition.secretScenes()) {
+            String key = id(placed.index(), scene.index());
+            if (!run.record.secretReaders.containsKey(key)) {
+                run.record.secretReaders.put(key, player.getUUID());
+                try { instances.checkpoint(); } catch (IOException error) { run.record.secretReaders.remove(key); throw error; }
+            }
+            player.sendSystemMessage(Component.translatable(scene.text()));
+        }
+        player.sendSystemMessage(Component.translatable("saodg.secret.recall_tip"));
+        return true;
     }
     public boolean interact(InstanceService.RuntimeRun run, Layout.PlacedRoom placed, DungeonContent.Room definition, ServerPlayer player, BlockPos position) throws IOException {
         if (!allowed(run, placed, player) || run.snapshot.rooms().get(placed.definitionId()) != definition || !encounters.roomInteraction().reachable(player, position)) { return false; }
@@ -62,11 +189,11 @@ public final class SecretService {
         }
         for (int index = 0; index < definition.secrets().size(); index++) {
             if (!position.equals(StructurePlacer.world(run.record.slot, placed, definition, definition.secrets().get(index)))) { continue; }
-            if (run.record.secrets.contains(id(placed.index(), index))) { player.sendSystemMessage(Component.translatable("saodg.secret.already")); return true; }
+            if (run.record.secrets.contains(id(placed.index(), index))) { openChest(player, position); player.sendSystemMessage(Component.translatable("saodg.secret.already")); return true; }
             int selected = index; var scene = definition.secretScenes().stream().filter(candidate -> candidate.index() == selected).findFirst().orElse(null);
             java.util.Set<UUID> contributors;
             if (scene != null) {
-                if (!player.level().getBlockState(position).is(Blocks.LODESTONE)) { player.sendSystemMessage(Component.translatable("saodg.secret.changed")); return true; }
+                if (!player.level().getBlockState(position).is(Blocks.LODESTONE) && !player.level().getBlockState(position).is(Blocks.CHEST)) { player.sendSystemMessage(Component.translatable("saodg.secret.changed")); return true; }
                 var state = state(run, placed.index(), scene); var outcome = state.claim(player.getUUID());
                 if (outcome != SecretProgress.Result.FOUND) {
                     player.sendSystemMessage(Component.translatable(outcome == SecretProgress.Result.NEED_CLUE ? "saodg.secret.need_clue" : "saodg.secret.already")); return true;
@@ -76,6 +203,7 @@ public final class SecretService {
             if (run.record.secrets.add(id(placed.index(), index))) {
                 for (UUID member : contributors) { run.record.recordAction(member, "secret:" + placed.index() + ":" + index); }
                 instances.checkpoint(); // Seal the shared fact before presentation. No physical loot or extra currency.
+                openChest(player, position);
                 encounters.roomEvents().secretFound(run, placed.index(), player);
                 cn.saodg.platform.forge.DungeonSounds.party(server, run, cn.saodg.platform.forge.DungeonSounds.Cue.SECRET_FOUND);
                 if (scene != null && player.level().getBlockState(position).is(Blocks.LODESTONE)) { player.serverLevel().setBlock(position, Blocks.CHISELED_STONE_BRICKS.defaultBlockState(), 2); }
@@ -86,6 +214,7 @@ public final class SecretService {
             }
             return true;
         }
+        if (player.serverLevel().getBlockEntity(position) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity) { openChest(player, position); return true; }
         return false;
     }
     /** Recall only read clues in the actor's current discovered room; no hidden coordinates. */

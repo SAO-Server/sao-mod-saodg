@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class EncounterTuningTest {
     @Test void configuredCountsKeepMandatoryStarsAndBoundOptionalSurvivorsAcrossWaves() {
         for (int waves = 1; waves <= 64; waves++) {
-            for (int requested = 0; requested <= 16; requested++) {
+            for (int requested = 0; requested <= EncounterBalance.WAVE_CAP; requested++) {
                 var tuning = new EncounterTuning("minecraft:zombie", requested, 2, 1.5, false);
                 int count = tuning.population(5, 1, 3, waves);
                 assertTrue(count >= 3 && count <= EncounterBalance.WAVE_CAP);

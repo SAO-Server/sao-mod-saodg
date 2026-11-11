@@ -47,7 +47,7 @@ public final class AdminConfigCatalog {
         SaodgConfig.DIFFICULTY.values().forEach(settings -> {
             integer(settings.requiredFloor(), "difficulty", 0, 100, Effect.NEW_RUN);
             add(settings.enemyType(), "difficulty", Kind.ENUM, Effect.NEW_RUN, 0, 0, cn.saodg.domain.encounter.EncounterTuning.TYPES);
-            integer(settings.enemyCount(), "difficulty", 0, 16, Effect.NEW_RUN);
+            integer(settings.enemyCount(), "difficulty", 0, cn.saodg.domain.encounter.EncounterBalance.WAVE_CAP, Effect.NEW_RUN);
             decimal(settings.healthMultiplier(), "difficulty", .1, 10, Effect.NEW_RUN);
             decimal(settings.attackMultiplier(), "difficulty", .1, 10, Effect.NEW_RUN);
             bool(settings.supportMobs(), "difficulty", Effect.NEW_RUN);

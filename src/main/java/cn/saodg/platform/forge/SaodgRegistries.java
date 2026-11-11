@@ -22,6 +22,25 @@ public final class SaodgRegistries {
     public static final RegistryObject<Item> TREASURED_CHEST_ITEM = ITEMS.register("reward_chest_treasured", () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
     public static final RegistryObject<Item> CRIMSON_CHEST_ITEM = ITEMS.register("reward_chest_crimson", () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
     public static final RegistryObject<Item> AZURE_CHEST_ITEM = ITEMS.register("reward_chest_azure", () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    // Authoring items place vanilla markers, so saved structures remain portable.
+    public static final RegistryObject<Item> MARKER_SPAWN = marker("marker_spawn", net.minecraft.world.level.block.Blocks.RED_CONCRETE);
+    public static final RegistryObject<Item> MARKER_ELITE = marker("marker_elite", net.minecraft.world.level.block.Blocks.ORANGE_CONCRETE);
+    public static final RegistryObject<Item> MARKER_BOSS = marker("marker_boss", net.minecraft.world.level.block.Blocks.PURPLE_CONCRETE);
+    public static final RegistryObject<Item> MARKER_SECRET = marker("marker_secret", net.minecraft.world.level.block.Blocks.LIME_CONCRETE);
+    public static final RegistryObject<Item> MARKER_CONTROL = marker("marker_control", net.minecraft.world.level.block.Blocks.CYAN_CONCRETE);
+    public static final RegistryObject<Item> MARKER_ARRIVAL = marker("marker_arrival", net.minecraft.world.level.block.Blocks.BLUE_CONCRETE);
+    public static final RegistryObject<Item> MARKER_CLUE = marker("marker_clue", net.minecraft.world.level.block.Blocks.PINK_CONCRETE);
+    public static final RegistryObject<Item> MARKER_LOOT = marker("marker_loot", net.minecraft.world.level.block.Blocks.BROWN_CONCRETE);
+    private static RegistryObject<Item> marker(String id, net.minecraft.world.level.block.Block block) {
+        return ITEMS.register(id, () -> new net.minecraft.world.item.BlockItem(block, new Item.Properties()) {
+            @Override public String getDescriptionId() { return "item.saodg." + id; }
+            @Override public void registerBlocks(java.util.Map<net.minecraft.world.level.block.Block, Item> map, Item item) { /* Preserve vanilla block-to-item mappings. */ }
+            @Override public net.minecraft.world.InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+                if (context.getPlayer() == null || !context.getPlayer().isCreative() || context.getLevel().dimension().equals(InstanceServiceDimension.KEY)) { return net.minecraft.world.InteractionResult.FAIL; }
+                return super.useOn(context);
+            }
+        });
+    }
     public static Item rewardChestIcon(String choice) {
         return switch (choice) {
             case "fine" -> FINE_CHEST_ITEM.get(); case "treasured" -> TREASURED_CHEST_ITEM.get();
@@ -30,6 +49,9 @@ public final class SaodgRegistries {
         };
     }
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, Saodg.MOD_ID);
+    public static final RegistryObject<EntityType<cn.saodg.platform.forge.entity.DungeonMarker>> MARKER = ENTITIES.register("dungeon_marker", () ->
+            EntityType.Builder.<cn.saodg.platform.forge.entity.DungeonMarker>of(cn.saodg.platform.forge.entity.DungeonMarker::new, MobCategory.MISC)
+                    .sized(.7F, .9F).clientTrackingRange(10).updateInterval(5).noSave().noSummon().fireImmune().build("saodg:dungeon_marker"));
     public static final RegistryObject<EntityType<cn.saodg.platform.forge.entity.DungeonMathNpc>> MATH_NPC = ENTITIES.register("math_npc", () ->
             EntityType.Builder.<cn.saodg.platform.forge.entity.DungeonMathNpc>of(cn.saodg.platform.forge.entity.DungeonMathNpc::new, MobCategory.MISC)
                     .sized(.6F, 1.95F).clientTrackingRange(10).updateInterval(20).fireImmune().noSave().noSummon().build("saodg:math_npc"));

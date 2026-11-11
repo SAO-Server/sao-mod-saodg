@@ -5,6 +5,9 @@ public record NotificationPolicy(String group, String title, int color, int prio
     public static NotificationPolicy forKey(String key) {
         return switch (key) {
             case "saodg.encounter.fixed", "saodg.room.discovered", "saodg.lobby.ready", "saodg.lobby.changed" -> new NotificationPolicy("progress", "progress", 0x81CFED, 0, false, true);
+            case "saodg.room.guide.entrance", "saodg.room.guide.combat", "saodg.room.guide.elite",
+                 "saodg.room.guide.puzzle", "saodg.room.guide.math", "saodg.room.guide.safe",
+                 "saodg.room.guide.outpost", "saodg.room.guide.enter" -> new NotificationPolicy("guide", "progress", 0xFFD779, 1, false, false);
             case "saodg.room.completed", "saodg.route.key_earned", "saodg.route.opened" -> new NotificationPolicy("progress", "clear", 0x86DBAE, 1, false, false);
             case "saodg.encounter.elite_round", "saodg.encounter.blood_round" -> new NotificationPolicy("battle", "battle", 0xF3BC77, 1, false, false);
             case "saodg.encounter.miniboss" -> new NotificationPolicy("miniboss", "battle", 0xF3BC77, 2, false, false);
