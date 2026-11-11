@@ -10,6 +10,6 @@ class HudSettingsLayoutTest {
             assertTrue(layout.saoVisibleRows() * 26 + 112 <= layout.panelHeight());
         }
         assertEquals(4, new HudSettingsLayout(320, 240).saoVisibleRows());
-        assertEquals(6, new HudSettingsLayout(640, 400).saoVisibleRows());
+        assertEquals(7, new HudSettingsLayout(640, 400).saoVisibleRows());
     }
 }

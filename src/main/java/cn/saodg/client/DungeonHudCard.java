@@ -23,13 +23,13 @@ import java.util.regex.Pattern;
 /**
  * The run's HUD card: a navy plate with an amber edge in both themes, the phase with its room and clock on the first row,
  * the room bar under it, key, secret and death stats with marks, the objective and focus, the small map beside one-line
- * member rows. Docked by {@link HudDock} and the player's sliders. At the default 85% scale it stays within 128x95 GUI
+ * member rows. Docked by {@link HudDock} and the player's sliders. At the default 85% scale it stays within 128x102 GUI
  * units. Laid out when the state changes, drawn every frame; notices are the same plate under it.
  */
 public final class DungeonHudCard {
     public static void install() { cn.saodg.client.view.HudUi.register(DungeonHudCard::render); }
 
-    static final int WIDTH = 150, TALLEST = 111;
+    static final int WIDTH = 150, TALLEST = 120;
     private static final float PAD = 5, LINE = 11.5F, MAP = 34, MATE = 12.5F, GAUGE = 3.5F;
     private static final int BODY = 0xC4182029, WELL = 0xE0141A21, HALO = 0x50000000, LABEL = 0xFFCFD6DE, WHITE = 0xFFF9FBFC, CYAN = 0xFF7FDCEA, GOLD = 0xFFF0D693, DOWN = 0xFFFF8A7A;
     private static final int KEY = 1, BOSS_KEY = 2, SECRET = 3, DEATH = 4, FOCUS = 5;
@@ -46,7 +46,7 @@ public final class DungeonHudCard {
     private static final List<Mate> MATES = new ArrayList<>();
     private static long laidGeneration = -1, laidAt, lastFlash;
     private static String laidKeys = ""; private static int laidDeaths = -1;
-    private static float height, matesY, mateStep = MATE, progress = -1;
+    private static float height, matesY, mateStep = MATE, mapTile = MAP, progress = -1;
     private static boolean alert, showMap;
     private static CompoundTag mapRun; private static int bx0, bz0, span;
 
@@ -143,8 +143,9 @@ public final class DungeonHudCard {
             }
         }
         // Members close up rather than leave the card when the rows above took more lines.
+        mapTile = cn.saodg.client.ui.DungeonHudPainter.scaledMapDimension(Math.round(MAP), prefs.mapSize());
         mateStep = MATES.isEmpty() ? MATE : Math.max(11, Math.min(MATE, (TALLEST - (y + PAD - 1)) / MATES.size()));
-        float block = Math.max(showMap ? MAP : 0, MATES.size() * mateStep);
+        float block = Math.max(showMap ? mapTile : 0, MATES.size() * mateStep);
         height = Math.min(TALLEST, y + (block > 0 ? block : -2) + PAD - 1);
     }
     private static void bounds(UiData run) {
@@ -191,7 +192,7 @@ public final class DungeonHudCard {
         }
         boolean mapOn = showMap && mapRun != null; float tx = PAD, ty = matesY;
         if (mapOn || !MATES.isEmpty()) { s.fill(PAD, ty - 1.5F, WIDTH - PAD, ty - .9F, SaoPalette.alpha(LABEL, .22F)); }
-        if (mapOn) { map(g, s, tx, ty, originX, originY, scale, guiScale, seconds, still); tx += MAP + 4; }
+        if (mapOn) { map(g, s, tx, ty, originX, originY, scale, guiScale, seconds, still); tx += mapTile + 4; }
         float right = WIDTH - PAD, room = right - tx, my = ty;
         for (int i = 0; i < MATES.size(); i++) {
             var m = MATES.get(i); float sw = font.width(m.status()); s.flush();
@@ -209,9 +210,9 @@ public final class DungeonHudCard {
     }
     /** Their map, thumbed down to what is known. The room you stand in breathes. */
     private static void map(GuiGraphics g, GuiSurface s, float x, float y, double originX, double originY, float scale, double guiScale, float seconds, boolean still) {
-        s.fill(x, y, x + MAP, y + MAP, WELL); s.flush();
-        int cell = 10; float inner = MAP - 3, k = inner / (span * cell);
-        int sx0 = (int) Math.floor(originX + x * scale), sy0 = (int) Math.floor(originY + y * scale), sx1 = (int) Math.ceil(originX + (x + MAP) * scale), sy1 = (int) Math.ceil(originY + (y + MAP) * scale);
+        s.fill(x, y, x + mapTile, y + mapTile, WELL); s.flush();
+        int cell = 10; float inner = mapTile - 3, k = inner / (span * cell);
+        int sx0 = (int) Math.floor(originX + x * scale), sy0 = (int) Math.floor(originY + y * scale), sx1 = (int) Math.ceil(originX + (x + mapTile) * scale), sy1 = (int) Math.ceil(originY + (y + mapTile) * scale);
         g.enableScissor(sx0, sy0, sx1, sy1);
         g.pose().pushPose(); g.pose().translate(x + 1.5F, y + 1.5F, 0); g.pose().scale(k, k, 1); g.pose().translate(-bx0 * cell, -bz0 * cell, 0);
         DungeonScreen.drawMap(g, mapRun, 0, 0, cell);

@@ -19,7 +19,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class HudSettingsScreen extends Screen {
     private final cn.saodg.client.view.ScreenUi ui = new cn.saodg.client.view.ScreenUi(this, cn.saodg.client.view.ScreenUi.Surface.DISPLAY, this::uiModel);
     public cn.saodg.client.view.UiControls uiControls() { return ui.controls(); }
-    private static final int ROWS = 6;
+    private static final int ROWS = 7;
     private final Screen parent;
     private int left, top, panelWidth, panelHeight;
     private int rowScroll, visibleRows;
@@ -44,17 +44,19 @@ public final class HudSettingsScreen extends Screen {
         row(sao(toggle("saodg.display.minimap", ClientOptions.MINIMAP.get()), button -> {
             ClientOptions.MINIMAP.set(!ClientOptions.MINIMAP.get()); button.setMessage(toggle("saodg.display.minimap", ClientOptions.MINIMAP.get()));
         }), 1);
+        row(new PreferenceSlider("saodg.display.map_size", ClientOptions.MAP_SIZE, .75, 1.25), 2);
         row(sao(toggle("saodg.display.team", ClientOptions.TEAM.get()), button -> {
             ClientOptions.TEAM.set(!ClientOptions.TEAM.get()); button.setMessage(toggle("saodg.display.team", ClientOptions.TEAM.get()));
-        }), 2);
-        row(new PreferenceSlider("saodg.display.scale", ClientOptions.SCALE, .5, 2), 3);
-        row(new PreferenceSlider("saodg.display.horizontal", ClientOptions.X, 0, 1), 4);
-        row(new PreferenceSlider("saodg.display.vertical", ClientOptions.Y, 0, 1), 5);
+        }), 3);
+        row(new PreferenceSlider("saodg.display.scale", ClientOptions.SCALE, .5, 2), 4);
+        row(new PreferenceSlider("saodg.display.horizontal", ClientOptions.X, 0, 1), 5);
+        row(new PreferenceSlider("saodg.display.vertical", ClientOptions.Y, 0, 1), 6);
         int buttonWidth = (panelWidth - 28) / 2;
         addRenderableWidget(new SaoButton(left + 12, top + panelHeight - 28, buttonWidth, 20, Component.translatable("saodg.display.reset"), button -> {
             ClientOptions.HUD.set(ClientOptions.HUD.getDefault()); ClientOptions.MINIMAP.set(ClientOptions.MINIMAP.getDefault());
             ClientOptions.TEAM.set(ClientOptions.TEAM.getDefault());
-            ClientOptions.SCALE.set(ClientOptions.SCALE.getDefault()); ClientOptions.X.set(ClientOptions.X.getDefault()); ClientOptions.Y.set(ClientOptions.Y.getDefault());
+            ClientOptions.SCALE.set(ClientOptions.SCALE.getDefault()); ClientOptions.MAP_SIZE.set(ClientOptions.MAP_SIZE.getDefault());
+            ClientOptions.X.set(ClientOptions.X.getDefault()); ClientOptions.Y.set(ClientOptions.Y.getDefault());
             rowScroll = 0; rebuildWidgets();
         }, Role.PLAIN));
         addRenderableWidget(new SaoButton(left + 16 + buttonWidth, top + panelHeight - 28, buttonWidth, 20, Component.translatable("gui.done"), button -> onClose(), Role.DONE));

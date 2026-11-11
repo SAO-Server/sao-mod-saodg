@@ -13,6 +13,7 @@ class ClientOptionsMigrationTest {
         assertEquals("follow_pack", config.get("display.theme"));
         assertFalse(config.<Boolean>get("display.showHud"));
         assertEquals(.91, ((Double) config.get("display.hudScale")).doubleValue());
+        assertEquals(1.0, ((Double) config.get("display.mapScale")).doubleValue());
         assertTrue(ClientOptions.SPEC.isCorrect(config));
     }
 

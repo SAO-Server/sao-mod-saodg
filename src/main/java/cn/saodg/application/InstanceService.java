@@ -1383,6 +1383,10 @@ public final class InstanceService {
         if (pointsExperience != null) { pointsExperience.tick(run.record); }
         if (run.cleanup == null) {
             run.cleanup = new CleanupJob(dimension(), run.record, entity -> {
+                if (entity instanceof cn.saodg.platform.forge.entity.DungeonMarker marker
+                        && marker.getPersistentData().hasUUID("run") && run.record.id.equals(marker.getPersistentData().getUUID("run"))) {
+                    return true;
+                }
                 if (settlement().ownsChest(run, entity)) { return true; }
                 if (entity instanceof cn.saodg.platform.forge.entity.DungeonMathNpc npc && run.record.id.equals(npc.runId()) && encounters.math().owns(npc)) { return true; }
                 if (entity instanceof cn.saodg.platform.forge.entity.DungeonKey && run.record.pendingKeys.containsValue(entity.getUUID())) { return true; }

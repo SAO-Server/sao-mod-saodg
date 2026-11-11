@@ -158,7 +158,11 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                 }
                 var kind = settings.get("kind");
                 if (kind == null || !kind.isJsonPrimitive() || !kind.getAsJsonPrimitive().isString()) { throw new IllegalArgumentException(id + ": secret kind required"); }
-                secretScenes.add(new DungeonContent.SecretScene(index, cn.saodg.domain.exploration.SecretProgress.Kind.valueOf(kind.getAsString().toUpperCase(Locale.ROOT)),
+                String configuredKind = kind.getAsString().toUpperCase(Locale.ROOT);
+                var progressKind = configuredKind.equals("INSCRIPTION")
+                        ? cn.saodg.domain.exploration.SecretProgress.Kind.CACHE
+                        : cn.saodg.domain.exploration.SecretProgress.Kind.valueOf(configuredKind);
+                secretScenes.add(new DungeonContent.SecretScene(index, progressKind,
                         new Point(xyz[0], xyz[1], xyz[2]), translation(settings, "text", "")));
             }
         }

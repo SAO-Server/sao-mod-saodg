@@ -23,8 +23,8 @@ public final class SecretJournalGameTest {
     public static void productionMarkersRemainDistinctAfterRotation(GameTestHelper helper) {
         SecretSceneGameTest.currentRoomsKeepDistinctSecretAndPuzzleMarkersAndStandardObservationTargets(helper);
     }
-    @GameTest(template = "empty", batch = "secret_inscription", timeoutTicks = 200)
-    public static void inscriptionDiscovery(GameTestHelper helper) throws Exception { verify(helper, SecretProgress.Kind.INSCRIPTION, cn.saodg.domain.exploration.RoomEvent.WHISPER); }
+    @GameTest(template = "empty", batch = "secret_direct", timeoutTicks = 200)
+    public static void retiredInscriptionUsesDirectDiscovery(GameTestHelper helper) throws Exception { verify(helper, SecretProgress.Kind.CACHE, cn.saodg.domain.exploration.RoomEvent.FLEET); }
 
     @GameTest(template = "empty", batch = "secret_cache", timeoutTicks = 200)
     public static void optionalHintDiscovery(GameTestHelper helper) throws Exception { verify(helper, SecretProgress.Kind.CACHE, cn.saodg.domain.exploration.RoomEvent.FLEET); }
@@ -93,7 +93,7 @@ public final class SecretJournalGameTest {
             snapshot = new cn.saodg.infrastructure.content.DungeonContent.Snapshot(snapshot.hash(), rooms, snapshot.dungeons(), snapshot.rewards(), snapshot.encounters(), snapshot.bosses());
         }
         long seed = eventKind.adventure() ? 1 : java.util.stream.LongStream.range(0, 10000).filter(value -> cn.saodg.domain.exploration.RoomEvent.draw(value, roomIndex,
-                kind == SecretProgress.Kind.INSCRIPTION, Map.of()) == eventKind).findFirst().orElseThrow();
+                false, Map.of()) == eventKind).findFirst().orElseThrow();
         var layout = new Layout(seed, snapshot.hash(), generated.rooms(), generated.links());
         var reader = ProcessRecoveryGameTest.login(server, UUID.randomUUID());
         var finder = ProcessRecoveryGameTest.login(server, UUID.randomUUID());
@@ -214,10 +214,6 @@ public final class SecretJournalGameTest {
                 helper.assertTrue(rejectedDistance && !record.completedEvents.contains(roomIndex), "Forged distant button requests cannot finish an event");
                 travel.invoke(runtime, finder.player(), world, cache.getX() + .5, (double) cache.getY(), cache.getZ() + 2.5, 0F, 0F);
             }
-            if (kind == SecretProgress.Kind.INSCRIPTION) {
-                helper.assertTrue(record.secretReaders.isEmpty(), "A whispered hint does not unlock the inscription or credit a decoder");
-                helper.assertTrue(secrets.interact(run, placed, definition, finder.player(), cache) && record.secrets.isEmpty(), "Inscription cannot be claimed before reading");
-            }
             travel.invoke(runtime, reader.player(), world, clue.getX() + .5, (double) clue.getY(), clue.getZ() + 2.5, 0F, 0F);
             helper.assertTrue(secrets.interact(run, placed, definition, reader.player(), clue), "Physical clue accepts a live member");
             helper.assertTrue(record.actions.isEmpty() && record.secretReaders.get(roomIndex + ":0").equals(reader.player().getUUID()), "Reading journals the first decoder without awarding participation");
@@ -227,10 +223,10 @@ public final class SecretJournalGameTest {
             secrets = new SecretService(server, runtime, runtime.encounters()); // Rebuilding the service must retain decoded clues.
             helper.assertTrue(secrets.interact(run, placed, definition, reader.player(), clue), "Repeated read is harmless");
             helper.assertTrue(secrets.interact(run, placed, definition, finder.player(), cache), "Another member may find the decoded cache");
-            helper.assertTrue(record.secrets.size() == 1 && record.actions.getOrDefault(reader.player().getUUID(), 0) == (kind == SecretProgress.Kind.INSCRIPTION ? 1 : 0)
-                    && record.actions.get(finder.player().getUUID()) == (kind == SecretProgress.Kind.INSCRIPTION ? 2 : 1), "Inscription credits decoder/finder once; optional hint credits only finder");
+            helper.assertTrue(record.secrets.size() == 1 && record.actions.getOrDefault(reader.player().getUUID(), 0) == 0
+                    && record.actions.get(finder.player().getUUID()) == 1, "Retired inscription credits only the finder; optional hint reading mints no assist");
             secrets.interact(run, placed, definition, finder.player(), cache);
-            helper.assertTrue(record.secrets.size() == 1 && record.actions.get(finder.player().getUUID()) == (kind == SecretProgress.Kind.INSCRIPTION ? 2 : 1), "Duplicate clicks never add score or actions");
+            helper.assertTrue(record.secrets.size() == 1 && record.actions.get(finder.player().getUUID()) == 1, "Duplicate clicks never add score or actions");
             var effectType = eventKind == cn.saodg.domain.exploration.RoomEvent.GUARD ? net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE : net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED;
             var retained = new net.minecraft.world.effect.MobEffectInstance(effectType, 1200, 1);
             reader.player().addEffect(retained);

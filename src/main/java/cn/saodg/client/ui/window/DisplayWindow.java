@@ -26,7 +26,7 @@ final class DisplayWindow implements ScreenUi.Painter {
         int w = Math.min(WindowKit.SMALL_W, frame.width() - 2 * WindowKit.PAD), pad = WindowKit.PAD;
         var note = Component.translatable("saodg.display.local_hint");
         float need = WindowKit.HEAD + 6 + rows.size() * (ROW + 2) + kit.wrap(note, w - 2 * pad).size() * WindowKit.LINE + 4 + WindowKit.TAIL;
-        boolean scrolling = model.visibleRows() < 6; if (scrolling) { need += WindowKit.LINE; }
+        boolean scrolling = model.visibleRows() < cn.saodg.client.HudSettingsLayout.ROWS; if (scrolling) { need += WindowKit.LINE; }
         int h = Math.min(frame.height() - 12, (int) Math.ceil(need)), x = (frame.width() - w) / 2, y = (frame.height() - h) / 2;
         kit.window(x, y, w, h, WindowKit.HEAD, WindowKit.TAIL);
         kit.title("hud", frame.host().getTitle(), x + pad, y, WindowKit.HEAD);
@@ -61,6 +61,12 @@ final class DisplayWindow implements ScreenUi.Painter {
         return switch (key) { case "saodg.display.hud" -> prefs.hud(); case "saodg.display.minimap" -> prefs.minimap(); case "saodg.display.team" -> prefs.team(); default -> false; };
     }
     private static float value(String key, UiModels.Preferences prefs) {
-        return switch (key) { case "saodg.display.scale" -> (float) ((prefs.scale() - .5) / 1.5); case "saodg.display.horizontal" -> (float) prefs.x(); case "saodg.display.vertical" -> (float) prefs.y(); default -> 0; };
+        return switch (key) {
+            case "saodg.display.scale" -> (float) ((prefs.scale() - .5) / 1.5);
+            case "saodg.display.map_size" -> (float) ((prefs.mapSize() - .75) / .5);
+            case "saodg.display.horizontal" -> (float) prefs.x();
+            case "saodg.display.vertical" -> (float) prefs.y();
+            default -> 0;
+        };
     }
 }

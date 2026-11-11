@@ -451,9 +451,9 @@ final class NativeDualTrialProbe {
         for (long seed = 0; seed < 1000; seed++) {
             var layout = generator.generate(seed, snapshot.hash(), definition.sequences().get(difficulty), snapshot.pool(definition));
             boolean puzzle = layout.rooms().stream().anyMatch(room -> wanted.equals(snapshot.rooms().get(room.definitionId()).puzzle()));
-            long inscriptions = layout.rooms().stream().map(room -> snapshot.rooms().get(room.definitionId()))
-                    .flatMap(room -> room.secretScenes().stream()).filter(scene -> scene.kind() == cn.saodg.domain.exploration.SecretProgress.Kind.INSCRIPTION).count();
-            if (puzzle && inscriptions > 0) { return seed; }
+            long directSecrets = layout.rooms().stream().map(room -> snapshot.rooms().get(room.definitionId()))
+                    .flatMap(room -> room.secretScenes().stream()).filter(scene -> scene.kind() == cn.saodg.domain.exploration.SecretProgress.Kind.CACHE).count();
+            if (puzzle && directSecrets > 0) { return seed; }
         }
         throw new IllegalStateException("No bounded generated " + difficulty + " seed for puzzle " + wanted);
     }

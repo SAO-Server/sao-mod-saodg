@@ -24,7 +24,7 @@ public final class UiModels {
         public List<UiData> rooms() { return run().rows("rooms"); }
         public List<UiData> enemyHighlights() { return run().rows("enemy_highlights"); }
     }
-    public record Preferences(boolean hud, boolean minimap, boolean team, double scale, double x, double y,
+    public record Preferences(boolean hud, boolean minimap, boolean team, double scale, double mapSize, double x, double y,
                               boolean quickOpening, String theme, boolean dark, boolean reducedMotion) {}
     public record Dungeon(State state, String version, DungeonMenuContext.Tab tab, UiData difficulty,
                           UiData selectedOffer, UiData payload, UiData selectedResult,

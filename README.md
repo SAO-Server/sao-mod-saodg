@@ -2,7 +2,7 @@
 
 Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17 的独立多人迷宫区模组，接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。
 
-当前工作区开发版本 **6.2-beta**，网络协议 **30**。客户端和服务端需同步更新。开发分支及工作区验证不等于正式发布或生产验收。
+当前工作区开发版本 **6.3-beta**，网络协议 **30**。客户端和服务端需同步更新。开发分支及工作区验证不等于正式发布或生产验收。
 
 [文档总目录](docs/README.md) · [版本变更](CHANGELOG.md) · [开发说明](docs/development/DEVELOPMENT.md) · [CI/CD](docs/development/CI_CD.md) · [工具分类](tools/README.md)
 
@@ -15,15 +15,14 @@ Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17 的独立多人迷宫区模组，
 ## 开发
 
 ```powershell
-$env:JAVA_HOME = 'D:\Java\jdk-17' # 按实际安装位置调整。
-.\gradlew.bat build
-.\gradlew.bat test
-.\gradlew.bat runGameTestServer
+mise run build
+mise run test
+mise run game-test
 .\gradlew.bat runClient
 .\gradlew.bat runServer
 ```
 
-请先阅读 [AGENTS.md](AGENTS.md)；不要在未保护 `build/` 内创作资产的情况下执行全项目 clean。`references/`、世界、日志、JAR 和本地 NBT 工具状态不提交。
+项目通过 `mise.toml` 固定 Java 17。请先阅读 [AGENTS.md](AGENTS.md)；不要在未保护 `build/` 内创作资产的情况下执行全项目 clean。`references/`、世界、日志、JAR 和本地 NBT 工具状态不提交。
 
 ## 验证边界
 
@@ -35,10 +34,10 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 按实际安装位置调整。
 
 ## 秘密探索
 
-入口附近的粒子悬浮小立方体可右键读取本房线索，并将线索加入队伍笔记；使用 `/saodg secrets` 回顾当前房间已读线索。
+有秘密的区域会在线索位置显示带粒子的蓝色小立方体，可右键读取并将线索加入队伍笔记；使用 `/saodg secrets` 回顾当前房间已读线索。
 
-- 藏物（CACHE）：按地标寻找并右键秘密宝箱，可直接发现，无需先读提示。
-- 铭文封印（INSCRIPTION）：先由队员读取线索，再调查秘密宝箱；首次解读者与发现者在成功发现后记录参与。
+- 藏物（CACHE）：按地标寻找并右键秘密宝箱，可直接发现；线索方块是可选提示。
+- 6.3-beta 起取消铭文封印，旧 `inscription` 建筑数据自动按普通藏物载入；阅读线索不再产生协助记录。
 - 发现进度全队共享，重复调查不再计分；单独阅读不发放物品或额外货币。
 - 交互限本实例的存活、可行动队员，在已发现房间探索阶段完成；首领战阶段不可调查。
 
@@ -50,6 +49,6 @@ $env:JAVA_HOME = 'D:\Java\jdk-17' # 按实际安装位置调整。
 
 6.2-beta 容量修复（Agent 辅助）：可选残留怪路线预算由96提高到256，管理配置每波敌人数支持0至64。容量不足时保持波次并等待重试，不增加星标击杀、钥匙或奖励；首领转场先检查容量。保留旧存档，尚未解除日志中的旧槽位隔离，也未删除未知箭或旧盔甲架。高密度与多实例性能仍需实机验收。
 
-房间引导（Agent 辅助）：入口金色符文覆盖所有已发现的探索房间，右键显示房型规则、当前波次与必杀数、秘密进度及下一步。符文、宝箱、机关、书页和重置标识均使用专用模型，不使用盔甲架或装备渲染。模型外观和引导落点尚需游戏内验收；客户端与服务端需同步更新。
+6.3-beta 房间引导与地图 HUD（Agent 辅助）：房间引导只保留在出生点主路门口和谜题房入口，右键显示玩法、当前进度和下一步；普通战斗、精英、安全与封印大厅不再生成房间引导。秘密线索拆为独立蓝色小立方体。地图大小成为独立设置 `display.mapScale`（75%–125%），默认 100%，只缩放地图框和地图内容，不缩放 HUD 文字或队伍条。模型外观和实体落点仍需游戏内验收；客户端与服务端需同步更新。
 
 SAO 风格窗口与 HUD 已默认接入；界面工厂失败时回退原生绘制。新增客户端主题配置 `display.theme` 默认跟随整合包，保留已有 HUD 设置。开发入口及实测范围见 [UI 接入说明](docs/integration/UI_BACKEND_0.6.md) 和 [6.2-beta UI 验证](docs/validation/ui/SAO_UI_INTEGRATION_6.2_BETA_2026-11-11.md)。

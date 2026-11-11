@@ -169,6 +169,28 @@ class HudDockTest {
         }
     }
 
+    @Test void mapScaleChangesTheMapBlockAndItsCellSizeOnly() {
+        assertEquals(DungeonHudPainter.MAP_TILE, DungeonHudPainter.mapTile(1));
+        int small = DungeonHudPainter.mapTile(.75), normal = DungeonHudPainter.mapTile(1), large = DungeonHudPainter.mapTile(1.25);
+        assertTrue(small < normal && normal < large);
+        assertEquals(DungeonHudPainter.MAP_CELL, DungeonHudPainter.mapCell(1));
+
+        var smallSize = DungeonHudPainter.size(true, 0, false, .75);
+        var normalSize = DungeonHudPainter.size(true, 0, false, 1);
+        var largeSize = DungeonHudPainter.size(true, 0, false, 1.25);
+        assertEquals(DungeonHudPainter.CARD_W, smallSize[0]);
+        assertEquals(DungeonHudPainter.CARD_W, normalSize[0]);
+        assertEquals(DungeonHudPainter.CARD_W, largeSize[0]);
+        assertTrue(smallSize[1] < normalSize[1] && normalSize[1] < largeSize[1]);
+
+        var data = new DungeonHudPainter.Data("探索", false, "房间 1/12 · 00:10", .1F, 200,
+                "路线 0 · 钥匙 0 · 秘密 0", "阵亡 0 次", 0, "目标", "", true, List.of());
+        var rec = new Recorder();
+        int[] map = DungeonHudPainter.paint(rec, SaoPalette.DARK, data, DungeonHudPainter.Motion.still(data), false, 5000, 1.25);
+        assertEquals(DungeonHudPainter.mapCell(1.25), map[2]);
+        assertTrue(map[0] - 2 + large <= largeSize[0] && map[1] - 2 + large <= largeSize[1]);
+    }
+
     record Fill(float x0, float y0, float x1, float y1, int argb) {}
     record Txt(String text, float x, float y, int argb) {}
     private static final class Recorder implements SaoSurface {

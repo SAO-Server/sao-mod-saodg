@@ -30,7 +30,7 @@ def secret_spec(variant, kind):
     quadrant = 2 + variant % 2 if kind == "puzzle" else pattern
     x, z = [(10, 10), (37, 10), (10, 37), (37, 37)][quadrant]
     return dict(marker=[x, 2, z], clue=[24, 2, 36 if kind == "puzzle" else 10], pattern=pattern,
-                kind="inscription" if kind in ("puzzle", "elite") or variant % 3 == 0 else "cache",
+                kind="cache",
                 text="saodg.secret.clue." + ("lanterns", "moss", "copper", "pillar")[pattern])
 
 

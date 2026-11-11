@@ -8,6 +8,8 @@ public final class ClientOptions {
     public static final ForgeConfigSpec.BooleanValue MINIMAP;
     public static final ForgeConfigSpec.BooleanValue TEAM;
     public static final ForgeConfigSpec.DoubleValue SCALE;
+    /** Relative size of the room map inside the HUD; the HUD text and overall scale stay independent. */
+    public static final ForgeConfigSpec.DoubleValue MAP_SIZE;
     public static final ForgeConfigSpec.DoubleValue X;
     public static final ForgeConfigSpec.DoubleValue Y;
     /** 跳过动画: the chest opening plays its quick version. */
@@ -19,6 +21,7 @@ public final class ClientOptions {
         HUD = builder.define("showHud", true); MINIMAP = builder.define("showMinimap", true);
         TEAM = builder.define("showTeam", false);
         SCALE = builder.defineInRange("hudScale", .85, .5, 2.0);
+        MAP_SIZE = builder.defineInRange("mapScale", 1.0, .75, 1.25);
         X = builder.defineInRange("hudAnchorX", HudDock.DEFAULT_X, 0, 1.0); Y = builder.defineInRange("hudAnchorY", HudDock.DEFAULT_Y, 0, 1.0);
         // Forge validates absent keys with null before supplying the default.
         THEME = builder.defineInList("theme", "follow_pack", java.util.Arrays.asList("follow_pack", "light", "dark", "auto"));

@@ -1,0 +1,11 @@
+[tools]
+java = "17.0.21"
+
+[tasks.test]
+run = '.\gradlew.bat test'
+
+[tasks.build]
+run = '.\gradlew.bat build'
+
+[tasks.game-test]
+run = '.\gradlew.bat runGameTestServer'

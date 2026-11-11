@@ -2,9 +2,9 @@ package cn.saodg.client;
 
 /** Panel and bands of the local display settings window; rows and the two footer buttons keep their old places. */
 public record HudSettingsLayout(int screenWidth, int screenHeight) {
-    public static final int ROWS = 6;
+    public static final int ROWS = 7;
     public int panelWidth() { return Math.min(300, screenWidth - 16); }
-    public int panelHeight() { return Math.min(268, screenHeight - 12); }
+    public int panelHeight() { return Math.min(294, screenHeight - 12); }
     public int left() { return (screenWidth - panelWidth()) / 2; }
     public int top() { return (screenHeight - panelHeight()) / 2; }
     /** Every row that fits above the footer; the local note never takes a row's place (it hides instead). */
