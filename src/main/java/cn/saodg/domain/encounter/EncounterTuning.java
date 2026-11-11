@@ -25,6 +25,6 @@ public record EncounterTuning(String enemyType, int enemyCount, double healthMul
     }
     public int population(int authored, int cells, int starred, int waves) {
         int requested = enemyCount == 0 ? (int) Math.ceil(EncounterBalance.population(authored, cells) * profile.density()) : enemyCount;
-        return Math.min(Math.max(starred, requested), Math.min(EncounterBalance.WAVE_CAP, Math.max(cells, starred + EncounterBalance.OPTIONAL_BUDGET / waves)));
+        return Math.min(Math.max(starred, requested), Math.min(EncounterBalance.WAVE_CAP, starred + EncounterBalance.OPTIONAL_BUDGET / waves));
     }
 }

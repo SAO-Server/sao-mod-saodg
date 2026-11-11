@@ -238,7 +238,7 @@ public final class EncounterService {
                 if (tick - room.started > timeout) { instances.abort(run.record.id, "encounter_timeout"); return; }
             }
             if (room.encounter != null && (room.encounter.state() == EncounterProgress.State.PREPARING || room.encounter.state() == EncounterProgress.State.BETWEEN_WAVES) && tick >= room.nextWave) {
-                if (!onlineAlive(run).isEmpty()) { spawnWave(run, roomId, room.encounter, false); room.started = tick; }
+                if (!onlineAlive(run).isEmpty()) { spawnWave(run, roomId, room.encounter, false); if (room.encounter.state() == EncounterProgress.State.ACTIVE) { room.started = tick; } }
             }
             if (room.boss != null && run.record.phase == RunPhase.BOSS_ACTIVE) {
                 bossTick(run, roomId, room);
@@ -275,7 +275,7 @@ public final class EncounterService {
         }
         var encounterDefinition = run.snapshot.encounters().get(definition.encounter());
         EncounterProgress progress = new EncounterProgress(UUID.randomUUID(), encounterDefinition.waves().size());
-        RoomRuntime runtime = new RoomRuntime(progress, null, tick); runtime.nextWave = tick + encounterDefinition.waves().get(0).prepareTicks();
+        RoomRuntime runtime = new RoomRuntime(progress, null, tick); runtime.nextWave = tick + (placed.kind() == Layout.Kind.ELITE ? Math.min(20, encounterDefinition.waves().get(0).prepareTicks()) : encounterDefinition.waves().get(0).prepareTicks());
         mutableRooms(run).put(placed.index(), runtime);
         updateDoors(run);
     }
@@ -287,11 +287,18 @@ public final class EncounterService {
         var waveDefinition = boss ? null : run.snapshot.encounters().get(definition.encounter()).waves().get(progress.wave());
         int totalWaves = boss ? 0 : run.layout.rooms().stream().map(room -> run.snapshot.rooms().get(room.definitionId()).encounter())
                 .filter(id -> !id.isEmpty()).mapToInt(id -> run.snapshot.encounters().get(id).waves().size()).sum();
-        int count = boss ? 1 : Math.min(run.record.encounterTuning.population(waveDefinition.count(), definition.shape().cells().size(), waveDefinition.starredCount(), totalWaves),
-                Math.min(EncounterBalance.RUN_CAP - aliveRegistered(run), EncounterBalance.GLOBAL_CAP - globalAlive()));
-        if (count < (boss ? 1 : waveDefinition.starredCount()) || count > EncounterBalance.WAVE_CAP
-                || aliveRegistered(run) + count > EncounterBalance.RUN_CAP || globalAlive() + count > EncounterBalance.GLOBAL_CAP) {
-            throw new IOException("managed enemy budget or encounter definition invalid");
+        int minimumRequired = boss ? 1 : waveDefinition.starredCount();
+        int requested = boss ? 1 : run.record.encounterTuning.population(waveDefinition.count(), definition.shape().cells().size(), minimumRequired, Math.max(1, totalWaves));
+        int liveRun = aliveRegistered(run), liveGlobal = globalAlive();
+        int count = EncounterBalance.availablePopulation(requested, minimumRequired, liveRun, liveGlobal);
+        if (count == 0) {
+            if (boss) { throw new IOException("boss spawn budget unavailable: run=" + liveRun + ", global=" + liveGlobal); }
+            // Capacity pressure is temporary, not corrupt content. Preserve wave/key/death state and retry.
+            mutableRooms(run).get(roomId).nextWave = server.getTickCount() + 20;
+            if (server.getTickCount() % 200 == 0) {
+                cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG wave waiting for capacity: run={}, room={}, required={}, runAlive={}, globalAlive={}", run.record.id, roomId, minimumRequired, liveRun, liveGlobal);
+            }
+            return;
         }
         List<Mob> prepared = new ArrayList<>();
         var random = cn.saodg.domain.encounter.RoomEnemyRoster.random(run.record.seed, roomId, progress.wave());
@@ -525,7 +532,7 @@ public final class EncounterService {
                     completeRoom(run, registration.room(), entity.blockPosition());
                 } else if (registration.required() && progress.state() == EncounterProgress.State.BETWEEN_WAVES) {
                     var placed = run.layout.rooms().get(registration.room()); var definition = run.snapshot.rooms().get(placed.definitionId());
-                    room.nextWave = server.getTickCount() + (long) run.snapshot.encounters().get(definition.encounter()).waves().get(progress.wave()).prepareTicks();
+                    room.nextWave = server.getTickCount() + (placed.kind() == Layout.Kind.ELITE ? Math.min(20, run.snapshot.encounters().get(definition.encounter()).waves().get(progress.wave()).prepareTicks()) : run.snapshot.encounters().get(definition.encounter()).waves().get(progress.wave()).prepareTicks());
                 }
                 diagnose(run, registration.room()); instances.checkpoint();
             }
@@ -1107,6 +1114,7 @@ public final class EncounterService {
         if (members.isEmpty() || members.stream().anyMatch(cn.saodg.platform.forge.AssetGuard::frozen)) { throw new IllegalStateException("saodg.portal.party_busy"); }
         if (members.stream().anyMatch(member -> !instances.profiles().downed(member.getUUID()).known())) { throw new IllegalStateException("saodg.integration.member_unavailable"); }
         if (run.record.keys < 1 || run.record.bossGateOpened) { throw new IllegalStateException("saodg.error.boss_state"); }
+        if (EncounterBalance.availablePopulation(1, 1, aliveRegistered(run), globalAlive()) == 0) { throw new IllegalStateException("saodg.portal.party_busy"); }
         run.record.keys--; run.record.bossGateOpened = true; run.record.phase = RunPhase.BOSS_ACTIVE; run.record.revision++;
         try {
             instances.checkpoint(); updateDoors(run);
