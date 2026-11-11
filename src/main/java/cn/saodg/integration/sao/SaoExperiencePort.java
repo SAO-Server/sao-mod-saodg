@@ -19,9 +19,6 @@ import java.util.Map;
 public final class SaoExperiencePort implements NativeExperiencePort {
     private static final String PLAYER_DATA = "cn.blockforge.generated.mod1cab0b39.PlayerData";
     private static final String GROWTH = "local.sao.gameplay.GrowthPolicy";
-    private static final Map<String, String> BASE = Map.of(
-            PLAYER_DATA, "eb92019282348809f4867ca4f832efd44c259cd4bab952bce0fd5a8039ff5cb1",
-            "cn.blockforge.generated.mod1cab0b39.ExternalKillXp", "7a224762f30f6f398f75e3bef0a226ce5eac0504bfd7b061047bb7c7627c8b90");
     private static final Map<String, String> FIXES = Map.of(
             GROWTH, "de0032e05bc44b9c53552524fb26b412bcd51c28f5a5f9ae20b418f3555d86d9",
             "local.sao.gameplay.mixin.LevelCurveMixin", "1f21e351ad8591bb59d9852a991cf0e4c33164f77f83cd06ba1768bf5852e618",
@@ -38,7 +35,7 @@ public final class SaoExperiencePort implements NativeExperiencePort {
     public SaoExperiencePort(PlayerSaveBarrier saves) {
         this.saves = saves; String found = ""; int maximum = 0; boolean patched = false;
         try {
-            if (matches(BASE)) {
+            if (SaoExperienceCompatibility.supportsBase(classHash(PLAYER_DATA), classHash("cn.blockforge.generated.mod1cab0b39.ExternalKillXp"))) {
                 boolean fixesPresent = net.minecraftforge.fml.ModList.get().isLoaded("sao_gameplay_fixes") || resource(GROWTH) != null || resource("local.sao.gameplay.mixin.LevelCurveMixin") != null;
                 if (!fixesPresent) { maximum = 245025; found = "saodg:sao_xp_r234_v1"; }
                 else if (matches(FIXES) || matches(NEOFORGE_FIXES)) {
@@ -54,6 +51,10 @@ public final class SaoExperiencePort implements NativeExperiencePort {
             if (input == null) { return null; } var bytes = input.readNBytes(2 * 1024 * 1024 + 1);
             if (bytes.length > 2 * 1024 * 1024) { throw new IllegalStateException("oversized XP owner class"); } return bytes;
         }
+    }
+    private static String classHash(String name) throws Exception {
+        var bytes = resource(name);
+        return bytes == null ? "" : HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
     private static boolean matches(Map<String, String> hashes) throws Exception {
         for (var entry : hashes.entrySet()) {
