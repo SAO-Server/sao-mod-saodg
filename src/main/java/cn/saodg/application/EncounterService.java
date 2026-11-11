@@ -248,11 +248,15 @@ public final class EncounterService {
         if (cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get()) { enemyCombat.tick(run); }
         else { enemyCombat.close(run.record.id); }
         roomInteraction.tick(run);
+        secrets.tick(run);
     }
 
     private void discover(InstanceService.RuntimeRun run, Layout.PlacedRoom placed, ServerPlayer player, long tick) throws IOException {
         if (placed.kind() == Layout.Kind.BOSS) { return; }
         if (run.record.discovered.add(placed.index()) && cn.saodg.platform.forge.SaodgConfig.ROOM_DISCOVERY_MESSAGES.get()) {
+            player.sendSystemMessage(Component.translatable("saodg.room.guide.enter"));
+            player.sendSystemMessage(Component.translatable(cn.saodg.domain.exploration.RoomGuidance.next(placed.kind(), false, false,
+                    run.record.phase == RunPhase.BOSS_READY, run.snapshot.rooms().get(placed.definitionId()).puzzle().equals("math"))));
             player.sendSystemMessage(Component.translatable("saodg.room.discovered", placed.index() + 1, Component.translatable("saodg.room.kind." + placed.kind().name().toLowerCase(Locale.ROOT))));
         }
         var currentDefinition = run.snapshot.rooms().get(placed.definitionId());

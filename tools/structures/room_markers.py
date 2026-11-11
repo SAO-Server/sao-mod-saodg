@@ -65,6 +65,9 @@ def main():
             if target not in palette:
                 palette.append(target)
             block['state'] = nbtlib.Int(palette.index(target))
+            if categories[key].get('loot_table'):
+                block['nbt'] = nbtlib.Compound({'id': nbtlib.String('minecraft:chest'),
+                    'LootTable': nbtlib.String(categories[key]['loot_table'])})
     if len(groups.get('arrival', [])) > 1:
         parser.error('Only one arrival marker is allowed per input')
     for points in groups.values():
@@ -75,6 +78,8 @@ def main():
         'size': size, 'offset': args.offset, 'categories': categories, 'markers': groups,
         'room_fields': {field: groups[key] for field, key in
                         [('spawns', 'spawn'), ('secrets', 'secret'), ('controls', 'control')] if key in groups},
+        'secret_clues': groups.get('clue', []),
+        'loot_chests': groups.get('loot_chest', []),
         'pending_runtime': ['elite_spawn', 'boss_spawn', 'breakable_wall'],
     }
     if groups.get('arrival'):

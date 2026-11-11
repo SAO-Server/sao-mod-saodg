@@ -80,7 +80,7 @@ public final class DungeonNotifications {
 
     public static boolean receive(Component message, boolean overlay) {
         var minecraft = Minecraft.getInstance();
-        if (overlay || minecraft.player == null || !ClientOptions.HUD.get() || minecraft.options.hideGui
+        if (minecraft.player == null || !ClientOptions.HUD.get() || minecraft.options.hideGui
                 || !(message.getContents() instanceof TranslatableContents translated)) { return false; }
         String key = translated.getKey(); var policy = NotificationPolicy.forKey(key);
         if (policy == null || message.getStyle().getClickEvent() != null || !message.getSiblings().isEmpty()) { return false; }
