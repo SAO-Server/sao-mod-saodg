@@ -962,7 +962,7 @@
     "saodg.ui.topic.rewards": "奖励",
     "saodg.ui.topic.rules": "规则",
     "saodg.ui.clue_journal": "线索记录",
-    "saodg.ui.room_event": "房间事件",
+    "saodg.ui.room_event_command": "房间事件",
     "saodg.ui.room_details": "当前房间详情",
     "saodg.ui.map_overview": "探索地图总览",
     "saodg.ui.result_report": "本次战斗报告",
@@ -1188,5 +1188,7 @@
     "saodg.room.guide.event": "本房仍有必做事件。打开房间详情查看事件条件并完成；如果是低语事件，需要发现本房秘密。事件完成前不能清房。",
     "saodg.room.guide.wave": "当前波 %s / %s · 仍需击败 %s 只 ★ 怪（准备阶段请稍候）。",
     "saodg.room.guide.secrets": "本房秘密 %s / %s：下方是已绑定的本房线索。",
-    "saodg.room.guide.no_secrets": "本房没有秘密藏物；请按上面的目标继续。"
+    "saodg.room.guide.no_secrets": "本房没有秘密藏物；请按上面的目标继续。",
+    "saodg.ui.room_journal": "房间笔记",
+    "saodg.ui.scroll_categories": "↑↓ 滚动分类"
 }

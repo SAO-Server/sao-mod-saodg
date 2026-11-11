@@ -53,6 +53,9 @@ minecraft {
             }
         }
         client {
+            if (providers.gradleProperty('uiPreviewTheme').isPresent()) {
+                property 'saodg.uiPreviewTheme', providers.gradleProperty('uiPreviewTheme').get()
+            }
             if (providers.gradleProperty('partyReadyPreview').isPresent()) {
                 workingDirectory project.file('run/client-notification-preview')
                 property 'saodg.partyReadyPreview', project.file(providers.gradleProperty('lobbyActivityPreview').isPresent() ? 'build/previews/lobby-idle' : providers.gradleProperty('refreshRecoveryPreview').isPresent() ? 'build/previews/ui-refresh' : 'build/previews/party-ready').absolutePath

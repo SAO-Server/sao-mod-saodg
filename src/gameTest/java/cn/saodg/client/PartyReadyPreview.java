@@ -24,7 +24,9 @@ public final class PartyReadyPreview {
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) throws Exception {
         String output = System.getProperty("saodg.partyReadyPreview");
         if (output == null || event.phase != TickEvent.Phase.END) { return; }
+        if (System.getProperty("saodg.uiPreviewTheme") != null) { output = Path.of(output).resolve(System.getProperty("saodg.uiPreviewTheme")).toString(); }
         var client = Minecraft.getInstance();
+        if (System.getProperty("saodg.uiPreviewTheme") != null) { ClientOptions.THEME.set(System.getProperty("saodg.uiPreviewTheme")); }
         if (!started && client.screen instanceof TitleScreen && client.getOverlay() == null) {
             started = true; client.options.pauseOnLostFocus = false; client.options.guiScale().set(2);
             client.options.fullscreen().set(false); if (client.getWindow().isFullscreen()) { client.getWindow().toggleFullScreen(); }
@@ -95,6 +97,8 @@ public final class PartyReadyPreview {
                 .map(child -> (AbstractButton) child).findFirst().orElse(null);
     }
     private static void capture(String directory, String filename) throws Exception {
+        UiPreviewAssertions.painter(cn.saodg.client.view.ScreenUi.Surface.DUNGEON);
+        UiPreviewAssertions.actions(Minecraft.getInstance().screen, "saodg.ui.unready", "saodg.ui.ready", "saodg.ui.confirm_loss_ready", "saodg.ui.start", "gui.done");
         Files.createDirectories(Path.of(directory));
         try (var picture = Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) { picture.writeToFile(Path.of(directory).resolve(filename)); }
     }

@@ -36,7 +36,7 @@ import java.util.UUID;
  * page, so 完成 stays where it is.
  */
 final class DungeonWindow implements ScreenUi.Painter {
-    private static final int RAIL = 112;
+    private int railWidth() { return w < 480 ? 76 : 112; }
     private static final String[] TOPICS = {"overview", "prepare", "route", "portal", "rewards", "rules"};
     private final WindowKit.Motion motion = new WindowKit.Motion();
     private final DungeonScreen host;
@@ -62,7 +62,7 @@ final class DungeonWindow implements ScreenUi.Painter {
         root = model.state().root(); run = model.state().run();
         w = Math.min(WindowKit.LARGE_W, frame.width() - 2 * WindowKit.PAD); h = Math.min(WindowKit.TALL_H, frame.height() - 16);
         x = (frame.width() - w) / 2; y = (frame.height() - h) / 2;
-        cx = x + 2 * WindowKit.PAD + RAIL; cw = w - 3 * WindowKit.PAD - RAIL; top = y + WindowKit.HEAD + 5; bottom = y + h - WindowKit.TAIL - 4;
+        cx = x + 2 * WindowKit.PAD + railWidth(); cw = w - 3 * WindowKit.PAD - railWidth(); top = y + WindowKit.HEAD + 5; bottom = y + h - WindowKit.TAIL - 4;
         String next = model.tab().name();
         if (!next.equals(page)) { page = next; scroll = 0; }
         kit.window(x, y, w, h, WindowKit.HEAD, WindowKit.TAIL);
@@ -92,12 +92,20 @@ final class DungeonWindow implements ScreenUi.Painter {
         var link = board.first("saodg.ui.room_details", "saodg.ui.map_overview", "saodg.ui.result_report", "saodg.ui.result_rewards");
         if (link != null) {
             String icon = switch (link.key()) { case "saodg.ui.room_details" -> "home"; case "saodg.ui.map_overview" -> "map"; case "saodg.ui.result_report" -> "report"; default -> "claim"; };
-            float bw = kit.plateWidth(link.label(), icon); board.plate(kit, link, icon, right - 4 - bw, by, bw, WindowKit.BUTTON, false);
+            float bw = w < 520 ? 27 : kit.plateWidth(link.label(), icon);
+            if (w < 520) {
+                board.place(link, right - 4 - bw, by, bw, WindowKit.BUTTON);
+                boolean over = board.hot(right - 4 - bw, by, bw, WindowKit.BUTTON);
+                kit.plate(Component.empty(), icon, right - 4 - bw, by, bw, WindowKit.BUTTON, over, link.active(), false);
+                if (over) { board.hint(link.label()); }
+            } else { board.plate(kit, link, icon, right - 4 - bw, by, bw, WindowKit.BUTTON, false); }
         }
     }
     private float headAction(Component label, String icon, float right, float by, float[] hit) {
-        float bw = kit.plateWidth(label, icon), left = right - bw;
-        kit.plate(label, icon, left, by, bw, WindowKit.BUTTON, board.hot(left, by, bw, WindowKit.BUTTON), true, false);
+        float bw = w < 520 ? 27 : kit.plateWidth(label, icon), left = right - bw;
+        boolean over = board.hot(left, by, bw, WindowKit.BUTTON);
+        kit.plate(w < 520 ? Component.empty() : label, icon, left, by, bw, WindowKit.BUTTON, over, true, false);
+        if (w < 520 && over) { board.hint(label); }
         hit[0] = left; hit[1] = by; hit[2] = bw; hit[3] = WindowKit.BUTTON;
         return left;
     }
@@ -105,11 +113,12 @@ final class DungeonWindow implements ScreenUi.Painter {
     private void rail() {
         float ry = top;
         for (var entry : board.prefix("saodg.ui.section.")) {
-            boolean open = !entry.active(), over = board.hot(x + WindowKit.PAD, ry, RAIL, 24);
-            board.place(entry, x + WindowKit.PAD, ry, RAIL, 24);
-            kit.s.fill(x + WindowKit.PAD, ry, x + WindowKit.PAD + RAIL, ry + 24, open ? kit.p.amber() : over ? WindowKit.AMBER_DOWN : kit.plate);
+            boolean open = !entry.active(), over = board.hot(x + WindowKit.PAD, ry, railWidth(), 24);
+            board.place(entry, x + WindowKit.PAD, ry, railWidth(), 24);
+            if (over) { board.hint(entry.label()); }
+            kit.s.fill(x + WindowKit.PAD, ry, x + WindowKit.PAD + railWidth(), ry + 24, open ? kit.p.amber() : over ? WindowKit.AMBER_DOWN : kit.plate);
             kit.badge(railIcon(entry.key()), x + WindowKit.PAD + 12, ry + 12, 6.2F, open);
-            kit.fit(entry.label().getString(), x + WindowKit.PAD + 24, WindowKit.mid(ry, 24), RAIL - 28, open || over ? WindowKit.AMBER_INK : WindowKit.PLATE_INK);
+            kit.fit(entry.label().getString(), x + WindowKit.PAD + 24, WindowKit.mid(ry, 24), railWidth() - 28, open || over ? WindowKit.AMBER_INK : WindowKit.PLATE_INK);
             ry += 27;
         }
     }
@@ -138,10 +147,13 @@ final class DungeonWindow implements ScreenUi.Painter {
         String key = entry.key();
         return switch (key) {
             case "saodg.ui.ready", "saodg.ui.confirm_leave", "saodg.ui.confirm_loss_ready", "saodg.ui.ready_yes", "saodg.guide.select" -> "confirm";
+            case "saodg.ui.unready" -> "remove";
             case "saodg.ui.start", "saodg.ui.start_pending", "saodg.ui.next", "saodg.ui.page_forward" -> "next";
             case "saodg.ui.previous", "saodg.ui.page_back", "saodg.ui.leave" -> "previous";
             case "saodg.party.accept" -> "confirm"; case "saodg.party.decline" -> "remove";
-            case "saodg.ui.puzzle_hint" -> "inspect"; case "saodg.ui.puzzle_reset", "saodg.ui.puzzle_reset_confirm", "saodg.ui.motor_start" -> "refresh"; case "saodg.ui.exit_hint" -> "exit";
+            case "saodg.ui.puzzle_hint", "saodg.ui.event_guide" -> "inspect";
+            case "saodg.ui.event_claim" -> "claim";
+            case "saodg.ui.puzzle_reset", "saodg.ui.puzzle_reset_confirm", "saodg.ui.motor_start" -> "refresh"; case "saodg.ui.exit_hint" -> "exit";
             case "saodg.ui.confirm_claim", "saodg.ui.result_rewards" -> "claim"; case "saodg.ui.return_items", "saodg.ui.native_xp_status" -> "report";
             case "saodg.guide.create" -> "team"; case "saodg.ui.view_battle_report", "saodg.ui.result_report" -> "report"; case "saodg.ui.return_to_hub" -> "home";
             default -> null;
@@ -249,7 +261,7 @@ final class DungeonWindow implements ScreenUi.Painter {
         if (!root.has("lobby")) { lobbyAlone(); return; }
         var lobby = model.state().lobby(); var members = lobby.rows("members"); boolean owner = lobby.flag("owner");
         var bar = new ArrayList<Entry>();
-        bar.add(board.first("saodg.ui.ready_yes", "saodg.ui.confirm_loss_ready", "saodg.ui.ready"));
+        bar.add(board.first("saodg.ui.unready", "saodg.ui.ready_yes", "saodg.ui.confirm_loss_ready", "saodg.ui.ready"));
         bar.add(board.first("saodg.ui.start_pending", "saodg.ui.start"));
         bar.add(board.first("saodg.ui.confirm_leave", "saodg.ui.leave"));
         float end = bar(bar);
@@ -445,42 +457,47 @@ final class DungeonWindow implements ScreenUi.Painter {
     // ---- room ----
     private void room() {
         var bar = new ArrayList<Entry>();
-        bar.add(board.take("saodg.ui.puzzle_hint"));
+        bar.add(board.first("saodg.ui.event_claim", "saodg.ui.event_guide", "saodg.ui.puzzle_hint"));
         bar.add(board.first("saodg.ui.motor_start", "saodg.ui.puzzle_reset_confirm", "saodg.ui.puzzle_reset"));
         bar.add(board.take("saodg.ui.exit_hint"));
         float end = bar(bar);
         // /saodg secrets and /saodg event: the server answers in chat; what came back shows under the room.
         if (root.has("run")) {
-            float right = cx + cw, by = end + 4;
-            if (bar.stream().anyMatch(java.util.Objects::nonNull)) { by = bottom - WindowKit.BUTTON; }
-            else { end -= WindowKit.BUTTON + 4; by = end + 4; }
-            right = command(tr("saodg.ui.room_event"), "exit", right, by, eventHit);
-            command(tr("saodg.ui.clue_journal"), "clue", right - 4, by, cluesHit);
+            boolean enabled = model.state().room().flag("can_act") && !run.flag("read_only") && !model.state().waiting();
+            // Journal/command shortcuts get their own row above native actions, including on small screens.
+            end -= WindowKit.BUTTON + 4;
+            float journalWidth = Math.min(cw, kit.plateWidth(tr("saodg.ui.clue_journal"), "clue"));
+            float eventWidth = Math.min(cw, kit.plateWidth(tr("saodg.ui.room_event_command"), "exit"));
+            boolean pendingEvent = model.state().room().flag("event_pending");
+            command(tr("saodg.ui.clue_journal"), "clue", cx + cw, end + 4, journalWidth, enabled, cluesHit);
+            if (!pendingEvent) {
+                if (journalWidth + eventWidth + 4 > cw) { end -= WindowKit.BUTTON + 4; }
+                command(tr("saodg.ui.room_event_command"), "exit", journalWidth + eventWidth + 4 > cw ? cx + cw : cx + cw - journalWidth - 4,
+                        end + 4, eventWidth, enabled, eventHit);
+            }
         }
         end = notice(mapNotice(), end);
         flowBegin(cx, cw, end);
         kit.flush();
         Component overflow = host.uiRenderRoom(g, cx, (int) cy, cw, mouseX, mouseY);
         if (overflow != null) { board.hint(overflow); }
-        cy += roomHeight();
+        cy += host.uiRoomHeight();
         var observed = new ArrayList<Component>();
-        for (var message : model.state().messages()) { if (message.key().startsWith("saodg.secret.") && !message.key().equals("saodg.secret.found")) { observed.add(message.body()); } }
+        for (var message : model.state().messages()) {
+            if (message.key().equals("saodg.room.guide.header")) { observed.clear(); }
+            if (message.key().startsWith("saodg.room.guide.") || message.key().startsWith("saodg.secret.") && !message.key().equals("saodg.secret.found")) { observed.add(message.body()); }
+        }
         if (!observed.isEmpty()) {
-            kit.section(tr("saodg.ui.clue_journal").getString(), cx, cy, cw); cy += 16;
-            for (int i = Math.max(0, observed.size() - 4); i < observed.size(); i++) { cy += kit.fact(observed.get(i), cx, cy, cw, kit.p.ink()) + 1; }
+            kit.section(tr("saodg.ui.room_journal").getString(), cx, cy, cw); cy += 16;
+            for (int i = Math.max(0, observed.size() - 16); i < observed.size(); i++) { cy += kit.fact(observed.get(i), cx, cy, cw, kit.p.ink()) + 1; }
         }
         flowEnd();
     }
-    private float command(Component label, String icon, float right, float by, float[] hit) {
-        float bw = kit.plateWidth(label, icon), left = right - bw;
-        kit.plate(label, icon, left, by, bw, WindowKit.BUTTON, board.hot(left, by, bw, WindowKit.BUTTON), true, false);
-        hit[0] = left; hit[1] = by; hit[2] = bw; hit[3] = WindowKit.BUTTON;
+    private float command(Component label, String icon, float right, float by, float bw, boolean enabled, float[] hit) {
+        float left = right - bw;
+        kit.plate(label, icon, left, by, bw, WindowKit.BUTTON, enabled && board.hot(left, by, bw, WindowKit.BUTTON), enabled, false);
+        hit[0] = left; hit[1] = by; hit[2] = enabled ? bw : 0; hit[3] = WindowKit.BUTTON;
         return left;
-    }
-    private int roomHeight() {
-        var room = model.state().room();
-        if (room.empty()) { return 110; }
-        return switch (room.text("puzzle")) { case "circuit" -> 20 + 142 + 8; case "light" -> 20 + 150; case "balance", "flow" -> 20 + 120; default -> 20 + 110; };
     }
 
     // ---- rewards ----

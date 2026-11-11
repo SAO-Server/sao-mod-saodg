@@ -31,7 +31,9 @@ public final class NotificationPreview {
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) throws Exception {
         String output = System.getProperty("saodg.notificationPreview");
         if (output == null || event.phase != TickEvent.Phase.END) { return; }
+        if (System.getProperty("saodg.uiPreviewTheme") != null) { output = Path.of(output).resolve(System.getProperty("saodg.uiPreviewTheme")).toString(); }
         var client = Minecraft.getInstance();
+        if (System.getProperty("saodg.uiPreviewTheme") != null) { ClientOptions.THEME.set(System.getProperty("saodg.uiPreviewTheme")); }
         if (!started && client.screen instanceof TitleScreen && client.getOverlay() == null) {
             started = true; client.options.pauseOnLostFocus = false; client.options.guiScale().set(2);
             client.options.fullscreen().set(false); if (client.getWindow().isFullscreen()) { client.getWindow().toggleFullScreen(); }
@@ -47,6 +49,11 @@ public final class NotificationPreview {
         if (ticks == 20 || ticks == 40) {
             client.setScreen(null); client.options.hideGui = false; ClientOptions.HUD.set(true);
             ClientState.data().putUUID("notification_context", CONTEXT);
+            if (ticks == 40) {
+                var run = new net.minecraft.nbt.CompoundTag(); run.putUUID("id", CONTEXT); run.putString("phase", "SETTLING");
+                run.putLong("settlement_remaining", 900); run.putInt("total", 6); run.putInt("completed", 6);
+                ClientState.data().put("run", run);
+            }
             DungeonNotifications.clear(); cancelled = false;
             var message = ticks == 20 ? Component.translatable("saodg.event.pending", 3, Component.translatable("saodg.event.name.whisper"), Component.translatable("saodg.event.required"))
                     : Component.translatable("saodg.secret.room_complete", 3, 1);
@@ -56,11 +63,18 @@ public final class NotificationPreview {
             if (!cancelled || queue.active(net.minecraft.Util.getMillis()) == null || queue.pendingCount() != 0 || DungeonNotifications.forwardingScopedChat()) {
                 throw new IllegalStateException("Scoped notice lost to chat cancellation, duplicated, or forwarding flag leaked");
             }
+            String key = ((TranslatableContents) message.getContents()).getKey();
+            if (cn.saodg.client.view.UiMessages.read().stream().filter(entry -> entry.key().equals(key)).count() != 1) {
+                throw new AssertionError("Dedicated notice missing from or duplicated in the journal");
+            }
             Saodg.LOGGER.info("SAODG popup verified despite chat cancellation: {}", message.getString());
         }
         if (ticks == 22 || ticks == 42) {
             if (DungeonNotifications.frame(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight(), 220) == null) {
                 throw new IllegalStateException("Scoped notice vanished before rendering");
+            }
+            if (!cn.saodg.client.view.HudUi.installed() || !cn.saodg.client.view.HudUi.failure().isEmpty()) {
+                throw new AssertionError("Custom HUD fell back: " + cn.saodg.client.view.HudUi.failure());
             }
             Path directory = Path.of(output); Files.createDirectories(directory);
             try (var picture = Screenshot.takeScreenshot(client.getMainRenderTarget())) { picture.writeToFile(directory.resolve(ticks == 22 ? "event-popup.png" : "secret-popup.png")); }

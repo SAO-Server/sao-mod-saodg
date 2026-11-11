@@ -27,9 +27,14 @@ public final class UiMessages {
         if (overlay || !(body.getContents() instanceof TranslatableContents translated)
                 || body.getStyle().getClickEvent() != null || !body.getSiblings().isEmpty()) { return; }
         String key = translated.getKey();
-        if (!key.startsWith("saodg.secret.") && !key.startsWith("saodg.event.")) { return; }
+        if (!key.startsWith("saodg.secret.") && !key.startsWith("saodg.event.") && !key.startsWith("saodg.room.guide.")) { return; }
         if (MESSAGES.size() >= 64) { MESSAGES.removeFirst(); }
         MESSAGES.addLast(new Message(key, body, now));
+    }
+    /** Dedicated notices bypass chat callbacks; capture once before their optional chat forwarding. */
+    public static void receiveScoped(UUID run, Component body, long now) {
+        context(run);
+        receive(body, false, now);
     }
     public static List<Message> read() { return List.copyOf(MESSAGES); }
     public static void clear() { MESSAGES.clear(); context = null; }

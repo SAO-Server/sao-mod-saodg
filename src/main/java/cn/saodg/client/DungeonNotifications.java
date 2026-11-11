@@ -24,6 +24,7 @@ public final class DungeonNotifications {
         var minecraft = Minecraft.getInstance();
         if (minecraft.player == null) { return; }
         context(notice.run());
+        cn.saodg.client.view.UiMessages.receiveScoped(notice.run(), notice.message(), Util.getMillis());
         // A dedicated packet must not rely on chat events: pack chat handlers may cancel them first.
         // Apply presentation once, then forward retained chat through the normal logging/narration path.
         boolean previous = forwardingScopedChat;

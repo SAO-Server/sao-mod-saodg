@@ -256,9 +256,12 @@ public final class DungeonScreen extends Screen {
     /** Original complete paragraphs, before wrapping/clipping, with their translation keys and arguments. */
     public java.util.List<Component> uiGuideText() { return java.util.List.copyOf(guideParagraphs()); }
     /** The room page's own content (heading, objective, counts, board, hint) at this place; returns the text cut short under the pointer. */
+    private int renderedRoomHeight = 110;
+    public int uiRoomHeight() { return renderedRoomHeight; }
     public Component uiRenderRoom(GuiGraphics graphics, int left, int top, int width, int mouseX, int mouseY) {
         int oldX = x, oldY = y, oldWidth = panelWidth;
         x = left - 12; y = top - 58; panelWidth = width + 24; palette = SaodgTheme.palette(); pointerX = mouseX; pointerY = mouseY; overflowText = null; roomScroll = 0;
+        renderedRoomHeight = 110;
         try { renderRoomContent(graphics); } finally { x = oldX; y = oldY; panelWidth = oldWidth; }
         return overflowText;
     }
@@ -549,7 +552,8 @@ public final class DungeonScreen extends Screen {
             hint = Component.translatable(room.getString("event").equals("whisper") ? "saodg.ui.event_whisper_help" : "saodg.ui.event_boon_help").getString();
         }
         var column = new GuiSurface(graphics);
-        RoomColumnPainter.column(column, palette, x + 12, y + BODY_Y, columnWidth, objectiveText, stats, hint, boardBottom);
+        float columnBottom = RoomColumnPainter.column(column, palette, x + 12, y + BODY_Y, columnWidth, objectiveText, stats, hint, boardBottom);
+        renderedRoomHeight = Math.max(110, (int) Math.ceil(Math.max(columnBottom, boardBottom) - (y + 58)) + 8);
         column.flush();
     }
     /** A formatted count line as chips: its arguments become the large counts; " · " parts become separate chips. */

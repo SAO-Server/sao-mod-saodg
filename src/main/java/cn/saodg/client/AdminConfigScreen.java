@@ -83,7 +83,7 @@ public final class AdminConfigScreen extends Screen {
                 group = category; scroll = 0; rebuildWidgets();
             }).bounds(left + 12 + (i % perRow) * tabWidth, top + 46 + (i / perRow) * 22, tabWidth - 3, 20).build()); button.active = !group.equals(category);
         }
-        var rows = entries(); visibleRows = Math.max(1, (panelHeight - 145 - tabExtra) / 36);
+        var rows = entries(); visibleRows = Math.max(1, (panelHeight - 145 - tabExtra) / (ui.installed() && width < 540 ? 54 : 36));
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() - visibleRows)));
         for (int i = scroll; i < Math.min(rows.size(), scroll + visibleRows); i++) {
             var entry = rows.get(i); int y = top + 76 + tabExtra + (i - scroll) * 36;

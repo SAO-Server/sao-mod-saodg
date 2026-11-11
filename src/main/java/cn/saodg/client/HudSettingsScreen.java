@@ -36,7 +36,7 @@ public final class HudSettingsScreen extends Screen {
         var layout = new HudSettingsLayout(width, height);
         panelWidth = layout.panelWidth(); panelHeight = layout.panelHeight();
         left = layout.left(); top = layout.top();
-        visibleRows = layout.visibleRows();
+        visibleRows = ui.installed() ? layout.saoVisibleRows() : layout.visibleRows();
         rowScroll = Math.max(0, Math.min(rowScroll, ROWS - visibleRows));
         row(sao(toggle("saodg.display.hud", ClientOptions.HUD.get()), button -> {
             ClientOptions.HUD.set(!ClientOptions.HUD.get()); button.setMessage(toggle("saodg.display.hud", ClientOptions.HUD.get()));

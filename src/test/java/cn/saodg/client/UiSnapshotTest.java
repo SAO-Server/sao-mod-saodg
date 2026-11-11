@@ -58,6 +58,19 @@ class UiSnapshotTest {
         assertFalse(Component.Serializer.toJson(message.body()).contains("external"));
     }
 
+    @Test void dedicatedNoticesAndNewRoomGuidesReachTheJournalWithoutChatCallbacks() {
+        var first = UUID.randomUUID();
+        UiMessages.receiveScoped(first, Component.translatable("saodg.event.pending", 3, "低语", "必做"), 10);
+        UiMessages.receive(Component.translatable("saodg.room.guide.header", 3, "战斗区域"), false, 11);
+        UiMessages.receive(Component.translatable("saodg.room.guide.combat"), false, 12);
+        assertEquals(3, UiMessages.read().size());
+        assertEquals("saodg.event.pending", UiMessages.read().get(0).key());
+        assertEquals("saodg.room.guide.combat", UiMessages.read().get(2).key());
+        UiMessages.receiveScoped(UUID.randomUUID(), Component.translatable("saodg.secret.room_complete", 1, 2), 20);
+        assertEquals(1, UiMessages.read().size());
+        assertEquals(20, UiMessages.read().get(0).receivedAt());
+    }
+
     @Test void messagesAreBoundedAndClearedOnInstanceChanges() {
         var first = UUID.randomUUID(); UiMessages.context(first);
         for (int i = 0; i < 70; i++) { UiMessages.receive(Component.translatable("saodg.event.pending", i), false, i); }

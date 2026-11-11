@@ -17,11 +17,23 @@ public final class DungeonOverlay {
     private static final DungeonHudPainter.Motion MOTION = new DungeonHudPainter.Motion();
 
     public static void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int width, int height) {
+        renderContent(gui, graphics, partialTick, width, height);
+        // Independent foreground layer: a replacement HUD must not skip the settlement timer.
+        renderSettlementTimer(graphics, width, height);
+    }
+
+    private static void renderSettlementTimer(GuiGraphics graphics, int width, int height) {
+        var minecraft = Minecraft.getInstance(); var run = ClientState.data().getCompound("run");
+        if (minecraft.player != null && !minecraft.options.hideGui && !run.getBoolean("read_only")
+                && run.getString("phase").equals("SETTLING") && run.contains("settlement_remaining")) {
+            graphics.drawCenteredString(cn.saodg.client.ui.type.SaoType.hud(), Component.translatable("saodg.notice.rewards",
+                    (Math.max(0, run.getLong("settlement_remaining")) + 19) / 20), width / 2, Math.max(4, height - 82), 0xF1D58B);
+        }
+    }
+
+    private static void renderContent(ForgeGui gui, GuiGraphics graphics, float partialTick, int width, int height) {
         if (cn.saodg.client.view.HudUi.installed() && cn.saodg.client.view.HudUi.render(uiModel(width, height), graphics, partialTick, width, height)) { return; }
         var minecraft = Minecraft.getInstance(); var run = ClientState.data().getCompound("run");
-        if (minecraft.player != null && !minecraft.options.hideGui && run.contains("settlement_remaining")) {
-            graphics.drawCenteredString(minecraft.font, Component.translatable("saodg.notice.rewards", (run.getLong("settlement_remaining") + 19) / 20), width / 2, height - 82, 0xF1D58B);
-        }
         double guiScale = minecraft.getWindow().getGuiScale();
         boolean hud = !(minecraft.player == null || width <= 0 || height <= 0 || minecraft.options.hideGui || minecraft.screen instanceof DungeonScreen
                 || minecraft.screen instanceof HudSettingsScreen || run.isEmpty() || run.getBoolean("read_only") || !ClientOptions.HUD.get());
