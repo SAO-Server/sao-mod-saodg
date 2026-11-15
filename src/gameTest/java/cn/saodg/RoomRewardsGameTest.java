@@ -101,11 +101,10 @@ public final class RoomRewardsGameTest {
                         helper.assertTrue(key.isRemoved() && record.pendingKeys.isEmpty() && run.bloodRoute.canOpen(door, record.availableKeyRooms(), record.openedRouteDoors), "Timeout pickup grants team key exactly once and removes the model");
                         long revision = record.revision; keys.invoke(service.encounters(), run); helper.assertTrue(record.revision == revision, "Duplicate timeout cannot repeat credit");
                         complete.invoke(service.encounters(), run, outpost.index());
-                        var bloodKey = (DungeonKey) world.getEntity(record.pendingKeys.get(outpost.index())); bodies.add(bloodKey);
-                        helper.assertTrue(bloodKey != null, "Blood key entity must enter a loaded chunk");
-                        helper.assertTrue(record.keys == 0 && record.phase == RunPhase.EXPLORING, "Blood portal stays unavailable before key pickup");
-                        bloodKey.tickCount = 100; keys.invoke(service.encounters(), run);
-                        helper.assertTrue(record.keys == 1 && record.phase == RunPhase.BOSS_READY, "Blood key pickup unlocks boss readiness");
+                        helper.assertTrue(!record.pendingKeys.containsKey(outpost.index()) && record.keys == 1 && record.phase == RunPhase.BOSS_READY,
+                                "The current blood-room rule grants the durable boss credential immediately after confirmed clear");
+                        complete.invoke(service.encounters(), run, outpost.index()); keys.invoke(service.encounters(), run);
+                        helper.assertTrue(record.keys == 1 && record.phase == RunPhase.BOSS_READY, "Repeated blood clear cannot duplicate the boss credential");
                         verifyNearbyAuthority(helper, service, layout, source, complete, keys);
                         // The same runtime inspection path applies to custom and native managed bodies.
                         var enemy = SaodgRegistries.ENEMY.get().create(world); enemy.moveTo(anchor.getX() + .5, anchor.getY(), anchor.getZ() + .5, 0, 0); enemy.setNoAi(true);

@@ -8,7 +8,7 @@
 
 - `Python tools`：Python3.12，统一工具单测、生产内容引用审计，以及固定版本actionlint。
 - `NeoForge build and full JUnit`：执行标准 `gradlew build`，**没有测试过滤、没有 `-x test`**，包括每档10,000种种子的重型布局检查，超时90分钟。两个可选原生弓二进制测试没有参考JAR时可跳过；Linux没有DOS短路径别名时，平台专用夹具也可能跳过。发布清单记录实际跳过项，不把跳过当作原生兼容通过。
-- 两个独立GameTest作业：`core` 运行根Gradle默认命名空间（包含消息隔离），`features` 显式运行机关、实体箱/奖励/归途门、符文门、声音、刷怪/原生数值等附加命名空间。使用不同runner、新测试世界和45分钟超时；无图形服务器跳过客户端 `downloadAssets`，资源init仅限制JVM，不过滤测试或修改游戏门禁。
+- 六个独立GameTest作业：`core` 运行默认非实放命名空间（包含消息隔离），`features` 运行机关、实体箱/奖励/归途门、符文门、声音、刷怪/原生数值等附加命名空间；`geometry-0`～`geometry-3` 分别运行房间实放的四个旋转分片，合计覆盖所有已声明旋转，未删减房间或断言。各作业使用不同 runner、新测试世界和45分钟超时。无图形服务器跳过客户端 `downloadAssets`，资源 init 仅限制 JVM，不修改游戏门禁。
 - 构建和运行报告无论成败都会保留14天；仅选择 `saodg-<mod_version>.jar` 为主产物，不发布 `*-pack-acceptance.jar`，产物含SHA256、验证元数据和当前版本说明。
 
 受信分支可写Gradle缓存，PR缓存只读。没有引入私有JAR、密码、用户世界或对SAO/KubeJS服务器的部署权限。

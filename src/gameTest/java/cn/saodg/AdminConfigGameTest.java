@@ -99,7 +99,23 @@ public final class AdminConfigGameTest {
             server.getPlayerList().deop(b.player().getGameProfile());
             rejected(helper, () -> service.apply(second, service.revision(first), Map.of("presentation.uiSyncIntervalTicks", "18")));
             helper.assertTrue(SaodgConfig.UI_SYNC_INTERVAL_TICKS.get() == 14, "Revoking OP invalidates a previously opened editor and cached command source");
-            helper.assertTrue(AdminConfigCatalog.entries().size() == 81
+            var supported = new HashSet<String>();
+            for (var field : SaodgConfig.class.getDeclaredFields()) {
+                if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())
+                        || !net.minecraftforge.common.ForgeConfigSpec.ConfigValue.class.isAssignableFrom(field.getType())) { continue; }
+                field.setAccessible(true);
+                var value = (net.minecraftforge.common.ForgeConfigSpec.ConfigValue<?>) field.get(null);
+                supported.add(String.join(".", value.getPath()));
+            }
+            // This opt-in local-world performance switch is deliberately not
+            // exposed by the shared administrator editor.
+            supported.remove(String.join(".", SaodgConfig.SINGLEPLAYER_BACKGROUND_PREGENERATION.getPath()));
+            SaodgConfig.DIFFICULTY.values().forEach(settings -> List.of(settings.requiredFloor(), settings.enemyType(), settings.enemyCount(),
+                    settings.healthMultiplier(), settings.attackMultiplier(), settings.supportMobs())
+                    .forEach(value -> supported.add(String.join(".", value.getPath()))));
+            SaodgConfig.EVENTS.values().forEach(rule -> List.of(rule.enabled(), rule.required(), rule.experience())
+                    .forEach(value -> supported.add(String.join(".", value.getPath()))));
+            helper.assertTrue(AdminConfigCatalog.entries().stream().map(AdminConfigCatalog.Entry::key).collect(java.util.stream.Collectors.toSet()).equals(supported)
                     && AdminConfigCatalog.entry("dungeon.backgroundPregeneration") != null
                     && AdminConfigCatalog.entry("dungeon.backgroundBlockChangesPerTick") != null, "Every supported server setting is in the explicit allowlist");
             helper.succeed();

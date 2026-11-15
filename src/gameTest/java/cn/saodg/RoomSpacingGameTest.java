@@ -22,11 +22,11 @@ import java.util.UUID;
 @PrefixGameTestTemplate(false)
 public final class RoomSpacingGameTest {
     @GameTest(template = "empty", timeoutTicks = 200)
-    public static void refinedRoomsKeepFullHeightSeamsAndNoInternalDoorFrames(GameTestHelper helper) {
+    public static void activeMultiCellRoomsKeepFullHeightSeamsAndNoInternalDoorFrames(GameTestHelper helper) {
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
         var snapshot = Saodg.CONTENT.snapshot(); int verified = 0, cornerChecks = 0; int[] cornerDirections = new int[4];
-        for (String id : List.of("saodg:refined/crescent_drydock", "saodg:refined/folded_sword_viaduct")) {
-            var definition = snapshot.rooms().get(id); helper.assertTrue(definition != null, "Actual refined room required");
+        for (String id : List.of("saodg:finalized/r018", "saodg:finalized/r027")) {
+            var definition = snapshot.rooms().get(id); helper.assertTrue(definition != null, "Actual active square and L-shaped rooms required");
             for (int turn = 0; turn < 4; turn++) {
                 int rotation = turn;
                 var room = new Layout.PlacedRoom(0, id, definition.kind(), new Cell(0, 0), turn, definition.shape().rotate(turn),

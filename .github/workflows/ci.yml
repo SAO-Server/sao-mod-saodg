@@ -87,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, features]
+        suite: [core, features, geometry-0, geometry-1, geometry-2, geometry-3]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -108,6 +108,10 @@ jobs:
           args=(-PgameTestRunDirectory=run/ci-gametest)
           if [[ "$SUITE" == features ]]; then
             args+=('-PgameTestNamespaces=saodg_circuit,saodg_rune_portal,saodg_sound,saodg_completion_rewards,saodg_exit,saodg_room_rewards,saodg_population,saodg_miniboss')
+          elif [[ "$SUITE" == geometry-* ]]; then
+            args+=('-PgameTestNamespaces=saodg_traversal' "-PgameTestRotation=${SUITE#geometry-}")
+          else
+            args+=('-PgameTestExcludeTraversal')
           fi
           ./gradlew --no-daemon --console=plain -I tools/ci/runtime.init.gradle runGameTestServer -x downloadAssets "${args[@]}"
       - name: Preserve runtime evidence

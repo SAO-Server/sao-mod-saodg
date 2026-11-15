@@ -47,7 +47,7 @@ public final class ExitPortalGameTest {
                 }
                 var run = fixture[0];
                 if (cleanup[0] == null) {
-                    if (!placer[0].tick(16384)) { return; }
+                    if (!placer[0].tick(8192)) { return; }
                     helper.assertTrue(run.exitPortal == null && authored[0].stream().noneMatch(write -> write.state().is(SaodgRegistries.EXIT_PORTAL.get())), "No exit gate exists during combat");
                     boolean refused = false;
                     try { ExitPortalScene.place(service, run, level); } catch (java.io.IOException expected) { refused = true; }

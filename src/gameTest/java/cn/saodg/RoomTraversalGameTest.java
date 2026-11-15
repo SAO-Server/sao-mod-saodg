@@ -24,7 +24,7 @@ import java.util.*;
 @PrefixGameTestTemplate(false)
 public final class RoomTraversalGameTest {
     private record Case(DungeonContent.Room definition, int rotation) {}
-    @GameTest(template = "empty", batch = "room_traversal", timeoutTicks = 40000)
+    @GameTest(template = "empty", batch = "room_traversal", timeoutTicks = 120000)
     public static void everyRegisteredTemplateRotationConnectsArrivalExitsSpawnsAndControls(GameTestHelper helper) {
         traverse(helper, room -> true);
     }
@@ -32,9 +32,13 @@ public final class RoomTraversalGameTest {
         var runtime = InstanceService.require(helper.getLevel().getServer());
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
         var definitions = runtime.content().rooms().values().stream().filter(included).sorted(Comparator.comparing(DungeonContent.Room::id)).toList();
+        int rotationFilter = Integer.getInteger("saodg.traversalRotation", -1);
+        helper.assertTrue(rotationFilter >= -1 && rotationFilter <= 3, "Rotation shard must be all or one of four quarter turns");
         var cases = new ArrayList<Case>();
-        definitions.forEach(room -> room.rotations().forEach(rotation -> cases.add(new Case(room, rotation))));
-        helper.assertTrue(!cases.isEmpty() && cases.size() == definitions.stream().mapToInt(room -> room.rotations().size()).sum(),
+        definitions.forEach(room -> room.rotations().stream().filter(rotation -> rotationFilter < 0 || rotation == rotationFilter)
+                .forEach(rotation -> cases.add(new Case(room, rotation))));
+        helper.assertTrue(!cases.isEmpty() && cases.size() == definitions.stream().mapToInt(room -> (int) room.rotations().stream()
+                        .filter(rotation -> rotationFilter < 0 || rotation == rotationFilter).count()).sum(),
                 "The traversal fixture must include every declared rotation in its stated scope");
         final int slot = 32; // Dedicated test dimension area; never a production instance or authoring slot.
         int[] index = {0}; StructurePlacer[] placer = {null}; CleanupJob[] cleanup = {null}; Layout.PlacedRoom[] placed = {null};

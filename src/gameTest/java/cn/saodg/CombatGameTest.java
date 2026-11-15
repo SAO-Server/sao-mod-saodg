@@ -714,15 +714,38 @@ public final class CombatGameTest {
     }
     static void click(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, BlockPos marker) throws Exception {
         var level = player.server.getLevel(InstanceServiceDimension.KEY);
+        var clue = level.getEntitiesOfClass(cn.saodg.platform.forge.entity.DungeonMarker.class, new net.minecraft.world.phys.AABB(marker).inflate(2),
+                        entity -> entity.blockPosition().equals(marker) && entity.getTags().contains("saodg_secret_clue")
+                                && entity.getPersistentData().hasUUID("run") && run.record.id.equals(entity.getPersistentData().getUUID("run")))
+                .stream().findFirst().orElse(null);
+        java.util.function.BooleanSupplier canReach = () -> clue == null ? runtime.encounters().roomInteraction().reachable(player, marker)
+                : player.distanceToSqr(clue) <= 25 && player.hasLineOfSight(clue);
         boolean reachable = false;
         double[][] approaches = {{0, 0, 1.75}, {1.75, 0, 0}, {0, 0, -1.75}, {-1.75, 0, 0}, {0, 1, 0}};
         for (var approach : approaches) {
             double x = marker.getX() + .5 + approach[0], y = marker.getY() + approach[1], z = marker.getZ() + .5 + approach[2];
             if (!cn.saodg.platform.forge.ReturnLocation.safe(level, x, y, z)) { continue; }
             player.teleportTo(level, x, y, z, 0, 0);
-            if (runtime.encounters().roomInteraction().reachable(player, marker)) { reachable = true; break; }
+            if (canReach.getAsBoolean()) { reachable = true; break; }
+        }
+        // Rotated furnishings can require a diagonal or half-step approach.
+        // Keep the real collision, room boundary, sight and server reach checks.
+        for (int dx = -6; dx <= 6 && !reachable; dx++) {
+            for (int dz = -6; dz <= 6 && !reachable; dz++) {
+                for (int dy = -2; dy <= 2; dy++) {
+                    double x = marker.getX() + .5 + dx * .5, y = marker.getY() + dy * .5, z = marker.getZ() + .5 + dz * .5;
+                    if (!cn.saodg.platform.forge.ReturnLocation.safe(level, x, y, z)
+                            || runtime.encounters().roomAt(run, BlockPos.containing(x, y, z)) != runtime.encounters().roomAt(run, marker)) { continue; }
+                    player.teleportTo(level, x, y, z, 0, 0);
+                    if (canReach.getAsBoolean()) { reachable = true; break; }
+                }
+            }
         }
         if (!reachable) { throw new IllegalStateException("No safe visible approach to the actual control at " + marker); }
+        if (clue != null) {
+            if (!runtime.encounters().secrets().clue(player, clue)) { throw new IllegalStateException("Expected a genuine owned clue interaction at " + marker); }
+            return;
+        }
         if (!runtime.encounters().interact(player, marker)) {
             var actual = runtime.encounters().roomAt(run, player.blockPosition());
             throw new IllegalStateException("expected controlled interaction at " + marker + "; room=" + (actual == null ? -1 : actual.index())
