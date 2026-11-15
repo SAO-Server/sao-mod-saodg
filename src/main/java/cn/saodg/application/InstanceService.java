@@ -1405,7 +1405,7 @@ public final class InstanceService {
                     }
                 }
                 return true;
-            });
+            }, blockEntity -> encounters.secrets().ownsLootChest(run, blockEntity));
         }
         boolean cleaned; long cleanupStarted = System.nanoTime();
         try { cleaned = run.cleanup.tick(SaodgConfig.cleanupBudget()); }
