@@ -133,5 +133,5 @@
         "theme": "ruins",
         "connections": "junction"
     },
-    "encounter": "saodg:ruins/combat_light"
+    "encounter": "saodg:ruins/combat_guarded"
 }

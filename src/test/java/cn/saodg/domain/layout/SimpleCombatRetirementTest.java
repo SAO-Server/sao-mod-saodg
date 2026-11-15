@@ -48,6 +48,12 @@ class SimpleCombatRetirementTest {
             }
         }
         assertTrue(pool.containsAll(finalized));
+        assertTrue(pool.stream().anyMatch(id -> {
+            try {
+                var room = JsonParser.parseString(Files.readString(data.resolve("rooms/" + id.substring(6) + ".json"))).getAsJsonObject();
+                return room.has("encounter") && room.get("encounter").getAsString().equals("saodg:ruins/combat_guarded");
+            } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+        }), "Replacing ordinary geometry must retain the guarded/miniboss encounter role");
         for (var value : imported.getAsJsonArray("retired_from_pool")) {
             String id = value.getAsString(); assertFalse(pool.contains(id));
             assertTrue(Files.exists(data.resolve("rooms/" + id.substring(6) + ".json")), "Replacing selection must preserve old authored resources");
