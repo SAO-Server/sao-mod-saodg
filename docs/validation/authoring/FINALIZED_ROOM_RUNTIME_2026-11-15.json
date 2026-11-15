@@ -1,0 +1,2818 @@
+{
+  "rooms": [
+    {
+      "id": "saodg:boss/01_gilded_crown",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "cb50907adc296669b9274f2e753ca679d8c0933f74dc17c7a6f03d0d337bfb7a",
+      "parts": 4,
+      "ports": 0,
+      "reachable_poses": 6907,
+      "passed": true
+    },
+    {
+      "id": "saodg:boss/02_ember_foundry",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "8eb93b3c692dbf9d13fc1a39e851ba27b5536e7efc6dc0d04d11328fabaafa84",
+      "parts": 4,
+      "ports": 0,
+      "reachable_poses": 9236,
+      "passed": true
+    },
+    {
+      "id": "saodg:boss/03_azure_meridian",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "3d31ed99dda5c0145a349522a1c1d1c643801e8568eda9417573f5f8444e1ff5",
+      "parts": 4,
+      "ports": 0,
+      "reachable_poses": 9177,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r001",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "ad3c1ef1a96b9b75d89187197fe92930b24212cbbf8d6f900d8664798856c389",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 1548,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r001",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "ad3c1ef1a96b9b75d89187197fe92930b24212cbbf8d6f900d8664798856c389",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 1544,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r001",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "ad3c1ef1a96b9b75d89187197fe92930b24212cbbf8d6f900d8664798856c389",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 1519,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r001",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "ad3c1ef1a96b9b75d89187197fe92930b24212cbbf8d6f900d8664798856c389",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 1495,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r002",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "1bfda61a8c0c5b094debf727998cdd2da6e4f42577d30067126e0b8c2739d674",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2211,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r002",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "1bfda61a8c0c5b094debf727998cdd2da6e4f42577d30067126e0b8c2739d674",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2321,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r002",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "1bfda61a8c0c5b094debf727998cdd2da6e4f42577d30067126e0b8c2739d674",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2304,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r002",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "1bfda61a8c0c5b094debf727998cdd2da6e4f42577d30067126e0b8c2739d674",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2251,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r003",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "f84861b4214b9e92a861738a35c344c216a10369736e5395b0646a1464c756dc",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3062,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r003",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "f84861b4214b9e92a861738a35c344c216a10369736e5395b0646a1464c756dc",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3032,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r003",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "f84861b4214b9e92a861738a35c344c216a10369736e5395b0646a1464c756dc",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3123,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r003",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "f84861b4214b9e92a861738a35c344c216a10369736e5395b0646a1464c756dc",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3094,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r004",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "709aa4806ef7f8093102258ea25bc0e655868d987d8de6fcb73dd43a5d5359d5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3928,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r004",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "709aa4806ef7f8093102258ea25bc0e655868d987d8de6fcb73dd43a5d5359d5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3951,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r004",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "709aa4806ef7f8093102258ea25bc0e655868d987d8de6fcb73dd43a5d5359d5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3931,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r004",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "709aa4806ef7f8093102258ea25bc0e655868d987d8de6fcb73dd43a5d5359d5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3951,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r005",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "897ccd414633d07169804d03f5e9a0513908eaf9ed5a0093335352b19d58b413",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2145,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r005",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "897ccd414633d07169804d03f5e9a0513908eaf9ed5a0093335352b19d58b413",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2139,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r005",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "897ccd414633d07169804d03f5e9a0513908eaf9ed5a0093335352b19d58b413",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2134,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r005",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "897ccd414633d07169804d03f5e9a0513908eaf9ed5a0093335352b19d58b413",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2148,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r006",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "e29acde24f444ff72753611e3225bcc8b57bfabb1ba51cb17b5f05bab0658d64",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2969,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r006",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "e29acde24f444ff72753611e3225bcc8b57bfabb1ba51cb17b5f05bab0658d64",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2957,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r006",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "e29acde24f444ff72753611e3225bcc8b57bfabb1ba51cb17b5f05bab0658d64",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2930,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r006",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "e29acde24f444ff72753611e3225bcc8b57bfabb1ba51cb17b5f05bab0658d64",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2925,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r007",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "f9a0d48befc7e8fc4b123592d55a6333348eae3f9eed5688bd6fc2f4c9ae83b5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3023,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r007",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "f9a0d48befc7e8fc4b123592d55a6333348eae3f9eed5688bd6fc2f4c9ae83b5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3000,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r007",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "f9a0d48befc7e8fc4b123592d55a6333348eae3f9eed5688bd6fc2f4c9ae83b5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2975,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r007",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "f9a0d48befc7e8fc4b123592d55a6333348eae3f9eed5688bd6fc2f4c9ae83b5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2950,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r008",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "426a3127a336514fd5bc2275b7531d34e00a0b7a5a8abdb87f75441f119b93f5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3099,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r008",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "426a3127a336514fd5bc2275b7531d34e00a0b7a5a8abdb87f75441f119b93f5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3098,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r008",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "426a3127a336514fd5bc2275b7531d34e00a0b7a5a8abdb87f75441f119b93f5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3103,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r008",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "426a3127a336514fd5bc2275b7531d34e00a0b7a5a8abdb87f75441f119b93f5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3103,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r009",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "833cc56cdb875effdcdd17850b4332b6a8d488c1260517bf60a609db9c2ca9b4",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 3831,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r009",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "833cc56cdb875effdcdd17850b4332b6a8d488c1260517bf60a609db9c2ca9b4",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 3808,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r009",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "833cc56cdb875effdcdd17850b4332b6a8d488c1260517bf60a609db9c2ca9b4",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 3779,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r009",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "833cc56cdb875effdcdd17850b4332b6a8d488c1260517bf60a609db9c2ca9b4",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 3831,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r010",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "7f9f5b287357f82d406ed3b68abb6086760ea96213b4f842752c1ebfc5318707",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2699,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r010",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "7f9f5b287357f82d406ed3b68abb6086760ea96213b4f842752c1ebfc5318707",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2682,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r010",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "7f9f5b287357f82d406ed3b68abb6086760ea96213b4f842752c1ebfc5318707",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2662,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r010",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "7f9f5b287357f82d406ed3b68abb6086760ea96213b4f842752c1ebfc5318707",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2644,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r011",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "922518093851945d9d68e4d5e23d2797ef5a4948b1a80816179b87a48ab0ce71",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3421,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r011",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "922518093851945d9d68e4d5e23d2797ef5a4948b1a80816179b87a48ab0ce71",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3427,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r011",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "922518093851945d9d68e4d5e23d2797ef5a4948b1a80816179b87a48ab0ce71",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3421,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r011",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "922518093851945d9d68e4d5e23d2797ef5a4948b1a80816179b87a48ab0ce71",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3427,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r012",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "10dfd2f65dc79535adf74af01838e28711126aae00372c58a7e0596193f142a5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4196,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r012",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "10dfd2f65dc79535adf74af01838e28711126aae00372c58a7e0596193f142a5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4215,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r012",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "10dfd2f65dc79535adf74af01838e28711126aae00372c58a7e0596193f142a5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4221,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r012",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "10dfd2f65dc79535adf74af01838e28711126aae00372c58a7e0596193f142a5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4215,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r013",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "3f59447e92742fcf7a9834a0580e9eeaa08b329b7c895b98052bf6c683f25712",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2545,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r013",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "3f59447e92742fcf7a9834a0580e9eeaa08b329b7c895b98052bf6c683f25712",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2502,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r013",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "3f59447e92742fcf7a9834a0580e9eeaa08b329b7c895b98052bf6c683f25712",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2460,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r013",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "3f59447e92742fcf7a9834a0580e9eeaa08b329b7c895b98052bf6c683f25712",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2580,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r014",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "24f52ce1f9e98276464e67237915661d37f5c5502a9cc1920372c0f6fa48d7b4",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 2810,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r014",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "24f52ce1f9e98276464e67237915661d37f5c5502a9cc1920372c0f6fa48d7b4",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 2836,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r014",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "24f52ce1f9e98276464e67237915661d37f5c5502a9cc1920372c0f6fa48d7b4",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 2836,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r014",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "24f52ce1f9e98276464e67237915661d37f5c5502a9cc1920372c0f6fa48d7b4",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 2825,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r015",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "50372ffd4ff95d1a8881fe7800c610fe3c781e8e5524b668beae079f959a4e46",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3177,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r015",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "50372ffd4ff95d1a8881fe7800c610fe3c781e8e5524b668beae079f959a4e46",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3140,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r015",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "50372ffd4ff95d1a8881fe7800c610fe3c781e8e5524b668beae079f959a4e46",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3096,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r015",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "50372ffd4ff95d1a8881fe7800c610fe3c781e8e5524b668beae079f959a4e46",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3082,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r016",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "b637fe8a059429711b911f5801d59d07af74a53967f8888037462d00b6a6bce5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2507,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r016",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "b637fe8a059429711b911f5801d59d07af74a53967f8888037462d00b6a6bce5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2503,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r016",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "b637fe8a059429711b911f5801d59d07af74a53967f8888037462d00b6a6bce5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2587,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r016",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "b637fe8a059429711b911f5801d59d07af74a53967f8888037462d00b6a6bce5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2550,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r017",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "1b03cdc14c11d3c78d2fa8acaccb4651ff970d9be0ec6f6b9419f3a9b888dd4c",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2419,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r017",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "1b03cdc14c11d3c78d2fa8acaccb4651ff970d9be0ec6f6b9419f3a9b888dd4c",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2397,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r017",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "1b03cdc14c11d3c78d2fa8acaccb4651ff970d9be0ec6f6b9419f3a9b888dd4c",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2462,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r017",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "1b03cdc14c11d3c78d2fa8acaccb4651ff970d9be0ec6f6b9419f3a9b888dd4c",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2445,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r018",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "672a9885f96a7a9b3c9e60e12c3384dcd78186facb8990be42f5bbeb81250638",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 16972,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r018",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "672a9885f96a7a9b3c9e60e12c3384dcd78186facb8990be42f5bbeb81250638",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 16989,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r018",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "672a9885f96a7a9b3c9e60e12c3384dcd78186facb8990be42f5bbeb81250638",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 16999,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r018",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "672a9885f96a7a9b3c9e60e12c3384dcd78186facb8990be42f5bbeb81250638",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 16992,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r019",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "250d8a9dcf7599481c77bcf755016fdc49358d3713c7de8c13adfc9e40fab522",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 15094,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r019",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "250d8a9dcf7599481c77bcf755016fdc49358d3713c7de8c13adfc9e40fab522",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 15114,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r019",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "250d8a9dcf7599481c77bcf755016fdc49358d3713c7de8c13adfc9e40fab522",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 15105,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r019",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "250d8a9dcf7599481c77bcf755016fdc49358d3713c7de8c13adfc9e40fab522",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 15097,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r020",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "291bea6983cc6a6ba2c92d2f1617665a0001c0ef1d9367f60134f73b8b45c2ab",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18506,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r020",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "291bea6983cc6a6ba2c92d2f1617665a0001c0ef1d9367f60134f73b8b45c2ab",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18614,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r020",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "291bea6983cc6a6ba2c92d2f1617665a0001c0ef1d9367f60134f73b8b45c2ab",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18598,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r020",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "291bea6983cc6a6ba2c92d2f1617665a0001c0ef1d9367f60134f73b8b45c2ab",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18527,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r021",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "14c556f9ca31f6d733c09902719a45545bc2fdc9a57872451daae16855251a10",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18695,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r021",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "14c556f9ca31f6d733c09902719a45545bc2fdc9a57872451daae16855251a10",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18715,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r021",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "14c556f9ca31f6d733c09902719a45545bc2fdc9a57872451daae16855251a10",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18720,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r021",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "14c556f9ca31f6d733c09902719a45545bc2fdc9a57872451daae16855251a10",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18712,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r022",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "bfbf7697ddba4c282ca5045ebb41265705eacdff7f44004dfe93f5c843e4a972",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18918,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r022",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "bfbf7697ddba4c282ca5045ebb41265705eacdff7f44004dfe93f5c843e4a972",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18944,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r022",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "bfbf7697ddba4c282ca5045ebb41265705eacdff7f44004dfe93f5c843e4a972",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18939,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r022",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "bfbf7697ddba4c282ca5045ebb41265705eacdff7f44004dfe93f5c843e4a972",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18925,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r023",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "38ef2006fff474b35fc7e6af305a33f7f0ab4035d71ce86e0bc17ea8eda7fe71",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18479,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r023",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "38ef2006fff474b35fc7e6af305a33f7f0ab4035d71ce86e0bc17ea8eda7fe71",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18507,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r023",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "38ef2006fff474b35fc7e6af305a33f7f0ab4035d71ce86e0bc17ea8eda7fe71",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18502,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r023",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "38ef2006fff474b35fc7e6af305a33f7f0ab4035d71ce86e0bc17ea8eda7fe71",
+      "parts": 4,
+      "ports": 2,
+      "reachable_poses": 18486,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r025",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "b327c9e0c5e73d982ea62f4db87aeefcb2000930df263cedcf058e16b65f3afc",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 11676,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r025",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "b327c9e0c5e73d982ea62f4db87aeefcb2000930df263cedcf058e16b65f3afc",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 11666,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r025",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "b327c9e0c5e73d982ea62f4db87aeefcb2000930df263cedcf058e16b65f3afc",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 11636,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r025",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "b327c9e0c5e73d982ea62f4db87aeefcb2000930df263cedcf058e16b65f3afc",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 11599,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r026",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "268907eeda805b9492f9daff0e2c9df003dee028a6e9346d3d481d243b461236",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14568,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r026",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "268907eeda805b9492f9daff0e2c9df003dee028a6e9346d3d481d243b461236",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14493,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r026",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "268907eeda805b9492f9daff0e2c9df003dee028a6e9346d3d481d243b461236",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14415,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r026",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "268907eeda805b9492f9daff0e2c9df003dee028a6e9346d3d481d243b461236",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14341,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r027",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "e6c5171f76ce7cc0265fb3f18b4435007d0bd5e8544607f7cb3effa7aa91476f",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14940,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r027",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "e6c5171f76ce7cc0265fb3f18b4435007d0bd5e8544607f7cb3effa7aa91476f",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14919,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r027",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "e6c5171f76ce7cc0265fb3f18b4435007d0bd5e8544607f7cb3effa7aa91476f",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14896,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r027",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "e6c5171f76ce7cc0265fb3f18b4435007d0bd5e8544607f7cb3effa7aa91476f",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14874,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r028",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "3c385b9f9b46f646d7723ca2ad94bd54e2318dce899e082cbb933c66b84b62f0",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 10637,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r028",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "3c385b9f9b46f646d7723ca2ad94bd54e2318dce899e082cbb933c66b84b62f0",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 10629,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r028",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "3c385b9f9b46f646d7723ca2ad94bd54e2318dce899e082cbb933c66b84b62f0",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 10625,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r028",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "3c385b9f9b46f646d7723ca2ad94bd54e2318dce899e082cbb933c66b84b62f0",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 10614,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r029",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "307d7dbfa5f505c41e5add9de63cd944165b5c766a23b196b59564971a9e9330",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 11554,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r029",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "307d7dbfa5f505c41e5add9de63cd944165b5c766a23b196b59564971a9e9330",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 11474,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r029",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "307d7dbfa5f505c41e5add9de63cd944165b5c766a23b196b59564971a9e9330",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 11723,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r029",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "307d7dbfa5f505c41e5add9de63cd944165b5c766a23b196b59564971a9e9330",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 11664,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r030",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "b51a700220a9a7fbcb49745cd92ee28c9066bd01fb6535a65d0fd0e9e39a48ba",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 13923,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r030",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "b51a700220a9a7fbcb49745cd92ee28c9066bd01fb6535a65d0fd0e9e39a48ba",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 13879,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r030",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "b51a700220a9a7fbcb49745cd92ee28c9066bd01fb6535a65d0fd0e9e39a48ba",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14048,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r030",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "b51a700220a9a7fbcb49745cd92ee28c9066bd01fb6535a65d0fd0e9e39a48ba",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 13977,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r031",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "d3644354fb454e4179dbfdb4083312b8c3c2d6b7e740f3e885aa93c45b0c0bd9",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 9973,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r031",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "d3644354fb454e4179dbfdb4083312b8c3c2d6b7e740f3e885aa93c45b0c0bd9",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 9946,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r031",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "d3644354fb454e4179dbfdb4083312b8c3c2d6b7e740f3e885aa93c45b0c0bd9",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 9996,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r031",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "d3644354fb454e4179dbfdb4083312b8c3c2d6b7e740f3e885aa93c45b0c0bd9",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 9961,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r032",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "ad6f8137c38257e4326d3328a219fbb6757458dd7f0dcb51df0ddceb9cef9fa3",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14173,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r032",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "ad6f8137c38257e4326d3328a219fbb6757458dd7f0dcb51df0ddceb9cef9fa3",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14158,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r032",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "ad6f8137c38257e4326d3328a219fbb6757458dd7f0dcb51df0ddceb9cef9fa3",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14086,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r032",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "ad6f8137c38257e4326d3328a219fbb6757458dd7f0dcb51df0ddceb9cef9fa3",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 14030,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r033",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "4c515371da9d5e51315e38cfa2f5ee55726713d5eebaefd91ff4e22b3bb2934f",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 12898,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r033",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "4c515371da9d5e51315e38cfa2f5ee55726713d5eebaefd91ff4e22b3bb2934f",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 12901,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r033",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "4c515371da9d5e51315e38cfa2f5ee55726713d5eebaefd91ff4e22b3bb2934f",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 12891,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r033",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "4c515371da9d5e51315e38cfa2f5ee55726713d5eebaefd91ff4e22b3bb2934f",
+      "parts": 3,
+      "ports": 2,
+      "reachable_poses": 12839,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r036",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "ed0821ed5fc8e12de933d0869add9176d05a9fa7491ce3bfeaff096a851ee15b",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2383,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r036",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "ed0821ed5fc8e12de933d0869add9176d05a9fa7491ce3bfeaff096a851ee15b",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2429,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r036",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "ed0821ed5fc8e12de933d0869add9176d05a9fa7491ce3bfeaff096a851ee15b",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2439,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r036",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "ed0821ed5fc8e12de933d0869add9176d05a9fa7491ce3bfeaff096a851ee15b",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2369,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r037",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "092e712e5ad0a62bb6ac6c9c5d247deaaf166fb488f7ceaf467a65290191a1b2",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2775,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r037",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "092e712e5ad0a62bb6ac6c9c5d247deaaf166fb488f7ceaf467a65290191a1b2",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2773,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r037",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "092e712e5ad0a62bb6ac6c9c5d247deaaf166fb488f7ceaf467a65290191a1b2",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2771,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r037",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "092e712e5ad0a62bb6ac6c9c5d247deaaf166fb488f7ceaf467a65290191a1b2",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2775,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r038",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "bde88517ec8174b479ec970f9b071c6f15b35f9c71bf62e28e24f44ef1b614a3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4895,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r038",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "bde88517ec8174b479ec970f9b071c6f15b35f9c71bf62e28e24f44ef1b614a3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4993,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r038",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "bde88517ec8174b479ec970f9b071c6f15b35f9c71bf62e28e24f44ef1b614a3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4962,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r038",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "bde88517ec8174b479ec970f9b071c6f15b35f9c71bf62e28e24f44ef1b614a3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4928,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r039",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "e1902a8d678854e055b568b1839a01932aa59a9657fa2483b7c25fd15ea7b61d",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 1914,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r039",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "e1902a8d678854e055b568b1839a01932aa59a9657fa2483b7c25fd15ea7b61d",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 1906,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r039",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "e1902a8d678854e055b568b1839a01932aa59a9657fa2483b7c25fd15ea7b61d",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 1899,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r039",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "e1902a8d678854e055b568b1839a01932aa59a9657fa2483b7c25fd15ea7b61d",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 1919,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r040",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "a720fe8c6e6ca8bbb9333190e1eb74ed0cccd3518c430a6ddc6716ae60726059",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3499,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r040",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "a720fe8c6e6ca8bbb9333190e1eb74ed0cccd3518c430a6ddc6716ae60726059",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3625,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r040",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "a720fe8c6e6ca8bbb9333190e1eb74ed0cccd3518c430a6ddc6716ae60726059",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3589,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r040",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "a720fe8c6e6ca8bbb9333190e1eb74ed0cccd3518c430a6ddc6716ae60726059",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3544,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r041",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "7f0148ceb4c465295995202468d2453f24520566f4b387764cef35304ca356d3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2093,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r041",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "7f0148ceb4c465295995202468d2453f24520566f4b387764cef35304ca356d3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2132,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r041",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "7f0148ceb4c465295995202468d2453f24520566f4b387764cef35304ca356d3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2123,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r041",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "7f0148ceb4c465295995202468d2453f24520566f4b387764cef35304ca356d3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2107,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r042",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "1ec217d2540b067ac3c8f80c3caec1b5abbaff8caeb139abb31f5b97f36d06fb",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 3425,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r042",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "1ec217d2540b067ac3c8f80c3caec1b5abbaff8caeb139abb31f5b97f36d06fb",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 3460,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r042",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "1ec217d2540b067ac3c8f80c3caec1b5abbaff8caeb139abb31f5b97f36d06fb",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 3425,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r042",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "1ec217d2540b067ac3c8f80c3caec1b5abbaff8caeb139abb31f5b97f36d06fb",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 3437,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r043",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "b66bbe9eb5e57ce681083139ca2a7bdcfc9720949bb9506406766ed3e6eb3d97",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4107,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r043",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "b66bbe9eb5e57ce681083139ca2a7bdcfc9720949bb9506406766ed3e6eb3d97",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4116,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r043",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "b66bbe9eb5e57ce681083139ca2a7bdcfc9720949bb9506406766ed3e6eb3d97",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4108,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r043",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "b66bbe9eb5e57ce681083139ca2a7bdcfc9720949bb9506406766ed3e6eb3d97",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4116,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r044",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "75926f963e9a4f66276521216fb42828e7cdbed2859326c3925b1c3276cd528c",
+      "parts": 2,
+      "ports": 2,
+      "reachable_poses": 5608,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r044",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "75926f963e9a4f66276521216fb42828e7cdbed2859326c3925b1c3276cd528c",
+      "parts": 2,
+      "ports": 2,
+      "reachable_poses": 5619,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r044",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "75926f963e9a4f66276521216fb42828e7cdbed2859326c3925b1c3276cd528c",
+      "parts": 2,
+      "ports": 2,
+      "reachable_poses": 5633,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r044",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "75926f963e9a4f66276521216fb42828e7cdbed2859326c3925b1c3276cd528c",
+      "parts": 2,
+      "ports": 2,
+      "reachable_poses": 5614,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r045",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "ceb4a9799e855613265af1c894904a9b9320419e8e001b173d10dbe5dbeae11b",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4328,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r045",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "ceb4a9799e855613265af1c894904a9b9320419e8e001b173d10dbe5dbeae11b",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4372,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r045",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "ceb4a9799e855613265af1c894904a9b9320419e8e001b173d10dbe5dbeae11b",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4358,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r045",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "ceb4a9799e855613265af1c894904a9b9320419e8e001b173d10dbe5dbeae11b",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4337,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r046",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "18e54b37f76a2a02765d061b4bbd172a3ac416675c918bfe92defdd8c086cae3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2636,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r046",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "18e54b37f76a2a02765d061b4bbd172a3ac416675c918bfe92defdd8c086cae3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2627,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r046",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "18e54b37f76a2a02765d061b4bbd172a3ac416675c918bfe92defdd8c086cae3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2619,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r046",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "18e54b37f76a2a02765d061b4bbd172a3ac416675c918bfe92defdd8c086cae3",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 2641,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r047",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "b576baee0793c0c254cd4a30a0e4c6500391b7019fa3f51098b384fadf9efa48",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3257,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r047",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "b576baee0793c0c254cd4a30a0e4c6500391b7019fa3f51098b384fadf9efa48",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3322,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r047",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "b576baee0793c0c254cd4a30a0e4c6500391b7019fa3f51098b384fadf9efa48",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3306,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r047",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "b576baee0793c0c254cd4a30a0e4c6500391b7019fa3f51098b384fadf9efa48",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3283,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r048",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "8f97537b65bb402528d18fa9953ae6ac44706453b5eb75595e7bba24242e26e4",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4492,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r048",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "8f97537b65bb402528d18fa9953ae6ac44706453b5eb75595e7bba24242e26e4",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4485,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r048",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "8f97537b65bb402528d18fa9953ae6ac44706453b5eb75595e7bba24242e26e4",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4482,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r048",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "8f97537b65bb402528d18fa9953ae6ac44706453b5eb75595e7bba24242e26e4",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4485,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r049",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "8bf32b0a405d39be02b883a9280d06d2fd48e939a7403ac4d565b23261a3d4c0",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3919,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r049",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "8bf32b0a405d39be02b883a9280d06d2fd48e939a7403ac4d565b23261a3d4c0",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3928,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r049",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "8bf32b0a405d39be02b883a9280d06d2fd48e939a7403ac4d565b23261a3d4c0",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3919,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r049",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "8bf32b0a405d39be02b883a9280d06d2fd48e939a7403ac4d565b23261a3d4c0",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3915,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r050",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "1048ea371ec2ba94433be6c4c25c6874f10878eedc2b0556663875ad23299185",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3054,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r050",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "1048ea371ec2ba94433be6c4c25c6874f10878eedc2b0556663875ad23299185",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3068,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r050",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "1048ea371ec2ba94433be6c4c25c6874f10878eedc2b0556663875ad23299185",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3068,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r050",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "1048ea371ec2ba94433be6c4c25c6874f10878eedc2b0556663875ad23299185",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3054,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r051",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "ba4426b29f899a7e741cb44eb61ab22035e6b7583fcfca60322ca118eaecc20e",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 3338,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r051",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "ba4426b29f899a7e741cb44eb61ab22035e6b7583fcfca60322ca118eaecc20e",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 3353,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r051",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "ba4426b29f899a7e741cb44eb61ab22035e6b7583fcfca60322ca118eaecc20e",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 3339,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r051",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "ba4426b29f899a7e741cb44eb61ab22035e6b7583fcfca60322ca118eaecc20e",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 3340,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r052",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "128f837d4d86d67a318c6848ccba41b0f14cbfaa562369edd296109e7e6f62c7",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3101,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r052",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "128f837d4d86d67a318c6848ccba41b0f14cbfaa562369edd296109e7e6f62c7",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3088,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r052",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "128f837d4d86d67a318c6848ccba41b0f14cbfaa562369edd296109e7e6f62c7",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3069,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r052",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "128f837d4d86d67a318c6848ccba41b0f14cbfaa562369edd296109e7e6f62c7",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3051,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r053",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "b875fd1bf434dfc0fbbe6a89406ae3f2ed2de7c3980d7967b6b3672728682529",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3655,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r053",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "b875fd1bf434dfc0fbbe6a89406ae3f2ed2de7c3980d7967b6b3672728682529",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3636,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r053",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "b875fd1bf434dfc0fbbe6a89406ae3f2ed2de7c3980d7967b6b3672728682529",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3613,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r053",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "b875fd1bf434dfc0fbbe6a89406ae3f2ed2de7c3980d7967b6b3672728682529",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3591,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r054",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "6a80ef8151fe9033e34e8586ea409f8b29efc5a6c95f6c749297bc05a35b4974",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3413,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r054",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "6a80ef8151fe9033e34e8586ea409f8b29efc5a6c95f6c749297bc05a35b4974",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3464,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r054",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "6a80ef8151fe9033e34e8586ea409f8b29efc5a6c95f6c749297bc05a35b4974",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3449,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r054",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "6a80ef8151fe9033e34e8586ea409f8b29efc5a6c95f6c749297bc05a35b4974",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3431,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r055",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "6fa20e0439cc90de857c173d620db7f37b25ee827e4ef30fa34fed28aa79a4ec",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3932,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r055",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "6fa20e0439cc90de857c173d620db7f37b25ee827e4ef30fa34fed28aa79a4ec",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3894,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r055",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "6fa20e0439cc90de857c173d620db7f37b25ee827e4ef30fa34fed28aa79a4ec",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3855,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r055",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "6fa20e0439cc90de857c173d620db7f37b25ee827e4ef30fa34fed28aa79a4ec",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3956,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r056",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "5dc923e76bcf740587fafd97ca11654cfee5f81866bc000afa1fc5cd8b840ea5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4965,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r056",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "5dc923e76bcf740587fafd97ca11654cfee5f81866bc000afa1fc5cd8b840ea5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4959,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r056",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "5dc923e76bcf740587fafd97ca11654cfee5f81866bc000afa1fc5cd8b840ea5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4965,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r056",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "5dc923e76bcf740587fafd97ca11654cfee5f81866bc000afa1fc5cd8b840ea5",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 4959,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r057",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "206ead6906cc922fb5c5be5f6fbea8a220b0a8610b65af43d0650e92a77d406a",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3639,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r057",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "206ead6906cc922fb5c5be5f6fbea8a220b0a8610b65af43d0650e92a77d406a",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3696,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r057",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "206ead6906cc922fb5c5be5f6fbea8a220b0a8610b65af43d0650e92a77d406a",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3681,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r057",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "206ead6906cc922fb5c5be5f6fbea8a220b0a8610b65af43d0650e92a77d406a",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3661,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r058",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "3971061e44eebe0adfea025e2a486bfdc11081227a23361389bb6f6414287723",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3738,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r058",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "3971061e44eebe0adfea025e2a486bfdc11081227a23361389bb6f6414287723",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3705,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r058",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "3971061e44eebe0adfea025e2a486bfdc11081227a23361389bb6f6414287723",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3674,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r058",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "3971061e44eebe0adfea025e2a486bfdc11081227a23361389bb6f6414287723",
+      "parts": 1,
+      "ports": 2,
+      "reachable_poses": 3748,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r059",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "0ab1fd901ffa409562fd306918f97efcb0fc76e788ea700917f55f0eafe69cb1",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 23112,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r059",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "0ab1fd901ffa409562fd306918f97efcb0fc76e788ea700917f55f0eafe69cb1",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 23119,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r059",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "0ab1fd901ffa409562fd306918f97efcb0fc76e788ea700917f55f0eafe69cb1",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 23107,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r059",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "0ab1fd901ffa409562fd306918f97efcb0fc76e788ea700917f55f0eafe69cb1",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 23125,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r060",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "eb87e70e72aabcfbdd2c5e6ec2a73318d2363a7f10b76597b13a0589fde79287",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 30067,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r060",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "eb87e70e72aabcfbdd2c5e6ec2a73318d2363a7f10b76597b13a0589fde79287",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 30085,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r060",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "eb87e70e72aabcfbdd2c5e6ec2a73318d2363a7f10b76597b13a0589fde79287",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 30070,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r060",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "eb87e70e72aabcfbdd2c5e6ec2a73318d2363a7f10b76597b13a0589fde79287",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 30085,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r061",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "9ba2b6f663b523719f506ea66cc8a36fca354b227fe3979874ba8b886cb7fad5",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 28120,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r061",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "9ba2b6f663b523719f506ea66cc8a36fca354b227fe3979874ba8b886cb7fad5",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 27899,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r061",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "9ba2b6f663b523719f506ea66cc8a36fca354b227fe3979874ba8b886cb7fad5",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 27835,
+      "passed": true
+    },
+    {
+      "id": "saodg:finalized/r061",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "9ba2b6f663b523719f506ea66cc8a36fca354b227fe3979874ba8b886cb7fad5",
+      "parts": 4,
+      "ports": 1,
+      "reachable_poses": 28179,
+      "passed": true
+    },
+    {
+      "id": "saodg:fixed/rune_blood_hall",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "6c7536ae9d53bd0e9a6af48d0444f7c73b502cd2247d2bc1f44ee2aa0bbe52a8",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 2719,
+      "passed": true
+    },
+    {
+      "id": "saodg:fixed/rune_blood_hall",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "6c7536ae9d53bd0e9a6af48d0444f7c73b502cd2247d2bc1f44ee2aa0bbe52a8",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 2699,
+      "passed": true
+    },
+    {
+      "id": "saodg:fixed/rune_blood_hall",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "6c7536ae9d53bd0e9a6af48d0444f7c73b502cd2247d2bc1f44ee2aa0bbe52a8",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 2685,
+      "passed": true
+    },
+    {
+      "id": "saodg:fixed/rune_blood_hall",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "6c7536ae9d53bd0e9a6af48d0444f7c73b502cd2247d2bc1f44ee2aa0bbe52a8",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 2698,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_01",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "ebcf0440407e24b747c52eaa3b8d68e2e90cd64244ab4b320c6f0a2d40d9c165",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 6628,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_01",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "ebcf0440407e24b747c52eaa3b8d68e2e90cd64244ab4b320c6f0a2d40d9c165",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 6625,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_01",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "ebcf0440407e24b747c52eaa3b8d68e2e90cd64244ab4b320c6f0a2d40d9c165",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 6610,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_01",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "ebcf0440407e24b747c52eaa3b8d68e2e90cd64244ab4b320c6f0a2d40d9c165",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 6604,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_02",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "da1f0d5924539c7b07a07b59c432dfc7b8ac124ead1285666bd25f01782594ac",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 5759,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_02",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "da1f0d5924539c7b07a07b59c432dfc7b8ac124ead1285666bd25f01782594ac",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 5740,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_02",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "da1f0d5924539c7b07a07b59c432dfc7b8ac124ead1285666bd25f01782594ac",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 5701,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_02",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "da1f0d5924539c7b07a07b59c432dfc7b8ac124ead1285666bd25f01782594ac",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 5675,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_03",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "a5e651b59e0495159d42e5d6f55f040e1281888fa74ba4d6a0001e09c04954c1",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 6198,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_03",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "a5e651b59e0495159d42e5d6f55f040e1281888fa74ba4d6a0001e09c04954c1",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 6161,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_03",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "a5e651b59e0495159d42e5d6f55f040e1281888fa74ba4d6a0001e09c04954c1",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 6154,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_03",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "a5e651b59e0495159d42e5d6f55f040e1281888fa74ba4d6a0001e09c04954c1",
+      "parts": 1,
+      "ports": 4,
+      "reachable_poses": 6203,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_hall",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "7396f01ce391c3d023117e37c605c5c6dec5cfbc6c0cc932b8a9cd6234ece08e",
+      "parts": 4,
+      "ports": 8,
+      "reachable_poses": 28214,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_hall",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "7396f01ce391c3d023117e37c605c5c6dec5cfbc6c0cc932b8a9cd6234ece08e",
+      "parts": 4,
+      "ports": 8,
+      "reachable_poses": 28053,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_hall",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "7396f01ce391c3d023117e37c605c5c6dec5cfbc6c0cc932b8a9cd6234ece08e",
+      "parts": 4,
+      "ports": 8,
+      "reachable_poses": 27742,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/elite_hall",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "7396f01ce391c3d023117e37c605c5c6dec5cfbc6c0cc932b8a9cd6234ece08e",
+      "parts": 4,
+      "ports": 8,
+      "reachable_poses": 28211,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/entrance_01",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "146b9163420612a5183089ff0eaf782209828a168f45cdca82f2feee2e1c629d",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4503,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_01",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "8d5c4e508824f7698aad6fab0b5671ec84d696a58b5b9e6ee8ce08970a879818",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4191,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_01",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "8d5c4e508824f7698aad6fab0b5671ec84d696a58b5b9e6ee8ce08970a879818",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4184,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_01",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "8d5c4e508824f7698aad6fab0b5671ec84d696a58b5b9e6ee8ce08970a879818",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4191,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_01",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "8d5c4e508824f7698aad6fab0b5671ec84d696a58b5b9e6ee8ce08970a879818",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4184,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_02",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "e4ec08a89f84568287144d00feb377024e83bb934f12fca7e16030a8a901834f",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 5119,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_02",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "e4ec08a89f84568287144d00feb377024e83bb934f12fca7e16030a8a901834f",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 5180,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_02",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "e4ec08a89f84568287144d00feb377024e83bb934f12fca7e16030a8a901834f",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 5161,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_02",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "e4ec08a89f84568287144d00feb377024e83bb934f12fca7e16030a8a901834f",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 5110,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_03",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "24b15b8a1c6a1e75733d68445c5632151316ee862179bf69868086d6640439df",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 1621,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_03",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "24b15b8a1c6a1e75733d68445c5632151316ee862179bf69868086d6640439df",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 1631,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_03",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "24b15b8a1c6a1e75733d68445c5632151316ee862179bf69868086d6640439df",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 1594,
+      "passed": true
+    },
+    {
+      "id": "saodg:ruins/puzzle_03",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "24b15b8a1c6a1e75733d68445c5632151316ee862179bf69868086d6640439df",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 1605,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/balance",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "e6a6a794e0330d59c3a7b3f884e131196102dc265699a2b3571699e6535aec6c",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4025,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/balance",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "e6a6a794e0330d59c3a7b3f884e131196102dc265699a2b3571699e6535aec6c",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4001,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/balance",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "e6a6a794e0330d59c3a7b3f884e131196102dc265699a2b3571699e6535aec6c",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4057,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/balance",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "e6a6a794e0330d59c3a7b3f884e131196102dc265699a2b3571699e6535aec6c",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4033,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/circuit",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "339b0a7e0abc6d1261be7003c009784b7f851bcf9780679dbe3853eeebbfdca0",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4856,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/circuit",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "339b0a7e0abc6d1261be7003c009784b7f851bcf9780679dbe3853eeebbfdca0",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4872,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/circuit",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "339b0a7e0abc6d1261be7003c009784b7f851bcf9780679dbe3853eeebbfdca0",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4831,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/circuit",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "339b0a7e0abc6d1261be7003c009784b7f851bcf9780679dbe3853eeebbfdca0",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4872,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/flow",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "c589f8d0a4b92d1c154aec24863c06dd810587b4ffa63377d4391c4ff9ca89bd",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4122,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/flow",
+      "errors": [],
+      "rotation": 90,
+      "definition_sha256": "c589f8d0a4b92d1c154aec24863c06dd810587b4ffa63377d4391c4ff9ca89bd",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4164,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/flow",
+      "errors": [],
+      "rotation": 180,
+      "definition_sha256": "c589f8d0a4b92d1c154aec24863c06dd810587b4ffa63377d4391c4ff9ca89bd",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4145,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/flow",
+      "errors": [],
+      "rotation": 270,
+      "definition_sha256": "c589f8d0a4b92d1c154aec24863c06dd810587b4ffa63377d4391c4ff9ca89bd",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 4164,
+      "passed": true
+    },
+    {
+      "id": "saodg:special/math_challenge",
+      "errors": [],
+      "rotation": 0,
+      "definition_sha256": "1dbc9524be4687e60580f7f6f3daa84ae76265186575d372e3adf10101088ab2",
+      "parts": 1,
+      "ports": 1,
+      "reachable_poses": 1171,
+      "passed": true
+    }
+  ],
+  "method": "production_49_grid_plan; Minecraft collision shapes; swept 0.6x1.8 player; half-block walking; closed-port air flood",
+  "multiplayer_verified": false,
+  "catalog_sha256": "9406d68749a85c404a72fa35f6a89e6478d1115ab191f2d1e89c74fc6d5be20f",
+  "passed": true
+}

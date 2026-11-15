@@ -4,6 +4,8 @@
 
 每条记录仅代表对应版本、环境和命令的结果，不将历史通过统计外推到当前工作区。JSON 是配套证据，保持原始内容。
 
+- [完稿结构替换普通房与新安全房（2026-11-15）](FINALIZED_ROOM_IMPORT_2026-11-15.md)
+
 - [全建筑超平坦展览验证（2026-10-31）](ALL_BUILDINGS_GALLERY_2026-10-31.md)
 - [BOSS_AND_FIXED_SHRINE_IMPORT_2026-10-30.json](BOSS_AND_FIXED_SHRINE_IMPORT_2026-10-30.json)
 - [2×2 Boss、固定鸟居安全房与符文封印大厅（0.41.63-dev）](BOSS_SHRINE_RUNE_0.41.63_2026-10-30.md)

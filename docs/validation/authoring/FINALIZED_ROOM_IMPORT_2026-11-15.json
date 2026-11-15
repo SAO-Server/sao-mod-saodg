@@ -1,0 +1,4833 @@
+{
+    "agent_generated": true,
+    "source_records": 61,
+    "rooms": [
+        {
+            "id": "saodg:finalized/r001",
+            "name": "沉降运石道",
+            "type": "combat",
+            "source": "nbt_models/single/沉降运石道/v_2026-11-02_150438/refined_v02/master_geometry.json.gz",
+            "source_sha256": "2604cbf1ec8ba2cc3b02b85b68cb5017dea725c3e692184341e718e70939c754",
+            "source_geometry_sha256": "35c20bb10806538cdf28028492bbb95f0b461990be21d0e8404b9ce5ae8d2bd1",
+            "production_geometry_sha256": "35c20bb10806538cdf28028492bbb95f0b461990be21d0e8404b9ce5ae8d2bd1",
+            "source_unchanged": true,
+            "size": [
+                48,
+                18,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                24,
+                4,
+                10
+            ],
+            "spawns": [
+                [
+                    24,
+                    4,
+                    37
+                ],
+                [
+                    24,
+                    1,
+                    23
+                ],
+                [
+                    24,
+                    3,
+                    30
+                ],
+                [
+                    24,
+                    3,
+                    17
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r001/p00_body.nbt",
+                    "sha256": "af6e68399bcc4baef7a4896dfae61266e33379b4311cbf15d2aad3349b6eafe7"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r001/p00_walls.nbt",
+                    "sha256": "fd5a330c966a6e0ad286595878937c19ea1a1e9ca5c38cc5dc82f2a9b0b5dfb7"
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r002",
+            "name": "断廊药庭",
+            "type": "combat",
+            "source": "nbt_models/single/断廊药庭/v_2026-11-02_150435/refined_v03/master_geometry.json.gz",
+            "source_sha256": "b2712286cbaa88bab2931b3919562cfb9a54f8b6110de719eafb8716f083bfc0",
+            "source_geometry_sha256": "aa6fd8f3f437263bac1806a62c503166cf03d1f738fe7e928a8f73bf6462ffe0",
+            "production_geometry_sha256": "aa6fd8f3f437263bac1806a62c503166cf03d1f738fe7e928a8f73bf6462ffe0",
+            "source_unchanged": true,
+            "size": [
+                48,
+                18,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                4,
+                9
+            ],
+            "spawns": [
+                [
+                    34,
+                    4,
+                    34
+                ],
+                [
+                    38,
+                    4,
+                    19
+                ],
+                [
+                    38,
+                    4,
+                    9
+                ],
+                [
+                    34,
+                    4,
+                    26
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r002/p00_body.nbt",
+                    "sha256": "b48517c0622e770795f10c894346a69e97708bf994d5215ed0287b23ba5157aa"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r002/p00_walls.nbt",
+                    "sha256": "b12c260df152daac013ac0d6b7d9b731571abc243da07f8b47e60f84714587bd"
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r003",
+            "name": "断篷缆索捻场",
+            "type": "combat",
+            "source": "nbt_models/single/断篷缆索捻场/v_2026-11-04_012002/master/master_geometry.json.gz",
+            "source_sha256": "2c2905a27ec37bcd777ba686a43ec3a95b9eaa6b5e60dfdf56d0b99def51a02c",
+            "source_geometry_sha256": "479ac69f4b469432d6ec49161032a2225d0e328c9a5696644424cf27e72f9f9b",
+            "production_geometry_sha256": "479ac69f4b469432d6ec49161032a2225d0e328c9a5696644424cf27e72f9f9b",
+            "source_unchanged": true,
+            "size": [
+                48,
+                20,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                19,
+                2,
+                8
+            ],
+            "spawns": [
+                [
+                    24,
+                    2,
+                    37
+                ],
+                [
+                    24,
+                    2,
+                    22
+                ],
+                [
+                    15,
+                    2,
+                    17
+                ],
+                [
+                    24,
+                    2,
+                    14
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r003/p00_body.nbt",
+                    "sha256": "2652cb80706181402435ce4115d5f6ec98f19fab8ed24f3a7a6ae9bf81d3381b"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r003/p00_walls.nbt",
+                    "sha256": "fa032c22b734573ad3edaa7922f7c553ccd2d58205a713bdac115a245dcefe1b"
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r004",
+            "name": "焚毁档案馆",
+            "type": "combat",
+            "source": "nbt_models/single/焚毁档案馆/版本_efd39914151b/master/master_geometry.json.gz",
+            "source_sha256": "a5cd970c9105eff2d3668cd9edb71aa0595d130dcc02bf87370e1c8aaed3183c",
+            "source_geometry_sha256": "6a8298aa5b0279257ff9b8f6357bb6c15d97aacaaaa72effe54cf711abbfd5b2",
+            "production_geometry_sha256": "6a8298aa5b0279257ff9b8f6357bb6c15d97aacaaaa72effe54cf711abbfd5b2",
+            "source_unchanged": true,
+            "size": [
+                48,
+                26,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                23,
+                8,
+                10
+            ],
+            "spawns": [
+                [
+                    23,
+                    8,
+                    37
+                ],
+                [
+                    36,
+                    13,
+                    16
+                ],
+                [
+                    15,
+                    8,
+                    22
+                ],
+                [
+                    28,
+                    8,
+                    25
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r004/p00_body.nbt",
+                    "sha256": "a54ab0cd61b663991d8b57c7c744e877a581d7566b58bc15f7b8a16cd93b2872"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r004/p00_walls.nbt",
+                    "sha256": "3f76369e2495efdfb867acbff4dbf55f205523c20b8a1154aa4433105ff02d77"
+                }
+            ],
+            "static_route_certified": false,
+            "static_unknown_shapes": [
+                {
+                    "state": "minecraft:birch_pressure_plate[powered=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 3
+                },
+                {
+                    "state": "minecraft:end_rod[facing=up]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 2
+                },
+                {
+                    "state": "minecraft:oak_pressure_plate[powered=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 1
+                },
+                {
+                    "state": "minecraft:oak_trapdoor[facing=south,half=bottom,open=true,powered=false,waterlogged=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 1
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r005",
+            "name": "封骨回廊",
+            "type": "combat",
+            "source": "nbt_models/single/封骨回廊/版本_46673b55a456/master/master_geometry.json.gz",
+            "source_sha256": "700a83cd1d1f8544d0d7895bcaa6457283940e51a482f3abf702b72e93a24329",
+            "source_geometry_sha256": "cec0ba60a3b942eedba254ec075382b47e086e80700f49250fb5fdc057309f2f",
+            "production_geometry_sha256": "cec0ba60a3b942eedba254ec075382b47e086e80700f49250fb5fdc057309f2f",
+            "source_unchanged": true,
+            "size": [
+                48,
+                24,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                21,
+                8,
+                10
+            ],
+            "spawns": [
+                [
+                    15,
+                    8,
+                    38
+                ],
+                [
+                    37,
+                    8,
+                    27
+                ],
+                [
+                    14,
+                    8,
+                    23
+                ],
+                [
+                    25,
+                    8,
+                    27
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r005/p00_body.nbt",
+                    "sha256": "03af1caf6773d3dc52f2ebef5b55a31a5b4bb87b74343fe253189cd4edca6ce3"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r005/p00_walls.nbt",
+                    "sha256": "ce881ad7adddead633784996ab3d74dc02d6425f66e921f4f63d9b6bf77cbd5b"
+                }
+            ],
+            "static_route_certified": false,
+            "static_unknown_shapes": [
+                {
+                    "state": "minecraft:polished_blackstone_button[face=wall,facing=south,powered=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 2
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r006",
+            "name": "封蜡抄录所",
+            "type": "combat",
+            "source": "nbt_models/single/封蜡抄录所/2026-11-02_r012_revision_v04/runtime/parts/master_geometry.json.gz",
+            "source_sha256": "b7f06db563f25027149c75aca4da8b5d35e29e9dfcc65f01ac3bab394f53dbb4",
+            "source_geometry_sha256": "e3d4048b50250d00b5cead284a7bfb5ef2f81564bed5d1b847e3dd51858114a9",
+            "production_geometry_sha256": "e3d4048b50250d00b5cead284a7bfb5ef2f81564bed5d1b847e3dd51858114a9",
+            "source_unchanged": true,
+            "size": [
+                48,
+                16,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                2,
+                6
+            ],
+            "spawns": [
+                [
+                    23,
+                    2,
+                    37
+                ],
+                [
+                    18,
+                    2,
+                    21
+                ],
+                [
+                    28,
+                    2,
+                    26
+                ],
+                [
+                    28,
+                    2,
+                    16
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r006/p00_body.nbt",
+                    "sha256": "7fdb163853fa55c89ae46ecc6566cd60de95a44cc6196791f7d12bb62ed4abc2"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r006/p00_walls.nbt",
+                    "sha256": "37d1ec1ed2765ebc6afce6e9479b515c0bd9388d40d60bfa0e131e7e249f401b"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r007",
+            "name": "灰封熏蒸隔离所",
+            "type": "combat",
+            "source": "nbt_models/single/灰封熏蒸隔离所/v_2026-11-04_012136/master/master_geometry.json.gz",
+            "source_sha256": "490073a6397f7ebe9c57a4ad226602fb8a8b1410c3da53187490d5613ae4ffcf",
+            "source_geometry_sha256": "30f3a3a5d203b8b96cc3670cf88de58fd46c963665aabadea77b42976ce1049b",
+            "production_geometry_sha256": "30f3a3a5d203b8b96cc3670cf88de58fd46c963665aabadea77b42976ce1049b",
+            "source_unchanged": true,
+            "size": [
+                48,
+                20,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                19,
+                2,
+                6
+            ],
+            "spawns": [
+                [
+                    24,
+                    2,
+                    37
+                ],
+                [
+                    27,
+                    2,
+                    21
+                ],
+                [
+                    14,
+                    2,
+                    17
+                ],
+                [
+                    27,
+                    2,
+                    29
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r007/p00_body.nbt",
+                    "sha256": "8985ae66ffceb292f243d5d18ab221356780215927fa0a0d617da108e9acd192"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r007/p00_walls.nbt",
+                    "sha256": "5c1b7dd13e1fecb5ed72385d101dcf70b15b6341055082e9ad8881d78471aa67"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r008",
+            "name": "缄默棺廊",
+            "type": "combat",
+            "source": "nbt_models/single/缄默棺廊/版本_fe8ad0d9f0e6/runtime/parts/master_geometry.json.gz",
+            "source_sha256": "b77ea23e195dce0e53b08d6b172183225630c0036b4ca6f20b623e224bf64049",
+            "source_geometry_sha256": "ff369ea8ed8b2097b7195b78bd75a55ba59a35064b6c8f3bd868de4518e5bcfa",
+            "production_geometry_sha256": "ff369ea8ed8b2097b7195b78bd75a55ba59a35064b6c8f3bd868de4518e5bcfa",
+            "source_unchanged": true,
+            "size": [
+                48,
+                20,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                19,
+                2,
+                8
+            ],
+            "spawns": [
+                [
+                    24,
+                    4,
+                    37
+                ],
+                [
+                    34,
+                    4,
+                    20
+                ],
+                [
+                    11,
+                    4,
+                    24
+                ],
+                [
+                    19,
+                    2,
+                    29
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r008/p00_body.nbt",
+                    "sha256": "33f4ef57d1559e0d615ef31fd41ff8c426a2feeee980682aafb2331761bb1d71"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r008/p00_walls.nbt",
+                    "sha256": "5f8ad1a1d0d4e19405ba41210e85d45b1f1379eed283edc50704394ca07d25bd"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r009",
+            "name": "禁典巡守厅",
+            "type": "combat",
+            "source": "nbt_models/single/禁典巡守厅/版本_3363d2023a65/master/2026-11-01_r05_master.json.gz",
+            "source_sha256": "39ea1779dea9cad5e67037ac6a4c0c940995b844320c8d54933c1515328e10d3",
+            "source_geometry_sha256": "ddba3827e051ea290086245fef96a0f92237fc710f8d9f8c9480f89399cb9235",
+            "production_geometry_sha256": "ddba3827e051ea290086245fef96a0f92237fc710f8d9f8c9480f89399cb9235",
+            "source_unchanged": true,
+            "size": [
+                48,
+                22,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                2,
+                44
+            ],
+            "spawns": [
+                [
+                    18,
+                    7,
+                    8
+                ],
+                [
+                    46,
+                    2,
+                    28
+                ],
+                [
+                    11,
+                    2,
+                    29
+                ],
+                [
+                    23,
+                    2,
+                    21
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r009/p00_body.nbt",
+                    "sha256": "7dea9d011eaaee53ab01383006427d8ce2f8df91c9a2a25fb3fd08d82a7feb8b"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r009/p00_walls.nbt",
+                    "sha256": "2a82f18524d89485df891fd45a27c7edabd3e8780a0f68a598691b8896189fb0"
+                }
+            ],
+            "static_route_certified": false,
+            "static_unknown_shapes": [
+                {
+                    "state": "minecraft:birch_pressure_plate[powered=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 6
+                },
+                {
+                    "state": "minecraft:brown_carpet",
+                    "reason": "unsupported_collision_shape",
+                    "count": 4
+                },
+                {
+                    "state": "minecraft:cobweb",
+                    "reason": "unsupported_collision_shape",
+                    "count": 3
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r010",
+            "name": "裂脊封印巢窟",
+            "type": "combat",
+            "source": "nbt_models/single/裂脊封印巢窟/版本_b9076595dcee/master/master_geometry.json.gz",
+            "source_sha256": "ba350700720115f443a56f6b3a5e464f634cf2a9b11ff5eb5ae59aee591ab249",
+            "source_geometry_sha256": "8768b9988cc7de287c40fbda884772a5220c88420618888c516e4809fda39831",
+            "production_geometry_sha256": "8768b9988cc7de287c40fbda884772a5220c88420618888c516e4809fda39831",
+            "source_unchanged": true,
+            "size": [
+                48,
+                26,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                2,
+                4
+            ],
+            "spawns": [
+                [
+                    23,
+                    2,
+                    37
+                ],
+                [
+                    13,
+                    4,
+                    19
+                ],
+                [
+                    37,
+                    2,
+                    15
+                ],
+                [
+                    9,
+                    4,
+                    30
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r010/p00_body.nbt",
+                    "sha256": "75473a178c537ec4f9a991495e904ba05845909d80e14f83f947a9d73f091ce1"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r010/p00_walls.nbt",
+                    "sha256": "b41cc48982167a23bd9cab99c208d491c6bb0a12c7379ae23b46341cde7b270f"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r011",
+            "name": "裂星校准殿",
+            "type": "combat",
+            "source": "nbt_models/single/裂星校准殿/版本_1b702fde1b16/master/master_geometry.json.gz",
+            "source_sha256": "24b8d2173e17badc6fabdf78cedfd34af4b6bb1e42374adc08106048aa0bca25",
+            "source_geometry_sha256": "9c20fe988b24cdc3253002acbbd0f861e24bd8a2a91c4d756d01132c19d81f3f",
+            "production_geometry_sha256": "9c20fe988b24cdc3253002acbbd0f861e24bd8a2a91c4d756d01132c19d81f3f",
+            "source_unchanged": true,
+            "size": [
+                48,
+                24,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                19,
+                2,
+                6
+            ],
+            "spawns": [
+                [
+                    23,
+                    2,
+                    37
+                ],
+                [
+                    39,
+                    4,
+                    19
+                ],
+                [
+                    8,
+                    2,
+                    23
+                ],
+                [
+                    23,
+                    2,
+                    21
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r011/p00_body.nbt",
+                    "sha256": "63f0d6c8b7f324a89780f6e087343a2a36516cd99751803bf027a846bf256935"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r011/p00_walls.nbt",
+                    "sha256": "fa11c88b8a705158d098bb09585c07c5717f31df3e4b64898c561963729bda49"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r012",
+            "name": "弩械装配廊",
+            "type": "combat",
+            "source": "nbt_models/single/弩械装配廊/版本_46e78a5e0f25/master/master_geometry.json.gz",
+            "source_sha256": "0a02c3ef50524c85351d2602931584e0c35e68919c2c83cb15a04f32c9f6ceae",
+            "source_geometry_sha256": "040468e5a3b98d246e65ca0aea1fd1f689e29ca37bd20a414526472fd20168ad",
+            "production_geometry_sha256": "040468e5a3b98d246e65ca0aea1fd1f689e29ca37bd20a414526472fd20168ad",
+            "source_unchanged": true,
+            "size": [
+                48,
+                20,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                23,
+                2,
+                10
+            ],
+            "spawns": [
+                [
+                    39,
+                    2,
+                    36
+                ],
+                [
+                    8,
+                    6,
+                    33
+                ],
+                [
+                    23,
+                    2,
+                    27
+                ],
+                [
+                    12,
+                    2,
+                    18
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r012/p00_body.nbt",
+                    "sha256": "8ae091f729a658c408a0aebad3381a1ed38b3b28132d2f6722bf933a2b1304c3"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r012/p00_walls.nbt",
+                    "sha256": "4faceb7312413763837ee2b85bba69ed1a88fed54d6b082a08a858d1fad05629"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r013",
+            "name": "缺齿版刻印坊",
+            "type": "combat",
+            "source": "nbt_models/single/缺齿版刻印坊/v_2026-11-04_012241/master/master_geometry.json.gz",
+            "source_sha256": "8fd3c5e32d255c13691e8e7d2e1115b09cf866c30e77e1c3352aca41ac77153a",
+            "source_geometry_sha256": "dd1b6f5475dfde3f381f424bcfd9eea3e4f66d5fb05bd3cd8df7fc7342ae22a7",
+            "production_geometry_sha256": "dd1b6f5475dfde3f381f424bcfd9eea3e4f66d5fb05bd3cd8df7fc7342ae22a7",
+            "source_unchanged": true,
+            "size": [
+                48,
+                20,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                2,
+                24
+            ],
+            "spawns": [
+                [
+                    37,
+                    2,
+                    24
+                ],
+                [
+                    23,
+                    2,
+                    24
+                ],
+                [
+                    30,
+                    2,
+                    24
+                ],
+                [
+                    16,
+                    2,
+                    24
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r013/p00_body.nbt",
+                    "sha256": "4609feab027fd75a1176cda58bbc152f55429307bbc8d6f8f5be2b02412c8a84"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r013/p00_walls.nbt",
+                    "sha256": "9fb246c30f1c946bbf784bde6a8c04cd54793a42142f79592a49a4b204fb8cb0"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r014",
+            "name": "锁链锻炉厅",
+            "type": "combat",
+            "source": "nbt_models/single/锁链锻炉厅/版本_f4b0cda9949d/master/master_geometry.json.gz",
+            "source_sha256": "ccf0f081dc5808bf623ae1a1b84096b54f8887b4dbc20c74b556c58892ced431",
+            "source_geometry_sha256": "ecbc93b5bcabe90c922d288ded6a8afb58cc37ef349ec19a82ccc6a9a7f3cbe0",
+            "production_geometry_sha256": "ecbc93b5bcabe90c922d288ded6a8afb58cc37ef349ec19a82ccc6a9a7f3cbe0",
+            "source_unchanged": true,
+            "size": [
+                48,
+                24,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                21,
+                2,
+                10
+            ],
+            "spawns": [
+                [
+                    37,
+                    2,
+                    22
+                ],
+                [
+                    10,
+                    2,
+                    23
+                ],
+                [
+                    27,
+                    2,
+                    19
+                ],
+                [
+                    18,
+                    2,
+                    20
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r014/p00_body.nbt",
+                    "sha256": "9d31e9bff66ac85d91f7e650d46a6f25ca2d4b24af3a9e6deaddf994a2737520"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r014/p00_walls.nbt",
+                    "sha256": "16cfce5fb988210ce9a78f5c7056c0c9ed612017a5fa1ed78b4b900d980cb427"
+                }
+            ],
+            "static_route_certified": false,
+            "static_unknown_shapes": [
+                {
+                    "state": "minecraft:polished_blackstone_button[face=wall,facing=east,powered=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 2
+                },
+                {
+                    "state": "minecraft:polished_blackstone_button[face=wall,facing=south,powered=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 5
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r015",
+            "name": "坍墙牢廊",
+            "type": "combat",
+            "source": "nbt_models/single/坍墙牢廊/v_2026-11-02_150431/refined_v03/master_geometry.json.gz",
+            "source_sha256": "e422f90d8fe85ae57bbefc8abf17736c334b9f8c07fe4596484ea8249832c5a6",
+            "source_geometry_sha256": "97796afaae1b96ca9f63ed8d0ccdc7e3bdbc8d9e5f1dc3c8f6dab30f7fe24fc7",
+            "production_geometry_sha256": "97796afaae1b96ca9f63ed8d0ccdc7e3bdbc8d9e5f1dc3c8f6dab30f7fe24fc7",
+            "source_unchanged": true,
+            "size": [
+                48,
+                18,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                24,
+                4,
+                10
+            ],
+            "spawns": [
+                [
+                    11,
+                    4,
+                    34
+                ],
+                [
+                    24,
+                    4,
+                    26
+                ],
+                [
+                    24,
+                    4,
+                    37
+                ],
+                [
+                    20,
+                    4,
+                    18
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r015/p00_body.nbt",
+                    "sha256": "8524b092b62436a3204dba6ad50ae7939efc8fd472a8b80d54abfc3991d65f77"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r015/p00_walls.nbt",
+                    "sha256": "8b7c9c29bb98619b4744639e6b94eaa2b0c9890cbe7fdd6ed7aceeeb6f8ecafc"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r016",
+            "name": "停火铸钟工坊",
+            "type": "combat",
+            "source": "nbt_models/single/停火铸钟工坊/版本_05c880bd7312/master/master_geometry.json.gz",
+            "source_sha256": "046936669be7a165b3466242057912c0e61279517aa5fa7dcd0d8c2b7fa48daf",
+            "source_geometry_sha256": "1da6d869043191d460f8ace9c3d5610e6c57c8be20236f812f78809d95c7094e",
+            "production_geometry_sha256": "1da6d869043191d460f8ace9c3d5610e6c57c8be20236f812f78809d95c7094e",
+            "source_unchanged": true,
+            "size": [
+                48,
+                28,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                22,
+                8,
+                24
+            ],
+            "spawns": [
+                [
+                    37,
+                    13,
+                    17
+                ],
+                [
+                    26,
+                    4,
+                    38
+                ],
+                [
+                    26,
+                    4,
+                    30
+                ],
+                [
+                    23,
+                    8,
+                    28
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r016/p00_body.nbt",
+                    "sha256": "6c8caa32c5cc28845ff86d39b5d4b45ea8698737b2b7ff23ce07bfa45fa77406"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r016/p00_walls.nbt",
+                    "sha256": "14a06da7b564c0c99c30e8bbda43f6ef4e553e7c3fe1509c0fd836f84e579ec8"
+                }
+            ],
+            "static_route_certified": false,
+            "static_unknown_shapes": [
+                {
+                    "state": "minecraft:tripwire_hook[attached=false,facing=east,powered=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 1
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r017",
+            "name": "熄火铸造所",
+            "type": "combat",
+            "source": "nbt_models/single/熄火铸造所/v_2026-11-02_150434/refined_v03/master_geometry.json.gz",
+            "source_sha256": "c45dc66e186948aca3972c9fe42a40758b72257c613163fb96fcabe015486bed",
+            "source_geometry_sha256": "7f6d94d9ac06de87ea6315b36ad5a6fc81f3a050556bedf9ac23066b07259c6e",
+            "production_geometry_sha256": "7f6d94d9ac06de87ea6315b36ad5a6fc81f3a050556bedf9ac23066b07259c6e",
+            "source_unchanged": true,
+            "size": [
+                48,
+                22,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                4,
+                24
+            ],
+            "spawns": [
+                [
+                    24,
+                    4,
+                    37
+                ],
+                [
+                    23,
+                    4,
+                    24
+                ],
+                [
+                    24,
+                    4,
+                    30
+                ],
+                [
+                    16,
+                    4,
+                    24
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r017/p00_body.nbt",
+                    "sha256": "c37d5f58624bccc0e188e72e269b1c270ce274210c5999e65a77e39782140188"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r017/p00_walls.nbt",
+                    "sha256": "2a89b089cbcfffffebb7e34c4fd67153d41a861753a60fc0c8c0daaabcd059f2"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r018",
+            "name": "沉降蓄水院",
+            "type": "combat",
+            "source": "nbt_models/square/沉降蓄水院/版本_e80fc1c5fe16/runtime/parts/master_geometry.json.gz",
+            "source_sha256": "c77aeb1e0b5e63c93c91a10d1d35f84910e1899e3d8ee6ac03e6b307920dbbe8",
+            "source_geometry_sha256": "8705e7fe896aaf9a48066de68b061ad315ab90ea9c7ca2039563f84662ea0394",
+            "production_geometry_sha256": "8705e7fe896aaf9a48066de68b061ad315ab90ea9c7ca2039563f84662ea0394",
+            "source_unchanged": true,
+            "size": [
+                96,
+                24,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ],
+                [
+                    1,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                2,
+                23
+            ],
+            "spawns": [
+                [
+                    85,
+                    2,
+                    68
+                ],
+                [
+                    53,
+                    2,
+                    37
+                ],
+                [
+                    24,
+                    4,
+                    45
+                ],
+                [
+                    34,
+                    2,
+                    23
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r018/p00_body.nbt",
+                    "sha256": "705e0cfb88860f5c9ac674676b499b3c5fd44168f55efbca52d9468aeb3e737e"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r018/p00_walls.nbt",
+                    "sha256": "6b5ac2a9210f8c14e9166baaa20c826b2b7d3f4f4774d1dc2d79c06da8b826ea"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r018/p01_body.nbt",
+                    "sha256": "36c309ed67126ee39b5d1c17b92ab2c18763e822269538c8462faa6f19abb97d"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r018/p01_walls.nbt",
+                    "sha256": "6db873aa364df7744acb5f864b7b257cebead24572cd5263d9d0dbcbd8b2ad6e"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r018/p10_body.nbt",
+                    "sha256": "4f3e7ffafd7234ba0ac84ff8fcd8c694540b28c9c65fd149b1503002bfde58ad"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r018/p10_walls.nbt",
+                    "sha256": "d0954011630aac1adc272629994e79e225fa3a0d3b65c119313a7c5a441df87c"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r018/p11_body.nbt",
+                    "sha256": "b54e67cc84a33988f7f134807d64085fdbb87068656cb2e3481589cfb7400e3e"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r018/p11_walls.nbt",
+                    "sha256": "9f94e61d8a331cf01b134bef72e96afee4304c7ada604551556c0154e29fe6f9"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r019",
+            "name": "错轴星历校准所",
+            "type": "combat",
+            "source": "nbt_models/square/错轴星历校准所/版本_a0e07e702314/runtime/parts/master_geometry.json.gz",
+            "source_sha256": "482bdf9a410bb75e8a9303855eaa737493cf4580076dc16c07b585264d2833ba",
+            "source_geometry_sha256": "75ddcdf58c07fd9cdbe390b7c12cafd8408092902531370189128ca1f0fda258",
+            "production_geometry_sha256": "75ddcdf58c07fd9cdbe390b7c12cafd8408092902531370189128ca1f0fda258",
+            "source_unchanged": true,
+            "size": [
+                96,
+                27,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ],
+                [
+                    1,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                25,
+                4,
+                10
+            ],
+            "spawns": [
+                [
+                    85,
+                    4,
+                    68
+                ],
+                [
+                    28,
+                    4,
+                    71
+                ],
+                [
+                    64,
+                    8,
+                    29
+                ],
+                [
+                    33,
+                    4,
+                    40
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r019/p00_body.nbt",
+                    "sha256": "c3da59f5c0bb4b2bd4bd75008f9b8f9715c8097bcce0d14814b01086d058bfd8"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r019/p00_walls.nbt",
+                    "sha256": "cb553e76144dc18898019271f5573d506a473095495d5d346658b0e9b23ebf2f"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r019/p01_body.nbt",
+                    "sha256": "a8fb7ce8eb46b9f81853bb713c8b6def56707a41a683babfdd55b836cfe21194"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r019/p01_walls.nbt",
+                    "sha256": "65b15f8c1862d03c50c641cc92445ee5b46b4a5aa5f15f4faa7f447a0f771c60"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r019/p10_body.nbt",
+                    "sha256": "982cbe04fcf620df26cd640eb26f1ed0c3441e928e0f58c67408da07191aacd8"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r019/p10_walls.nbt",
+                    "sha256": "0011ac09e5d426c1877d8d8b1c7886dba201e71652fd594b179ef07849b16d8f"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r019/p11_body.nbt",
+                    "sha256": "c86ccdb0cc85334ac49fb0d57baf107fee6724a8af9204238c39be97f42c6c39"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r019/p11_walls.nbt",
+                    "sha256": "c4d7daef7ebd5a120c6609339ca959f33eb558ce80b8e3946f7f2c8d1a5d49e6"
+                }
+            ],
+            "static_route_certified": false,
+            "static_unknown_shapes": [
+                {
+                    "state": "minecraft:lightning_rod[facing=east,powered=false,waterlogged=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 1
+                },
+                {
+                    "state": "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 10
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r020",
+            "name": "废弃商旅驿场",
+            "type": "combat",
+            "source": "nbt_models/square/废弃商旅驿场/版本_5d62b4acf330/runtime/parts/master_geometry.json.gz",
+            "source_sha256": "946982925e6b621648f642ad2c1074c30d911684b5034a8e9873b79ac7a0c6a7",
+            "source_geometry_sha256": "192816dd57e6131db0a362823c4f099b6deee622131a45a62948668c2e7af16a",
+            "production_geometry_sha256": "192816dd57e6131db0a362823c4f099b6deee622131a45a62948668c2e7af16a",
+            "source_unchanged": true,
+            "size": [
+                96,
+                20,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ],
+                [
+                    1,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                2,
+                23
+            ],
+            "spawns": [
+                [
+                    89,
+                    2,
+                    67
+                ],
+                [
+                    61,
+                    2,
+                    25
+                ],
+                [
+                    20,
+                    2,
+                    65
+                ],
+                [
+                    54,
+                    2,
+                    59
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r020/p00_body.nbt",
+                    "sha256": "1d258fbd5974414ce4b52266b3270f05148297f19440503d100afa3a5afa5a85"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r020/p00_walls.nbt",
+                    "sha256": "7ba8446e15ad649dee1dcd95cbc2fa80497002a70c2f63489552e9680e691c0b"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r020/p01_body.nbt",
+                    "sha256": "006bbd87fb7b1b4da78a37a78806e46225a87311078305e4035a39564c99398d"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r020/p01_walls.nbt",
+                    "sha256": "e7134bc8bbc0db1ae1d23e7ef99c37417c6abe3c521a9fc0309cb79aeee7e36e"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r020/p10_body.nbt",
+                    "sha256": "0fdd6fcfc76dd07a11bc61289b11b3ca3dd7f5ed0dc36eabeb7c85547b41c149"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r020/p10_walls.nbt",
+                    "sha256": "5b5434b29f51ebdea78e2ac862041e65a4d4161ccd0b6ebce29d0e9143582845"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r020/p11_body.nbt",
+                    "sha256": "82bf9be200d504186cf0cac62fb01afafba438672dfeaaa09d2619df1c5a4464"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r020/p11_walls.nbt",
+                    "sha256": "1fab8eb73589705d0eaf110358a8d23ff4cd7c50fd3db5e4d88a7f911673da22"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r021",
+            "name": "阶地药圃封存坊",
+            "type": "combat",
+            "source": "nbt_models/square/阶地药圃封存坊/版本_03d711d9098c/runtime/parts/master_geometry.json.gz",
+            "source_sha256": "a51ae52a0496bf578040c4bc198cf59dee7cb2114acaea42853e74c1158af816",
+            "source_geometry_sha256": "46dccc9a6def73b00f809958b8fdba8fa99e3dcdb7eb13030e302c36881c88fa",
+            "production_geometry_sha256": "46dccc9a6def73b00f809958b8fdba8fa99e3dcdb7eb13030e302c36881c88fa",
+            "source_unchanged": true,
+            "size": [
+                96,
+                28,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ],
+                [
+                    1,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                22,
+                4,
+                10
+            ],
+            "spawns": [
+                [
+                    64,
+                    8,
+                    82
+                ],
+                [
+                    76,
+                    4,
+                    22
+                ],
+                [
+                    15,
+                    8,
+                    62
+                ],
+                [
+                    49,
+                    6,
+                    58
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r021/p00_body.nbt",
+                    "sha256": "72a4bcc9c47faddd65cabda4a0ac36a96dca37307f6293f79d4bcd28d0808b74"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r021/p00_walls.nbt",
+                    "sha256": "75e740f6a921b26ecb28723e57ee02e5f2715a78ae0cbfa5a9206cdb5a4ecdf4"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r021/p01_body.nbt",
+                    "sha256": "ee75dd42323f557b9184debc4a6f78e86f7c0a770c5e26ebd244171ad0defa86"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r021/p01_walls.nbt",
+                    "sha256": "c26632bc5fac7f0648f4882b730a6fa0841fcc3a638119f7f0eaf7c654c64ea4"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r021/p10_body.nbt",
+                    "sha256": "994e5426fcc19eb856091bac50b3645834d985f2ada859b20a23b1289d877cdc"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r021/p10_walls.nbt",
+                    "sha256": "36c99622ccf44b4e41b4177386e1be67b9634979e1e757ac4bbf1f83ab2f9cbd"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r021/p11_body.nbt",
+                    "sha256": "3808820ce16ac39cea6f55a725b6144b2f328421ed1322e6c9cea104af2749bb"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r021/p11_walls.nbt",
+                    "sha256": "ebfb419a705b66687c682961973675d184b481a4d04e61eeb5782bec29801896"
+                }
+            ],
+            "static_route_certified": false,
+            "static_unknown_shapes": [
+                {
+                    "state": "minecraft:dark_oak_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 2
+                },
+                {
+                    "state": "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 9
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r022",
+            "name": "阶渠沉砂厅",
+            "type": "combat",
+            "source": "nbt_models/square/阶渠沉砂厅/版本_2fc640756003/runtime/parts/master_geometry.json.gz",
+            "source_sha256": "6acee523698b6b5d7ecbbea34125155ada19ad331ab38292dd486c225ca20981",
+            "source_geometry_sha256": "0f2f689551a5c7711144fba33442e871ccc12f92eb1448960e884040c859951f",
+            "production_geometry_sha256": "0f2f689551a5c7711144fba33442e871ccc12f92eb1448960e884040c859951f",
+            "source_unchanged": true,
+            "size": [
+                96,
+                26,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ],
+                [
+                    1,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                22,
+                4,
+                10
+            ],
+            "spawns": [
+                [
+                    86,
+                    4,
+                    67
+                ],
+                [
+                    16,
+                    4,
+                    72
+                ],
+                [
+                    67,
+                    8,
+                    24
+                ],
+                [
+                    46,
+                    4,
+                    53
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r022/p00_body.nbt",
+                    "sha256": "0e2bf195e0bfac2049ada01663a51d6a0a228a6f511ce2fddeee636282911605"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r022/p00_walls.nbt",
+                    "sha256": "d10eb4c17900fddf3d90c2d0b2c40242cdb0f0c8a029990259f2acc6cdd7cb9f"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r022/p01_body.nbt",
+                    "sha256": "fc6248fc97dbbff3bfc229b63099e56ed88733d08db38641ceb953e62b6b9994"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r022/p01_walls.nbt",
+                    "sha256": "47f699bca95ab2a6f981d581fe0b646aba085f30faa2aa575a0fbf34c0d5e9cd"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r022/p10_body.nbt",
+                    "sha256": "5170e4814327798367a5db12304bdad34dcba19e2800ed09d1dc5b67f10baa24"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r022/p10_walls.nbt",
+                    "sha256": "5abe6ac404f740ea9bd0a2b6be8540457676c5df42b2183a235666ff2ae052a3"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r022/p11_body.nbt",
+                    "sha256": "5a062a185a8abe1550987e12f810663ec418266290dfcfb1a7d7cf0350adf760"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r022/p11_walls.nbt",
+                    "sha256": "513837be9feffd5cabdf043385247a8691e26c595dd04dd7c5ce3a268969594d"
+                }
+            ],
+            "static_route_certified": false,
+            "static_unknown_shapes": [
+                {
+                    "state": "minecraft:lightning_rod[facing=east,powered=false,waterlogged=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 1
+                },
+                {
+                    "state": "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 8
+                },
+                {
+                    "state": "minecraft:lightning_rod[facing=west,powered=false,waterlogged=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 1
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r023",
+            "name": "折阶盟誓议庭",
+            "type": "combat",
+            "source": "nbt_models/square/折阶盟誓议庭/版本_28d2d406244a/runtime/parts/master_geometry.json.gz",
+            "source_sha256": "a5e6f4f8d86c60f3d18f21ba0dffeefb56348b69e0d4a9daf1e41d43807a5e00",
+            "source_geometry_sha256": "3e401e7f842a264989cb25675dffb8c37486e44a5c681d90c4918031d66af5b8",
+            "production_geometry_sha256": "3e401e7f842a264989cb25675dffb8c37486e44a5c681d90c4918031d66af5b8",
+            "source_unchanged": true,
+            "size": [
+                96,
+                27,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ],
+                [
+                    1,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                25,
+                6,
+                10
+            ],
+            "spawns": [
+                [
+                    80,
+                    2,
+                    78
+                ],
+                [
+                    20,
+                    2,
+                    71
+                ],
+                [
+                    78,
+                    2,
+                    23
+                ],
+                [
+                    50,
+                    2,
+                    49
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r023/p00_body.nbt",
+                    "sha256": "e8175b8c33897ff7057ff35b36408871b02d8ac4c9e37c2ac259628a48a8355d"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r023/p00_walls.nbt",
+                    "sha256": "900635d819474d4e995625c4ea311c5af06b0f75b0ef4807e21dee5382ded244"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r023/p01_body.nbt",
+                    "sha256": "aa52fc26988fccf7899bca4b6f4d05b106aa023de7567cf2a369b0002e17b07e"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r023/p01_walls.nbt",
+                    "sha256": "278d815fa33039e2f08108233f56859a835c14d0a08445297aa252bcfc673874"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r023/p10_body.nbt",
+                    "sha256": "8e0239ec9b311777f865f79edd22c1d4ff70b7ac1c180ff523c69d61f54a1322"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r023/p10_walls.nbt",
+                    "sha256": "9a354fa9aec003ccaa484556094f80711b44f954d0d1255b0dc83ff1f0bffdd6"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r023/p11_body.nbt",
+                    "sha256": "1a63fe1562a1e5f5c460178999b81d7ab4f83d3634529b56b8dcbc91ea14ef99"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r023/p11_walls.nbt",
+                    "sha256": "54a2308ad67d9d44f363e64e28a0525d02c61fdbdccb2743a95b00b5ab7d3d06"
+                }
+            ],
+            "static_route_certified": false,
+            "static_unknown_shapes": [
+                {
+                    "state": "minecraft:dark_oak_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 2
+                },
+                {
+                    "state": "minecraft:dark_oak_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 69
+                },
+                {
+                    "state": "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 3
+                },
+                {
+                    "state": "minecraft:polished_blackstone_button[face=floor,facing=north,powered=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 1
+                },
+                {
+                    "state": "minecraft:polished_blackstone_button[face=wall,facing=east,powered=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 1
+                },
+                {
+                    "state": "minecraft:polished_blackstone_button[face=wall,facing=north,powered=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 2
+                },
+                {
+                    "state": "minecraft:polished_blackstone_button[face=wall,facing=west,powered=false]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 1
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r025",
+            "name": "封存抄经院",
+            "type": "combat",
+            "source": "nbt_models/long/封存抄经院/版本_0d35e75225d5/runtime/parts/master_geometry.json.gz",
+            "source_sha256": "fdc95e260347eb8053fd71393cc9a12419cf41ff07be964bade62c111547ff88",
+            "source_geometry_sha256": "0ae08e8cc2174be4ec4c3545cf81dc436486e5b0381fe474b3d2fe0c0a410698",
+            "production_geometry_sha256": "0ae08e8cc2174be4ec4c3545cf81dc436486e5b0381fe474b3d2fe0c0a410698",
+            "source_unchanged": true,
+            "size": [
+                48,
+                22,
+                144
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ],
+                [
+                    0,
+                    2
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                2,
+                5
+            ],
+            "spawns": [
+                [
+                    24,
+                    2,
+                    133
+                ],
+                [
+                    19,
+                    2,
+                    69
+                ],
+                [
+                    35,
+                    2,
+                    39
+                ],
+                [
+                    20,
+                    2,
+                    101
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r025/p00_body.nbt",
+                    "sha256": "6171ad8151db979ed288740f0ed31d3585d3f1ddd460e2a12ad42f142e1e00d0"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r025/p00_walls.nbt",
+                    "sha256": "1b066d238fe9af0595e3b0100cea2f51843c3f78f0835400a11f2825fe513f27"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r025/p01_body.nbt",
+                    "sha256": "fa35640e0f4a10a2407d6b4ec75aa2433462c44ae883b583e7b81f82cace1d36"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r025/p01_walls.nbt",
+                    "sha256": "38d8fd0075547c6cd928cd0a65fe8dd67b1f0efde07ac7ccd390b6010f19969a"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r025/p02_body.nbt",
+                    "sha256": "6843de01bc04dd9f931ebfca3f26aa6cd26814ca0a7d53b8d1f7e208d3330a42"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r025/p02_walls.nbt",
+                    "sha256": "2b3529e1b063828859a444a088b2527327b7f638d43a6a49a052bf9736913814"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r026",
+            "name": "熄火铸造街",
+            "type": "combat",
+            "source": "nbt_models/long/熄火铸造街/版本_87118bb287ea/runtime/parts/master_geometry.json.gz",
+            "source_sha256": "a9c56c132f31065ea24861705750eb287e8e9808a1c134a977174363e854e3da",
+            "source_geometry_sha256": "9686fb42a22ff3563196b2b1bd899f68d135057fc9d61a23a8ac6430a244816f",
+            "production_geometry_sha256": "9686fb42a22ff3563196b2b1bd899f68d135057fc9d61a23a8ac6430a244816f",
+            "source_unchanged": true,
+            "size": [
+                48,
+                28,
+                144
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ],
+                [
+                    0,
+                    2
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                24,
+                2,
+                10
+            ],
+            "spawns": [
+                [
+                    22,
+                    2,
+                    133
+                ],
+                [
+                    32,
+                    2,
+                    72
+                ],
+                [
+                    14,
+                    2,
+                    43
+                ],
+                [
+                    24,
+                    2,
+                    102
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r026/p00_body.nbt",
+                    "sha256": "55343a907f0c3014ecb7b17f83bb33d2ac5ef1bd9da4afea9d9b0f56ce59551a"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r026/p00_walls.nbt",
+                    "sha256": "3d94bda841b6af96d5e93f00372f793c218ca78d4d21b9d19989072c8e39a97e"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r026/p01_body.nbt",
+                    "sha256": "c62335c128579a2dd04053d22c4469adca8b7379ae31f9ce93b0a53aa290f850"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r026/p01_walls.nbt",
+                    "sha256": "4b8b90b70f0887b931ce0dd03fc8a0b81aac86529683f354abfe289d39e399a2"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r026/p02_body.nbt",
+                    "sha256": "3702be5a884c23f07118723fa3d65385fb0365665f1789fbeead54bd9d5df995"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r026/p02_walls.nbt",
+                    "sha256": "c0c352eecd8a5cd7fbb4a343dd7c34a7fb57c6c54a2ced26237887054536d259"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r027",
+            "name": "残籍分拣书库",
+            "type": "combat",
+            "source": "nbt_models/l_shape/残籍分拣书库/版本_372cd69da003/master/2026-10-31_r12_draft_master.json.gz",
+            "source_sha256": "e3ea431e4d7f5ec331e7703dd64e78d2593c649074441611406a6f64a2c3f582",
+            "source_geometry_sha256": "c1c1e45cbc87df709ed756911805ae1fa87d9dabc6d255adc10e79105cb1365d",
+            "production_geometry_sha256": "c1c1e45cbc87df709ed756911805ae1fa87d9dabc6d255adc10e79105cb1365d",
+            "source_unchanged": true,
+            "size": [
+                96,
+                20,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                85,
+                2,
+                24
+            ],
+            "spawns": [
+                [
+                    24,
+                    2,
+                    85
+                ],
+                [
+                    25,
+                    2,
+                    28
+                ],
+                [
+                    55,
+                    5,
+                    33
+                ],
+                [
+                    24,
+                    2,
+                    56
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r027/p00_body.nbt",
+                    "sha256": "c566970e730c87fb2368e324b260b2a85d8de98dd3011807f6fce2bea544ce70"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r027/p00_walls.nbt",
+                    "sha256": "006ff8b281d5203f407dc4d158fda47cae52be17473ef02030ba625e7f6b9d96"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r027/p01_body.nbt",
+                    "sha256": "592ff30e348f7f3c890fe189a8f1d77c41846d8718d2380b00b98e3b42ed90d7"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r027/p01_walls.nbt",
+                    "sha256": "d6f29bba0b2f1b50ef1b3e51cb2a4d4d804fcd76510f67dbc08e1d75f11016b9"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r027/p10_body.nbt",
+                    "sha256": "0b354f91d1853fe14bce6632a21a2181dbf7caaa7952a87f3f3a71d06caf5004"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r027/p10_walls.nbt",
+                    "sha256": "0e25fc166b46f0fcf65c74fd9c702334cb93e1ee4ce6c4ca0d07db6f3a113add"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r028",
+            "name": "沉降低券墓道",
+            "type": "combat",
+            "source": "nbt_models/l_shape/沉降低券墓道/版本_4560d3f6ff29/master/2026-10-31_r11_draft_master.json.gz",
+            "source_sha256": "10e8175ed5cedbbaddb5d44f7c5db387c1d4879214ee602b16c3ee800ff33cc3",
+            "source_geometry_sha256": "b75aec37976922af0a122dcb55a6171f4195952e7419fbf68373eafafd6ff460",
+            "production_geometry_sha256": "b75aec37976922af0a122dcb55a6171f4195952e7419fbf68373eafafd6ff460",
+            "source_unchanged": true,
+            "size": [
+                96,
+                16,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                85,
+                2,
+                24
+            ],
+            "spawns": [
+                [
+                    24,
+                    2,
+                    85
+                ],
+                [
+                    24,
+                    2,
+                    24
+                ],
+                [
+                    24,
+                    3,
+                    54
+                ],
+                [
+                    54,
+                    2,
+                    24
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r028/p00_body.nbt",
+                    "sha256": "32c90518d92f554f120a3496292f1f008d371760490b88f741d629a21a99eeec"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r028/p00_walls.nbt",
+                    "sha256": "3ce09af32b22178897bee17f7356bce5424012c3348fd2cf95a0d9feb51443ba"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r028/p01_body.nbt",
+                    "sha256": "6f2b959d2749f0f960ff53aa418d43218c3316f8ba95615c40eef0a585cff251"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r028/p01_walls.nbt",
+                    "sha256": "026b30bd2a21754b7f9bd62f15bbf6ea7e7ebe53cd46a6cab01d2636577b56eb"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r028/p10_body.nbt",
+                    "sha256": "a483ea9ccbbc492f3265328a4b469adc97e4e20482103b57f741ee3546e030b9"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r028/p10_walls.nbt",
+                    "sha256": "b80ceba4c903f1be091c8ecb7a2378058e9f7cea3e6f018567ef28febd2bbe4a"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r029",
+            "name": "封缄墓券工场",
+            "type": "combat",
+            "source": "nbt_models/l_shape/封缄墓券工场/版本_2e4aee1dc47f/master_geometry.json.gz",
+            "source_sha256": "f5b7c5627dfe947e7510c36539259bf8fc5d750c5c14069a2b9ca4264c77d4c8",
+            "source_geometry_sha256": "29d109b66a69749279f14af080da500bb057611348323d7e71c22eafc6f28c90",
+            "production_geometry_sha256": "29d109b66a69749279f14af080da500bb057611348323d7e71c22eafc6f28c90",
+            "source_unchanged": true,
+            "size": [
+                96,
+                22,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                2,
+                23
+            ],
+            "spawns": [
+                [
+                    82,
+                    2,
+                    26
+                ],
+                [
+                    23,
+                    2,
+                    85
+                ],
+                [
+                    46,
+                    2,
+                    26
+                ],
+                [
+                    23,
+                    2,
+                    53
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r029/p00_body.nbt",
+                    "sha256": "ddb00912d80727b16f6871dca202379fb82a086411c35863ad5f5f65973025d2"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r029/p00_walls.nbt",
+                    "sha256": "14cf457c9bb349757af4015fd8b4bd7ad7d1c358188f93c8645574a5c1c46734"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r029/p01_body.nbt",
+                    "sha256": "814918dcb67b334e32838edec08059acc9d307bc9fe0723336ec492b34554171"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r029/p01_walls.nbt",
+                    "sha256": "36d82a336cd37539a64501853a16ba708c979ee92d5d1c9eed9672c5dc9f63e4"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r029/p10_body.nbt",
+                    "sha256": "fa81417b04262988b5aa306fc65153c6f64df04d4f84b3379331eec5a6f3c9cb"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r029/p10_walls.nbt",
+                    "sha256": "b6fed95b1bda109103381ccfcb989a05d959cf61dbce5179a929b7c26cb31b8a"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r030",
+            "name": "冷铸阶地工场",
+            "type": "combat",
+            "source": "nbt_models/l_shape/冷铸阶地工场/版本_46cdfa4934ca/master_geometry.json.gz",
+            "source_sha256": "191467dbd3f3b32f95357787caaeee3e3bd0d6783f2e2796b72ec377b6e1bb48",
+            "source_geometry_sha256": "9c5220d8770c192761c92d8a77e93f14999bfc00ba36393c1a1e56066ed1d060",
+            "production_geometry_sha256": "9c5220d8770c192761c92d8a77e93f14999bfc00ba36393c1a1e56066ed1d060",
+            "source_unchanged": true,
+            "size": [
+                96,
+                28,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                2,
+                23
+            ],
+            "spawns": [
+                [
+                    19,
+                    2,
+                    89
+                ],
+                [
+                    75,
+                    2,
+                    23
+                ],
+                [
+                    35,
+                    2,
+                    55
+                ],
+                [
+                    42,
+                    2,
+                    23
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r030/p00_body.nbt",
+                    "sha256": "0a9021c9da7af323d2bce02923ba30cb77e8dfa74524e7e28d4b5a04c7c70f2f"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r030/p00_walls.nbt",
+                    "sha256": "c19b97a15510e466f3129e22ecbbb33107c60becc0901d7a6e001523999237ab"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r030/p01_body.nbt",
+                    "sha256": "c6b6f1f877ebaecf6e32c523040823e4e89072e98ea227d226c9588b8a7105b8"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r030/p01_walls.nbt",
+                    "sha256": "52c15e8cb416de14455e0e8f557440a8500082e39580020cd468fa7448e2f1b4"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r030/p10_body.nbt",
+                    "sha256": "b55c7c292c1a2eaab0c94ed8929fc17f6c75332756a359741869c3d13ce6e101"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r030/p10_walls.nbt",
+                    "sha256": "4e4890451964ed01c6599df9c14e5b431095db42c8c18abf918f282ca64c19e1"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r031",
+            "name": "墨契档案局",
+            "type": "combat",
+            "source": "nbt_models/l_shape/墨契档案局/版本_23dc741c8684/master_geometry.json.gz",
+            "source_sha256": "e028a541a931ea73c89ceffbc656c43a08b3f82d652b16ff8873fe87e791f60e",
+            "source_geometry_sha256": "379e83e85af7d63f3bf2af41f70ba91700a8b076a49f0656dd46735a5c8b022e",
+            "production_geometry_sha256": "379e83e85af7d63f3bf2af41f70ba91700a8b076a49f0656dd46735a5c8b022e",
+            "source_unchanged": true,
+            "size": [
+                96,
+                20,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                2,
+                23
+            ],
+            "spawns": [
+                [
+                    82,
+                    2,
+                    13
+                ],
+                [
+                    23,
+                    2,
+                    85
+                ],
+                [
+                    46,
+                    2,
+                    23
+                ],
+                [
+                    28,
+                    2,
+                    52
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r031/p00_body.nbt",
+                    "sha256": "321cd50e2c0e659973ad6f173cbddff05c9d40ef840590d4097cfe0d25a0cac2"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r031/p00_walls.nbt",
+                    "sha256": "f8cec61654e88fe1343ed122ec10b9c5467d6a0d4da8c1237f439a0971c984b7"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r031/p01_body.nbt",
+                    "sha256": "c2f6ba8ce16a3db8617afd1054c52d8f6190085a85762c512aa8bcdfeae5a4ff"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r031/p01_walls.nbt",
+                    "sha256": "3e45eb096fd440e7327a651d124053db22b8e70c23b6c451fc31b2ad2b846027"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r031/p10_body.nbt",
+                    "sha256": "57a9be8915f3858476fb44818a19150ef7d415b2e749e772811d21fedd3aef3f"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r031/p10_walls.nbt",
+                    "sha256": "e65d1220e050420d823e22884d4102060d1365a688ecc50dd91bc6fe26258aff"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r032",
+            "name": "守军换防要塞",
+            "type": "combat",
+            "source": "nbt_models/l_shape/守军换防要塞/版本_79b3f6c29b41/master_geometry.json.gz",
+            "source_sha256": "5bae1b7a7610b15fbee4461d0838385c721249d07569916774d74f7bc41bad8d",
+            "source_geometry_sha256": "71ae2b369ba69105c2253abd859bc057fb7e50201ce63a43087b5864ca80ee95",
+            "production_geometry_sha256": "71ae2b369ba69105c2253abd859bc057fb7e50201ce63a43087b5864ca80ee95",
+            "source_unchanged": true,
+            "size": [
+                96,
+                25,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                7,
+                2,
+                19
+            ],
+            "spawns": [
+                [
+                    23,
+                    2,
+                    85
+                ],
+                [
+                    72,
+                    4,
+                    27
+                ],
+                [
+                    34,
+                    2,
+                    46
+                ],
+                [
+                    41,
+                    2,
+                    16
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r032/p00_body.nbt",
+                    "sha256": "063bc465fdae28249ffed90299b4b785a498087e062c1d671889c91f7b9995e3"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r032/p00_walls.nbt",
+                    "sha256": "38da8f32161a31d9c35d8a37f41c5b86d1c4847c9935d98eaa86c22c75ba4029"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r032/p01_body.nbt",
+                    "sha256": "8e3d4f46ac4a85cc5e282659260c65b3db2910ca057b81a258a156414edbe78f"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r032/p01_walls.nbt",
+                    "sha256": "b203fb7dc37224edb81b2ad81e7626eb7bf6acabf49ac280135f8c2575542c53"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r032/p10_body.nbt",
+                    "sha256": "4a8ae7b502a969f9cc0852e252e5f2b2d4373bf6a1ac37ff1c2e618e74298c44"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r032/p10_walls.nbt",
+                    "sha256": "725bd94071876f795e4e688a5a836c81179134f6400e674f537f276f81b8b54b"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r033",
+            "name": "折轴守备关隘",
+            "type": "combat",
+            "source": "nbt_models/l_shape/折轴守备关隘/版本_8234d3eda6c2/master/2026-10-31_r10_draft_master.json.gz",
+            "source_sha256": "b43eb95a538017c6d57ab94e10929cdd99f51731ef4b5039b3550a83b05e23b3",
+            "source_geometry_sha256": "a7f8e11a58f51db22b2604b3fccb7be27db5605febd3be93528386c76fe9b074",
+            "production_geometry_sha256": "a7f8e11a58f51db22b2604b3fccb7be27db5605febd3be93528386c76fe9b074",
+            "source_unchanged": true,
+            "size": [
+                96,
+                20,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                85,
+                2,
+                24
+            ],
+            "spawns": [
+                [
+                    16,
+                    2,
+                    85
+                ],
+                [
+                    15,
+                    5,
+                    15
+                ],
+                [
+                    25,
+                    2,
+                    50
+                ],
+                [
+                    49,
+                    2,
+                    24
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r033/p00_body.nbt",
+                    "sha256": "8f7c664e841ef82dd5df5e4b530086026ed4c94ea91e5aaa122279f8410855a6"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r033/p00_walls.nbt",
+                    "sha256": "42c8614aa8402c5b15160b9106251528c21ff7d62835c7d6d351f751a7017f7f"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r033/p01_body.nbt",
+                    "sha256": "10afca9587d0a51eaf988d52b3f64882547a6cb2a123f4ff9bdf241b4730af53"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r033/p01_walls.nbt",
+                    "sha256": "db4eab8834eb321fa96804784b8a64e24aea7816b107e18134a908ca1fc54410"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r033/p10_body.nbt",
+                    "sha256": "0f3fe779ac45627c233759464c2e36662bd702499dc3a726fcb74611b7e09e96"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r033/p10_walls.nbt",
+                    "sha256": "77fbc3aac67a281e619307f068ab44d7031fb15814a087ecf91705a5a40bcac6"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r036",
+            "name": "春汐种舟驿",
+            "type": "safe",
+            "source": "nbt_models/single/春汐种舟驿/v_2026-11-14_110011/master/model.snbt",
+            "source_sha256": "9760b3196bb158a8d290bb91cb06e1fe70ec613f8410b950e59fc530647215df",
+            "source_geometry_sha256": "c574206e673bd9dccec74fa71e30dcf658d9031a852d38ed2a78a1de56e986b8",
+            "production_geometry_sha256": "c574206e673bd9dccec74fa71e30dcf658d9031a852d38ed2a78a1de56e986b8",
+            "source_unchanged": true,
+            "size": [
+                48,
+                24,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                27,
+                6,
+                10
+            ],
+            "spawns": [],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r036/p00_body.nbt",
+                    "sha256": "b2d62ee43e34a279f39b730f1d86c89e00b9594a013860093fd193356ac999bf"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r036/p00_walls.nbt",
+                    "sha256": "6b7cfc749fa7293133725ebb6e0908f4c2273bacd06d5208f882e5aee2857968"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r037",
+            "name": "疯狂之瞳折光诊所",
+            "type": "combat",
+            "source": "nbt_models/single/疯狂之瞳折光诊所/v_2026-11-14_015333/master/model.snbt",
+            "source_sha256": "0bae219a8e78d0fd3c322d6de395db21e5319b7c1c9c2923e4418770854afabe",
+            "source_geometry_sha256": "de0c3095b6e56677f91c6dd4f79624bcc6750d3e4141935f0a4c7d24ee987189",
+            "production_geometry_sha256": "de0c3095b6e56677f91c6dd4f79624bcc6750d3e4141935f0a4c7d24ee987189",
+            "source_unchanged": true,
+            "size": [
+                48,
+                32,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    37,
+                    6,
+                    25
+                ],
+                [
+                    24,
+                    6,
+                    23
+                ],
+                [
+                    17,
+                    6,
+                    23
+                ],
+                [
+                    30,
+                    6,
+                    25
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r037/p00_body.nbt",
+                    "sha256": "2b94edc56ce7f913323ff701ab4a33a987c7c61061fe6707ce80afece4b40551"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r037/p00_walls.nbt",
+                    "sha256": "eb35ec246526180c5fcbf7a92c3cbf7003c46c854d67f8414a916a9b51cb7598"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r038",
+            "name": "感情摩天楼的层叠莲座",
+            "type": "combat",
+            "source": "nbt_models/single/感情摩天楼的层叠莲座/v_2026-11-14_015642/master/model.snbt",
+            "source_sha256": "ecdde2a4bd6dd3e78e1e2f653b01662a4c648eb70d90b9a60f98092047d85ddd",
+            "source_geometry_sha256": "a11a4f3709b82ed3bebc745a9009dc0845d82c35b14d7bc70b4bec786d873e93",
+            "production_geometry_sha256": "a11a4f3709b82ed3bebc745a9009dc0845d82c35b14d7bc70b4bec786d873e93",
+            "source_unchanged": true,
+            "size": [
+                48,
+                44,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                8,
+                8,
+                17
+            ],
+            "spawns": [
+                [
+                    37,
+                    6,
+                    24
+                ],
+                [
+                    22,
+                    6,
+                    24
+                ],
+                [
+                    31,
+                    16,
+                    32
+                ],
+                [
+                    13,
+                    6,
+                    23
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r038/p00_body.nbt",
+                    "sha256": "9cb069c2963a4a6b962b47260292ed9ddd0468c7f61cc7241f0049636d8c3fd6"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r038/p00_walls.nbt",
+                    "sha256": "3a65358c0e278d4faa2de3c313ce2a9d044db1b267d27b486743dd1f9383f780"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r039",
+            "name": "狐火幻葬九尾回廊",
+            "type": "combat",
+            "source": "nbt_models/single/狐火幻葬九尾回廊/v_2026-11-14_014934/master/model.snbt",
+            "source_sha256": "b6f4f3fd7645277dfedf686e7f38b781fa2d9544fce63d20917f64754b52c75a",
+            "source_geometry_sha256": "6c7f72a0543d80914500a9edc034439bcef86b63bc93e51e6112d948ba53b3d9",
+            "production_geometry_sha256": "6c7f72a0543d80914500a9edc034439bcef86b63bc93e51e6112d948ba53b3d9",
+            "source_unchanged": true,
+            "size": [
+                48,
+                34,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    44,
+                    6,
+                    28
+                ],
+                [
+                    27,
+                    6,
+                    28
+                ],
+                [
+                    19,
+                    6,
+                    25
+                ],
+                [
+                    35,
+                    6,
+                    28
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r039/p00_body.nbt",
+                    "sha256": "2db4c3878592a9eadf62c4e5dd0168ae1639bfe1480c474f830c5de21639984d"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r039/p00_walls.nbt",
+                    "sha256": "f33f690dd9142c4ff89b194b3c8dae409f72a73ee5798fa2ccfa05f2e1f88f80"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r040",
+            "name": "骚灵三声部乐坊",
+            "type": "combat",
+            "source": "nbt_models/single/骚灵三声部乐坊/v_2026-11-14_014950/master/model.snbt",
+            "source_sha256": "fe6ee82bc4500f9e49fab3128d1c1252d705292e24aedb858d08f33cae6bff79",
+            "source_geometry_sha256": "66843576401c6b31f22b8131eb915b2719a315dc9516d84d4f72579548b8a539",
+            "production_geometry_sha256": "66843576401c6b31f22b8131eb915b2719a315dc9516d84d4f72579548b8a539",
+            "source_unchanged": true,
+            "size": [
+                48,
+                32,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    37,
+                    6,
+                    23
+                ],
+                [
+                    23,
+                    6,
+                    23
+                ],
+                [
+                    30,
+                    6,
+                    23
+                ],
+                [
+                    16,
+                    6,
+                    23
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r040/p00_body.nbt",
+                    "sha256": "a7bf78eb7edc25b7f373ae9fd33972028ec79413ddf8f972b69b47779fe2b3e9"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r040/p00_walls.nbt",
+                    "sha256": "f4179851988715291874a02ad8633610d6ca0bbe353af24e01f8893c348fca51"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r041",
+            "name": "无何有雪根隐乡",
+            "type": "combat",
+            "source": "nbt_models/single/无何有雪根隐乡/v_2026-11-14_015215/master/model.snbt",
+            "source_sha256": "130c8d397c66a6acfbec5dab85a4dc01730063cc9cb43367eae1c1a6379e44ab",
+            "source_geometry_sha256": "c47c6e38d5b1482b461f77e9900b8f65a2fa34d37f9987303a7aa1a756833766",
+            "production_geometry_sha256": "c47c6e38d5b1482b461f77e9900b8f65a2fa34d37f9987303a7aa1a756833766",
+            "source_unchanged": true,
+            "size": [
+                48,
+                32,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    37,
+                    6,
+                    23
+                ],
+                [
+                    23,
+                    6,
+                    23
+                ],
+                [
+                    30,
+                    6,
+                    23
+                ],
+                [
+                    16,
+                    6,
+                    23
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r041/p00_body.nbt",
+                    "sha256": "5471ae9d1149775f7c398ddac451fa962df06e4df68a152a8034bc3ed8090e4f"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r041/p00_walls.nbt",
+                    "sha256": "69eb1562637c1b0115a18899fc6d66bd66b03999a1a93a154719924e1124f53f"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r042",
+            "name": "香霖堂",
+            "type": "combat",
+            "source": "nbt_models/single/香霖堂/v_2026-11-13_234746/master/model.snbt",
+            "source_sha256": "305a7a63420e925b497a9e17fe1fff37a8f356f7d507d903e8a5833ca4b396cb",
+            "source_geometry_sha256": "a1e8721580087a85791bf01166c8a941dcd4f43a7b82907cfc5c18b80218e434",
+            "production_geometry_sha256": "c4ec219c9cab7e8b4195f301168d77350dfbfc842905e8be8b77ce4073b8ad0b",
+            "source_unchanged": true,
+            "size": [
+                48,
+                24,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                2,
+                3
+            ],
+            "spawns": [
+                [
+                    15,
+                    2,
+                    29
+                ],
+                [
+                    32,
+                    7,
+                    22
+                ],
+                [
+                    19,
+                    2,
+                    15
+                ],
+                [
+                    24,
+                    2,
+                    25
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r042/p00_body.nbt",
+                    "sha256": "eb5733b3d58427dbb15e1a72e52b971f73ee87d51f4599dee06ccae4ab1a1c17"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r042/p00_walls.nbt",
+                    "sha256": "e54d7636556115c5b093e32127eee914dd90e14e3eba1c15dd369c317d220bb6"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r043",
+            "name": "针光缝天衣坊",
+            "type": "combat",
+            "source": "nbt_models/single/针光缝天衣坊/v_2026-11-14_110032/master/model.snbt",
+            "source_sha256": "3cf795722b790cd76c7a18cad57517b8f7b9708cfdba05903814a547b3583897",
+            "source_geometry_sha256": "37cedd2cc6e00cbc06ff833459b7205f53b7509c3622681f6fd0d51679fbe1aa",
+            "production_geometry_sha256": "37cedd2cc6e00cbc06ff833459b7205f53b7509c3622681f6fd0d51679fbe1aa",
+            "source_unchanged": true,
+            "size": [
+                48,
+                30,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                23,
+                5,
+                10
+            ],
+            "spawns": [
+                [
+                    41,
+                    9,
+                    36
+                ],
+                [
+                    6,
+                    5,
+                    32
+                ],
+                [
+                    24,
+                    5,
+                    31
+                ],
+                [
+                    36,
+                    5,
+                    23
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r043/p00_body.nbt",
+                    "sha256": "c0b29a153a8c6fca94161d1083c715418bcddbcca730a4693958a56c9ba5da31"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r043/p00_walls.nbt",
+                    "sha256": "7c5c9734861bad6266019a000d21e926c0f8b577acdcc2dffe635f6ad53825ba"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r044",
+            "name": "错断引水廊",
+            "type": "combat",
+            "source": "nbt_models/long/错断引水廊/v_2026-11-14_124431/master/model.snbt",
+            "source_sha256": "392bedc0420f14a476cd3086a9cb3da3e60ff3d936de8387b72f902836706256",
+            "source_geometry_sha256": "34a85d336bcb165e8eda8b63af184415b2feb64b8a3f9192443819527d375fa4",
+            "production_geometry_sha256": "34a85d336bcb165e8eda8b63af184415b2feb64b8a3f9192443819527d375fa4",
+            "source_unchanged": true,
+            "size": [
+                48,
+                22,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                20,
+                4,
+                85
+            ],
+            "spawns": [
+                [
+                    24,
+                    4,
+                    10
+                ],
+                [
+                    15,
+                    8,
+                    46
+                ],
+                [
+                    29,
+                    4,
+                    31
+                ],
+                [
+                    14,
+                    6,
+                    67
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r044/p00_body.nbt",
+                    "sha256": "d0cc6be09f44109fd01ea2024eb972d1d9edae18b8d8aa8d7d59c7c22e9de9e0"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r044/p00_walls.nbt",
+                    "sha256": "bbb39461de0ce1b0ffdc2c9e37178f814bfb72e601f3f2442f8e18aafb57d353"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r044/p01_body.nbt",
+                    "sha256": "be464db7a64bff535051be795fc7046ab77b3b572a4cbff7465e05f44d966415"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r044/p01_walls.nbt",
+                    "sha256": "ec2b157a9fa117638c8463455d6db313bd513b935988a2d03da3e90f8e0e86d9"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r045",
+            "name": "墨染彼岸樱庭",
+            "type": "combat",
+            "source": "nbt_models/single/墨染彼岸樱庭/v_2026-11-14_124445/master/model.snbt",
+            "source_sha256": "b814c6ab691a7b8df8804e25647ae10ad79fcd16fa30df884ec5d944fd72ba2a",
+            "source_geometry_sha256": "b0cf375ba64de6bfd7758b346c3f20c68181fe8a5e2452ae8cb7b55502fd85b5",
+            "production_geometry_sha256": "b0cf375ba64de6bfd7758b346c3f20c68181fe8a5e2452ae8cb7b55502fd85b5",
+            "source_unchanged": true,
+            "size": [
+                48,
+                38,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    37,
+                    6,
+                    22
+                ],
+                [
+                    24,
+                    6,
+                    32
+                ],
+                [
+                    34,
+                    8,
+                    33
+                ],
+                [
+                    20,
+                    6,
+                    23
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r045/p00_body.nbt",
+                    "sha256": "f011a5b01fff9a2a54dc8a141a9b1cf1cd4b452887b9e93c16ad2ccbe5cd82ae"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r045/p00_walls.nbt",
+                    "sha256": "634958a8927350b0ae92b6ee2070b5517dda2f78138b3e81863918e7cfda4923"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r046",
+            "name": "夜雀歌声枝栖酒肆",
+            "type": "combat",
+            "source": "nbt_models/single/夜雀歌声枝栖酒肆/v_2026-11-14_124458/master/model.snbt",
+            "source_sha256": "73fb49cd0c3022952e1617d2a71c19d11037935d5dc8feabb72bfe626692ac8c",
+            "source_geometry_sha256": "3cf5b231b32f43cb6a15ebba4adad614f984113ed5f628b0b76d7ec02e6b3aff",
+            "production_geometry_sha256": "3cf5b231b32f43cb6a15ebba4adad614f984113ed5f628b0b76d7ec02e6b3aff",
+            "source_unchanged": true,
+            "size": [
+                48,
+                34,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    44,
+                    6,
+                    29
+                ],
+                [
+                    27,
+                    6,
+                    25
+                ],
+                [
+                    35,
+                    6,
+                    30
+                ],
+                [
+                    18,
+                    6,
+                    25
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r046/p00_body.nbt",
+                    "sha256": "d04f25dab77b8568e527a7c31765ae466d96b898e0933d14f8adc09b697b428c"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r046/p00_walls.nbt",
+                    "sha256": "4f7360f3080564457ac18581fdf243e72120343036addbb1e9d395f66e988ee9"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r047",
+            "name": "射怪鸟的断风石刃",
+            "type": "combat",
+            "source": "nbt_models/single/射怪鸟的断风石刃/v_2026-11-14_124511/master/model.snbt",
+            "source_sha256": "2310960ef6fb14c44c9cf5f8d4aaa671a622bb935b259ed3cfa9ec102329cd99",
+            "source_geometry_sha256": "e00cd801e401430f23efcd6b23215667a5fa6e1c48e8afdb2086e4750f5fd0f7",
+            "production_geometry_sha256": "e00cd801e401430f23efcd6b23215667a5fa6e1c48e8afdb2086e4750f5fd0f7",
+            "source_unchanged": true,
+            "size": [
+                48,
+                38,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    34,
+                    14,
+                    12
+                ],
+                [
+                    26,
+                    6,
+                    22
+                ],
+                [
+                    18,
+                    9,
+                    13
+                ],
+                [
+                    37,
+                    6,
+                    22
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r047/p00_body.nbt",
+                    "sha256": "aff41c27a4dcf429a26218bab067526d301b18594999db6c050584d0ea1ad002"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r047/p00_walls.nbt",
+                    "sha256": "d06aa27d48f92b56cdda367e1e40e430608d703a0fe13d99a71fb8efe3d3a1bc"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r048",
+            "name": "干涸蓄水池",
+            "type": "combat",
+            "source": "nbt_models/single/干涸蓄水池/v_2026-11-14_124526/master/model.snbt",
+            "source_sha256": "228801a014ed76032377b407de4923685da3f3829196d781579fe6beb69b4c59",
+            "source_geometry_sha256": "89e0a0aba945e1d8250ec1966d3315b52b95cb30855b44721ab17cb2e8406370",
+            "production_geometry_sha256": "89e0a0aba945e1d8250ec1966d3315b52b95cb30855b44721ab17cb2e8406370",
+            "source_unchanged": true,
+            "size": [
+                48,
+                22,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                16,
+                4,
+                21
+            ],
+            "spawns": [
+                [
+                    42,
+                    8,
+                    8
+                ],
+                [
+                    35,
+                    5,
+                    37
+                ],
+                [
+                    14,
+                    3,
+                    38
+                ],
+                [
+                    25,
+                    8,
+                    8
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r048/p00_body.nbt",
+                    "sha256": "9ace161ce80330f68a044910d40a9d991dae5dc55cce93e720f9beb1657bf85e"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r048/p00_walls.nbt",
+                    "sha256": "e9747f892547bcac46dd2f9bb3c3cfd4948607b9eed7455cde3b0f756d86bcc7"
+                }
+            ],
+            "static_route_certified": false,
+            "static_unknown_shapes": [
+                {
+                    "state": "minecraft:end_rod[facing=up]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 2
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r049",
+            "name": "断代抄写档案",
+            "type": "combat",
+            "source": "nbt_models/single/断代抄写档案/v_2026-11-14_124531/master/model.snbt",
+            "source_sha256": "a579e5f2c648a3a2a8233479cfad248edf80c97e104882212a7fdbbcb907e5ee",
+            "source_geometry_sha256": "0088183e1d7b622a52e3728bba3f398d184cb04719df51982ab438179f7d66d7",
+            "production_geometry_sha256": "0088183e1d7b622a52e3728bba3f398d184cb04719df51982ab438179f7d66d7",
+            "source_unchanged": true,
+            "size": [
+                48,
+                22,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                2,
+                8
+            ],
+            "spawns": [
+                [
+                    24,
+                    2,
+                    37
+                ],
+                [
+                    10,
+                    2,
+                    24
+                ],
+                [
+                    24,
+                    2,
+                    22
+                ],
+                [
+                    12,
+                    7,
+                    11
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r049/p00_body.nbt",
+                    "sha256": "320043dcec025aa40bc1e44ecf5808257cbde95d6fb3283c30f308e3b84b6a32"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r049/p00_walls.nbt",
+                    "sha256": "89109f87df67f521853c60b8c998d621ddfe6f694f28090a1c510fd8d6db8a57"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r050",
+            "name": "无名者破碎玩具箱",
+            "type": "combat",
+            "source": "nbt_models/single/无名者破碎玩具箱/v_2026-11-14_124538/master/model.snbt",
+            "source_sha256": "368f9f3f77dc1203a5e63d993e7363447d34213deb2e40fbd686a150db2a1732",
+            "source_geometry_sha256": "724c0999f3d3d46aafbf9d389886565ede6cd060e127781f1eb1a8d9bfacda81",
+            "production_geometry_sha256": "724c0999f3d3d46aafbf9d389886565ede6cd060e127781f1eb1a8d9bfacda81",
+            "source_unchanged": true,
+            "size": [
+                48,
+                34,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    37,
+                    6,
+                    22
+                ],
+                [
+                    23,
+                    6,
+                    22
+                ],
+                [
+                    30,
+                    6,
+                    22
+                ],
+                [
+                    16,
+                    6,
+                    22
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r050/p00_body.nbt",
+                    "sha256": "30b7d8b4d54b566b4ff8c25f2abf77fee2ae6105c70b8b6aae5b020518731ede"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r050/p00_walls.nbt",
+                    "sha256": "63d3d7458e4ae30f8c581b8ccf21eee05798b883be1c79620e97fbc2ef66699a"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r051",
+            "name": "死霊の夜桜",
+            "type": "combat",
+            "source": "nbt_models/single/死霊の夜桜/v_2026-11-14_124550/master/model.snbt",
+            "source_sha256": "dcf55752dec9e0c1dfc06770c710dc25d43af3d31eadda294f10e7fc3daebd3c",
+            "source_geometry_sha256": "642f91aa8447e59e5f09773cb4bc6a2871b66db4fb7dcb7365ffdf06e19ecfe1",
+            "production_geometry_sha256": "3588a1f4dc0f5225485bcb7258ac9e3b77326c358d9f7b28cc3350e07a7abb0e",
+            "source_unchanged": true,
+            "size": [
+                48,
+                24,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                2,
+                3
+            ],
+            "spawns": [
+                [
+                    22,
+                    5,
+                    33
+                ],
+                [
+                    39,
+                    2,
+                    21
+                ],
+                [
+                    13,
+                    2,
+                    16
+                ],
+                [
+                    18,
+                    2,
+                    6
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r051/p00_body.nbt",
+                    "sha256": "cce3b27c7b6d2874bd4b653e1725dc06a0c05723624074e229e80edeca0c6d06"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r051/p00_walls.nbt",
+                    "sha256": "5df275a86aeece670d5a0b32f7fb3ae17d3ac6111c3ef43b71cea5d05ebcd5d9"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r052",
+            "name": "沉座砝码校验所",
+            "type": "combat",
+            "source": "nbt_models/single/沉座砝码校验所/v_2026-11-14_124553/master/model.snbt",
+            "source_sha256": "7e09fab26ac3ae7a3c44de3d232773678b7b20f2295505989425c5b9f8c41f5c",
+            "source_geometry_sha256": "a911e5b81fd90c1b728b932b480a1641da2e90f31f59ccd295b07491299ab6c1",
+            "production_geometry_sha256": "a911e5b81fd90c1b728b932b480a1641da2e90f31f59ccd295b07491299ab6c1",
+            "source_unchanged": true,
+            "size": [
+                48,
+                20,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                24,
+                2,
+                10
+            ],
+            "spawns": [
+                [
+                    24,
+                    2,
+                    37
+                ],
+                [
+                    24,
+                    2,
+                    23
+                ],
+                [
+                    24,
+                    2,
+                    30
+                ],
+                [
+                    24,
+                    2,
+                    16
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r052/p00_body.nbt",
+                    "sha256": "71c2a8a5bee49890e1fef88df1a4865e727487fee7431547b0d5a662bc4b1d0d"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r052/p00_walls.nbt",
+                    "sha256": "ddf99d5e519bb4551e226546742e7ff695f674acb4970c585c4b9698fcf12c94"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r053",
+            "name": "沉沙三渠室",
+            "type": "combat",
+            "source": "nbt_models/single/沉沙三渠室/v_2026-11-14_124601/master/model.snbt",
+            "source_sha256": "ba1c8b11aa3acf6b21909e63e8e895ff0a0b1185c088d5f896d42cbd4cd30688",
+            "source_geometry_sha256": "6069f8955ee0409f47dd757a766bf0e9f2996652fb9d591536d5d3ebfb3856bb",
+            "production_geometry_sha256": "6069f8955ee0409f47dd757a766bf0e9f2996652fb9d591536d5d3ebfb3856bb",
+            "source_unchanged": true,
+            "size": [
+                48,
+                16,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                2,
+                8
+            ],
+            "spawns": [
+                [
+                    23,
+                    2,
+                    37
+                ],
+                [
+                    13,
+                    2,
+                    20
+                ],
+                [
+                    38,
+                    2,
+                    23
+                ],
+                [
+                    15,
+                    2,
+                    8
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r053/p00_body.nbt",
+                    "sha256": "9e809d5c3bc74fc2835fda8397f6cb81bfbcd9a66089ab30d46c2858f989bc98"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r053/p00_walls.nbt",
+                    "sha256": "041802d5354b5dc2cf63eddda1155468ebc9d3767a8e95058d34627aa129bd40"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r054",
+            "name": "沉降墓窟",
+            "type": "combat",
+            "source": "nbt_models/single/沉降墓窟/v_2026-11-14_124605/master/model.snbt",
+            "source_sha256": "fadfe758813726453f7e5d9fd2fbdd98df890861440f9233988ba48cad3c9a21",
+            "source_geometry_sha256": "d5b7c1c4ba0da74cd2a13632ef0eb510ab49a3207229f02600dbb2f117634090",
+            "production_geometry_sha256": "d5b7c1c4ba0da74cd2a13632ef0eb510ab49a3207229f02600dbb2f117634090",
+            "source_unchanged": true,
+            "size": [
+                48,
+                24,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                8,
+                23
+            ],
+            "spawns": [
+                [
+                    44,
+                    8,
+                    17
+                ],
+                [
+                    29,
+                    4,
+                    29
+                ],
+                [
+                    21,
+                    4,
+                    11
+                ],
+                [
+                    32,
+                    6,
+                    16
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r054/p00_body.nbt",
+                    "sha256": "d80798ca3238924ef74a3a4cc79f8ff9e99a95324007833fecf8bf264914adf8"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r054/p00_walls.nbt",
+                    "sha256": "abedd47c2649c5834cffb74183a813690b3d88066f574c3b61444858384453a2"
+                }
+            ],
+            "static_route_certified": false,
+            "static_unknown_shapes": [
+                {
+                    "state": "minecraft:end_rod[facing=up]",
+                    "reason": "unsupported_collision_shape",
+                    "count": 3
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r055",
+            "name": "灰烬中不死的蓬莱炉",
+            "type": "combat",
+            "source": "nbt_models/single/灰烬中不死的蓬莱炉/v_2026-11-14_124613/master/model.snbt",
+            "source_sha256": "32e4206efcde3dfb9fbc0e2d6e903127c6bac9ddd2b5d711a32be9ecca5faa22",
+            "source_geometry_sha256": "f4360d56e8d7a59c658b1d565071ae322d54e22f8e05ef2ceafb77a844d7abd1",
+            "production_geometry_sha256": "f4360d56e8d7a59c658b1d565071ae322d54e22f8e05ef2ceafb77a844d7abd1",
+            "source_unchanged": true,
+            "size": [
+                48,
+                40,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    37,
+                    6,
+                    24
+                ],
+                [
+                    23,
+                    6,
+                    24
+                ],
+                [
+                    19,
+                    6,
+                    32
+                ],
+                [
+                    30,
+                    6,
+                    24
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r055/p00_body.nbt",
+                    "sha256": "efa2c431b456d4c2cd3f4beb9a18e07ed3cc79eb6b5187ccb5597cf5ce6ead03"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r055/p00_walls.nbt",
+                    "sha256": "8b2b5574ce22c94c974fa186cc56fecc34d7b0cc5db42402061cfdf07dbafa42"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r056",
+            "name": "灵知日轮地底反应庭",
+            "type": "combat",
+            "source": "nbt_models/single/灵知日轮地底反应庭/v_2026-11-14_124630/master/model.snbt",
+            "source_sha256": "6f7e3d0ca8099d8e666f8ea92f2c1adcc8861e8f819fc940203e66f41c515aeb",
+            "source_geometry_sha256": "9883e051482cc624bdb9de5e2f45a28bc2bfaaa80a89f48803f91659442c6294",
+            "production_geometry_sha256": "9883e051482cc624bdb9de5e2f45a28bc2bfaaa80a89f48803f91659442c6294",
+            "source_unchanged": true,
+            "size": [
+                48,
+                44,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    37,
+                    6,
+                    22
+                ],
+                [
+                    25,
+                    14,
+                    34
+                ],
+                [
+                    23,
+                    6,
+                    24
+                ],
+                [
+                    12,
+                    6,
+                    11
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r056/p00_body.nbt",
+                    "sha256": "579ef6c4d916c1613fe5e3b15ad9a04bd12926b5031185256f925e11b0c89621"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r056/p00_walls.nbt",
+                    "sha256": "6ceff2f3731d549cda1bf4e186ccdc64359bd6ce23721699891fc55527090065"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r057",
+            "name": "第三只眼的心室档案",
+            "type": "combat",
+            "source": "nbt_models/single/第三只眼的心室档案/v_2026-11-14_124933/master/model.snbt",
+            "source_sha256": "6d1b55a730ea24be4a61ae57f40972d336f0f98f752fe3ea1bf4186ce25b7f36",
+            "source_geometry_sha256": "21416c3a165c70902b7c62e8d0ea4ef3fb349be5d99a7966f07d80b82728a590",
+            "production_geometry_sha256": "21416c3a165c70902b7c62e8d0ea4ef3fb349be5d99a7966f07d80b82728a590",
+            "source_unchanged": true,
+            "size": [
+                48,
+                34,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    37,
+                    6,
+                    21
+                ],
+                [
+                    23,
+                    6,
+                    21
+                ],
+                [
+                    30,
+                    6,
+                    21
+                ],
+                [
+                    17,
+                    6,
+                    23
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r057/p00_body.nbt",
+                    "sha256": "20036e91fee6d42eec46d785a5e8893025049b461e3ab7393c32c9336727968f"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r057/p00_walls.nbt",
+                    "sha256": "38b867a1f97e5d8dd8a54bd4ed3fa1756bd4c6f76875366ad156eb5ad4c89ffe"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r058",
+            "name": "风神古战场折旗谷",
+            "type": "combat",
+            "source": "nbt_models/single/风神古战场折旗谷/v_2026-11-14_124704/master/model.snbt",
+            "source_sha256": "35e0bbee03c5f5ae7a9bc03ef22be7dcf28d1207cae69f32a5ef9795165e7788",
+            "source_geometry_sha256": "e6dd976456216b1ad728c587e79848dcf4ec77f3fcdb6e17746bee39efa32ad3",
+            "production_geometry_sha256": "e6dd976456216b1ad728c587e79848dcf4ec77f3fcdb6e17746bee39efa32ad3",
+            "source_unchanged": true,
+            "size": [
+                48,
+                38,
+                48
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                10,
+                6,
+                23
+            ],
+            "spawns": [
+                [
+                    35,
+                    13,
+                    32
+                ],
+                [
+                    25,
+                    6,
+                    24
+                ],
+                [
+                    37,
+                    6,
+                    24
+                ],
+                [
+                    17,
+                    8,
+                    30
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r058/p00_body.nbt",
+                    "sha256": "e264e1940668f2f06fe9ddc9f0631eb6673fdc56aa528dee1d8ea4bc5e9df432"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r058/p00_walls.nbt",
+                    "sha256": "472baefbee2789b8f75f0d61f1d417d977ac00cab7aa0fa3e0da0f99c6f56266"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r059",
+            "name": "地灵殿·人工太阳炉",
+            "type": "combat",
+            "source": "nbt_models/square/地灵殿·人工太阳炉/v_2026-11-14_124725/master/model.snbt",
+            "source_sha256": "0ef0f85e1c39992c71611db88f6fdc8e5fa789a05d9b848323f33ead4b59909d",
+            "source_geometry_sha256": "9c61a05dc20ae651fe06df0fc4e0710cc4dd166e9691ef3d2d28a06d135b69d1",
+            "production_geometry_sha256": "9c61a05dc20ae651fe06df0fc4e0710cc4dd166e9691ef3d2d28a06d135b69d1",
+            "source_unchanged": true,
+            "size": [
+                96,
+                48,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ],
+                [
+                    1,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                2,
+                3
+            ],
+            "spawns": [
+                [
+                    88,
+                    13,
+                    60
+                ],
+                [
+                    22,
+                    2,
+                    72
+                ],
+                [
+                    72,
+                    2,
+                    18
+                ],
+                [
+                    53,
+                    8,
+                    49
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r059/p00_body.nbt",
+                    "sha256": "d61b8fc973ec3353aae9515592f3e6163db7e7d0f17b3fbf5a2370bbbcf1b73a"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r059/p00_walls.nbt",
+                    "sha256": "e48fe5d3566aa0c58ab7c98b23f5ef732c25964de933de1e7a78de802a857a18"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r059/p01_body.nbt",
+                    "sha256": "5975f323275a703f83d3b5a75012969b93c49de1b6366ccb9e0e176c63ecc08f"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r059/p01_walls.nbt",
+                    "sha256": "010abbb46ceb647e813d17b74fe08559d4c3740e064b855c6a9d51b8730f8189"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r059/p10_body.nbt",
+                    "sha256": "5376136afb544ad0483dd536c061a711a0b3505feecbd33e10aa9d285ac9e059"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r059/p10_walls.nbt",
+                    "sha256": "efd8a2ceb27bb8f3520bf64f2383834c467c60ed21fd58f807ba0ef267151e06"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r059/p11_body.nbt",
+                    "sha256": "30836e1fd9e333af61f1b63ccbb83c17b9cac06b1eb7ee1bdbf1914487a5d5d7"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r059/p11_walls.nbt",
+                    "sha256": "47a70cee5a48a7892911c32b7eccfce2353546144165239588219c388f7bf245"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r060",
+            "name": "白玉楼·墨樱返魂庭",
+            "type": "combat",
+            "source": "nbt_models/square/白玉楼·墨樱返魂庭/v_2026-11-13_221122/master/model.snbt",
+            "source_sha256": "2cd753df39c1c83fb8ddc6d7d2712e99e44f69550eda5743d8f397a9772990eb",
+            "source_geometry_sha256": "fc80dac4e5756a13e9efa5a6eab2de770339a62118675a1120374c881b85f51d",
+            "production_geometry_sha256": "fc80dac4e5756a13e9efa5a6eab2de770339a62118675a1120374c881b85f51d",
+            "source_unchanged": true,
+            "size": [
+                96,
+                48,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ],
+                [
+                    1,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                2,
+                3
+            ],
+            "spawns": [
+                [
+                    82,
+                    8,
+                    78
+                ],
+                [
+                    9,
+                    8,
+                    68
+                ],
+                [
+                    72,
+                    2,
+                    18
+                ],
+                [
+                    49,
+                    8,
+                    52
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r060/p00_body.nbt",
+                    "sha256": "9f7af848eaad0b15573188f94c0a641e205cde6bdac9d6622c97b859eb2cdfa2"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r060/p00_walls.nbt",
+                    "sha256": "219d10a69776c89eed08c7d5089b0d4e47530999d096a4c1d3979e1eb209853b"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r060/p01_body.nbt",
+                    "sha256": "15a50961a0b619fa8d99da1cd9b30daa215be41ae2a4a187ec408e1781d1e2ed"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r060/p01_walls.nbt",
+                    "sha256": "9d2cb4a14b0a9b011579ae4c92988cdd9ba5575fd814eb2ce65a11e857dee613"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r060/p10_body.nbt",
+                    "sha256": "ad0915589ceeadb14dadf31585011c8ae0bfa4c7725c904c008802b33e62f930"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r060/p10_walls.nbt",
+                    "sha256": "138e263eb3dfd4e3fe1e89ef8312be2dbd2306b154f16a9b1e9002b0573fed0c"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r060/p11_body.nbt",
+                    "sha256": "39cf37871728560016ae87dd2b184c0ca0b5eec2e879f131658253b061fcfeff"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r060/p11_walls.nbt",
+                    "sha256": "9c9b5bfc60d85fcce3401c8f30b6c777ed88ea2fb5f1328e73f3a6222c802f25"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        },
+        {
+            "id": "saodg:finalized/r061",
+            "name": "红魔馆·停钟绯月厅",
+            "type": "combat",
+            "source": "nbt_models/square/红魔馆·停钟绯月厅/v_2026-11-14_124845/master/model.snbt",
+            "source_sha256": "327381ec8f1c9fef7852b609e3d981df4768fe466dbde02610e3969253252a5d",
+            "source_geometry_sha256": "1bb3961c1c455b988b71665b1d1a1b53aeb6ee64782e7c07dd3304bd8898790f",
+            "production_geometry_sha256": "1bb3961c1c455b988b71665b1d1a1b53aeb6ee64782e7c07dd3304bd8898790f",
+            "source_unchanged": true,
+            "size": [
+                96,
+                48,
+                96
+            ],
+            "cells": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ],
+                [
+                    1,
+                    1
+                ]
+            ],
+            "rotations": [
+                0,
+                90,
+                180,
+                270
+            ],
+            "arrival": [
+                28,
+                2,
+                3
+            ],
+            "spawns": [
+                [
+                    64,
+                    2,
+                    78
+                ],
+                [
+                    12,
+                    8,
+                    57
+                ],
+                [
+                    81,
+                    6,
+                    31
+                ],
+                [
+                    59,
+                    2,
+                    8
+                ]
+            ],
+            "files": [
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r061/p00_body.nbt",
+                    "sha256": "766e402d4610fef2659a8eeb61255b4b349d1f683d4fb0b2682d72224d934fc5"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r061/p00_walls.nbt",
+                    "sha256": "33a4a1c1830c37f31d13bd2ec2fa434e8c622100de171ab5d7f669fc9e4b44ad"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r061/p01_body.nbt",
+                    "sha256": "9e94d899e85ccff8d9a8bbab67b40d3e767cab8f28e3803b06af350e8c0d3acf"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r061/p01_walls.nbt",
+                    "sha256": "0a298c8b7fdae3c5a41b9380e5dd8871efcab7508f237f58d9405fcab8545bb0"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r061/p10_body.nbt",
+                    "sha256": "9a231bb77d716c4e51a672862b48089e6d9b984e5d3f3ab83a95a0cf1cba26fd"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r061/p10_walls.nbt",
+                    "sha256": "ed572af51467956035da6f0b29a4d900c1d1a65b022b4875fa4cd219133a9140"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r061/p11_body.nbt",
+                    "sha256": "25f0d41cc4fec8ab2d4f1c9ab371ac7fda146b36eda38e7111805e3bc29f9762"
+                },
+                {
+                    "path": "src/main/resources/data/saodg/structures/finalized/r061/p11_walls.nbt",
+                    "sha256": "249f280d9329327859fc5623c5e68a8a2dcf0a6eb2dfdfdd1ef877583d034b16"
+                }
+            ],
+            "static_route_certified": true,
+            "static_unknown_shapes": []
+        }
+    ],
+    "excluded": [
+        {
+            "source": "long/错断引水廊/v_2026-11-02_192000_roof_detail_draft04b/master/master_geometry.json.gz",
+            "reason": "使用同名建筑较新的完稿版本"
+        },
+        {
+            "source": "bugged/models/nbt_models/2026-11-01/171155_detail_weathering/r001_ossuary/v06/runtime/parts/master_geometry.json.gz",
+            "reason": "问题归档目录，原审计标记不合规；保留原稿，不自动解除归档"
+        },
+        {
+            "source": "bugged/models/结构审查_20261101/04_十字房5间_做旧整改/内容/cross_dungeons/R03/versions/2026-11-01_v02b_refined/master/master_geometry.json.gz",
+            "reason": "问题归档目录，原审计标记不合规；保留原稿，不自动解除归档"
+        }
+    ],
+    "geometry_changes": [
+        {
+            "id": "saodg:finalized/r042",
+            "name": "香霖堂",
+            "reason": "独立建筑入口适配为标准6×5门洞，仅修改接入副本",
+            "blocks": [
+                {
+                    "at": [
+                        21,
+                        2,
+                        0
+                    ],
+                    "before": "minecraft:andesite",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        21,
+                        3,
+                        0
+                    ],
+                    "before": "minecraft:andesite",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        21,
+                        4,
+                        0
+                    ],
+                    "before": "minecraft:stone_bricks",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        21,
+                        5,
+                        0
+                    ],
+                    "before": "minecraft:stone_bricks",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        21,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:stone_bricks",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        22,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:stone_bricks",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        23,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:stone_bricks",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        24,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:stone_bricks",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        25,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:stone_bricks",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        26,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:stone_bricks",
+                    "after": "minecraft:air"
+                }
+            ]
+        },
+        {
+            "id": "saodg:finalized/r051",
+            "name": "死霊の夜桜",
+            "reason": "独立建筑入口适配为标准6×5门洞，仅修改接入副本",
+            "blocks": [
+                {
+                    "at": [
+                        21,
+                        2,
+                        0
+                    ],
+                    "before": "minecraft:andesite",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        21,
+                        3,
+                        0
+                    ],
+                    "before": "minecraft:andesite",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        21,
+                        4,
+                        0
+                    ],
+                    "before": "minecraft:tuff",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        21,
+                        5,
+                        0
+                    ],
+                    "before": "minecraft:tuff",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        21,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:tuff",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        22,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:tuff",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        23,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:tuff",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        24,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:tuff",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        25,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:tuff",
+                    "after": "minecraft:air"
+                },
+                {
+                    "at": [
+                        26,
+                        6,
+                        0
+                    ],
+                    "before": "minecraft:tuff",
+                    "after": "minecraft:air"
+                }
+            ]
+        }
+    ],
+    "game_verified": false,
+    "retired_from_pool": [
+        "saodg:refined/sword_oath",
+        "saodg:refined/seal_tomb",
+        "saodg:refined/folded_sword_viaduct",
+        "saodg:refined/crescent_drydock",
+        "saodg:refined/rootcourt_cloister",
+        "saodg:refined/silver_cathedral",
+        "saodg:refined/dry_aqueduct",
+        "saodg:latest/01_oath_hall",
+        "saodg:latest/02_grain_mill",
+        "saodg:latest/03_dye_terraces",
+        "saodg:latest/04_clock_keep",
+        "saodg:latest/05_seal_observatory",
+        "saodg:latest/06_courier_interchange",
+        "saodg:latest/07_expedition_cartography",
+        "saodg:latest/08_blade_workshop",
+        "saodg:latest/09_herb_terraces",
+        "saodg:latest/10_knight_quarters",
+        "saodg:latest/11_twin_archive",
+        "saodg:latest/12_switchback_street",
+        "saodg:latest/13_vault_baths",
+        "saodg:latest/14_crystal_process",
+        "saodg:latest/15_dragon_rib_store",
+        "saodg:latest/16_moon_suite_chapel",
+        "saodg:latest/17_ancient_sluice",
+        "saodg:latest/18_root_hermitage",
+        "saodg:latest/19_fan_sword_school",
+        "saodg:latest/20_sunken_excavation",
+        "saodg:selected/cross/cross_t_dungeons_20261030/cross_01",
+        "saodg:selected/cross/cross_t_dungeons_20261030/cross_02",
+        "saodg:selected/cross/cross_t_dungeons_20261030/cross_04",
+        "saodg:selected/cross/cross_t_dungeons_20261030/cross_05",
+        "saodg:selected/l/sao_batch_14/elbow/gate",
+        "saodg:selected/l/sao_batch_14/elbow/moon",
+        "saodg:selected/l/sao_batch_14/elbow/sword",
+        "saodg:selected/l/sao_nine_drafts_20261030/lshape/l01_folded_sword_viaduct",
+        "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/moss_crown_patrol",
+        "saodg:selected/l/sao_skill_trial_20261030/rooms_lshape/tide_step_sluice",
+        "saodg:selected/line_2/sao_skill_trial_20261030/rooms_1x2/verdant_seed_terraces",
+        "saodg:selected/line_3/nine_distinct_20261029/long/expedition_station",
+        "saodg:selected/line_3/nine_distinct_20261029/long/meridian_observatory",
+        "saodg:selected/line_3/ruined_shrine_1x3",
+        "saodg:selected/line_3/ruined_shrine_1x3/refined_01",
+        "saodg:selected/line_3/sao_nine_drafts_20261030/long/01_triumph_stairs",
+        "saodg:selected/line_3/sao_nine_drafts_20261030/long/02_silver_cathedral",
+        "saodg:selected/single/distinct_ten_subagents_20261029/01_dry_aqueduct",
+        "saodg:selected/single/diverse_rooms_20261030/13_branch_nursery",
+        "saodg:selected/single/diverse_rooms_20261030/14_folded_memorial",
+        "saodg:selected/single/sao_batch_14/single/04_star_archive",
+        "saodg:selected/single/skill_ceiling_forward_test",
+        "saodg:selected/single/skill_trial_a",
+        "saodg:selected/single/skill_trial_b",
+        "saodg:selected/single/three_rooms_20261030/01_lockworks",
+        "saodg:selected/single/three_rooms_20261030/02_archive",
+        "saodg:selected/single/twin_seedhouse_1x1",
+        "saodg:selected/square/linked_trial",
+        "saodg:selected/square/sao_batch_14/large/black_iron_forge",
+        "saodg:selected/square/sao_batch_14/large/oath_cathedral",
+        "saodg:selected/square/sao_batch_14/large/sunken_dry_dock",
+        "saodg:selected/square/sao_skill_trial_20261030/rooms_2x2/silver_rib_fan_hall",
+        "saodg:selected/square/whole_cut_trial",
+        "saodg:selected/t/cross_t_dungeons_20261030/t_02",
+        "saodg:selected/t/cross_t_dungeons_20261030/t_03",
+        "saodg:selected/t/cross_t_dungeons_20261030/t_04",
+        "saodg:fixed/torii_shrine"
+    ],
+    "active_rooms": 74,
+    "counts": {
+        "combat": 57,
+        "safe": 1
+    },
+    "marker_policy": "Three-block-clear source route poses outside all possible unused-port caps (including player clearance).",
+    "runtime_validation": {
+        "native_collision_passed": true,
+        "native_collision_cases": 281,
+        "imported_rotation_cases": 232,
+        "layout_seeds": 128,
+        "gametests_passed": 7,
+        "catalog_sha256": "9406d68749a85c404a72fa35f6a89e6478d1115ab191f2d1e89c74fc6d5be20f",
+        "evidence": "FINALIZED_ROOM_RUNTIME_2026-11-15.json",
+        "difficulties": [
+            "trial",
+            "standard",
+            "elite",
+            "extreme"
+        ],
+        "capped_anchor_cases": 232,
+        "capped_anchor_gametest_passed": true
+    },
+    "build_validation": {
+        "unfiltered_build_passed": true,
+        "junit": {
+            "tests": 330,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 4,
+            "passed": 326
+        },
+        "arena_layout_seeds": 2048,
+        "bulk_layout_seeds": 30000,
+        "bulk_layout_difficulties": [
+            "trial",
+            "standard",
+            "elite"
+        ],
+        "extreme_bulk_10000_verified": false,
+        "final_fixture_build_passed": true
+    },
+    "artifact": {
+        "jar": "build/libs/saodg-6.3-beta.jar",
+        "sha256": "90ac0b2a3204c9890a5e5aff0123646be839db15a2a3581516d13f3f5dadac16",
+        "bytes": 13525647,
+        "active_rooms": 74,
+        "new_definitions": 58,
+        "new_templates": 208,
+        "passed": true
+    }
+}
