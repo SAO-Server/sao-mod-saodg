@@ -475,7 +475,13 @@ public final class InstanceService {
         var placed = run.layout.rooms().get(room); var definition = run.snapshot.rooms().get(placed.definitionId());
         BlockPos pos = StructurePlacer.world(run.record.slot, placed, definition, definition.arrival());
         if (!ReturnLocation.safe(dimension(), pos.getX() + .5, pos.getY(), pos.getZ() + .5)) { throw new IOException("room landing unsafe"); }
-        controlledTeleport(player, dimension(), pos.getX() + .5, pos.getY(), pos.getZ() + .5, 0, 0);
+        float yaw = 0;
+        if (room == 0) {
+            var link = run.layout.links().stream().filter(candidate -> candidate.a() == 0 || candidate.b() == 0).findFirst().orElseThrow();
+            var facing = Layout.port(placed, link.a() == 0 ? link.portA() : link.portB()).facing();
+            yaw = (float) (Math.toDegrees(Math.atan2(facing.dz, facing.dx)) - 90);
+        }
+        controlledTeleport(player, dimension(), pos.getX() + .5, pos.getY(), pos.getZ() + .5, yaw, 0);
         companions.followTeleport(run, player, room);
     }
 
@@ -1405,7 +1411,7 @@ public final class InstanceService {
                     }
                 }
                 return true;
-            });
+            }, blockEntity -> encounters.secrets().ownsLootChest(run, blockEntity));
         }
         boolean cleaned; long cleanupStarted = System.nanoTime();
         try { cleaned = run.cleanup.tick(SaodgConfig.cleanupBudget()); }

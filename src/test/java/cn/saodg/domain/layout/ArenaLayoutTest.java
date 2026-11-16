@@ -27,7 +27,7 @@ class ArenaLayoutTest {
                 assertEquals(4, boss.occupied().size()); assertTrue(boss.occupied().stream().allMatch(Layout::reservedArenaCell));
                 assertTrue(boss.occupied().stream().allMatch(cell -> cell.x() * 49 + 48 < 512 && cell.z() * 49 + 48 < 512));
                 var safe = layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.SAFE).toList();
-                assertEquals(1, safe.size()); assertEquals("saodg:fixed/torii_shrine", safe.get(0).definitionId());
+                assertEquals(1, safe.size()); assertEquals("saodg:finalized/r036", safe.get(0).definitionId());
                 var blood = layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
                 assertEquals("saodg:fixed/rune_blood_hall", blood.definitionId());
                 var route = BloodRoute.of(layout); assertTrue(route.rooms().contains(safe.get(0).index()));

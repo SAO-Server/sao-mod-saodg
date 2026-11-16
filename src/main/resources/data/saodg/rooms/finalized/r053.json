@@ -1,0 +1,109 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:finalized/r053/p00_body",
+            "wall_template": "saodg:finalized/r053/p00_walls"
+        }
+    ],
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        48,
+        16,
+        48
+    ],
+    "door_y": 2,
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "selection_priority": 100,
+    "ports": [
+        {
+            "id": "north",
+            "facing": "north",
+            "min": [
+                21,
+                2,
+                0
+            ],
+            "max": [
+                26,
+                6,
+                0
+            ]
+        },
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                21,
+                2,
+                47
+            ],
+            "max": [
+                26,
+                6,
+                47
+            ]
+        }
+    ],
+    "arrival": [
+        28,
+        2,
+        8
+    ],
+    "spawns": [
+        [
+            23,
+            2,
+            37
+        ],
+        [
+            13,
+            2,
+            20
+        ],
+        [
+            38,
+            2,
+            23
+        ],
+        [
+            15,
+            2,
+            8
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.finalized.r053",
+        "catalog_ids": [],
+        "source": "finalized_20261115/r053",
+        "shape": "single",
+        "theme": "ruins",
+        "connections": "straight"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}

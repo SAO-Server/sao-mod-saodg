@@ -24,18 +24,27 @@ import java.util.*;
 @PrefixGameTestTemplate(false)
 public final class RoomTraversalGameTest {
     private record Case(DungeonContent.Room definition, int rotation) {}
-    @GameTest(template = "empty", batch = "room_traversal", timeoutTicks = 40000)
+    @GameTest(template = "empty", batch = "room_traversal", timeoutTicks = 120000)
     public static void everyRegisteredTemplateRotationConnectsArrivalExitsSpawnsAndControls(GameTestHelper helper) {
         traverse(helper, room -> true);
     }
     static void traverse(GameTestHelper helper, java.util.function.Predicate<DungeonContent.Room> included) {
         var runtime = InstanceService.require(helper.getLevel().getServer());
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
-        var definitions = runtime.content().rooms().values().stream().filter(included).sorted(Comparator.comparing(DungeonContent.Room::id)).toList();
+        String from = System.getProperty("saodg.traversalFrom", "");
+        helper.assertTrue(from.isEmpty() || runtime.content().rooms().containsKey(from) && included.test(runtime.content().rooms().get(from)),
+                "Resume room must exist within this traversal scope");
+        var definitions = runtime.content().rooms().values().stream().filter(included).filter(room -> from.isEmpty() || room.id().compareTo(from) >= 0)
+                .sorted(Comparator.comparing(DungeonContent.Room::id)).toList();
+        int rotationFilter = Integer.getInteger("saodg.traversalRotation", -1);
+        helper.assertTrue(rotationFilter >= -1 && rotationFilter <= 3, "Rotation shard must be all or one of four quarter turns");
         var cases = new ArrayList<Case>();
-        definitions.forEach(room -> room.rotations().forEach(rotation -> cases.add(new Case(room, rotation))));
-        helper.assertTrue(!cases.isEmpty() && cases.size() == definitions.stream().mapToInt(room -> room.rotations().size()).sum(),
+        definitions.forEach(room -> room.rotations().stream().filter(rotation -> rotationFilter < 0 || rotation == rotationFilter)
+                .forEach(rotation -> cases.add(new Case(room, rotation))));
+        helper.assertTrue(!cases.isEmpty() && cases.size() == definitions.stream().mapToInt(room -> (int) room.rotations().stream()
+                        .filter(rotation -> rotationFilter < 0 || rotation == rotationFilter).count()).sum(),
                 "The traversal fixture must include every declared rotation in its stated scope");
+        Saodg.LOGGER.info("SAODG traversal scope: from={}, rotation={}, rooms={}, cases={}", from, rotationFilter, definitions.size(), cases.size());
         final int slot = 32; // Dedicated test dimension area; never a production instance or authoring slot.
         int[] index = {0}; StructurePlacer[] placer = {null}; CleanupJob[] cleanup = {null}; Layout.PlacedRoom[] placed = {null};
         UUID[] identity = {null};

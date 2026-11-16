@@ -1,0 +1,28 @@
+{
+  "agent_assisted": true,
+  "reason": "Native rotation tests observed falling-block entities; use a non-falling full cube in the production adapter.",
+  "authoring_sources_unchanged": true,
+  "changes": [
+    {
+      "room": "saodg:finalized/r047",
+      "file": "src/main/resources/data/saodg/structures/finalized/r047/p00_body.nbt",
+      "from_state": "minecraft:gravel",
+      "to_state": "minecraft:andesite",
+      "blocks": 96,
+      "before_sha256": "aff41c27a4dcf429a26218bab067526d301b18594999db6c050584d0ea1ad002",
+      "after_sha256": "7c5c5c224143559ecd7ac31ceec33cd2ab3b04fd89766a539da1a6c89e12ebc7",
+      "coordinates_and_indices_unchanged": true
+    },
+    {
+      "room": "saodg:finalized/r058",
+      "file": "src/main/resources/data/saodg/structures/finalized/r058/p00_body.nbt",
+      "from_state": "minecraft:gravel",
+      "to_state": "minecraft:andesite",
+      "blocks": 123,
+      "before_sha256": "e264e1940668f2f06fe9ddc9f0631eb6673fdc56aa528dee1d8ea4bc5e9df432",
+      "after_sha256": "f7dd065708e8025e2d3bd3ff7eda6da2bcbe9ecddd10b413c5cb28ecc88e1667",
+      "coordinates_and_indices_unchanged": true
+    }
+  ],
+  "validation": "File readback only; physics and lifecycle checks remain remote CI."
+}

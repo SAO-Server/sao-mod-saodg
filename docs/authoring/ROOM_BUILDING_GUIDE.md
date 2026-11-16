@@ -2,6 +2,8 @@
 
 想先看简单操作，打开[一页可视化指南](structure-guide.html)。
 
+2026-11-15 活动普通房已替换为 57 间完稿结构，安全房改为「春汐种舟驿」（`saodg:finalized/r036`），可用 `/saodg admin rooms safe` 查询。旧普通房及鸟居安全房资源仍保留，但不在活动池；来源与验证范围见[完稿结构接入记录](../validation/authoring/FINALIZED_ROOM_IMPORT_2026-11-15.md)。下述旧版本记录仅代表当时快照。
+
 2026-10-30 用户已选结构的接入结果、原图册编号、分类、来源与未通过原因见[已选房间注册目录](../validation/authoring/SELECTED_ROOM_IMPORT_2026-10-30.md)。可用 `/saodg admin rooms selected` 查看已加载的精选房间，或用 `/saodg admin rooms cross`、`/saodg admin rooms waterworks`、`/saodg admin rooms 001` 按形状、主题、原编号筛选；目录条目可点击填入 `roominfo` 命令。
 
 后续0.41.63-dev接入三套无外门2×2 Boss场地、开侧门的固定鸟居安全房，以及带尖拱传送门生成的固定符文封印大厅。`/saodg admin rooms boss`、`safe`、`outpost`、`runes` 可按角色/主题查询；[源文件、协议扩展与实际验证](../validation/authoring/BOSS_SHRINE_RUNE_0.41.63_2026-10-30.md)。

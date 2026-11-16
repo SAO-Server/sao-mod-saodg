@@ -6,6 +6,16 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      scope:
+        description: Full CI or only the runtime jobs that failed in the room-release validation
+        type: choice
+        options: [all, runtime-failures]
+        default: all
+      geometry_from_room:
+        description: Optional first room for a manual runtime-failures geometry continuation
+        type: string
+        default: ''
   workflow_call:
     inputs:
       ref:
@@ -24,6 +34,7 @@ concurrency:
 jobs:
   tools:
     name: Python tools
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.scope != 'runtime-failures' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -39,8 +50,20 @@ jobs:
       - run: python tools/verification/content_audit.py --check
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/ci.yml .github/workflows/release.yml
 
+  workflow-lint:
+    name: Changed workflow syntax
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.scope == 'runtime-failures' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/ci.yml .github/workflows/release.yml
+
   build:
     name: NeoForge build and full JUnit
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.scope != 'runtime-failures' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -87,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, features]
+        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.scope == 'runtime-failures' && '["core","geometry-0","geometry-1","geometry-2","geometry-3"]' || '["core","features","geometry-0","geometry-1","geometry-2","geometry-3"]') }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -104,10 +127,16 @@ jobs:
       - name: Run isolated server suite
         env:
           SUITE: ${{ matrix.suite }}
+          GEOMETRY_FROM: ${{ github.event_name == 'workflow_dispatch' && inputs.scope == 'runtime-failures' && inputs.geometry_from_room || '' }}
         run: |
           args=(-PgameTestRunDirectory=run/ci-gametest)
           if [[ "$SUITE" == features ]]; then
             args+=('-PgameTestNamespaces=saodg_circuit,saodg_rune_portal,saodg_sound,saodg_completion_rewards,saodg_exit,saodg_room_rewards,saodg_population,saodg_miniboss')
+          elif [[ "$SUITE" == geometry-* ]]; then
+            args+=('-PgameTestNamespaces=saodg_traversal' "-PgameTestRotation=${SUITE#geometry-}")
+            if [[ -n "$GEOMETRY_FROM" ]]; then args+=("-PgameTestFromRoom=$GEOMETRY_FROM"); fi
+          else
+            args+=('-PgameTestExcludeTraversal')
           fi
           ./gradlew --no-daemon --console=plain -I tools/ci/runtime.init.gradle runGameTestServer -x downloadAssets "${args[@]}"
       - name: Preserve runtime evidence

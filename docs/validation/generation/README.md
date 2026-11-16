@@ -15,6 +15,7 @@
 - [0.41.61 生成调度、最新房间与四向凹角](GENERATION_AND_LATEST_ROOMS_0.41.61_2026-10-30.md)
 - [生成半途中断与恢复（2026-10-29）](GENERATION_RECOVERY_2026-10-29.md)
 - [第五步生成优化验证](GENERATION_SLICES_2026-11-03.md)
+- [房间生成：开局同步准备耗时对照](ROOM_PREPARATION_2026-11-15.md)
 - [技能位移落点身体范围：0.41.20](MOVEMENT_VOLUME_0.41.20_2026-10-29.md)
 - [首领战仅由封印大厅传送门开启](PORTAL_ONLY_2026-10-29.md)
 - [房间门高与开发入场：0.41.21](ROOM_HEIGHT_ENTRY_0.41.21_2026-10-29.md)

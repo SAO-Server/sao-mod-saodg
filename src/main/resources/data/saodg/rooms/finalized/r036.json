@@ -1,0 +1,87 @@
+{
+    "schema_version": 5,
+    "type": "safe",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:finalized/r036/p00_body",
+            "wall_template": "saodg:finalized/r036/p00_walls"
+        }
+    ],
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        48,
+        24,
+        48
+    ],
+    "door_y": 6,
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "selection_priority": 100,
+    "ports": [
+        {
+            "id": "north_arrival",
+            "facing": "north",
+            "min": [
+                21,
+                6,
+                0
+            ],
+            "max": [
+                26,
+                10,
+                0
+            ]
+        },
+        {
+            "id": "east_departure",
+            "facing": "east",
+            "min": [
+                47,
+                6,
+                21
+            ],
+            "max": [
+                47,
+                10,
+                26
+            ]
+        }
+    ],
+    "arrival": [
+        27,
+        6,
+        10
+    ],
+    "spawns": [],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 0,
+    "health": 30,
+    "attack": 0,
+    "identity": {
+        "display_name": "room.saodg.finalized.r036",
+        "catalog_ids": [],
+        "source": "finalized_20261115/r036",
+        "shape": "single",
+        "theme": "guild",
+        "connections": "corner"
+    }
+}

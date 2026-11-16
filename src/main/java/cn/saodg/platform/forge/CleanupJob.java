@@ -27,6 +27,7 @@ public final class CleanupJob implements AutoCloseable {
     private final int slot;
     private final java.util.List<RunRecord.Region> regions;
     private final Predicate<Entity> ownedTemporaryEntity;
+    private final Predicate<net.minecraft.world.level.block.entity.BlockEntity> ownedTemporaryBlockEntity;
     private final Set<ChunkPos> tickets = new HashSet<>();
     private int regionIndex;
     private int cursor;
@@ -35,9 +36,18 @@ public final class CleanupJob implements AutoCloseable {
     public CleanupJob(ServerLevel level, RunRecord run, Predicate<Entity> ownedTemporaryEntity) {
         this(level, run.id, run.slot, run.regions, ownedTemporaryEntity);
     }
+    public CleanupJob(ServerLevel level, RunRecord run, Predicate<Entity> ownedTemporaryEntity,
+                      Predicate<net.minecraft.world.level.block.entity.BlockEntity> ownedTemporaryBlockEntity) {
+        this(level, run.id, run.slot, run.regions, ownedTemporaryEntity, ownedTemporaryBlockEntity);
+    }
     public CleanupJob(ServerLevel level, UUID id, int slot, java.util.List<RunRecord.Region> regions, Predicate<Entity> ownedTemporaryEntity) {
+        this(level, id, slot, regions, ownedTemporaryEntity, blockEntity -> false);
+    }
+    public CleanupJob(ServerLevel level, UUID id, int slot, java.util.List<RunRecord.Region> regions, Predicate<Entity> ownedTemporaryEntity,
+                      Predicate<net.minecraft.world.level.block.entity.BlockEntity> ownedTemporaryBlockEntity) {
         if (slot < 0 || slot > 64 || regions.isEmpty() || regions.size() > 40) { throw new IllegalArgumentException("invalid cleanup manifest"); }
         this.level = level; this.id = id; this.slot = slot; this.regions = java.util.List.copyOf(regions); this.ownedTemporaryEntity = ownedTemporaryEntity;
+        this.ownedTemporaryBlockEntity = ownedTemporaryBlockEntity;
     }
 
     public boolean tick(int budget) {
@@ -74,8 +84,12 @@ public final class CleanupJob implements AutoCloseable {
             }
             int index = cursor++;
             BlockPos pos = new BlockPos(x + index % size, region.baseY() + index / (size * size), z + index / size % size);
-            if (level.getBlockEntity(pos) != null) { throw new StructurePlacer.ForeignContentException("cleanup found unknown block entity: " + pos); }
+            var blockEntity = level.getBlockEntity(pos);
+            if (blockEntity != null && !ownedTemporaryBlockEntity.test(blockEntity)) { throw new StructurePlacer.ForeignContentException("cleanup found unknown block entity: " + pos); }
             if (!preflight && !level.getBlockState(pos).isAir()) {
+                // Ownership was checked again above. Drain only approved temporary
+                // contents so vanilla chest removal cannot leave item entities in a freed slot.
+                if (blockEntity instanceof net.minecraft.world.Container container) { container.clearContent(); }
                 if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16)) { throw new IllegalStateException("cleanup write rejected: " + pos); }
                 changes++;
             }

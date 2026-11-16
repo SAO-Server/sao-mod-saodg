@@ -8,7 +8,7 @@
 
 - `Python tools`：Python3.12，统一工具单测、生产内容引用审计，以及固定版本actionlint。
 - `NeoForge build and full JUnit`：执行标准 `gradlew build`，**没有测试过滤、没有 `-x test`**，包括每档10,000种种子的重型布局检查，超时90分钟。两个可选原生弓二进制测试没有参考JAR时可跳过；Linux没有DOS短路径别名时，平台专用夹具也可能跳过。发布清单记录实际跳过项，不把跳过当作原生兼容通过。
-- 两个独立GameTest作业：`core` 运行根Gradle默认命名空间（包含消息隔离），`features` 显式运行机关、实体箱/奖励/归途门、符文门、声音、刷怪/原生数值等附加命名空间。使用不同runner、新测试世界和45分钟超时；无图形服务器跳过客户端 `downloadAssets`，资源init仅限制JVM，不过滤测试或修改游戏门禁。
+- 六个独立GameTest作业：`core` 运行默认非实放命名空间（包含消息隔离），`features` 运行机关、实体箱/奖励/归途门、符文门、声音、刷怪/原生数值等附加命名空间；`geometry-0`～`geometry-3` 分别运行房间实放的四个旋转分片，合计覆盖所有已声明旋转，未删减房间或断言。各作业使用不同 runner、新测试世界和45分钟超时。无图形服务器跳过客户端 `downloadAssets`，资源 init 仅限制 JVM，不修改游戏门禁。
 - 构建和运行报告无论成败都会保留14天；仅选择 `saodg-<mod_version>.jar` 为主产物，不发布 `*-pack-acceptance.jar`，产物含SHA256、验证元数据和当前版本说明。
 
 受信分支可写Gradle缓存，PR缓存只读。没有引入私有JAR、密码、用户世界或对SAO/KubeJS服务器的部署权限。
@@ -23,6 +23,8 @@
 4. 唯一拥有 `contents: write` 的作业用GitHub CLI先创建草稿并上传全部产物，上传成功才公开。`-dev` 等带后缀版本和本项目的紧凑版号 `0.5beta` / `0.5.1beta` 标记为预发布且不设为最新稳定版；已存在的Release/资产不强行覆盖。上传失败可能保留草稿，应人工核对后再处理。
 
 目标是GitHub Releases；没有添加Modrinth/CurseForge发布或游戏服务器自动安装。使用仓库内置 `GITHUB_TOKEN`，不需要额外长期密钥。更改仓库Actions策略或为main配置保护规则属于仓库管理员操作；所需检查名称以首次运行界面为准。
+
+手动运行 CI 时可选 `scope=runtime-failures`，只重跑 core、四个实放旋转分片及工作流语法检查；已通过的全量构建、Python 工具与 features 不重复。可用 `geometry_from_room` 指定上次失败房间，从该 ID 按序继续；入口必须是当前目录中的有效房间，日志记录实际房间及案例数量。该范围仅用于手动诊断，不改变推送/PR 和标签发布的完整门禁；部分范围的成功不能称为该提交的全套 CI 通过。
 
 发布前需同时更新 `gradle.properties` 和CHANGELOG对应的 `## <版本>` 段落，再创建新的注解标签。已有已发布标签不得改指向。普通代码整理不会为同一版号重打标签或发布旧JAR。
 

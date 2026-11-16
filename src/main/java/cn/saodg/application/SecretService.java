@@ -19,6 +19,7 @@ import java.util.UUID;
 
 /** Physical exploration only. No client-supplied answer/position, item grant, teleport or standalone reading credit. */
 public final class SecretService {
+    private static final String CHEST_OWNER = "saodg_secret_run";
     private final MinecraftServer server;
     private final InstanceService instances;
     private final EncounterService encounters;
@@ -27,6 +28,21 @@ public final class SecretService {
         var roomGuides = guides.remove(run); if (roomGuides != null) { roomGuides.values().forEach(net.minecraft.world.entity.Entity::discard); }
         var clueMarkers = clues.remove(run); if (clueMarkers != null) { clueMarkers.values().forEach(net.minecraft.world.entity.Entity::discard); }
         var markers = props.remove(run); if (markers != null) { markers.values().forEach(net.minecraft.world.entity.Entity::discard); }
+    }
+    /** A narrow cleanup capability; never adopt unmarked, relocated or filled containers. */
+    public boolean ownsLootChest(InstanceService.RuntimeRun run, net.minecraft.world.level.block.entity.BlockEntity blockEntity) {
+        if (!server.isSameThread()) { throw new IllegalStateException("secret ownership must be checked on the server thread"); }
+        if (run.layout == null || !(blockEntity instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest)
+                || chest.getLevel() != server.getLevel(InstanceServiceDimension.KEY)
+                || !chest.getPersistentData().hasUUID(CHEST_OWNER)
+                || !run.record.id.equals(chest.getPersistentData().getUUID(CHEST_OWNER))
+                || chest.saveWithoutMetadata().contains("LootTable")) { return false; }
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            var stack = chest.getItem(slot);
+            if (!stack.isEmpty() && !cn.saodg.platform.forge.SecretLootPolicy.owned(stack, run.record.id)) { return false; }
+        }
+        return run.layout.rooms().stream().anyMatch(placed -> run.snapshot.rooms().get(placed.definitionId()).secrets().stream()
+                .anyMatch(local -> chest.getBlockPos().equals(StructurePlacer.world(run.record.slot, placed, run.snapshot.rooms().get(placed.definitionId()), local))));
     }
     private boolean allowed(InstanceService.RuntimeRun run, Layout.PlacedRoom room, ServerPlayer player) {
         return server.isSameThread() && instances.healthy() && player.server == server && server.getPlayerList().getPlayer(player.getUUID()) == player
@@ -62,6 +78,10 @@ public final class SecretService {
                 boolean found = run.record.secrets.contains(id(room, index));
                 if (level.getBlockState(target).is(Blocks.LODESTONE)) {
                     level.setBlock(target, Blocks.CHEST.defaultBlockState(), 2);
+                    if (level.getBlockEntity(target) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
+                        chest.getPersistentData().putUUID(CHEST_OWNER, run.record.id);
+                        chest.setChanged();
+                    }
                 }
                 prop(run, placed, target, "secret:" + index, found ? "saodg.marker.opened" : "saodg.marker.treasure");
             }
@@ -184,15 +204,15 @@ public final class SecretService {
                 run.record.openedLootChests.add(receipt);
                 try { instances.checkpoint(); } catch (IOException error) { run.record.openedLootChests.remove(receipt); throw error; }
                 chest.setLootTable(new net.minecraft.resources.ResourceLocation("saodg", "chests/secret"), run.record.id.getLeastSignificantBits() ^ position.asLong());
+                chest.unpackLootTable(player);
+                for (int slot = 0; slot < chest.getContainerSize(); slot++) { cn.saodg.platform.forge.SecretLootPolicy.markGenerated(chest.getItem(slot), run.record.id); }
+                chest.setChanged();
             }
             var placed = encounters.roomAt(run, position);
             player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, actor) ->
-                    new net.minecraft.world.inventory.ChestMenu(net.minecraft.world.inventory.MenuType.GENERIC_9x3, id, inventory, chest, 3) {
-                        @Override public boolean stillValid(net.minecraft.world.entity.player.Player viewer) {
-                            return viewer instanceof ServerPlayer member && allowed(run, placed, member)
-                                    && !cn.saodg.platform.forge.AssetGuard.frozen(member) && super.stillValid(viewer);
-                        }
-                    }, Component.translatable("saodg.marker.treasure")));
+                    new cn.saodg.platform.forge.SecretLootMenu(id, inventory, chest, run.record.id,
+                            viewer -> viewer instanceof ServerPlayer member && allowed(run, placed, member)),
+                    Component.translatable("saodg.secret.loot_take_only")));
 
         }
     }

@@ -22,16 +22,42 @@ class SimpleCombatRetirementTest {
             assertFalse(Files.exists(data.resolve("structures/" + value.getAsString().substring(6) + ".nbt")), value.getAsString());
         }
         for (String name : List.of("sword_oath", "seal_tomb", "folded_sword_viaduct", "crescent_drydock", "rootcourt_cloister", "silver_cathedral", "dry_aqueduct")) {
-            assertTrue(pool.contains("saodg:refined/" + name));
+            assertTrue(Files.exists(data.resolve("rooms/refined/" + name + ".json")), "Preserve the authored resource after its pool replacement");
         }
-        for (String name : List.of("04_clock_keep", "05_seal_observatory", "19_fan_sword_school")) { assertTrue(pool.contains("saodg:latest/" + name)); }
-        assertTrue(pool.containsAll(Set.of("saodg:ruins/entrance_01", "saodg:fixed/torii_shrine", "saodg:fixed/rune_blood_hall")));
+        for (String name : List.of("04_clock_keep", "05_seal_observatory", "19_fan_sword_school")) { assertTrue(Files.exists(data.resolve("rooms/latest/" + name + ".json"))); }
+        assertTrue(Files.exists(data.resolve("rooms/fixed/torii_shrine.json")));
+        assertTrue(pool.containsAll(Set.of("saodg:ruins/entrance_01", "saodg:finalized/r036", "saodg:fixed/rune_blood_hall")));
         Map<String, Integer> kinds = new HashMap<>();
         for (String id : pool) {
             var room = JsonParser.parseString(Files.readString(data.resolve("rooms/" + id.substring(6) + ".json"))).getAsJsonObject();
             kinds.merge(room.get("type").getAsString(), 1, Integer::sum);
         }
-        assertEquals(63, kinds.get("combat")); assertEquals(4, kinds.get("elite")); assertEquals(7, kinds.get("puzzle")); assertEquals(3, kinds.get("boss"));
+        var imported = JsonParser.parseString(Files.readString(Path.of("docs/validation/authoring/FINALIZED_ROOM_IMPORT_2026-11-15.json"))).getAsJsonObject();
+        assertEquals(imported.getAsJsonObject("counts").get("combat").getAsInt(), kinds.get("combat"));
+        assertEquals(1, kinds.get("safe")); assertEquals(4, kinds.get("elite")); assertEquals(7, kinds.get("puzzle")); assertEquals(3, kinds.get("boss"));
+        Set<String> finalized = new HashSet<>();
+        imported.getAsJsonArray("rooms").forEach(value -> finalized.add(value.getAsJsonObject().get("id").getAsString()));
+        for (String id : pool) {
+            var room = JsonParser.parseString(Files.readString(data.resolve("rooms/" + id.substring(6) + ".json"))).getAsJsonObject();
+            if (Set.of("combat", "safe").contains(room.get("type").getAsString())) { assertTrue(finalized.contains(id), "Only checked finalized rooms fill these roles"); }
+            if (room.get("type").getAsString().equals("safe")) {
+                assertEquals("saodg:finalized/r036", id);
+                assertEquals(0, room.get("enemies").getAsInt()); assertEquals(0, room.getAsJsonArray("spawns").size());
+                assertFalse(room.has("encounter"), "The rest area must not inherit a combat encounter");
+                assertEquals(2, room.getAsJsonArray("ports").size(), "The main route needs both entry and exit");
+            }
+        }
+        assertTrue(pool.containsAll(finalized));
+        assertTrue(pool.stream().anyMatch(id -> {
+            try {
+                var room = JsonParser.parseString(Files.readString(data.resolve("rooms/" + id.substring(6) + ".json"))).getAsJsonObject();
+                return room.has("encounter") && room.get("encounter").getAsString().equals("saodg:ruins/combat_guarded");
+            } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+        }), "Replacing ordinary geometry must retain the guarded/miniboss encounter role");
+        for (var value : imported.getAsJsonArray("retired_from_pool")) {
+            String id = value.getAsString(); assertFalse(pool.contains(id));
+            assertTrue(Files.exists(data.resolve("rooms/" + id.substring(6) + ".json")), "Replacing selection must preserve old authored resources");
+        }
         assertTrue(pool.containsAll(Set.of("saodg:ruins/puzzle_01", "saodg:ruins/puzzle_02", "saodg:ruins/puzzle_03",
                 "saodg:special/balance", "saodg:special/flow", "saodg:special/circuit")), "Keep the original puzzles and all three new state puzzles");
         assertTrue(pool.contains("saodg:special/math_challenge"), "Add the math room without retiring any existing puzzle");

@@ -89,11 +89,17 @@ public final class SelectedRoomsGameTest {
                 }
                 var writes = StructurePlacer.prepare(level, 0, new Layout(0, snapshot.hash(), List.of(placed), List.of()), snapshot);
                 var base = StructurePlacer.origin(0, placed).offset(0, definition.baseY() - 64, 0);
-                var space = new Space(definition, placed.shape(), writes, base);
                 var arrival = StructurePlacer.world(0, placed, definition, definition.arrival()).subtract(base);
-                if (!space.enclosed(arrival)) { errors.add("封闭声明外门后，49格放置计划仍与外界空气连通"); }
-                // Check all six-by-five authored openings, including their supporting floor.
-                // The production plan has sealed unused ports, so open only these declared faces for walking.
+                if (!new Space(definition, placed.shape(), writes, base).enclosed(arrival)) { errors.add("封闭声明外门后，49格放置计划仍与外界空气连通"); }
+                // Match RoomTraversalGameTest: inspect authored walking routes without
+                // graph-specific unused-port caps, which now extend behind the face.
+                // The capped production plan above still checks enclosure; the wall-fill
+                // fixture checks actual unused-port sealing and material selection.
+                var templateRoom = new Layout.PlacedRoom(placed.index(), placed.definitionId(), placed.kind(),
+                        placed.origin(), placed.rotation(), placed.shape(), List.of());
+                var templateWrites = StructurePlacer.prepare(level, 0, new Layout(0, snapshot.hash(), List.of(templateRoom), List.of()), snapshot);
+                var space = new Space(definition, placed.shape(), templateWrites, base);
+                // Check every authored opening, including its supporting floor.
                 var targets = new ArrayList<BlockPos>();
                 for (var port : placed.ports()) {
                     var physical = RoomGeometry.port(port); var origin = StructurePlacer.origin(0, placed);
@@ -151,7 +157,7 @@ public final class SelectedRoomsGameTest {
             }
             var sequence = sequences.get(index[0] / 32); long seed = index[0]++ % 32;
             var layout = new LayoutGenerator().generate(seed, snapshot.hash(), sequence.getValue(), snapshot.pool(dungeon));
-            layout.rooms().stream().filter(room -> room.definitionId().startsWith("saodg:selected/")).forEach(room -> used.add(room.definitionId()));
+            layout.rooms().stream().filter(room -> room.definitionId().startsWith("saodg:finalized/")).forEach(room -> used.add(room.definitionId()));
             helper.assertTrue(layout.rooms().size() == sequence.getValue().size(), "Every requested room must be placed for " + sequence.getKey() + "/" + seed);
         });
     }
@@ -212,7 +218,7 @@ public final class SelectedRoomsGameTest {
             return false;
         }
         private int node(int x, int y, int z) { return (y * sz + z) * sx + x; }
-        private boolean stand(int x, int y, int z) {
+        boolean stand(int x, int y, int z) {
             if (x < 1 || z < 1 || x >= sx - 1 || z >= sz - 1 || y < 2 || y > height * 2 - 4
                     || !shape.cells().contains(new Cell(x / 98, z / 98))) { return false; }
             int at = node(x, y, z);

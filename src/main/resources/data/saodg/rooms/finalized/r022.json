@@ -1,0 +1,148 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:finalized/r022/p00_body",
+            "wall_template": "saodg:finalized/r022/p00_walls"
+        },
+        {
+            "offset": [
+                0,
+                0,
+                48
+            ],
+            "body_template": "saodg:finalized/r022/p01_body",
+            "wall_template": "saodg:finalized/r022/p01_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                0
+            ],
+            "body_template": "saodg:finalized/r022/p10_body",
+            "wall_template": "saodg:finalized/r022/p10_walls"
+        },
+        {
+            "offset": [
+                48,
+                0,
+                48
+            ],
+            "body_template": "saodg:finalized/r022/p11_body",
+            "wall_template": "saodg:finalized/r022/p11_walls"
+        }
+    ],
+    "footprint": [
+        2,
+        2
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ],
+        [
+            1,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            1,
+            1
+        ]
+    ],
+    "size": [
+        96,
+        26,
+        96
+    ],
+    "door_y": 4,
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "selection_priority": 100,
+    "ports": [
+        {
+            "id": "north",
+            "min": [
+                21,
+                4,
+                0
+            ],
+            "max": [
+                26,
+                8,
+                0
+            ],
+            "facing": "north"
+        },
+        {
+            "id": "east",
+            "min": [
+                95,
+                4,
+                69
+            ],
+            "max": [
+                95,
+                8,
+                74
+            ],
+            "facing": "east"
+        }
+    ],
+    "arrival": [
+        22,
+        4,
+        10
+    ],
+    "spawns": [
+        [
+            86,
+            4,
+            67
+        ],
+        [
+            16,
+            4,
+            72
+        ],
+        [
+            67,
+            8,
+            24
+        ],
+        [
+            46,
+            4,
+            53
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "enemies": 4,
+    "health": 30,
+    "attack": 3,
+    "identity": {
+        "display_name": "room.saodg.finalized.r022",
+        "catalog_ids": [],
+        "source": "finalized_20261115/r022",
+        "shape": "square",
+        "theme": "ruins",
+        "connections": "corner"
+    },
+    "encounter": "saodg:ruins/combat_light"
+}
