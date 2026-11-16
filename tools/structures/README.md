@@ -4,6 +4,8 @@
 
 此处是可提交的可复用工具；任务生成器和生成文件按 [存放规范与操作说明](../../docs/authoring/NBT_AUTHORING.md) 放入 `build/nbt_models/<任务名>/`。工具目录与迁移映射见 [总目录](../README.md)。
 
+Agent 原生选面挤出、内缩、轮廓偏移与缩放/弯曲/扭转/锥化使用 [shape_edit.py 接口说明](SHAPE_EDIT.md)。它通过本地工作区 Skill 发现冻结引擎，编译到现有预览、保护、预算和显式新版本导出流程；`mise exec -- python -B tools/structures/shape_edit.py capabilities` 返回参数契约。
+
 结构转换依赖 Python 3.10+；运行全部仓库工具与测试统一使用 Python 3.12：
 
 ```powershell
