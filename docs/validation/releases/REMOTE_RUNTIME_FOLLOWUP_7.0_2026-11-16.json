@@ -1,0 +1,105 @@
+{
+  "source_commit": "53739c4bf55b5ad8c2cf86c3515ac409fcb7818f",
+  "run_id": 43788472263,
+  "url": "https://github.com/Try2findwhoasked/SAODG/actions/runs/43788472263",
+  "scope": "manual runtime-failures",
+  "conclusion": "success",
+  "geometry_from_room": "saodg:finalized/r047",
+  "geometry_rotation_cases": 106,
+  "core_required_gametests": 91,
+  "local_build_or_test_run": false,
+  "publishing_performed": false,
+  "original_v7_tag_unchanged": true,
+  "carried_forward_prior_run": "https://github.com/Try2findwhoasked/SAODG/actions/runs/43730721754",
+  "not_repeated": [
+    "unfiltered Gradle build and JUnit",
+    "Python tools",
+    "features GameTests",
+    "geometry cases before the resume room"
+  ],
+  "full_ci_for_this_source_claimed": false,
+  "jobs": [
+    {
+      "id": 133041318985,
+      "name": "Changed workflow syntax",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Try2findwhoasked/SAODG/actions/runs/43788472263/job/133041318985"
+    },
+    {
+      "id": 133041319158,
+      "name": "NeoForge GameTest (geometry-0)",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Try2findwhoasked/SAODG/actions/runs/43788472263/job/133041319158",
+      "log_sha256": "d98312ff13b529eccabd6e1d99ceca7760b862e2346a1ccfb476bfcf8137a3d9",
+      "required_gametests_passed": 1,
+      "from_room": "saodg:finalized/r047",
+      "rotation": 0,
+      "rooms_in_scope": 28,
+      "rotation_cases": 28
+    },
+    {
+      "id": 133041319168,
+      "name": "NeoForge GameTest (geometry-1)",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Try2findwhoasked/SAODG/actions/runs/43788472263/job/133041319168",
+      "log_sha256": "6710c7fde06e8973187974827b51504b24f00b869470a99e3bffc63a354c2777",
+      "required_gametests_passed": 1,
+      "from_room": "saodg:finalized/r047",
+      "rotation": 90,
+      "rooms_in_scope": 28,
+      "rotation_cases": 26
+    },
+    {
+      "id": 133041319200,
+      "name": "NeoForge GameTest (core)",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Try2findwhoasked/SAODG/actions/runs/43788472263/job/133041319200",
+      "log_sha256": "4996e17b5d4f5f14fb595d1e4d5c8413bff38a7fc1b3c9fe26d8f1d606ef698a",
+      "required_gametests_passed": 91
+    },
+    {
+      "id": 133041319203,
+      "name": "NeoForge GameTest (geometry-3)",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Try2findwhoasked/SAODG/actions/runs/43788472263/job/133041319203",
+      "log_sha256": "609aad8eaaaa1fb0150a7e3448e46318a4a07ddc8dc4df9b7e7e4f76095c59a2",
+      "required_gametests_passed": 1,
+      "from_room": "saodg:finalized/r047",
+      "rotation": 270,
+      "rooms_in_scope": 28,
+      "rotation_cases": 26
+    },
+    {
+      "id": 133041319248,
+      "name": "NeoForge GameTest (geometry-2)",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Try2findwhoasked/SAODG/actions/runs/43788472263/job/133041319248",
+      "log_sha256": "9402e7e1f8baa620e0344ccd7263842a22c11baa201f5422ea9647ba3d8a96e8",
+      "required_gametests_passed": 1,
+      "from_room": "saodg:finalized/r047",
+      "rotation": 180,
+      "rooms_in_scope": 28,
+      "rotation_cases": 26
+    },
+    {
+      "id": 133041320083,
+      "name": "Python tools",
+      "status": "completed",
+      "conclusion": "skipped",
+      "html_url": "https://github.com/Try2findwhoasked/SAODG/actions/runs/43788472263/job/133041320083"
+    },
+    {
+      "id": 133041320285,
+      "name": "NeoForge build and full JUnit",
+      "status": "completed",
+      "conclusion": "skipped",
+      "html_url": "https://github.com/Try2findwhoasked/SAODG/actions/runs/43788472263/job/133041320285"
+    }
+  ]
+}
