@@ -24,6 +24,8 @@
 
 目标是GitHub Releases；没有添加Modrinth/CurseForge发布或游戏服务器自动安装。使用仓库内置 `GITHUB_TOKEN`，不需要额外长期密钥。更改仓库Actions策略或为main配置保护规则属于仓库管理员操作；所需检查名称以首次运行界面为准。
 
+手动运行 CI 时可选 `scope=runtime-failures`，只重跑 core、四个实放旋转分片及工作流语法检查；已通过的全量构建、Python 工具与 features 不重复。可用 `geometry_from_room` 指定上次失败房间，从该 ID 按序继续；入口必须是当前目录中的有效房间，日志记录实际房间及案例数量。该范围仅用于手动诊断，不改变推送/PR 和标签发布的完整门禁；部分范围的成功不能称为该提交的全套 CI 通过。
+
 发布前需同时更新 `gradle.properties` 和CHANGELOG对应的 `## <版本>` 段落，再创建新的注解标签。已有已发布标签不得改指向。普通代码整理不会为同一版号重打标签或发布旧JAR。
 
 ## 本地复验

@@ -31,7 +31,11 @@ public final class RoomTraversalGameTest {
     static void traverse(GameTestHelper helper, java.util.function.Predicate<DungeonContent.Room> included) {
         var runtime = InstanceService.require(helper.getLevel().getServer());
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
-        var definitions = runtime.content().rooms().values().stream().filter(included).sorted(Comparator.comparing(DungeonContent.Room::id)).toList();
+        String from = System.getProperty("saodg.traversalFrom", "");
+        helper.assertTrue(from.isEmpty() || runtime.content().rooms().containsKey(from) && included.test(runtime.content().rooms().get(from)),
+                "Resume room must exist within this traversal scope");
+        var definitions = runtime.content().rooms().values().stream().filter(included).filter(room -> from.isEmpty() || room.id().compareTo(from) >= 0)
+                .sorted(Comparator.comparing(DungeonContent.Room::id)).toList();
         int rotationFilter = Integer.getInteger("saodg.traversalRotation", -1);
         helper.assertTrue(rotationFilter >= -1 && rotationFilter <= 3, "Rotation shard must be all or one of four quarter turns");
         var cases = new ArrayList<Case>();
@@ -40,6 +44,7 @@ public final class RoomTraversalGameTest {
         helper.assertTrue(!cases.isEmpty() && cases.size() == definitions.stream().mapToInt(room -> (int) room.rotations().stream()
                         .filter(rotation -> rotationFilter < 0 || rotation == rotationFilter).count()).sum(),
                 "The traversal fixture must include every declared rotation in its stated scope");
+        Saodg.LOGGER.info("SAODG traversal scope: from={}, rotation={}, rooms={}, cases={}", from, rotationFilter, definitions.size(), cases.size());
         final int slot = 32; // Dedicated test dimension area; never a production instance or authoring slot.
         int[] index = {0}; StructurePlacer[] placer = {null}; CleanupJob[] cleanup = {null}; Layout.PlacedRoom[] placed = {null};
         UUID[] identity = {null};

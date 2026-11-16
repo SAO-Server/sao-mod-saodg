@@ -99,9 +99,10 @@ minecraft {
         server { args '--nogui' }
         gameTestServer {
             property 'saodg.traversalRotation', providers.gradleProperty('gameTestRotation').getOrElse('-1')
+            property 'saodg.traversalFrom', providers.gradleProperty('gameTestFromRoom').getOrElse('')
             // Keep repeatable clean-world runs separate from recovery tests and existing development worlds.
             workingDirectory project.file(providers.gradleProperty('gameTestRunDirectory').getOrElse('run/gameTestServer'))
-            def defaultTestNamespaces = "${mod_id},saodg_foreign,saodg_reward_boundary,saodg_combat,saodg_lobby,saodg_start,saodg_height,saodg_map,saodg_reconnect,saodg_return,saodg_sync,saodg_conversion,saodg_native_drop,saodg_spacing,saodg_traversal,saodg_boss_arena,saodg_concurrent,saodg_messages,saodg_spawn,saodg_companion_identity,saodg_boss_resources,saodg_math,saodg_config,saodg_wall_fill,saodg_finalized"
+            def defaultTestNamespaces = "${mod_id},saodg_foreign,saodg_reward_boundary,saodg_combat,saodg_lobby,saodg_start,saodg_height,saodg_map,saodg_reconnect,saodg_return,saodg_sync,saodg_conversion,saodg_native_drop,saodg_spacing,saodg_boss_arena,saodg_concurrent,saodg_messages,saodg_spawn,saodg_companion_identity,saodg_boss_resources,saodg_math,saodg_config,saodg_wall_fill,saodg_finalized"
             if (!providers.gradleProperty('gameTestExcludeTraversal').isPresent()) { defaultTestNamespaces += ',saodg_traversal' }
             property 'forge.enabledGameTestNamespaces', providers.gradleProperty('gameTestNamespaces').getOrElse(defaultTestNamespaces)
             if (providers.gradleProperty('recoveryStage').isPresent()) {
