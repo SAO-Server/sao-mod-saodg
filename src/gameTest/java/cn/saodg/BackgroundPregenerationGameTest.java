@@ -17,6 +17,9 @@ public final class BackgroundPregenerationGameTest {
         var runtime = InstanceService.require(server);
         helper.getLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY).set(true, server);
         var actor = CombatGameTest.portalPeer(helper, helper.absolutePos(new BlockPos(2, 2, 2)));
+        // GameTestServer reports isDedicatedServer() == false; this fixture opts in explicitly.
+        boolean previousSingleplayer = SaodgConfig.SINGLEPLAYER_BACKGROUND_PREGENERATION.get();
+        SaodgConfig.SINGLEPLAYER_BACKGROUND_PREGENERATION.set(true);
         SaodgConfig.BACKGROUND_PREGENERATION.set(true);
         SaodgConfig.BACKGROUND_BLOCK_BUDGET.set(1);
         SaodgConfig.BLOCK_BUDGET.set(8192);
@@ -91,7 +94,10 @@ public final class BackgroundPregenerationGameTest {
             try { runtime.abort(selected[0].record.id, "test_cleanup"); }
             catch (Exception error) { throw new GameTestAssertException(error.toString()); }
         }).thenWaitUntil(() -> helper.assertTrue(runtime.run(selected[0].record.id) == null, "Ready spare also cleans safely"))
-        .thenExecute(() -> { server.getPlayerList().remove(actor.player()); actor.channel().finishAndReleaseAll(); })
+        .thenExecute(() -> {
+            SaodgConfig.SINGLEPLAYER_BACKGROUND_PREGENERATION.set(previousSingleplayer);
+            server.getPlayerList().remove(actor.player()); actor.channel().finishAndReleaseAll();
+        })
         .thenSucceed();
     }
 }

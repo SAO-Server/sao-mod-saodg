@@ -10,6 +10,9 @@ import cn.saodg.domain.encounter.EncounterDefinition;
 import cn.saodg.domain.encounter.BossDefinition;
 import cn.saodg.domain.progression.AdmissionRequirements;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
@@ -23,14 +26,67 @@ public final class DungeonContent {
         public Part(ResourceLocation template, Point offset, CompoundTag nbt) {
             this.template = template; this.offset = offset;
             try {
-                var bytes = new java.io.ByteArrayOutputStream(); net.minecraft.nbt.NbtIo.writeCompressed(nbt, bytes); compressed = bytes.toByteArray();
+                var bytes = new java.io.ByteArrayOutputStream(); net.minecraft.nbt.NbtIo.writeCompressed(compact(nbt), bytes); compressed = bytes.toByteArray();
             } catch (java.io.IOException error) { throw new IllegalArgumentException("template snapshot compression failed", error); }
         }
         public ResourceLocation template() { return template; }
         public Point offset() { return offset; }
-        public CompoundTag nbt() {
+        // Private in-memory format only. ContentCatalog bounds each axis to 48 and palettes to 4096.
+        // Keep authored order (including air); retain original NBT for entries with extra metadata.
+        private static int pack(CompoundTag block) {
+            var pos = block.getList("pos", Tag.TAG_INT);
+            int x = pos.getInt(0), y = pos.getInt(1), z = pos.getInt(2), state = block.getInt("state");
+            if (pos.size() != 3 || (x | y | z) < 0 || x >= 64 || y >= 64 || z >= 64 || state < 0 || state >= 4096) {
+                throw new IllegalArgumentException("template block outside packing bounds");
+            }
+            return state << 18 | x << 12 | y << 6 | z;
+        }
+
+        private static CompoundTag compact(CompoundTag nbt) {
+            var blocks = nbt.getList("blocks", Tag.TAG_COMPOUND);
+            var packed = new int[blocks.size()];
+            for (int i = 0; i < packed.length; i++) {
+                var block = blocks.getCompound(i);
+                if (block.size() != 2 || !block.contains("state", Tag.TAG_INT)) { return nbt; }
+                packed[i] = pack(block);
+            }
+            var result = new CompoundTag();
+            for (String key : nbt.getAllKeys()) { if (!key.equals("blocks")) { result.put(key, nbt.get(key)); } }
+            result.putIntArray("blocks", packed);
+            return result;
+        }
+
+        private CompoundTag decode() {
             try { return cn.saodg.infrastructure.persistence.AtomicNbtStore.decode(compressed); }
             catch (java.io.IOException error) { throw new IllegalStateException("immutable template snapshot is corrupt", error); }
+        }
+
+        /** Each decode belongs to the caller; no mutable state is shared across runs or reloads. */
+        public record Placement(ListTag palette, int[] blocks) {
+            public static int x(int block) { return (block >>> 12) & 63; }
+            public static int y(int block) { return (block >>> 6) & 63; }
+            public static int z(int block) { return block & 63; }
+            public static int state(int block) { return block >>> 18; }
+        }
+        public Placement placement() {
+            var tag = decode();
+            int[] blocks = tag.contains("blocks", Tag.TAG_INT_ARRAY) ? tag.getIntArray("blocks")
+                    : tag.getList("blocks", Tag.TAG_COMPOUND).stream().mapToInt(b -> pack((CompoundTag) b)).toArray();
+            return new Placement(tag.getList("palette", Tag.TAG_COMPOUND), blocks);
+        }
+
+        public CompoundTag nbt() {
+            var tag = decode();
+            if (tag.contains("blocks", Tag.TAG_INT_ARRAY)) {
+                var blocks = new ListTag();
+                for (int packed : tag.getIntArray("blocks")) {
+                    var block = new CompoundTag(); var pos = new ListTag();
+                    pos.add(IntTag.valueOf(Placement.x(packed))); pos.add(IntTag.valueOf(Placement.y(packed))); pos.add(IntTag.valueOf(Placement.z(packed)));
+                    block.put("pos", pos); block.putInt("state", Placement.state(packed)); blocks.add(block);
+                }
+                tag.put("blocks", blocks);
+            }
+            return tag;
         }
     }
     public record PuzzleScene(Point clue, Point reset, Point emitter, Point receiver, List<Point> indicators, List<Point> terminals) {

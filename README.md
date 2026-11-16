@@ -26,7 +26,7 @@ mise run game-test
 
 ## 验证边界
 
-[当前生成优化记录](docs/validation/generation/GENERATION_SLICES_2026-11-03.md)注明实际命令、专项范围及未验收事项；不把 `build -x test` 说成全量构建通过。真人多人、完整整合包及生产环境仍需按 [验收计划](docs/design/ACCEPTANCE_PLAN.md) 验收。
+生成性能分阶段验证：[开局同步准备对照](docs/validation/generation/ROOM_PREPARATION_2026-11-15.md)记录同种子测试耗时，[生成切片验证](docs/validation/generation/GENERATION_SLICES_2026-11-03.md)记录区块加载和方块放置预算。真人多人、完整整合包及生产环境仍需按 [验收计划](docs/design/ACCEPTANCE_PLAN.md) 验收。
 
 完整版本沿革、旧验证结果和旧玩法表述保留在 [README 历史快照](docs/archive/README_HISTORY.md)；按主题查阅 [全部验证记录](docs/validation/README.md)。
 

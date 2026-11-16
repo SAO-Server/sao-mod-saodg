@@ -5,11 +5,11 @@ import cn.saodg.domain.layout.Point;
 import cn.saodg.domain.layout.RoomGeometry;
 import cn.saodg.domain.layout.Port;
 import cn.saodg.infrastructure.content.DungeonContent;
+import cn.saodg.infrastructure.content.DungeonContent.Part.Placement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
@@ -62,17 +62,18 @@ public final class StructurePlacer implements AutoCloseable {
         var result = new ArrayList<Write>(source.size()); solid.values().forEach(result::addAll); fluids.values().forEach(result::addAll); return result;
     }
     private void indexInspections() {
-        inspectionSectionEnds = new int[inspectionPositions.size()];
+        // Partitioning the entrance reorders the same positions. Reuse the index storage.
+        if (inspectionSectionEnds == null) { inspectionSectionEnds = new int[inspectionPositions.size()]; }
+        var order = new LinkedHashSet<Long>();
+        entranceChunks = 0;
         for (int start = 0; start < inspectionPositions.size();) {
-            int end = start + 1; long section = sectionKey(inspectionPositions.get(start));
+            var pos = inspectionPositions.get(start);
+            if (order.add(chunkKey(pos)) && start < entranceInspections) { entranceChunks++; }
+            int end = start + 1; long section = sectionKey(pos);
             while (end < inspectionPositions.size() && sectionKey(inspectionPositions.get(end)) == section) { end++; }
             Arrays.fill(inspectionSectionEnds, start, end, end); start = end;
         }
-        var order = new LinkedHashSet<Long>(); inspectionPositions.forEach(pos -> order.add(chunkKey(pos)));
         requiredChunks = order.stream().map(ChunkPos::new).toList();
-        var first = new HashSet<Long>();
-        for (int i = 0; i < entranceInspections; i++) { first.add(chunkKey(inspectionPositions.get(i))); }
-        entranceChunks = first.size();
     }
     private final Set<ChunkPos> tickets = new HashSet<>();
     private final Set<ChunkPos> entityChecks = new HashSet<>();
@@ -88,18 +89,24 @@ public final class StructurePlacer implements AutoCloseable {
         if (checked != 0 || cursor != 0) { throw new IllegalStateException("placement already started"); }
         var room = layout.rooms().get(0); var def = snapshot.rooms().get(room.definitionId());
         var base = origin(slot, room);
-        java.util.function.Predicate<BlockPos> inside = pos -> pos.getY() >= def.baseY() && pos.getY() < def.baseY() + def.height()
-                && room.occupied().stream().anyMatch(cell -> pos.getX() >= slot * 1024 + cell.x() * RoomGeometry.CELL_STRIDE
-                && pos.getX() < slot * 1024 + cell.x() * RoomGeometry.CELL_STRIDE + RoomGeometry.CELL_STRIDE
-                && pos.getZ() >= cell.z() * RoomGeometry.CELL_STRIDE && pos.getZ() < cell.z() * RoomGeometry.CELL_STRIDE + RoomGeometry.CELL_STRIDE);
+        var footprint = room.shape();
+        int stride = RoomGeometry.CELL_STRIDE;
+        boolean[][] occupied = new boolean[footprint.width()][footprint.depth()];
+        for (var cell : footprint.cells()) { occupied[cell.x()][cell.z()] = true; }
+        java.util.function.Predicate<BlockPos> inside = pos -> {
+            int x = pos.getX() - base.getX(), z = pos.getZ() - base.getZ();
+            return pos.getY() >= def.baseY() && pos.getY() < def.baseY() + def.height()
+                    && x >= 0 && x < footprint.width() * stride && z >= 0 && z < footprint.depth() * stride
+                    && occupied[x / stride][z / stride];
+        };
+        // Both lists are already section-grouped, with solids before fluids. A stable partition
+        // preserves that ordering within each phase, including sections straddling the entrance.
         var firstScans = new ArrayList<BlockPos>(); var restScans = new ArrayList<BlockPos>();
         for (var pos : inspectionPositions) { (inside.test(pos) ? firstScans : restScans).add(pos); }
-        firstScans = new ArrayList<>(groupedInspections(firstScans));
-        entranceInspections = firstScans.size(); firstScans.addAll(groupedInspections(restScans)); inspectionPositions = List.copyOf(firstScans);
+        entranceInspections = firstScans.size(); firstScans.addAll(restScans); inspectionPositions = firstScans;
         var first = new ArrayList<Write>(); var rest = new ArrayList<Write>();
         for (var write : writes) { (inside.test(write.position()) ? first : rest).add(write); }
-        first = new ArrayList<>(groupedWrites(first));
-        entranceWrites = first.size(); first.addAll(groupedWrites(rest)); writes = List.copyOf(first);
+        entranceWrites = first.size(); first.addAll(rest); writes = first;
         indexInspections();
         var inspected = new HashSet<>(inspectionPositions.subList(0, entranceInspections));
         for (var port : room.ports()) {
@@ -112,7 +119,7 @@ public final class StructurePlacer implements AutoCloseable {
                 }
             }
         }
-        for (var write : writes) { if (entranceGates.containsKey(write.position())) { entranceGates.put(write.position(), write.state()); } }
+        for (var write : writes.subList(0, entranceWrites)) { if (entranceGates.containsKey(write.position())) { entranceGates.put(write.position(), write.state()); } }
     }
     public boolean entranceReady() { return entranceReady; }
     public void openEntrance() {
@@ -311,9 +318,9 @@ public final class StructurePlacer implements AutoCloseable {
             }
             Map<BlockPos, BlockState> corners = new HashMap<>();
             for (DungeonContent.Part part : definition.parts()) {
-                CompoundTag templateTag = part.nbt();
+                var template = part.placement();
                 List<BlockState> palette = new ArrayList<>();
-                for (Tag value : templateTag.getList("palette", Tag.TAG_COMPOUND)) {
+                for (var value : template.palette()) {
                     CompoundTag blockTag = (CompoundTag) value;
                     var key = new net.minecraft.resources.ResourceLocation(blockTag.getString("Name"));
                     if (!net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(key)) {
@@ -321,13 +328,11 @@ public final class StructurePlacer implements AutoCloseable {
                     }
                     palette.add(NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK), blockTag).rotate(rotation));
                 }
-                for (Tag value : templateTag.getList("blocks", Tag.TAG_COMPOUND)) {
-                    CompoundTag block = (CompoundTag) value;
-                    var pos = block.getList("pos", Tag.TAG_INT);
-                    Point local = new Point(part.offset().x() + pos.getInt(0), part.offset().y() + pos.getInt(1), part.offset().z() + pos.getInt(2));
+                for (int block : template.blocks()) {
+                    Point local = new Point(part.offset().x() + Placement.x(block), part.offset().y() + Placement.y(block), part.offset().z() + Placement.z(block));
                     Point rotated = definition.shape().rotatePoint(local, room.rotation(), RoomGeometry.TEMPLATE_SIZE);
                     BlockPos position = roomOrigin.offset(RoomGeometry.expand(rotated.x()), rotated.y() + definition.baseY() - 64, RoomGeometry.expand(rotated.z()));
-                    BlockState state = palette.get(block.getInt("state"));
+                    BlockState state = palette.get(Placement.state(block));
                     result.add(new Write(position, state));
                     for (var samples : wallSamples.values()) { samples.capture(position, state); }
                     int localX = Math.floorMod(rotated.x(), 48), localZ = Math.floorMod(rotated.z(), 48);
