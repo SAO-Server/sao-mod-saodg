@@ -79,6 +79,13 @@ jobs:
               raise SystemExit('Artifact source/version does not match the validated tag')
           if report['sha256'] != hashlib.sha256(jar.read_bytes()).hexdigest():
               raise SystemExit('Artifact digest does not match its verification metadata')
+          story = report.get('compatibility', {}).get('storyFloorAccess', {})
+          if report.get('source_dirty') is not False or report.get('compatibility', {}).get('schema') != 1:
+              raise SystemExit('Artifact source/compatibility schema was not verified')
+          if (story.get('version') != 1 or story.get('tag_prefix') != 'sao_oath_open_floor_v1:' or
+              story.get('hook_target') != 'local.sao.gameplay.WeaponAccess' or
+              story.get('runtime_marker') != 'HOOKS_OBSERVED' or not story.get('supported_owner_sha256')):
+              raise SystemExit('Story access release contract is missing')
           PY
       - name: Publish complete artifact set
         working-directory: release-artifacts

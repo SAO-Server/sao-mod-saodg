@@ -9,3 +9,11 @@ run = '.\gradlew.bat build'
 
 [tasks.game-test]
 run = '.\gradlew.bat runGameTestServer'
+
+[tasks."test:story-access"]
+description = "Check story gear access; optional SAODG_GAMEPLAY_REFERENCE_JAR pins the installed legacy addon"
+run = '.\gradlew.bat test --tests "cn.saodg.integration.sao.StoryFloorAccess*"'
+
+[tasks."verify:story-access-artifact"]
+description = "Read-only verification.json/JAR/owner check; pass explicit paths and pinned source SHA"
+run = 'python -B -m tools.compat.story_access_manifest'

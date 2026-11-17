@@ -4,6 +4,24 @@
 
 ## 打开与保存
 
+### 誓约剧情与旧装备开放层数（2026-11-17，Agent 辅助生成）
+
+整合包的 `sao_story_progression.js` 由 ViScriptQuests 的连续真实通关状态派生
+`sao_oath_open_floor_v1:2` 至 `:11` 玩家标签；第一层以 `F1-M3-06` 完成为准，随后逐层核对。
+`StoryFloorAccess` / `SaoStoryFloorAccessMixin` 在旧 `WeaponAccess.unlocked(Player)` 返回处合并读取，
+保留更高的合法旧准入值。不修改 FTB 完成、任务目标、领奖或钱包记录；重复、非法标签不抬高准入。
+
+Java 桥需更新 SAODG JAR 并重启，脚本独自重载不构成安装。兼容插件只允许已核对的
+`WeaponAccess.class` SHA-256：旧 Forge `00592ad7fdcb2396add188db54bd5b77f92e304d4847571a7fb0e10d9b76b815`，
+现服 NeoForge `22b42251fd82cd527d6b9705ff829839d87f5d472325714f2632e42ece1123c1`；
+两个版本的 `unlocked(Player)` 均按旧 FTB 通关记录计算整数开放层数，追加的 RETURN 钩子不改写该流程。
+二进制变动后须重新验证，不自动沿用旧指纹。Mixin 诊断在实际调用后记录 `HOOKS_OBSERVED`。
+本项已通过 `mise run test:story-access` 的三项聚焦测试（包括实际参考 JAR 边界）和 `jar/reobfJar`，
+不是全量测试或正式整合包联测结果。可选 `SAODG_GAMEPLAY_REFERENCE_JAR` 指向本机已安装兼容 JAR；
+不设置时二进制测试跳过，逻辑测试仍运行，JAR 不进入仓库。真实客户端/服务器替换仍需单独验收。
+
+### 管理员配置界面
+
 - OP等级至少2：输入 `/saodg admin config`，或从副本菜单右上角进入「服务器配置」。普通玩家没有管理入口，伪造网络请求仍由服务器拒绝。
 - 六类配置支持滚轮浏览。悬停标签或输入框查看含义、范围、默认值和生效时机。编辑暂存，切换分类、滚动和缩放会保留修改。
 - 「默认」只重置单项，「本分类默认值」只重置当前分类；仍需点击「保存修改」才提交。无效输入标红并禁用保存。
