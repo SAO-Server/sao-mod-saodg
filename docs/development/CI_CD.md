@@ -28,7 +28,7 @@ CI 的 `tools/ci/release.py prepare` 会检查最终主 JAR 的四个桥接/诊�
 整包侧固定新的已审核 release/tag 与 `source_commit`，从
 `https://github.com/Try2findwhoasked/SAODG/releases/download/<tag>/` 获取
 `saodg-<version>.jar` 和 `verification.json`，再校验实际 JAR 与现服原生类指纹。
-本次尚未提交、推送或产生新的发布标签，不能把工作区构建登记为现服已安装组件，不能改指向旧标签。
+分支提交和 CI 构建不等于已产生正式发布标签，不能把工作区构建登记为现服已安装组件，不能改指向旧标签。
 
 只读核验入口（仓库根目录）：
 
