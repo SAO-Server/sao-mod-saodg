@@ -15,6 +15,33 @@
 
 ## CD
 
+### 誓约装备准入契约（Agent 辅助生成，2026-11-17）
+
+CI 的 `tools/ci/release.py prepare` 会检查最终主 JAR 的四个桥接/诊断类、Mixin 注册、
+标签前缀、运行标记和已核对的原生类指纹，将结果写进现有发布资产 `verification.json`：
+`compatibility.schema=1`、`compatibility.storyFloorAccess.version=1`，包含 `tag_prefix`、
+`hook_target`、`runtime_marker`、`supported_owner_sha256`、`status_command/status_key`。
+顶层沿用 `source_commit/version/minecraft/neoforge/sha256/bytes`，新增 `source_dirty`。
+`SHA256SUMS.txt` 同时覆盖 JAR 和 `verification.json`；整包侧还需独立固定已审核的 JAR SHA-256，不能只信可变的 latest 或下载文件自报的哈希。
+发布作业拒绝脏源码或缺少契约的产物，继续复用全部 CI 门禁及不可变标签校验，不允许用本地开发 JAR 代替 CI 资产。
+
+整包侧固定新的已审核 release/tag 与 `source_commit`，从
+`https://github.com/Try2findwhoasked/SAODG/releases/download/<tag>/` 获取
+`saodg-<version>.jar` 和 `verification.json`，再校验实际 JAR 与现服原生类指纹。
+本次尚未提交、推送或产生新的发布标签，不能把工作区构建登记为现服已安装组件，不能改指向旧标签。
+
+只读核验入口（仓库根目录）：
+
+```text
+mise run verify:story-access-artifact -- --jar <下载的JAR> --manifest <verification.json> --expected-source <固定40位提交SHA> --expected-sha256 <固定JAR的SHA256> --expected-owner-sha256 <现服WeaponAccess类SHA256>
+```
+
+安装后的只读命令为 `saodg admin status`，字段 `story-floor-access`。
+`runtime_marker=HOOKS_OBSERVED` 只是预期值；发布清单的 `runtime_verified=false` 明确不表示运行中已观察。
+实际查询过原生装备/竞技场门槛并执行 RETURN 钩子后，状态才会变为该值；`BINARY_MATCH_HOOKS_UNOBSERVED`
+和 `UNSUPPORTED_BINARY` 不能冒充运行验证。Java 变更需更新 JAR 并经 MCSM 正常重启，不能只同步脚本。
+该桥不修改 FTB/ViScript 完成、领奖、队伍或钱包记录。
+
 `.github/workflows/release.yml` 由新 `v*` 标签触发，也可手动输入标签。仅对**包含这套CI工具的新快照**有效；旧 `v0.41.66-dev` 等历史标签不回写、不重打，也不会因本次新增工作流自动补发。
 
 1. 检出标签，验证必须是注解标签、严格等于 `v<gradle.properties 中的 mod_version>`，且HEAD确为标签提交；不从标签覆盖版号。
