@@ -1,4 +1,5 @@
 import json
+import hashlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -6,6 +7,7 @@ import unittest
 import zipfile
 
 from tools.ci.release import is_prerelease, prepare, properties, release_notes, validate_tag
+from tools.compat.story_access_manifest import BASE, KNOWN_OWNERS, PREFIX, TARGET, verify
 
 
 class ReleaseTest(unittest.TestCase):
@@ -37,7 +39,12 @@ class ReleaseTest(unittest.TestCase):
         with zipfile.ZipFile(lib / "saodg-1.2.3-dev.jar", "w") as jar:
             jar.writestr("META-INF/mods.toml", f'version="{options.get("version", "1.2.3-dev")}"')
             for name in ["mixins", "sao.mixins", "tacz.mixins", "ftb.mixins", "pfm.mixins", "refmap"]:
-                jar.writestr(f"saodg.{name}.json", "{}")
+                jar.writestr(f"saodg.{name}.json", json.dumps({'mixins':['SaoStoryFloorAccessMixin']}) if name=='sao.mixins' else "{}")
+            if not options.get('missing_story'):
+                jar.writestr(BASE+'StoryFloorAccess.class', (' '.join([PREFIX,TARGET,*KNOWN_OWNERS])).encode())
+                jar.writestr(BASE+'SaoHookStatus.class', b'fixture')
+                jar.writestr(BASE+'SaoProviders.class', b'story-floor-access')
+                jar.writestr(BASE+'mixin/SaoStoryFloorAccessMixin.class', b'HOOKS_OBSERVED unlocked')
             jar.writestr("assets/saodg/lang/zh_cn.json", "{}")
             jar.writestr("assets/saodg/lang/en_us.json", options.get("fallback", "{}"))
             jar.writestr("data/saodg/structures/room.nbt", b"fixture-template")
@@ -108,6 +115,12 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(report["junit"]["skipped"], 1)
         self.assertEqual(len(list(out.glob("*.jar"))), 1)
         self.assertEqual(json.loads((out / "verification.json").read_text())["sha256"], report["sha256"])
+        self.assertEqual(report['compatibility']['storyFloorAccess']['version'],1)
+        self.assertTrue(report['source_dirty'], 'Uncommitted fixture source must not masquerade as an immutable release')
+        self.assertIn('verification.json', (out/'SHA256SUMS.txt').read_text(encoding='utf-8'))
+        for line in (out/'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines():
+            digest, filename = line.split('  ', 1)
+            self.assertEqual(hashlib.sha256((out/filename).read_bytes()).hexdigest(), digest)
         with self.assertRaisesRegex(ValueError, "new directory"):
             prepare(self.root, out)
 
@@ -121,10 +134,30 @@ class ReleaseTest(unittest.TestCase):
 
     def test_package_rejects_version_fixtures_and_language_drift_before_writing(self):
         for options, error in [({"version": "0.0.0"}, "version"), ({"fixture": True}, "fixtures"),
-                               ({"fallback": '{"changed":true}'}, "language")]:
+                               ({"fallback": '{"changed":true}'}, "language"), ({'missing_story':True}, 'story floor')]:
             with self.subTest(options=options):
                 # Rewrite only this fixture's synthetic JAR; no real build output is involved.
                 self.artifact(**options)
                 with self.assertRaisesRegex(ValueError, error):
                     prepare(self.root, self.root / "artifacts")
                 self.assertFalse((self.root / "artifacts").exists())
+
+    def test_read_only_contract_rejects_tamper_wrong_source_and_unknown_owner(self):
+        self.repository();self.artifact();out=self.root/'artifacts';report=prepare(self.root,out)
+        jar=next(out.glob('*.jar'));report['source_dirty']=False
+        verify(jar,report,report['source_commit'],KNOWN_OWNERS[1])
+        with self.assertRaisesRegex(ValueError,'Source commit'):
+            verify(jar,report,'0'*40)
+        with self.assertRaisesRegex(ValueError,'Pinned artifact'):
+            verify(jar,report,expected_digest='0'*64)
+        with self.assertRaisesRegex(ValueError,'owner'):
+            verify(jar,report,expected_owner='f'*64)
+        report['compatibility']['storyFloorAccess']['version']=2
+        with self.assertRaisesRegex(ValueError,'manifest'):
+            verify(jar,report)
+        report=prepare(self.root,self.root/'second')
+        with self.assertRaisesRegex(ValueError,'Uncommitted'):
+            verify(jar,report)
+        report['source_dirty']=False;jar.write_bytes(jar.read_bytes()+b'tamper')
+        with self.assertRaisesRegex(ValueError,'digest'):
+            verify(jar,report)

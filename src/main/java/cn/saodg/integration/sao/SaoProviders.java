@@ -50,8 +50,10 @@ public final class SaoProviders implements PlayerProfileProvider, PartyProvider 
     public boolean detected() { return detected; }
     public int downedWindow() { return downedWindow; }
     public Map<String, String> health() {
+        // A detected class is not proof that the return hook has executed.
         var result = new LinkedHashMap<>(health); result.put("rescue", detected ? SaoRescueHooks.health(server) : "UNAVAILABLE");
         result.put("moonlight-drops", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.MoonlightCrystalDrops"));
+        result.put("story-floor-access", SaoHookStatus.binary(StoryFloorAccess.TARGET));
         result.put("profession-effects", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.Professions"));
         result.put("profession-support", SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.ProfessionExpansion"));
         result.put("profession-balanced-healing", SaoHookStatus.binary("sao_gameplay_fixes:ProfessionExpansionHealing"));

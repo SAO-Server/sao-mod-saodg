@@ -8,10 +8,14 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tools.compat.story_access_manifest import inspect_bridge
 VERSION = re.compile(r"(?:[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z.-]+)?|[0-9]+\.[0-9]+(?:\.[0-9]+)?beta)\Z")
 
 
@@ -89,6 +93,7 @@ def prepare(root, output, build_dir=None):
     notes = release_notes(root, version)
     junit = junit_summary(root, build_dir)
     with zipfile.ZipFile(jar) as archive:
+        compatibility = inspect_bridge(archive)
         names = set(archive.namelist())
         if any(n.startswith(("cn/saodg/packtest/", "references/", "run/", "logs/"))
                or n.endswith("GameTest.class") or "/structures/beta/" in n for n in names):
@@ -108,15 +113,19 @@ def prepare(root, output, build_dir=None):
         if actual != expected:
             raise ValueError("Packaged production templates differ from source")
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    source_dirty = bool(subprocess.check_output(["git", "-c", "core.fileMode=false", "status", "--porcelain", "--untracked-files=normal"], cwd=root, text=True).strip())
     digest = hashlib.sha256(jar.read_bytes()).hexdigest()
-    report = {"version": version, "source_commit": sha, "minecraft": props["minecraft_version"],
+    report = {"version": version, "source_commit": sha, "source_dirty": source_dirty,
+              "compatibility": compatibility, "minecraft": props["minecraft_version"],
               "neoforge": props["neoforge_version"], "sha256": digest, "bytes": jar.stat().st_size,
               "templates": len(actual), "junit": junit, "runtime_tests": "separate CI jobs",
               "release_status": "development_only" if is_prerelease(version) else "not_production_acceptance"}
     output.mkdir(parents=True, exist_ok=False)
     shutil.copyfile(jar, output / jar.name)
-    (output / "SHA256SUMS.txt").write_text(f"{digest}  {jar.name}\n", encoding="utf-8")
-    (output / "verification.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    verification = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    (output / "verification.json").write_bytes(verification.encode('utf-8'))
+    verification_digest = hashlib.sha256(verification.encode('utf-8')).hexdigest()
+    (output / "SHA256SUMS.txt").write_bytes(f"{digest}  {jar.name}\n{verification_digest}  verification.json\n".encode('utf-8'))
     (output / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
     return report
 
