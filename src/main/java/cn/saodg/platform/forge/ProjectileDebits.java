@@ -39,7 +39,7 @@ public final class ProjectileDebits {
         return data;
     }
     public static boolean before(ItemStack weapon, Level world, LivingEntity shooter) {
-        if (!(world instanceof ServerLevel level) || !level.getServer().isSameThread() || !world.dimension().equals(InstanceServiceDimension.KEY) || !(shooter instanceof ServerPlayer player)) {
+        if (!(world instanceof ServerLevel level) || !level.getServer().isSameThread() || !InstanceServiceDimension.isDungeon(world.dimension()) || !(shooter instanceof ServerPlayer player)) {
             long tick = world instanceof ServerLevel serverLevel ? serverLevel.getServer().getTickCount() : 0;
             CALLS.get().push(new Call(null, null, 0, true, tick)); return true;
         }

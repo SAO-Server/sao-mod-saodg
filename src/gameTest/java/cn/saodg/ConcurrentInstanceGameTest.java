@@ -8,7 +8,6 @@ import cn.saodg.domain.layout.Layout;
 import cn.saodg.domain.layout.RoomGeometry;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.infrastructure.persistence.AtomicNbtStore;
-import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.ReturnLocation;
 import cn.saodg.platform.forge.SaodgConfig;
 import cn.saodg.platform.forge.StructurePlacer;
@@ -69,7 +68,8 @@ public final class ConcurrentInstanceGameTest {
         final boolean oldKeep;
         final int pendingBefore;
         InstanceService.RuntimeRun first, second, replacement;
-        Set<UUID> firstEnemies = Set.of();
+        Actor observer;
+        boolean observerOffline;
         LivingEntity staleEnemy;
         Arrow staleArrow;
         LivingEntity secondTarget;
@@ -90,6 +90,7 @@ public final class ConcurrentInstanceGameTest {
             SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(true); SaodgConfig.GENERATION_TIMEOUT_TICKS.set(1800);
             try {
                 for (int i = 0; i < 4; i++) { actors.add(Actor.join(helper, i)); }
+                observer = Actor.join(helper, 4);
                 first = open(0, 88413);
                 check(runtime.pendingReturns() == pendingBefore + 2, "The first party's return markers must precede admission");
                 helper.onEachTick(() -> {
@@ -110,7 +111,6 @@ public final class ConcurrentInstanceGameTest {
             return runtime.runForPlayer(leader.getUUID());
         }
         void tick() throws Exception {
-            var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
             if (stage > 0 && stage < 6) { check(runtime.run(second.record.id) == second && second.record.phase == RunPhase.EXPLORING,
                     "The other live party must never be aborted or removed by the first party"); }
             switch (stage) {
@@ -118,6 +118,8 @@ public final class ConcurrentInstanceGameTest {
                     if (first.record.phase != RunPhase.EXPLORING) { return; }
                     if (second == null) {
                         second = open(2, 88414);
+                        check(first.record.dimensionNumber > 0 && second.record.dimensionNumber > first.record.dimensionNumber
+                                        && runtime.level(first) != runtime.level(second), "Each live run must own a different numbered dimension");
                         check(first.record.slot != second.record.slot && first.record.members.size() == 2 && second.record.members.size() == 2,
                                 "Both actual two-member parties must reserve distinct slots while the first remains active");
                         check(runtime.pendingReturns() == pendingBefore + 4, "All four return markers must precede the second admission"); return;
@@ -125,7 +127,7 @@ public final class ConcurrentInstanceGameTest {
                     if (first.record.phase != RunPhase.EXPLORING || second.record.phase != RunPhase.EXPLORING) { return; }
                     for (int i = 0; i < 4; i++) {
                         var run = i < 2 ? first : second; var player = actors.get(i).player();
-                        check(player.level() == level && player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE, "Every real member must be admitted");
+                        check(player.level() == runtime.level(run) && player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE, "Every real member must be admitted");
                         runtime.teleportToRoom(run, player, run.bloodRoute.rooms().get(1));
                     }
                     secondRoom = second.bloodRoute.rooms().get(1); stage++;
@@ -135,7 +137,7 @@ public final class ConcurrentInstanceGameTest {
                     freeze(first); freeze(second);
                     verifyProjection(first, 0); verifyProjection(second, 2);
                     probeDamage(first, second, 0, 2); probeDamage(second, first, 2, 0);
-                    firstEnemies = Set.copyOf(first.record.managed.keySet());
+                    watchFirst();
                     staleEnemy = required(first).get(0); staleArrow = arrow(actors.get(0).player());
                     var foreignActions = java.util.Map.copyOf(second.record.actions);
                     for (var target : required(first)) { kill(actors.get(0).player(), target); }
@@ -152,7 +154,7 @@ public final class ConcurrentInstanceGameTest {
                     openOwnCenteredDoor(first, second);
                     secondTarget = required(second).get(0);
                     runtime.leave(actors.get(0).player()); runtime.leave(actors.get(1).player());
-                    check(runtime.pendingReturns() == pendingBefore + 2, "Returning one party must retain the other party's markers");
+                    check(runtime.pendingReturns() == pendingBefore + 3, "Returning one party must retain the other party's markers and the observer return");
                     actors.get(0).verifyReturned(helper); actors.get(1).verifyReturned(helper);
                     kill(actors.get(2).player(), secondTarget); stage++;
                 }
@@ -160,14 +162,20 @@ public final class ConcurrentInstanceGameTest {
                     if (!second.record.confirmedEnemyDeaths.contains(secondTarget.getUUID()) || runtime.run(first.record.id) != null) { return; }
                     check(runtime.slots().get(first.record.slot).state() == SlotAllocator.State.FREE && first.placer.ticketCount() == 0 && first.cleanup.ticketCount() == 0,
                             "Only verified cleanup may release the first slot and all of its tickets");
-                    for (UUID id : firstEnemies) { check(level.getEntity(id) == null, "No first-party enemy may survive cleanup"); }
-                    check(level.getEntity(staleArrow.getUUID()) == null && SaodgApi.runId(staleArrow) == null && SaodgApi.runId(staleEnemy) == null,
+                    verifyDisposed(first);
+                    observer.verifyReturned(helper);
+                    watch(actors.get(2).player());
+                    observer.player().server.getPlayerList().remove(observer.player());
+                    observer.channel().finishAndReleaseAll();
+                    observerOffline = true;
+                    check(SaodgApi.runId(staleArrow) == null && SaodgApi.runId(staleEnemy) == null,
                             "Old objects must lose combat authority when their run closes");
                     check(!second.record.completed.contains(secondRoom) && required(second).size() == 1, "The second party must keep its one remaining star while cleanup runs");
-                    check(level.getBlockState(door(second, firstGate(second))).is(Blocks.COAL_BLOCK),
+                    check(runtime.level(second).getBlockState(door(second, firstGate(second))).is(Blocks.COAL_BLOCK),
                             "Cleaning the first slot must preserve the other active party's centered coal door");
                     SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(false);
                     replacement = open(0, 88415);
+                    check(replacement.record.dimensionNumber > second.record.dimensionNumber, "Reusing a slot must allocate a new dimension number");
                     check(replacement.record.slot == first.record.slot && !replacement.record.id.equals(first.record.id) && !replacement.record.vanillaEnemies && second.record.vanillaEnemies,
                             "A fresh run must reuse only the released slot, with a new identity and independently frozen enemy policy");
                     stage++;
@@ -185,6 +193,7 @@ public final class ConcurrentInstanceGameTest {
                             "An encoded leave request from the closed run cannot leave the new run that reused its slot");
                     check(SaodgApi.runId(staleEnemy) == null && !SaodgApi.canHarm(staleEnemy, target) && !runtime.projectiles().canHit(staleArrow, target),
                             "Old run objects must not be reauthorized by slot reuse");
+                    var level = runtime.level(replacement);
                     var forged = (LivingEntity) target.getType().create(level); forged.setUUID(target.getUUID()); forged.setPos(target.position());
                     forged.getPersistentData().merge(target.getPersistentData().copy());
                     check(SaodgApi.runId(forged) == null && !runtime.isRegisteredEnemy(replacement, forged), "A duplicate UUID/NBT object must not impersonate an actual custom managed enemy");
@@ -197,22 +206,63 @@ public final class ConcurrentInstanceGameTest {
                             && !replacement.record.completed.contains(replacement.bloodRoute.rooms().get(1)), "The surviving party must continue and earn its own key after slot reuse");
                     verifyProjection(replacement, 0); verifyProjection(second, 2);
                     for (Actor actor : actors) { runtime.leave(actor.player()); actor.verifyReturned(helper); }
-                    check(runtime.pendingReturns() == pendingBefore, "All four returns must settle without deleting unrelated markers"); stage++;
+                    check(runtime.pendingReturns() == pendingBefore + 1, "All four members must return while the offline observer keeps a return record"); stage++;
                 }
                 case 7 -> {
                     if (runtime.run(replacement.record.id) != null || runtime.run(second.record.id) != null) { return; }
                     for (var run : List.of(first, second, replacement)) {
                         check(runtime.slots().get(run.record.slot).state() == SlotAllocator.State.FREE && run.placer.ticketCount() == 0 && run.cleanup.ticketCount() == 0,
                                 "Both parties and the reused slot must end with no tickets or active lease");
-                        check(run.record.managed.keySet().stream().noneMatch(id -> level.getEntity(id) != null), "All registered temporary enemies must be removed");
+                        verifyDisposed(run);
                     }
+                    var rejoined = ProcessRecoveryGameTest.login(observer.player().server, observer.player().getUUID());
+                    observer = new Actor(rejoined.player(), rejoined.channel(), observer.home(), observer.item(), observer.wallet());
+                    observerOffline = false;
+                    observer.verifyReturned(helper);
+                    check(runtime.pendingReturns() == pendingBefore, "Login must settle the offline observer's return after the target world is gone");
                     close(); helper.succeed();
                 }
                 default -> throw new IllegalStateException("Unknown concurrent fixture stage");
             }
         }
+        void watchFirst() throws Exception {
+            var player = observer.player();
+            var target = actors.get(0).player();
+            var dispatcher = player.server.getCommands().getDispatcher();
+            String watch = "saodg admin watch " + target.getGameProfile().getName();
+            try {
+                dispatcher.execute(watch, player.createCommandSourceStack());
+                throw new IllegalStateException("A non-operator must not start watching");
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException expected) {
+                check(player.level() == helper.getLevel(), "Rejected watch must not move the player");
+            }
+            var source = player.createCommandSourceStack().withPermission(2);
+            try {
+                SaodgConfig.ADMIN_WATCH_ENABLED.set(false);
+                check(dispatcher.execute(watch, source) == 0 && player.level() == helper.getLevel(), "The server setting must disable watch");
+            } finally { SaodgConfig.ADMIN_WATCH_ENABLED.set(true); }
+            watch(target);
+            check(player.level() == runtime.level(first)
+                    && player.isSpectator() && player.distanceToSqr(target) <= 4 && SaodgApi.runId(player) == null,
+                    "OP watch must land beside the target without adding an instance member");
+            check(dispatcher.execute("saodg admin unwatch", source) == 1, "OP unwatch must succeed");
+            observer.verifyReturned(helper);
+            check(dispatcher.execute(watch, source) == 1, "The observer must be able to watch again until automatic return");
+        }
+        void watch(ServerPlayer target) throws Exception {
+            var player = observer.player();
+            int result = player.server.getCommands().getDispatcher().execute("saodg admin watch " + target.getGameProfile().getName(),
+                    player.createCommandSourceStack().withPermission(2));
+            check(result == 1, "The administrator must be able to watch the target");
+        }
+        void verifyDisposed(InstanceService.RuntimeRun run) {
+            var root = helper.getLevel().getServer().getWorldPath(LevelResource.ROOT);
+            check(runtime.level(run) == null && !Files.exists(root.resolve("dimensions/saodg").resolve(run.record.dimensionKey().location().getPath())),
+                    "Temporary dimension must be unloaded and its directory removed");
+        }
         void probeDamage(InstanceService.RuntimeRun from, InstanceService.RuntimeRun to, int sourceIndex, int targetIndex) throws Exception {
-            var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
+            var level = runtime.level(from);
+            var foreign = runtime.level(to);
             var player = actors.get(sourceIndex).player(); var ally = actors.get(sourceIndex + 1).player();
             var other = actors.get(targetIndex).player(); var ownEnemy = required(from).get(0); var foreignEnemy = required(to).get(0);
             Vec3 home = player.position(); Vec3 monsterHome = ownEnemy.position();
@@ -231,16 +281,16 @@ public final class ConcurrentInstanceGameTest {
                     .findFirst().orElseThrow(() -> new IllegalStateException("The isolation fixture requires an authored secret"));
             var definition = to.snapshot.rooms().get(placed.definitionId());
             BlockPos secret = StructurePlacer.world(to.record.slot, placed, definition, definition.secrets().get(0));
-            approach(player, secret);
-            check(runtime.encounters().roomInteraction().reachable(player, secret) && !runtime.encounters().interact(player, secret), "A foreign actual player must not use a nearby visible secret");
+            player.setPos(Vec3.atCenterOf(secret));
+            check(!runtime.encounters().interact(player, secret), "Matching coordinates in another world must not reveal a secret");
             check(to.record.secrets.isEmpty(), "Foreign interaction cannot reveal or award another party's secret");
             int gate = firstGate(to); BlockPos door = door(to, gate);
-            check(level.getBlockState(door).is(Blocks.COAL_BLOCK), "The foreign key door must actually occupy its centered gap plane");
-            approach(player, door);
+            check(foreign.getBlockState(door).is(Blocks.COAL_BLOCK), "The foreign key door must actually occupy its centered gap plane");
+            player.setPos(Vec3.atCenterOf(door));
             var opened = Set.copyOf(to.record.openedRouteDoors); long revision = to.record.revision;
-            check(runtime.encounters().roomInteraction().reachable(player, door) && !runtime.encounters().interact(player, door)
-                            && to.record.openedRouteDoors.equals(opened) && to.record.revision == revision && level.getBlockState(door).is(Blocks.COAL_BLOCK),
-                    "A physically reachable other-party door cannot consume a key, open blocks or change its journal revision");
+            check(!runtime.encounters().interact(player, door)
+                            && to.record.openedRouteDoors.equals(opened) && to.record.revision == revision && foreign.getBlockState(door).is(Blocks.COAL_BLOCK),
+                    "A door in another dimension cannot consume a key, open blocks or change its journal revision");
             rejectContext(player, to.record.id, to.record.revision, 1);
             check(runtime.runForPlayer(player.getUUID()) == from && runtime.run(to.record.id) == to,
                     "A serialized foreign-context leave intent cannot remove either party");
@@ -268,7 +318,7 @@ public final class ConcurrentInstanceGameTest {
             var room = run.layout.rooms().get(source); var port = RoomGeometry.doorway(Layout.port(room, link.a() == source ? link.portA() : link.portB()), false);
             BlockPos marker = door(run, gate); var player = actors.get(0).player();
             player.setPos(Vec3.atBottomCenterOf(marker).add(-port.facing().dx * 1.75, 0, -port.facing().dz * 1.75));
-            check(ReturnLocation.safe(player.server.getLevel(InstanceServiceDimension.KEY), player.getX(), player.getY(), player.getZ())
+            check(ReturnLocation.safe(player.serverLevel(), player.getX(), player.getY(), player.getZ())
                             && runtime.encounters().legalPosition(run, player) && runtime.encounters().roomInteraction().reachable(player, marker),
                     "The valid key click must come from a safe legal point inside its discovered source room");
             var otherOpened = Set.copyOf(other.record.openedRouteDoors); long otherRevision = other.record.revision;
@@ -284,7 +334,7 @@ public final class ConcurrentInstanceGameTest {
                             && run.bloodRoute.keys(run.record.completed, run.record.openedRouteDoors) == 0,
                     "A repeated same-tick door click cannot consume a second key or advance the revision");
             check(other.record.openedRouteDoors.equals(otherOpened) && other.record.revision == otherRevision
-                            && player.level().getBlockState(door(other, firstGate(other))).is(Blocks.COAL_BLOCK),
+                            && runtime.level(other).getBlockState(door(other, firstGate(other))).is(Blocks.COAL_BLOCK),
                     "Opening one party's door must preserve the other party's actual coal door and route journal");
         }
         void rejectContext(ServerPlayer player, UUID context, long revision, long sequence) throws Exception {
@@ -305,16 +355,6 @@ public final class ConcurrentInstanceGameTest {
                 var notice = session.getClass().getDeclaredField("notice"); notice.setAccessible(true);
                 check("saodg.ui.stale_context".equals(notice.get(session)), "The actual intent handler must explicitly reject the foreign/closed context, rather than merely skip a throttled request");
             } finally { bytes.release(); }
-        }
-        void approach(ServerPlayer player, BlockPos marker) {
-            var level = player.server.getLevel(InstanceServiceDimension.KEY);
-            for (var offset : List.of(new Vec3(1.75, 0, 0), new Vec3(-1.75, 0, 0), new Vec3(0, 0, 1.75), new Vec3(0, 0, -1.75), new Vec3(0, 1, 0))) {
-                var point = new Vec3(marker.getX() + .5, marker.getY(), marker.getZ() + .5).add(offset);
-                if (!ReturnLocation.safe(level, point.x, point.y, point.z)) { continue; }
-                player.setPos(point);
-                if (runtime.encounters().roomInteraction().reachable(player, marker)) { return; }
-            }
-            throw new IllegalStateException("No safe visible approach to own fixture secret");
         }
         void verifyProjection(InstanceService.RuntimeRun run, int offset) throws Exception {
             var method = UiSyncService.class.getDeclaredMethod("snapshot", ServerPlayer.class, String.class); method.setAccessible(true);
@@ -341,16 +381,16 @@ public final class ConcurrentInstanceGameTest {
             }
         }
         Arrow arrow(ServerPlayer player) {
-            var level = player.server.getLevel(InstanceServiceDimension.KEY); var arrow = new Arrow(level, player);
+            var level = player.serverLevel(); var arrow = new Arrow(level, player);
             arrow.pickup = net.minecraft.world.entity.projectile.AbstractArrow.Pickup.DISALLOWED; arrow.setNoGravity(true);
             check(level.addFreshEntity(arrow), "A fixture projectile must actually join the level"); return arrow;
         }
         void freeze(InstanceService.RuntimeRun run) {
-            var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
+            var level = runtime.level(run);
             for (UUID id : run.record.managed.keySet()) { if (level.getEntity(id) instanceof Mob mob) { mob.setNoAi(true); mob.setDeltaMovement(Vec3.ZERO); } }
         }
         List<LivingEntity> required(InstanceService.RuntimeRun run) {
-            var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
+            var level = runtime.level(run);
             return run.record.managed.values().stream().filter(value -> value.required() && !run.record.confirmedEnemyDeaths.contains(value.id()))
                     .map(value -> (LivingEntity) level.getEntity(value.id())).filter(java.util.Objects::nonNull).filter(LivingEntity::isAlive).toList();
         }
@@ -364,12 +404,14 @@ public final class ConcurrentInstanceGameTest {
                     if (run != null && runtime.run(run.record.id) == run) { runtime.abort(run.record.id, "concurrent_fixture_cleanup"); }
                 }
                 for (Actor actor : actors) { runtime.returnPlayer(actor.player()); }
+                if (observer != null && !observerOffline) { runtime.returnPlayer(observer.player()); }
             } catch (Exception error) { Saodg.LOGGER.error("Concurrent fixture return remains pending", error); }
             SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(oldEnabled); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(oldRewards);
             SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(oldUnrestricted); SaodgConfig.PRESET.set(oldPreset);
             SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(oldVanilla); SaodgConfig.GENERATION_TIMEOUT_TICKS.set(oldTimeout);
             helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, helper.getLevel().getServer());
             for (Actor actor : actors) { actor.player().server.getPlayerList().remove(actor.player()); actor.channel().finishAndReleaseAll(); }
+            if (observer != null && !observerOffline) { observer.player().server.getPlayerList().remove(observer.player()); observer.channel().finishAndReleaseAll(); }
         }
     }
 

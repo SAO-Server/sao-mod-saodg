@@ -39,7 +39,7 @@ public final class SkillAreaPolicy {
                 && frame.anchor.dimension().equals(source.level().dimension().location().toString());
     }
     public static void nativeCall(ServerPlayer source, Runnable nativeCall) {
-        if (!source.server.isSameThread() || !source.level().dimension().equals(InstanceServiceDimension.KEY)) { nativeCall.run(); return; }
+        if (!source.server.isSameThread() || !InstanceServiceDimension.isDungeon(source.level().dimension())) { nativeCall.run(); return; }
         var frames = FRAMES.get(); if (frames.size() >= 32) { throw new IllegalStateException("saodg.skill.area_depth"); }
         frames.push(new Frame(source));
         try { nativeCall.run(); } finally { frames.pop(); if (frames.isEmpty()) { FRAMES.remove(); } }

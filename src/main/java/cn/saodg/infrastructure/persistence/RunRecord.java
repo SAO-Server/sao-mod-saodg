@@ -14,6 +14,12 @@ import java.util.*;
 
 /** Persisted scalar state; server/world/entity objects belong only to runtime services. */
 public final class RunRecord {
+    public long dimensionNumber;
+    public boolean dimensionCreated;
+    public boolean dimensionDisposing;
+    public net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimensionKey() {
+        return cn.saodg.platform.forge.InstanceServiceDimension.key(dimensionNumber);
+    }
     public final UUID id;
     public final int slot;
     public final List<UUID> members;
@@ -156,6 +162,11 @@ public final class RunRecord {
         tag.putString("definition", definitionJson); tag.putLong("seed", seed);
         tag.putLong("target_ticks", targetTicks); tag.putLong("limit_ticks", limitTicks);
         tag.putString("phase", phase.name()); tag.putLong("revision", revision); tag.putLong("elapsed", elapsed);
+        if (dimensionNumber != 0) {
+            tag.putLong("dimension_number", dimensionNumber);
+            tag.putBoolean("dimension_created", dimensionCreated);
+            tag.putBoolean("dimension_disposing", dimensionDisposing);
+        }
         tag.putString("reason", reason); tag.putInt("deaths", deaths); tag.putInt("keys", keys);
         tag.putInt("route_policy", routePolicy);
         tag.putIntArray("opened_route_doors", openedRouteDoors.stream().mapToInt(Integer::intValue).sorted().toArray());
@@ -284,6 +295,15 @@ public final class RunRecord {
                     tag.getString("difficulty"), tag.getString("content_hash"), tag.getString("definition"), tag.getLong("seed"),
                     tag.getLong("target_ticks"), tag.getLong("limit_ticks"), tag.getBoolean("background"));
             run.phase = RunPhase.valueOf(tag.getString("phase")); run.revision = tag.getLong("revision");
+            if (tag.contains("dimension_number")) {
+                if (!tag.contains("dimension_number", Tag.TAG_LONG) || tag.getLong("dimension_number") <= 0
+                        || !tag.contains("dimension_created", Tag.TAG_BYTE) || !tag.contains("dimension_disposing", Tag.TAG_BYTE)) {
+                    throw new IllegalArgumentException("invalid temporary dungeon dimension");
+                }
+                run.dimensionNumber = tag.getLong("dimension_number");
+                run.dimensionCreated = tag.getBoolean("dimension_created");
+                run.dimensionDisposing = tag.getBoolean("dimension_disposing");
+            }
             run.elapsed = tag.getLong("elapsed"); run.reason = tag.getString("reason");
             run.deaths = tag.getInt("deaths"); run.keys = tag.getInt("keys");
             if (tag.contains("route_policy")) {

@@ -62,7 +62,7 @@ public final class AssetGuard {
                 || service.nativeExperience() != null && service.nativeExperience().receiptConflict(player.getUUID());
     }
     public static boolean denyDrop(Player player) {
-        return player instanceof ServerPlayer && (frozen(player) || player.level().dimension().equals(InstanceServiceDimension.KEY));
+        return player instanceof ServerPlayer && (frozen(player) || InstanceServiceDimension.isDungeon(player.level().dimension()));
     }
     public static boolean denyContainer(Player player, int slot, ClickType type) {
         return frozen(player) || (denyDrop(player) && (type == ClickType.THROW || slot == -999));

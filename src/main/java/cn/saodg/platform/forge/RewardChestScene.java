@@ -41,7 +41,7 @@ public final class RewardChestScene {
     /** Preflight four inward-facing corners and an optional center, then insert all boxes or roll back. */
     public static BlockPos place(InstanceService instances, InstanceService.RuntimeRun run, ServerLevel level,
                                  java.util.List<RewardChestTier> requested) throws IOException {
-        if (!level.dimension().equals(InstanceServiceDimension.KEY)) { throw new IOException("reward chest outside instance dimension"); }
+        if (!InstanceServiceDimension.isDungeon(level.dimension())) { throw new IOException("reward chest outside instance dimension"); }
         if (run.record.phase != cn.saodg.domain.run.RunPhase.SETTLING) { throw new IOException("reward chest before settlement"); }
         var tiers = requested.stream().distinct().sorted().toList();
         if (tiers.isEmpty()) { throw new IOException("no unlocked reward chest tiers"); }

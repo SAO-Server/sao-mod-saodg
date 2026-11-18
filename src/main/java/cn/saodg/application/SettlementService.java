@@ -2,7 +2,6 @@ package cn.saodg.application;
 
 import cn.saodg.domain.layout.Layout;
 import cn.saodg.domain.run.RunPhase;
-import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.SaodgRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -18,7 +17,7 @@ public final class SettlementService {
     public void begin(InstanceService.RuntimeRun run, net.minecraft.server.MinecraftServer server) throws IOException {
         if (run.record.phase != RunPhase.SETTLING) { throw new IOException("settlement before boss completion"); }
         if (run.rewardChest != null) { return; }
-        var world = server.getLevel(InstanceServiceDimension.KEY);
+        var world = instances.level(run);
         var profile = run.snapshot.rewards().get(run.record.rewardProfile);
         int score = instances.encounters().score(run).total();
         var tiers = profile == null ? java.util.List.of(cn.saodg.platform.forge.block.RewardChestTier.COMMON)
@@ -40,7 +39,7 @@ public final class SettlementService {
     public boolean enterExitPortal(ServerPlayer player, BlockPos at) throws IOException {
         var run = instances.runForPlayer(player.getUUID());
         if (!player.server.isSameThread() || player.hasDisconnected() || player.server.getPlayerList().getPlayer(player.getUUID()) != player
-                || !instances.healthy() || !instances.canAct(player.getUUID()) || !player.level().dimension().equals(InstanceServiceDimension.KEY)
+                || !instances.healthy() || !instances.canAct(player.getUUID()) || !instances.inWorld(run, player)
                 || !isExitPortal(run, at) || !run.record.members.contains(player.getUUID()) || run.record.eliminated.contains(player.getUUID())
                 || !instances.pendingReturn(run, player.getUUID())
                 || !player.level().getBlockState(at).is(SaodgRegistries.EXIT_PORTAL.get())
@@ -65,7 +64,7 @@ public final class SettlementService {
         if (run == null || run.record.phase != RunPhase.SETTLING || run.rewardChest == null || !ownsChest(run, chest) || chest.isRemoved()
                 || chest.level() != player.level() || player.serverLevel().getEntity(chest.getUUID()) != chest
                 || player.server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive() || player.isSpectator()
-                || !instances.healthy() || !instances.canAct(player.getUUID()) || !player.level().dimension().equals(InstanceServiceDimension.KEY)
+                || !instances.healthy() || !instances.canAct(player.getUUID()) || !instances.inWorld(run, player)
                 || !reachable(player, chest)) { return false; }
         chest.showOpen();
         instances.ui().openRewardChest(player, run.record.id, chest.tier()); return true;

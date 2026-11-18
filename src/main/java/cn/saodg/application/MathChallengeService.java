@@ -37,7 +37,7 @@ public final class MathChallengeService {
             run.record.mathChallenges.put(placed.index(), new MathChallenge(random.nextLong())); instances.checkpoint();
         }
         var key = new RoomKey(run.record.id, placed.index());
-        var level = Objects.requireNonNull(server.getLevel(cn.saodg.platform.forge.InstanceServiceDimension.KEY));
+        var level = Objects.requireNonNull(instances.level(run));
         if (npcs.containsKey(key) && level.getEntity(npcs.get(key)) instanceof DungeonMathNpc npc && owns(npc)) { return; }
         if (npcs.containsKey(key) && level.getEntity(npcs.get(key)) != null) { throw new IOException("math NPC ownership lost"); }
         var npc = SaodgRegistries.MATH_NPC.get().create(level);
@@ -54,10 +54,10 @@ public final class MathChallengeService {
     }
     public boolean owns(Entity entity) {
         if (!(entity instanceof DungeonMathNpc npc) || npc.runId() == null || !(entity.level() instanceof ServerLevel level)
-                || level.getServer() != server || !entity.level().dimension().equals(cn.saodg.platform.forge.InstanceServiceDimension.KEY)
+                || level.getServer() != server || !cn.saodg.platform.forge.InstanceServiceDimension.isDungeon(entity.level().dimension())
                 || !npc.getUUID().equals(npcs.get(new RoomKey(npc.runId(), npc.roomId())))) { return false; }
         var run = instances.run(npc.runId());
-        if (run == null || run.layout == null || npc.roomId() < 0 || npc.roomId() >= run.layout.rooms().size()) { return false; }
+        if (!instances.inWorld(run, npc) || run.layout == null || npc.roomId() < 0 || npc.roomId() >= run.layout.rooms().size()) { return false; }
         var placed = run.layout.rooms().get(npc.roomId()); var definition = run.snapshot.rooms().get(placed.definitionId());
         if (!definition.puzzle().equals(MathChallenge.TYPE) || !run.record.mathChallenges.containsKey(placed.index())) { return false; }
         var at = StructurePlacer.world(run.record.slot, placed, definition, definition.mathNpc());
@@ -130,7 +130,7 @@ public final class MathChallengeService {
         if (state.completed()) { player.sendSystemMessage(link(context,"skip",Component.translatable("saodg.math.skip"))); }
     }
     public void closed(UUID run) {
-        var level = server.getLevel(cn.saodg.platform.forge.InstanceServiceDimension.KEY);
+        var level = instances.level(instances.run(run));
         npcs.entrySet().removeIf(entry -> {
             if (!entry.getKey().run().equals(run)) { return false; }
             if (level != null && level.getEntity(entry.getValue()) instanceof DungeonMathNpc npc) { npc.discard(); }

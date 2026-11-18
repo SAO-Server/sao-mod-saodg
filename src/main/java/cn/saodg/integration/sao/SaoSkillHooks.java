@@ -33,7 +33,7 @@ public final class SaoSkillHooks {
     private static final Map<MinecraftServer, TagBatch> TARGET_TAGS = new WeakHashMap<>();
     private static void observed(ServerPlayer player, String action) { OBSERVED.computeIfAbsent(player.server, ignored -> new HashSet<>()).add(action); }
     public static String health(MinecraftServer server) { return OBSERVED.getOrDefault(server, Set.of()).isEmpty() ? "UNOBSERVED" : "OBSERVED_UNVERIFIED:" + new TreeSet<>(OBSERVED.get(server)); }
-    private static boolean scoped(Entity entity) { return entity.level().dimension().equals(InstanceServiceDimension.KEY) || SaodgApi.isManaged(entity); }
+    private static boolean scoped(Entity entity) { return InstanceServiceDimension.isDungeon(entity.level().dimension()) || SaodgApi.isManaged(entity); }
     private static Origin origin(ServerPlayer player) { return new Origin(SaodgApi.runId(player), player.level().dimension().location().toString()); }
     private static boolean same(Origin origin, ServerPlayer player) {
         if (AssetGuard.frozen(player)) { return false; }

@@ -22,7 +22,7 @@ public final class EnemyHighlightOverlay {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) { return; }
         var client = Minecraft.getInstance();
         if (client.player == null || client.level == null || client.options.hideGui
-                || !client.level.dimension().equals(InstanceServiceDimension.KEY)
+                || !InstanceServiceDimension.isDungeon(client.level.dimension())
                 || net.minecraft.Util.getMillis() - ClientState.receivedAt() > 3000) { return; }
         var run = ClientState.data().getCompound("run");
         if (!run.hasUUID("id") || run.getBoolean("read_only")) { return; }

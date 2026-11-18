@@ -4,7 +4,6 @@ import cn.saodg.domain.exploration.SecretProgress;
 import cn.saodg.domain.layout.Layout;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.infrastructure.content.DungeonContent;
-import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.StructurePlacer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -32,8 +31,8 @@ public final class SecretService {
     /** A narrow cleanup capability; never adopt unmarked, relocated or filled containers. */
     public boolean ownsLootChest(InstanceService.RuntimeRun run, net.minecraft.world.level.block.entity.BlockEntity blockEntity) {
         if (!server.isSameThread()) { throw new IllegalStateException("secret ownership must be checked on the server thread"); }
-        if (run.layout == null || !(blockEntity instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest)
-                || chest.getLevel() != server.getLevel(InstanceServiceDimension.KEY)
+        if (!(blockEntity instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest)
+                || chest.getLevel() != instances.level(run)
                 || !chest.getPersistentData().hasUUID(CHEST_OWNER)
                 || !run.record.id.equals(chest.getPersistentData().getUUID(CHEST_OWNER))
                 || chest.saveWithoutMetadata().contains("LootTable")) { return false; }
@@ -41,13 +40,17 @@ public final class SecretService {
             var stack = chest.getItem(slot);
             if (!stack.isEmpty() && !cn.saodg.platform.forge.SecretLootPolicy.owned(stack, run.record.id)) { return false; }
         }
+        if (run.layout == null) {
+            // Restart recovery has the frozen footprint and a run-owned world, even if the catalog changed.
+            return run.record.dimensionNumber > 0 && instances.inside(run, chest.getBlockPos());
+        }
         return run.layout.rooms().stream().anyMatch(placed -> run.snapshot.rooms().get(placed.definitionId()).secrets().stream()
                 .anyMatch(local -> chest.getBlockPos().equals(StructurePlacer.world(run.record.slot, placed, run.snapshot.rooms().get(placed.definitionId()), local))));
     }
     private boolean allowed(InstanceService.RuntimeRun run, Layout.PlacedRoom room, ServerPlayer player) {
         return server.isSameThread() && instances.healthy() && player.server == server && server.getPlayerList().getPlayer(player.getUUID()) == player
                 && run != null && instances.run(run.record.id) == run && room != null && run.record.phase.isCombatTimed() && run.record.phase != RunPhase.BOSS_ACTIVE
-                && player.isAlive() && !player.isSpectator() && !player.hasDisconnected() && player.level().dimension().equals(InstanceServiceDimension.KEY)
+                && player.isAlive() && !player.isSpectator() && !player.hasDisconnected() && instances.inWorld(run, player)
                 && run.record.members.contains(player.getUUID()) && !run.record.eliminated.contains(player.getUUID()) && instances.canAct(player.getUUID())
                 && run.record.id.equals(instances.ownerOf(player)) && run.record.discovered.contains(room.index()) && encounters.legalPosition(run, player)
                 && encounters.roomAt(run, player.blockPosition()) != null && encounters.roomAt(run, player.blockPosition()).equals(room);
@@ -66,7 +69,7 @@ public final class SecretService {
     private final java.util.Map<UUID, java.util.Map<String, cn.saodg.platform.forge.entity.DungeonMarker>> clues = new java.util.HashMap<>();
     public void tick(InstanceService.RuntimeRun run) {
         if (server.getTickCount() % 20 != 0 || run.layout == null) { return; }
-        var level = server.getLevel(InstanceServiceDimension.KEY);
+        var level = instances.level(run);
         if (level == null) { return; }
         var active = guides.computeIfAbsent(run.record.id, ignored -> new java.util.HashMap<>());
         for (int room : run.record.discovered) {
@@ -137,7 +140,7 @@ public final class SecretService {
         }
     }
     private void clue(InstanceService.RuntimeRun run, Layout.PlacedRoom placed, BlockPos at, DungeonContent.SecretScene scene) {
-        var level = server.getLevel(InstanceServiceDimension.KEY);
+        var level = instances.level(run);
         if (level == null) { return; }
         var markers = clues.computeIfAbsent(run.record.id, ignored -> new java.util.HashMap<>());
         String identity = id(placed.index(), scene.index());
@@ -172,7 +175,7 @@ public final class SecretService {
     }
     private void prop(InstanceService.RuntimeRun run, Layout.PlacedRoom placed, BlockPos at, String key,
                       String label) {
-        var level = server.getLevel(InstanceServiceDimension.KEY);
+        var level = instances.level(run);
         var markers = props.computeIfAbsent(run.record.id, ignored -> new java.util.HashMap<>());
         String identity = placed.index() + ":" + key;
         var entity = markers.get(identity);

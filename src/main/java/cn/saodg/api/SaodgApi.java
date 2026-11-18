@@ -38,7 +38,7 @@ public final class SaodgApi {
         return run == null || !service.isRegisteredEnemy(run, victim) || run.record.legacyKillObjectives;
     }
     private static boolean scoped(Entity entity) {
-        return entity != null && (entity.level().dimension().equals(cn.saodg.platform.forge.InstanceServiceDimension.KEY) || isManaged(entity));
+        return entity != null && (cn.saodg.platform.forge.InstanceServiceDimension.isDungeon(entity.level().dimension()) || isManaged(entity));
     }
     public static boolean canCast(Entity source) {
         if (source == null || !(source.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) { return false; }
@@ -50,7 +50,7 @@ public final class SaodgApi {
         var service = InstanceService.find(level.getServer()); var run = service == null ? null : service.run(runId(source));
         UUID actor = service == null ? null : service.contributingPlayer(source);
         return run != null && actor != null && service.healthy() && run.record.phase.isCombatTimed() && service.canAct(actor)
-                && level.dimension().equals(cn.saodg.platform.forge.InstanceServiceDimension.KEY) && service.encounters().legalPosition(run, source);
+                && service.inWorld(run, source) && service.encounters().legalPosition(run, source);
     }
     /** Isolation filter only. The skill owner retains its own target, range, cost and social checks. */
     public static boolean canHarm(Entity source, Entity target) {
@@ -78,7 +78,7 @@ public final class SaodgApi {
         if (area != null) { var service = InstanceService.find(level.getServer()); return area && service != null && service.contributingPlayer(source) != null && service.contributingPlayer(target) != null; }
         if (source instanceof net.minecraft.world.entity.player.Player player && assetsFrozen(player)) { return false; }
         UUID from = runId(source), to = runId(target);
-        if (from == null && to == null) { return !level.dimension().equals(cn.saodg.platform.forge.InstanceServiceDimension.KEY); }
+        if (from == null && to == null) { return !cn.saodg.platform.forge.InstanceServiceDimension.isDungeon(level.dimension()); }
         if (from == null || !from.equals(to)) { return false; }
         var service = InstanceService.find(level.getServer());
         var run = service == null ? null : service.run(from);

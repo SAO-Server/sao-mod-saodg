@@ -11,7 +11,7 @@ public final class SaoBalancedDamageHooks {
     public static boolean allowed(LivingEntity target, DamageSource damage) {
         if (target == null || damage == null) { return false; }
         var source = damage.getDirectEntity() instanceof Projectile ? damage.getDirectEntity() : damage.getEntity();
-        if (source == null) { return !target.level().dimension().equals(InstanceServiceDimension.KEY) && !SaodgApi.isManaged(target); }
+        if (source == null) { return !InstanceServiceDimension.isDungeon(target.level().dimension()) && !SaodgApi.isManaged(target); }
         return SaodgApi.canHarm(source, target);
     }
     private SaoBalancedDamageHooks() {}

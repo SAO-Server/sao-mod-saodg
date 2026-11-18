@@ -32,6 +32,7 @@ public final class CleanupJob implements AutoCloseable {
     private int regionIndex;
     private int cursor;
     private boolean preflight = true;
+    private boolean discardWorld;
 
     public CleanupJob(ServerLevel level, RunRecord run, Predicate<Entity> ownedTemporaryEntity) {
         this(level, run.id, run.slot, run.regions, ownedTemporaryEntity);
@@ -39,6 +40,7 @@ public final class CleanupJob implements AutoCloseable {
     public CleanupJob(ServerLevel level, RunRecord run, Predicate<Entity> ownedTemporaryEntity,
                       Predicate<net.minecraft.world.level.block.entity.BlockEntity> ownedTemporaryBlockEntity) {
         this(level, run.id, run.slot, run.regions, ownedTemporaryEntity, ownedTemporaryBlockEntity);
+        this.discardWorld = run.dimensionNumber > 0;
     }
     public CleanupJob(ServerLevel level, UUID id, int slot, java.util.List<RunRecord.Region> regions, Predicate<Entity> ownedTemporaryEntity) {
         this(level, id, slot, regions, ownedTemporaryEntity, blockEntity -> false);
@@ -72,8 +74,18 @@ public final class CleanupJob implements AutoCloseable {
                             level.getChunk(cx, cz);
                         }
                         if (!level.areEntitiesLoaded(chunk.toLong())) { return false; }
+                        if (discardWorld) {
+                            var loaded = level.getChunk(cx, cz);
+                            for (BlockPos pos : loaded.getBlockEntitiesPos()) {
+                                var blockEntity = loaded.getBlockEntity(pos);
+                                if (blockEntity != null && !ownedTemporaryBlockEntity.test(blockEntity)) {
+                                    throw new StructurePlacer.ForeignContentException("cleanup found unknown block entity: " + pos);
+                                }
+                            }
+                        }
                     }
                 }
+                if (discardWorld) { regionIndex++; continue; }
                 for (Entity entity : level.getEntities((Entity) null, new AABB(x, level.getMinBuildHeight(), z, x + size, level.getMaxBuildHeight(), z + size))) {
                     if (!ownedTemporaryEntity.test(entity)) {
                         throw new StructurePlacer.ForeignContentException("cleanup found unknown entity or player asset: "
@@ -95,7 +107,15 @@ public final class CleanupJob implements AutoCloseable {
             }
             if (cursor >= size * size * region.height()) { regionIndex++; cursor = 0; }
         }
-        if (regionIndex == regions.size() && preflight) { preflight = false; regionIndex = 0; return false; }
+        if (regionIndex == regions.size() && preflight && !discardWorld) { preflight = false; regionIndex = 0; return false; }
+        if (discardWorld && regionIndex == regions.size()) {
+            for (Entity entity : level.getAllEntities()) {
+                if (!entity.isRemoved() && !ownedTemporaryEntity.test(entity)) {
+                    throw new StructurePlacer.ForeignContentException("cleanup found unknown entity or player asset: "
+                            + net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()) + " " + entity.getUUID());
+                }
+            }
+        }
         return regionIndex == regions.size();
     }
 

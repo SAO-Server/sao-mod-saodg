@@ -14,8 +14,8 @@ public final class DungeonChatPolicy {
         var target = instances == null ? null : instances.runForPlayer(recipient.getUUID());
         if (source != null || target != null) { return source != null && source == target; }
         // An unbound visitor in the shared dungeon dimension must not become a global channel.
-        if (sender.level().dimension().equals(InstanceServiceDimension.KEY)
-                || recipient.level().dimension().equals(InstanceServiceDimension.KEY)) { return sender == recipient; }
+        if (InstanceServiceDimension.isDungeon(sender.level().dimension())
+                || InstanceServiceDimension.isDungeon(recipient.level().dimension())) { return sender == recipient; }
         return true;
     }
 

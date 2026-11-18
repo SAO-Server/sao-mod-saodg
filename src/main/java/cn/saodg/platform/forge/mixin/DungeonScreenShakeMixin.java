@@ -15,6 +15,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class DungeonScreenShakeMixin {
     @Inject(method = "ScreenShake", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private static void saodg$omitInstanceShake(Level level, Vec3 position, float radius, float magnitude, int delay, int duration, CallbackInfo callback) {
-        if (level.dimension().equals(InstanceServiceDimension.KEY)) { callback.cancel(); }
+        if (InstanceServiceDimension.isDungeon(level.dimension())) { callback.cancel(); }
     }
 }

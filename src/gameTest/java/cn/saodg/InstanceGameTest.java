@@ -126,7 +126,7 @@ public final class InstanceGameTest {
                 "The ready leader can start without operator permission or an explicit revision");
         UUID id = runtime.runForPlayer(player.getUUID()).record.id;
         int ownSlot = runtime.run(id).record.slot;
-        var dungeon = server.getLevel(InstanceServiceDimension.KEY);
+        var dungeon = runtime.level(runtime.run(id));
         var firstRoom = runtime.run(id).layout.rooms().get(0);
         var firstDefinition = runtime.run(id).snapshot.rooms().get(firstRoom.definitionId());
         BlockPos foreign = StructurePlacer.world(ownSlot, firstRoom, firstDefinition, firstDefinition.arrival());
@@ -169,7 +169,7 @@ public final class InstanceGameTest {
                                     && run.record.phase != cn.saodg.domain.run.RunPhase.CLEANING,
                             "Entry aborted before EXPLORING: " + run.record.reason);
                     if (run.record.phase == cn.saodg.domain.run.RunPhase.EXPLORING) {
-                        helper.assertTrue(player.level().dimension().equals(InstanceServiceDimension.KEY), "Entry must change dimension");
+                        helper.assertTrue(player.level() == dungeon && run.record.dimensionNumber > 0, "Entry must change to its numbered dimension");
                         helper.assertTrue(player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE, "Temporary game mode must be adventure");
                         helper.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(player.getYRot() - 180)) < .01,
                                 "Entry must face the actual north main door, rather than the sealed south wall");

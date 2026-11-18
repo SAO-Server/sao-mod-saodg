@@ -10,7 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 /** End-of-status callbacks use the proven target's position and original caster, not the caster's later room. */
 public final class SaoStatusHooks {
-    private static boolean scoped(LivingEntity entity) { return entity.level().dimension().equals(InstanceServiceDimension.KEY) || SaodgApi.isManaged(entity); }
+    private static boolean scoped(LivingEntity entity) { return InstanceServiceDimension.isDungeon(entity.level().dimension()) || SaodgApi.isManaged(entity); }
     /** Only bound native freezes suspend the new NPC action scheduler; raw duration NBT grants no authority. */
     public static boolean holdsNpcActions(LivingEntity target) {
         if (!scoped(target)) { return false; }

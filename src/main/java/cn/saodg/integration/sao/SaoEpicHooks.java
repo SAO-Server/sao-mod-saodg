@@ -37,7 +37,7 @@ public final class SaoEpicHooks {
     private static CompoundTag data(ServerPlayer source) { return (CompoundTag) SaoAreaHooks.invokeNative("cn.blockforge.generated.mod1cab0b39.PlayerData", "get", new Class<?>[] {Player.class}, source); }
     private static Call call(ServerPlayer source) { var call = CALLS.get().peek(); return call != null && call.source == source ? call : null; }
     private static boolean legacyOutside(ServerPlayer source) {
-        if (source.level().dimension().equals(InstanceServiceDimension.KEY) || SaodgApi.isManaged(source)) { return false; }
+        if (InstanceServiceDimension.isDungeon(source.level().dimension()) || SaodgApi.isManaged(source)) { return false; }
         var root = source.getPersistentData();
         if (root.contains(Player.PERSISTED_NBT_TAG) && !root.contains(Player.PERSISTED_NBT_TAG, Tag.TAG_COMPOUND)) { return false; }
         var persisted = root.getCompound(Player.PERSISTED_NBT_TAG);
@@ -93,7 +93,7 @@ public final class SaoEpicHooks {
     public static void arrow(ServerPlayer source, boolean charged) {
         if (!allowed(source)) { return; }
         SkillAreaPolicy.projectileFactory(source, () -> {
-            boolean scoped = source.level().dimension().equals(InstanceServiceDimension.KEY) || SaodgApi.isManaged(source);
+            boolean scoped = InstanceServiceDimension.isDungeon(source.level().dimension()) || SaodgApi.isManaged(source);
             var service = InstanceService.find(source.server);
             if (!scoped || service != null && service.projectiles().mayEmit(source, 1)) {
                 SaoAreaHooks.invokeNative(EPIC, "fireSpecialArrow", new Class<?>[] {ServerPlayer.class, boolean.class}, source, charged);

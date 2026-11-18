@@ -7,7 +7,6 @@ import cn.saodg.domain.layout.Layout;
 import cn.saodg.domain.layout.RoomGeometry;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.infrastructure.persistence.NativeExperienceRecord;
-import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.ReturnLocation;
 import cn.saodg.platform.forge.SaodgConfig;
 import cn.saodg.platform.forge.StructurePlacer;
@@ -74,7 +73,7 @@ final class NativeTrialProbe {
             if (phase == 1) {
                 require(run.record.phase == RunPhase.EXPLORING && run.placer.ticketCount() > 0, "Actual generation/admission failed");
                 for (var actor : actors) { require(runtime.runForPlayer(actor.player().getUUID()) == run
-                        && actor.player().level().dimension().equals(InstanceServiceDimension.KEY), "Both native members must actually enter"); }
+                        && actor.player().level() == runtime.level(run), "Both native members must actually enter"); }
                 report.put("actual_generation_and_entry", true); report.put("placement_remaining", run.placer.remaining());
                 phase = 2;
             }
@@ -191,7 +190,7 @@ final class NativeTrialProbe {
         var player = actors.get(0).player(); var current = runtime.encounters().roomAt(run, player.blockPosition());
         require(current != null, "Leader outside generated room");
         for (var registration : run.record.managed.values()) {
-            var entity = player.server.getLevel(InstanceServiceDimension.KEY).getEntity(registration.id());
+            var entity = player.serverLevel().getEntity(registration.id());
             if (entity instanceof Mob mob) { mob.setNoAi(true); }
             if (registration.room() == current.index() && registration.required() && entity instanceof LivingEntity living && living.isAlive()) { hurt(runtime, living); return; }
         }
@@ -204,7 +203,7 @@ final class NativeTrialProbe {
             var origin = StructurePlacer.origin(run.record.slot, current);
             var marker = origin.offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
             double x = marker.getX() + .5 - port.facing().dx * 2, y = origin.getY() + port.min().y(), z = marker.getZ() + .5 - port.facing().dz * 2;
-            var level = player.server.getLevel(InstanceServiceDimension.KEY);
+            var level = player.serverLevel();
             require(ReturnLocation.safe(level, x, y, z), "No safe floor before the main gate");
             player.teleportTo(level, x, y, z, 0, 0);
             require(runtime.encounters().roomInteraction().reachable(player, marker) && runtime.encounters().interact(player, marker), "Actual main gate interaction rejected");
@@ -220,7 +219,7 @@ final class NativeTrialProbe {
         var origin = StructurePlacer.origin(run.record.slot, blood).offset(-port.facing().dx, 0, -port.facing().dz);
         var marker = origin.offset((port.min().x() + port.max().x()) / 2, port.min().y(), (port.min().z() + port.max().z()) / 2);
         var player = actors.get(0).player();
-        player.teleportTo(player.server.getLevel(InstanceServiceDimension.KEY), marker.getX() + .5, marker.getY(), marker.getZ() + .5, 0, 0);
+        player.teleportTo(player.serverLevel(), marker.getX() + .5, marker.getY(), marker.getZ() + .5, 0, 0);
         if (run.record.phase == RunPhase.BOSS_READY) { require(runtime.encounters().enterBossPortal(player, marker), "Actual portal contact rejected"); }
         require(run.record.phase == RunPhase.BOSS_ACTIVE && run.record.keys == 0, "Portal did not start boss");
         for (var actor : actors) { require(runtime.encounters().roomAt(run, actor.player().blockPosition()).kind() == Layout.Kind.BOSS, "Native party member did not transfer to separate arena"); }
@@ -232,7 +231,7 @@ final class NativeTrialProbe {
         var room = run.layout.rooms().stream().filter(placed -> placed.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
         var state = runtime.encounters().rooms(run.record.id).get(room.index()); if (state == null || state.boss == null) { return; }
         for (var registration : run.record.managed.values()) {
-            var entity = actors.get(0).player().server.getLevel(InstanceServiceDimension.KEY).getEntity(registration.id());
+            var entity = actors.get(0).player().serverLevel().getEntity(registration.id());
             if (registration.room() == room.index() && !registration.boss() && registration.required() && entity instanceof LivingEntity living && living.isAlive()) { hurt(runtime, living); return; }
         }
         if (state.boss.stages.phase() == SentinelStages.Phase.SEALS) {
@@ -241,7 +240,7 @@ final class NativeTrialProbe {
                 click(runtime, actors.get(seal % actors.size()).player(), StructurePlacer.world(run.record.slot, room, definition, definition.bossSeals().get(seal))); return;
             } }
         } else {
-            var entity = actors.get(0).player().server.getLevel(InstanceServiceDimension.KEY).getEntity(state.boss.entity);
+            var entity = actors.get(0).player().serverLevel().getEntity(state.boss.entity);
             if (entity instanceof LivingEntity living && living.isAlive()) { hurt(runtime, living); }
         }
     }
@@ -260,7 +259,7 @@ final class NativeTrialProbe {
     }
 
     private void click(InstanceService runtime, ServerPlayer player, BlockPos marker) throws Exception {
-        var level = player.server.getLevel(InstanceServiceDimension.KEY);
+        var level = player.serverLevel();
         for (double[] approach : new double[][] {{0, 0, 1.75}, {1.75, 0, 0}, {0, 0, -1.75}, {-1.75, 0, 0}, {0, 1, 0}}) {
             double x = marker.getX() + .5 + approach[0], y = marker.getY() + approach[1], z = marker.getZ() + .5 + approach[2];
             if (!ReturnLocation.safe(level, x, y, z)) { continue; }

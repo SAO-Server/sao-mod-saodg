@@ -13,7 +13,7 @@ public final class SaoExperienceHooks {
         boolean supported = enemy instanceof DungeonEnemy || cn.saodg.integration.NativeEncounterEntities.matches(enemy) || cn.saodg.platform.forge.RoomEnemyTypes.matchesVanilla(enemy);
         if (!supported || !(enemy.level() instanceof net.minecraft.server.level.ServerLevel world)) { return false; }
         var service = InstanceService.find(world.getServer());
-        return enemy.level().dimension().equals(InstanceServiceDimension.KEY) || service != null && service.runs().stream().anyMatch(run -> service.isRegisteredEnemy(run, enemy));
+        return InstanceServiceDimension.isDungeon(enemy.level().dimension()) || service != null && service.runs().stream().anyMatch(run -> service.isRegisteredEnemy(run, enemy));
     }
     public static void nativeAward(ServerPlayer source, int amount, LivingDeathEvent event) {
         if (!scoped(event)) { SaoAreaHooks.invokeNative("cn.blockforge.generated.mod1cab0b39.PlayerData", "xp", new Class<?>[] {ServerPlayer.class, int.class}, source, amount); return; }

@@ -10,7 +10,6 @@ import cn.saodg.domain.layout.Point;
 import cn.saodg.domain.layout.RoomGeometry;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.infrastructure.persistence.RunRecord;
-import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.SaodgConfig;
 import cn.saodg.platform.forge.StructurePlacer;
 import net.minecraft.core.BlockPos;
@@ -62,7 +61,6 @@ public final class CombatGameTest {
 
     private static void combatCycle(GameTestHelper helper, int successfulRuns, boolean endurance) throws Exception {
         var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
-        var level = server.getLevel(InstanceServiceDimension.KEY);
         var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
         var channel = new io.netty.channel.embedded.EmbeddedChannel(); channel.pipeline().addLast("packet_handler", connection);
         connection.channelActive(channel.pipeline().context(connection)); connection.setProtocol(net.minecraft.network.ConnectionProtocol.PLAY);
@@ -175,12 +173,7 @@ public final class CombatGameTest {
                                 "Repeated outside reward claim must not grant another item");
                         expectedInventory[0] = (net.minecraft.nbt.ListTag) inventoryAfter;
                     }
-                    var arena = lastRun[0].layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
-                    var arenaBase = StructurePlacer.origin(lastRun[0].record.slot, arena);
-                    int arenaHeight = lastRun[0].snapshot.rooms().get(arena.definitionId()).height();
-                    for (var at : BlockPos.betweenClosed(arenaBase, arenaBase.offset(47, arenaHeight - 1, 47))) {
-                        helper.assertTrue(level.getBlockState(at).isAir(), "The detached boss arena must be completely cleaned on success, abort and defeat");
-                    }
+                    ProcessRecoveryGameTest.assertDimensionDisposed(helper, lastRun[0].record.dimensionNumber);
                     helper.assertTrue(lastRun[0].placer.ticketCount() == 0 && lastRun[0].cleanup.ticketCount() == 0, "Detached arena tickets must also be released");
                     var returned = respawned[0] == null ? player : respawned[0];
                     helper.assertTrue(returned.level() == helper.getLevel() && returned.gameMode.getGameModeForPlayer() == GameType.CREATIVE,
@@ -193,9 +186,6 @@ public final class CombatGameTest {
                                     && runtime.runForPlayer(player.getUUID()) == null && runtime.lobbyFor(player.getUUID()) == null
                                     && runtime.encounters().rooms(active[0]).isEmpty(),
                             "A completed cleanup must release its slot, member index, lobby and encounter rooms");
-                    for (UUID entity : lastRun[0].record.managed.keySet()) {
-                        helper.assertTrue(level.getEntity(entity) == null, "No registered enemy may survive cleanup");
-                    }
                     if (endurance) {
                         verifyEnduranceIndexes(helper, runtime, lastRun[0]);
                         Saodg.LOGGER.info("SAODG endurance cycle {}/{}: run={}, seed={}, results={}, pendingReturns={}, slot=FREE, jobTickets=0",
@@ -225,6 +215,7 @@ public final class CombatGameTest {
                     } else { active[0] = null; }
                     return;
                 }
+                var level = runtime.level(run);
                 if (run.record.phase == RunPhase.SETTLING) {
                     if (settlementRecovery) { ProcessRecoveryGameTest.haltSettlement(helper, run, player); return; }
                     helper.assertTrue(run.rewardChest != null && run.rewardChestEntity != null
@@ -664,7 +655,7 @@ public final class CombatGameTest {
         var port = RoomGeometry.doorway(Layout.port(room, link.a() == from ? link.portA() : link.portB()), link.portal());
         var origin = StructurePlacer.origin(run.record.slot, room);
         var target = origin.offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
-        var level = player.server.getLevel(InstanceServiceDimension.KEY);
+        var level = runtime.level(run);
         helper.assertTrue(level.getBlockState(target).is(Blocks.COAL_BLOCK), "A main gate must use coal blocks, distinct from stone-brick sealed walls");
         player.teleportTo(level, target.getX() + .5 - port.facing().dx * 2, origin.getY() + port.min().y(), target.getZ() + .5 - port.facing().dz * 2, 0, 0);
         helper.assertTrue(runtime.encounters().interact(player, target), "The actual reachable gate must handle right-click");
@@ -679,7 +670,7 @@ public final class CombatGameTest {
         player.teleportTo(level, beforeMove.x, beforeMove.y, beforeMove.z, 0, 0); player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
     }
     private static void killRegistered(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, boolean onlyAdds) {
-        var level = player.server.getLevel(InstanceServiceDimension.KEY);
+        var level = runtime.level(run);
         var current = runtime.encounters().roomAt(run, player.blockPosition());
         for (var registration : new ArrayList<>(run.record.managed.values())) {
             if (registration.boss() || !registration.required() || current == null || registration.room() != current.index() || run.record.confirmedEnemyDeaths.contains(registration.id())) { continue; }
@@ -713,7 +704,7 @@ public final class CombatGameTest {
                 .filter(value -> value.getUUID("id").equals(run.record.id)).allMatch(review::equals), "Duplicate terminal callbacks cannot rewrite the frozen review");
     }
     static void click(InstanceService runtime, InstanceService.RuntimeRun run, ServerPlayer player, BlockPos marker) throws Exception {
-        var level = player.server.getLevel(InstanceServiceDimension.KEY);
+        var level = runtime.level(run);
         var clue = level.getEntitiesOfClass(cn.saodg.platform.forge.entity.DungeonMarker.class, new net.minecraft.world.phys.AABB(marker).inflate(2),
                         entity -> entity.blockPosition().equals(marker) && entity.getTags().contains("saodg_secret_clue")
                                 && entity.getPersistentData().hasUUID("run") && run.record.id.equals(entity.getPersistentData().getUUID("run")))

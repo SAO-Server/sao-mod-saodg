@@ -27,7 +27,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 public final class InstanceEvents {
-    private static boolean dungeon(Level level) { return level.dimension().equals(InstanceServiceDimension.KEY); }
+    private static boolean dungeon(Level level) { return InstanceServiceDimension.isDungeon(level.dimension()); }
 
     /** Food and drinks keep their unmodified vanilla use; no extra nutrition or full-hunger bypass is granted. */
     private static boolean edible(net.minecraft.world.item.ItemStack stack) {
@@ -346,7 +346,7 @@ public final class InstanceEvents {
     public static void travel(EntityTravelToDimensionEvent event) {
         if (!(event.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level)) { return; }
         var service = InstanceService.find(level.getServer());
-        if ((dungeon(level) || event.getDimension().equals(InstanceServiceDimension.KEY) || SaodgApi.isManaged(event.getEntity()))
+        if ((dungeon(level) || InstanceServiceDimension.isDungeon(event.getDimension()) || SaodgApi.isManaged(event.getEntity()))
                 && (service == null || !service.isControlledTeleport(event.getEntity()))) { event.setCanceled(true); }
     }
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)

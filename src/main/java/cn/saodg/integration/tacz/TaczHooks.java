@@ -33,7 +33,7 @@ public final class TaczHooks {
     }
     public static boolean known(Entity entity) { return entity.getClass().getName().equals(BULLET) && TaczMixinPlugin.applied(BULLET); }
     public static boolean gun(ItemStack stack) { return stack.getItem().getClass().getName().equals(GUN) && ready(); }
-    public static boolean scoped(Entity entity) { return entity != null && (entity.level().dimension().equals(InstanceServiceDimension.KEY) || SaodgApi.isManaged(entity)
+    public static boolean scoped(Entity entity) { return entity != null && (InstanceServiceDimension.isDungeon(entity.level().dimension()) || SaodgApi.isManaged(entity)
             || entity.getPersistentData().getCompound("saodg").contains("run_id")); }
     public static boolean mutable(LivingEntity source) {
         return source != null && TaczOrigins.taskOwns(source) && (!(source.level() instanceof ServerLevel level) || TaczOrigins.sessionOpen(level.getServer()))

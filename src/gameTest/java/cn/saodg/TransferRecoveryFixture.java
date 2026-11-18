@@ -5,9 +5,7 @@ import cn.saodg.domain.instance.SlotAllocator;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.infrastructure.persistence.AtomicNbtStore;
 import cn.saodg.infrastructure.persistence.PlayerSaveBarrier;
-import cn.saodg.infrastructure.persistence.RunRecord;
 import cn.saodg.platform.forge.CleanupJob;
-import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.ReturnLocation;
 import cn.saodg.platform.forge.SaodgConfig;
 import net.minecraft.core.BlockPos;
@@ -66,18 +64,18 @@ final class TransferRecoveryFixture {
         UUID runId = runtime.startLobby(leader, lobby.revision(), 88413L);
         Throwable[] callbackFailure = {null};
         Consumer<PlayerEvent.PlayerChangedDimensionEvent> listener = event -> {
-            if (event.getEntity().level().getServer() != server || !event.getTo().equals(InstanceServiceDimension.KEY)
+            if (event.getEntity().level().getServer() != server || !event.getTo().equals(runtime.run(runId).record.dimensionKey())
                     || actors.stream().noneMatch(actor -> actor.player() == event.getEntity())) { return; }
             try {
                 var run = runtime.run(runId);
                 check(run != null && run.record.phase == RunPhase.READY && runtime.pendingReturns() == 2
                                 && runtime.slots().get(run.record.slot).state() == SlotAllocator.State.RESERVED,
                         "The callback must interrupt READY before the lease becomes ACTIVE, retaining both return records");
-                check(actors.stream().filter(actor -> actor.player().level().dimension().equals(InstanceServiceDimension.KEY)).count() == 1,
+                check(actors.stream().filter(actor -> actor.player().level().dimension().equals(run.record.dimensionKey())).count() == 1,
                         "Exactly one actual ServerPlayer must have moved; the peer must still be outside");
                 runtime.checkpoint(); server.saveEverything(false, true, true);
                 for (int index = 0; index < actors.size(); index++) {
-                    var player = actors.get(index).player(); boolean admitted = player.level().dimension().equals(InstanceServiceDimension.KEY);
+                    var player = actors.get(index).player(); boolean admitted = player.level().dimension().equals(run.record.dimensionKey());
                     var expected = members.getCompound(index); expected.putBoolean("admitted", admitted);
                     var disk = PlayerSaveBarrier.singlePlayerFiles(server).read(player.getUUID());
                     check(disk != null && disk.getString("Dimension").equals(player.level().dimension().location().toString())
@@ -91,7 +89,7 @@ final class TransferRecoveryFixture {
                                 && journal.getList("returns", Tag.TAG_COMPOUND).size() == 2,
                         "The real world journal must preserve READY and both return records before the halt");
                 var fixture = new CompoundTag(); fixture.putBoolean("transfer", true); fixture.putUUID("run", runId);
-                fixture.putUUID("player", leader.getUUID()); fixture.putInt("slot", run.record.slot); fixture.put("members", members);
+                fixture.putUUID("player", leader.getUUID()); fixture.putInt("slot", run.record.slot); fixture.putLong("dimension_number", run.record.dimensionNumber); fixture.put("members", members);
                 fixture.put("regions", record.getList("regions", Tag.TAG_COMPOUND).copy()); marker.save(fixture);
                 Files.writeString(directory.resolve("recovery-prepared.json"), resultJson(fixture, false));
                 System.out.println("SAODG_TRANSFER_PARTIAL " + members); System.out.println("SAODG_RECOVERY_CRASH_READY " + runId);
@@ -152,13 +150,7 @@ final class TransferRecoveryFixture {
                             "Both returned player files must confirm the original mode and full inventory");
                 }
                 check(runtime.rewards().facts().stream().noneMatch(value -> value.runId().equals(runId)), "Interrupted admission cannot publish successful-run facts");
-                for (Tag value : fixture.getList("regions", Tag.TAG_COMPOUND)) {
-                    var region = (CompoundTag) value; int stride = RunRecord.regionStride(region);
-                    var base = new BlockPos(fixture.getInt("slot") * 1024 + region.getInt("x") * stride, 64, region.getInt("z") * stride);
-                    for (var at : BlockPos.betweenClosed(base, base.offset(stride - 1, region.getInt("height") - 1, stride - 1))) {
-                        check(server.getLevel(InstanceServiceDimension.KEY).getBlockState(at).isAir(), "Every persisted room and connector must be cleared after interrupted admission");
-                    }
-                }
+                ProcessRecoveryGameTest.assertDimensionDisposed(helper, fixture.getLong("dimension_number"));
                 for (var actor : actors) { server.getPlayerList().remove(actor.player()); actor.channel().finishAndReleaseAll(); }
                 Files.writeString(directory.resolve("recovery-passed.json"), resultJson(fixture, true)); helper.succeed();
             } catch (Exception error) { throw new GameTestAssertException("Transfer recovery verification failed: " + error); }

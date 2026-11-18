@@ -24,6 +24,7 @@ public final class SaodgConfig {
     public static final ForgeConfigSpec.EnumValue<Preset> PRESET;
     public static final ForgeConfigSpec.IntValue MAX_PLAYERS;
     public static final ForgeConfigSpec.IntValue MAX_CONCURRENT_RUNS;
+    public static final ForgeConfigSpec.BooleanValue ADMIN_WATCH_ENABLED;
     public static final ForgeConfigSpec.IntValue LOBBY_TIMEOUT_TICKS;
     public static final ForgeConfigSpec.IntValue GENERATION_TIMEOUT_TICKS;
     public static final ForgeConfigSpec.IntValue RECONNECT_WINDOW_TICKS;
@@ -105,7 +106,10 @@ public final class SaodgConfig {
         PRESET = builder.comment("SAO_SERVER requires verified adapters; mod presence alone is insufficient.")
                 .defineEnum("preset", Preset.STANDALONE);
         MAX_PLAYERS = builder.defineInRange("maxPlayers", 4, 1, 4);
-        MAX_CONCURRENT_RUNS = builder.defineInRange("maxConcurrentRuns", 2, 1, 2);
+        MAX_CONCURRENT_RUNS = builder.comment("Maximum number of active or reserved dungeon runs.")
+                .defineInRange("maxConcurrentRuns", 2, 1, 4);
+        ADMIN_WATCH_ENABLED = builder.comment("Allow operators to enter active dungeons as spectators with /saodg admin watch.")
+                .define("adminWatchEnabled", true);
         LOBBY_TIMEOUT_TICKS = builder.comment("Idle preparation timeout. Successful roster, selection, readiness or new invitation changes renew it; reads and no-ops do not.").defineInRange("lobbyTimeoutTicks", 2400, 20, 72000);
         GENERATION_TIMEOUT_TICKS = builder.comment("Working ticks without placement/inspection/loading progress before abort. Slow but advancing time-budgeted generation does not timeout; background uses 20x this stall window.").defineInRange("generationTimeoutTicks", 600, 20, 72000);
         RECONNECT_WINDOW_TICKS = builder.defineInRange("reconnectWindowTicks", 2400, 20, 72000);

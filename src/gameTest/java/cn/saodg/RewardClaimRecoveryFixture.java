@@ -9,14 +9,11 @@ import cn.saodg.domain.run.RunPhase;
 import cn.saodg.infrastructure.persistence.AtomicNbtStore;
 import cn.saodg.infrastructure.persistence.PlayerSaveBarrier;
 import cn.saodg.infrastructure.persistence.RewardCodec;
-import cn.saodg.infrastructure.persistence.RunRecord;
 import cn.saodg.platform.forge.CleanupJob;
 import cn.saodg.platform.forge.AssetGuard;
-import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.NativeRewardTransactionPort;
 import cn.saodg.platform.forge.ReturnLocation;
 import cn.saodg.platform.forge.SaodgRegistries;
-import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -105,7 +102,7 @@ final class RewardClaimRecoveryFixture {
                 check(disk.getList("Inventory", Tag.TAG_COMPOUND).equals(player.getInventory().save(new ListTag())), "Player-file inventory must match all actual applied assets");
             }
             var fixture = new CompoundTag(); fixture.putBoolean("reward_receipt", !intentOnly); fixture.putBoolean("reward_intent", intentOnly);
-            fixture.putUUID("run", run.record.id); fixture.putUUID("player", player.getUUID()); fixture.putUUID("operation", offer.id()); fixture.putInt("slot", run.record.slot);
+            fixture.putUUID("run", run.record.id); fixture.putUUID("player", player.getUUID()); fixture.putUUID("operation", offer.id()); fixture.putInt("slot", run.record.slot); fixture.putLong("dimension_number", run.record.dimensionNumber);
             fixture.put("operation_intent", RewardCodec.operation(diskOperation)); fixture.put("receipt", receipt.copy());
             fixture.put("inventory_after", disk.getList("Inventory", Tag.TAG_COMPOUND).copy()); fixture.put("progress_after", savedDungeon(disk).getCompound("progress").copy());
             if (intentOnly) {
@@ -187,7 +184,7 @@ final class RewardClaimRecoveryFixture {
             check(diskState.getList("outbox", Tag.TAG_COMPOUND).stream().noneMatch(value -> ((CompoundTag) value).getCompound("data").getString("operation").equals(offer.id().toString())),
                     "A failed player save cannot create a committed fact");
             var fixture = new CompoundTag(); fixture.putBoolean("reward_unsaved", true);
-            fixture.putUUID("run", run.record.id); fixture.putUUID("player", player.getUUID()); fixture.putUUID("operation", offer.id()); fixture.putInt("slot", run.record.slot);
+            fixture.putUUID("run", run.record.id); fixture.putUUID("player", player.getUUID()); fixture.putUUID("operation", offer.id()); fixture.putInt("slot", run.record.slot); fixture.putLong("dimension_number", run.record.dimensionNumber);
             fixture.put("operation_pending", RewardCodec.operation(pending)); fixture.put("lost_memory_receipt", memoryReceipt);
             fixture.put("inventory_before", beforeInventory); fixture.put("progress_before", beforeProgress);
             var expectedInventory = beforeInventory.copy(); var token = new ItemStack(SaodgRegistries.TRIAL_TOKEN.get(), payload.items().get(0).count()).save(new CompoundTag());
@@ -231,7 +228,7 @@ final class RewardClaimRecoveryFixture {
                 && confirmed.selected().equals(choice) && confirmed.choices().equals(offer.choices()), "The actual command must commit the fixed reward and lose exactly its success packet");
         check(AssetGuard.owner(server, player.getUUID()) == null, "A committed transaction cannot retain its asset lease because the response was lost");
         var fixture = new CompoundTag(); fixture.putBoolean("reward_response", true);
-        fixture.putUUID("run", run.record.id); fixture.putUUID("player", player.getUUID()); fixture.putUUID("operation", offer.id()); fixture.putInt("slot", run.record.slot);
+        fixture.putUUID("run", run.record.id); fixture.putUUID("player", player.getUUID()); fixture.putUUID("operation", offer.id()); fixture.putInt("slot", run.record.slot); fixture.putLong("dimension_number", run.record.dimensionNumber);
         fixture.put("operation_confirmed", RewardCodec.operation(confirmed)); fixture.put("receipt", receipt(player, offer.id()).copy());
         check(beforeInventory.size() == 1 && beforeInventory.getCompound(0).getByte("Slot") == 0
                 && ItemStack.of(beforeInventory.getCompound(0)).is(Items.DIAMOND), "Independent expected inventory requires only the original diamond stack");
@@ -324,14 +321,7 @@ final class RewardClaimRecoveryFixture {
                         && ((CompoundTag) value).getCompound("data").getString("operation").equals(operationId.toString())).count() == 1, "Exactly one committed fact must also be durable");
                 check(review(runtime, playerId, runId).equals(fixture.getCompound("review")), "Repeated login must preserve the single original success result");
                 assertMemoryAssets(player, fixture); assertDiskAssets(server, playerId, fixture);
-                var dungeon = server.getLevel(InstanceServiceDimension.KEY);
-                for (Tag value : fixture.getList("regions", Tag.TAG_COMPOUND)) {
-                    var region = (CompoundTag) value; int stride = RunRecord.regionStride(region);
-                    var base = new BlockPos(fixture.getInt("slot") * 1024 + region.getInt("x") * stride, 64, region.getInt("z") * stride);
-                    for (var at : BlockPos.betweenClosed(base, base.offset(stride - 1, region.getInt("height") - 1, stride - 1))) {
-                        check(dungeon.getBlockState(at).isAir(), "All persisted rooms, connectors and reward chest must be cleaned after restart");
-                    }
-                }
+                ProcessRecoveryGameTest.assertDimensionDisposed(helper, fixture.getLong("dimension_number"));
                 server.getPlayerList().remove(player); actor.channel().finishAndReleaseAll();
                 Files.writeString(directory.resolve("recovery-passed.json"), resultJson(fixture, true)); helper.succeed();
             } catch (Exception error) { throw new GameTestAssertException("Reward receipt recovery failed: " + error); }

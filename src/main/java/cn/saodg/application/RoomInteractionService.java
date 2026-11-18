@@ -5,7 +5,6 @@ import cn.saodg.domain.run.RunPhase;
 import cn.saodg.domain.layout.Point;
 import cn.saodg.domain.puzzle.PuzzleProgress;
 import cn.saodg.infrastructure.content.DungeonContent;
-import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.StructurePlacer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -45,7 +44,7 @@ public final class RoomInteractionService {
     private Scope scope(ServerPlayer player) {
         var run = instances.runForPlayer(player.getUUID());
         if (!server.isSameThread() || !instances.healthy() || server.getPlayerList().getPlayer(player.getUUID()) != player || run == null || run.layout == null || !run.record.phase.isCombatTimed()
-                || !player.isAlive() || player.isSpectator() || player.hasDisconnected() || !player.level().dimension().equals(InstanceServiceDimension.KEY)
+                || !player.isAlive() || player.isSpectator() || player.hasDisconnected() || !instances.inWorld(run, player)
                 || !run.record.members.contains(player.getUUID()) || run.record.eliminated.contains(player.getUUID()) || !encounters.legalPosition(run, player)) { return null; }
         var placed = encounters.roomAt(run, player.blockPosition());
         if (placed == null || !run.record.discovered.contains(placed.index())) { return null; }

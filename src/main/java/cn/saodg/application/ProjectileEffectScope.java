@@ -30,7 +30,7 @@ public final class ProjectileEffectScope {
     public static void hit(ServerPlayer proxy, Projectile projectile, Entity target, Runnable nativeCall) {
         if (!(projectile.level() instanceof ServerLevel level)) { return; }
         var service = InstanceService.find(level.getServer());
-        boolean scoped = level.dimension().equals(InstanceServiceDimension.KEY) || service != null && service.projectiles().scoped(projectile);
+        boolean scoped = InstanceServiceDimension.isDungeon(level.dimension()) || service != null && service.projectiles().scoped(projectile);
         if (!scoped) { nativeCall.run(); return; }
         if (service == null || !level.getServer().isSameThread() || proxy.server != level.getServer() || target == null
                 || !proxy.getUUID().equals(service.projectiles().playerOwner(projectile)) || !service.projectiles().canHit(projectile, target)
@@ -42,7 +42,7 @@ public final class ProjectileEffectScope {
     public static boolean damage(Projectile projectile, Entity target, Vec3 center, DamageSource damage, float amount) {
         if (!(projectile.level() instanceof ServerLevel level)) { return false; }
         var service = InstanceService.find(level.getServer());
-        if (!level.dimension().equals(InstanceServiceDimension.KEY) && (service == null || !service.projectiles().scoped(projectile))) { return target.hurt(damage, amount); }
+        if (!InstanceServiceDimension.isDungeon(level.dimension()) && (service == null || !service.projectiles().scoped(projectile))) { return target.hurt(damage, amount); }
         if (service == null || !level.getServer().isSameThread() || !service.projectiles().canAffectAt(projectile, target, center)) { return false; }
         var frames = FRAMES.get(); if (frames.size() >= 32) { throw new IllegalStateException("saodg.skill.projectile_depth"); }
         frames.push(new Frame(damage.getEntity(), projectile, center, 256));

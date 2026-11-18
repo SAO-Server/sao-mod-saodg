@@ -141,7 +141,7 @@ public final class AdventureEventService {
         if (alive + count > cn.saodg.domain.encounter.EncounterBalance.RUN_CAP
                 || global + count > cn.saodg.domain.encounter.EncounterBalance.GLOBAL_CAP
                 || run.record.managed.size() + count > 512) { return false; }
-        var level = server.getLevel(InstanceServiceDimension.KEY);
+        var level = instances.level(run);
         var placed = run.layout.rooms().get(trial.targetRoom);
         var definition = run.snapshot.rooms().get(placed.definitionId());
         var survey = RoomSpawnPlacement.survey(level, run.record.slot, placed, definition);

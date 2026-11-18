@@ -124,8 +124,8 @@ public final class SaoCompanions implements CompanionPort {
         CompoundTag row = row(binding, ledger());
         if (!row.getBoolean("Deployed") || !row.hasUUID("Deployment") || !row.getUUID("Deployment").equals(binding.token().getUUID("deployment"))
                 || !row.hasUUID("Entity") || !row.getUUID("Entity").equals(binding.entity())) { return Optional.empty(); }
-        String dimension = InstanceServiceDimension.KEY.location().toString();
-        if (!dimension.equals(row.getString("LastDim")) && !dimension.equals(row.getString("Dimension"))) { return Optional.empty(); }
+        if (!InstanceServiceDimension.isDungeonId(net.minecraft.resources.ResourceLocation.tryParse(row.getString("LastDim")))
+                && !InstanceServiceDimension.isDungeonId(net.minecraft.resources.ResourceLocation.tryParse(row.getString("Dimension")))) { return Optional.empty(); }
         for (String key : List.of("LastX", "LastY", "LastZ")) { if (!row.contains(key, Tag.TAG_ANY_NUMERIC) || !Double.isFinite(row.getDouble(key))) { return Optional.empty(); } }
         return Optional.of(BlockPos.containing(row.getDouble("LastX"), row.getDouble("LastY"), row.getDouble("LastZ")));
     }

@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /** SavedData is a mirror; the verified journal is authoritative for critical transitions. */
 public final class DungeonWorldData extends SavedData {
-    public static final int SCHEMA = 4;
+    public static final int SCHEMA = 5;
     private final AtomicNbtStore barrier;
     private CompoundTag state;
     private boolean healthy = true;
@@ -80,6 +80,10 @@ public final class DungeonWorldData extends SavedData {
         if (!state.contains("schema_version", Tag.TAG_INT) || state.getInt("schema_version") < 1 || state.getInt("schema_version") > SCHEMA
                 || !state.contains("revision", Tag.TAG_LONG) || state.getLong("revision") < 0) {
             throw new IOException("unknown/corrupt SAODG journal schema; original preserved");
+        }
+        if (state.contains("last_dimension_number") && (!state.contains("last_dimension_number", Tag.TAG_LONG)
+                || state.getLong("last_dimension_number") < 0)) {
+            throw new IOException("invalid SAODG dimension sequence");
         }
         for (String key : new String[] {"runs", "returns", "rewards", "slots", "outbox"}) {
             if (!state.contains(key, Tag.TAG_LIST)) { throw new IOException("missing journal section: " + key); }

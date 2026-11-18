@@ -95,7 +95,7 @@ public final class DungeonEatingGameTest {
                 })
                 .thenWaitUntil(() -> helper.assertTrue(runtime.run(id) == null, "Waiting for return and cleanup"))
                 .thenExecute(() -> {
-                    helper.assertTrue(!player.level().dimension().equals(InstanceServiceDimension.KEY),
+                    helper.assertTrue(!InstanceServiceDimension.isDungeon(player.level().dimension()),
                             "Player returned to the original world");
                     helper.assertTrue(food.getFoodLevel() <= 20, "Ordinary hunger state is preserved after returning");
                     helper.assertTrue(!player.canEat(false), "Vanilla full-hunger rules resume after return");

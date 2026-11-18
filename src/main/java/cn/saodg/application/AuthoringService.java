@@ -106,7 +106,7 @@ public final class AuthoringService {
         check(); Preview preview = require(id);
         if (!player.hasPermissions(2) || preview.phase != Phase.READY || instances.runForPlayer(player.getUUID()) != null
                 || instances.lobbyFor(player.getUUID()) != null || visitors.containsKey(player.getUUID()) || AssetGuard.frozen(player)
-                || player.level().dimension().equals(InstanceServiceDimension.KEY)) { throw new IllegalStateException("saodg.authoring.visit_unavailable"); }
+                || InstanceServiceDimension.isDungeon(player.level().dimension())) { throw new IllegalStateException("saodg.authoring.visit_unavailable"); }
         if (visitors.size() >= 128) { throw new IllegalStateException("saodg.authoring.capacity"); }
         if (!ReturnLocation.safe(level(), preview.arrival.getX() + .5, preview.arrival.getY(), preview.arrival.getZ() + .5)) { throw new IOException("preview arrival unsafe"); }
         CompoundTag marker = new CompoundTag(); marker.putUUID("id", player.getUUID()); marker.putUUID("preview", id); marker.put("location", ReturnLocation.capture(player).save());

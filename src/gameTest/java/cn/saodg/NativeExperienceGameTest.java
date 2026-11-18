@@ -68,7 +68,8 @@ public final class NativeExperienceGameTest {
         DungeonWorldData.validate(state); state.putInt("schema_version", 2); DungeonWorldData.validate(state);
         state.putInt("schema_version", 3); DungeonWorldData.validate(state);
         state.putInt("schema_version", 4); DungeonWorldData.validate(state);
-        helper.assertTrue(DungeonWorldData.SCHEMA == 4, "Vertical placement extents require writer schema 4");
+        state.putInt("schema_version", 5); DungeonWorldData.validate(state);
+        helper.assertTrue(DungeonWorldData.SCHEMA == 5, "Temporary dimension ownership requires writer schema 5");
         state.putInt("schema_version", 99); boolean refused = false;
         try { DungeonWorldData.validate(state); } catch (IOException expected) { refused = true; }
         helper.assertTrue(refused && state.getInt("schema_version") == 99, "Unknown headers are rejected without rewriting them"); helper.succeed();

@@ -52,7 +52,7 @@ public final class BackgroundPregenerationGameTest {
         }).thenWaitUntil(() -> helper.assertTrue(selected[0].earlyAdmitted && selected[0].record.phase == RunPhase.GENERATING,
                 "All players enter the sealed initial room before the rest is placed"))
         .thenExecute(() -> {
-            helper.assertTrue(selected[0].placer.remaining() > 0 && actor.player().level().dimension().equals(cn.saodg.platform.forge.InstanceServiceDimension.KEY)
+            helper.assertTrue(selected[0].placer.remaining() > 0 && actor.player().level().dimension().equals(selected[0].record.dimensionKey())
                     && !runtime.canAct(actor.player().getUUID()), "Waiting player cannot act while unfinished rooms remain");
             helper.assertTrue(selected[0].record.elapsed == 0, "Run timer does not start during entrance waiting");
             var entrance = selected[0].layout.rooms().get(0);

@@ -117,7 +117,7 @@ public final class RoomSpacingGameTest {
 
     /** Called by the full combat driver after real production placement, before any gate is opened. */
     static void verifyGenerated(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run) {
-        var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
+        var level = runtime.level(run);
         helper.assertTrue(run.record.regions.stream().allMatch(region -> region.stride() == 49), "New instances reserve 49-block cells");
         for (int index = 0; index < run.layout.links().size(); index++) {
             var link = run.layout.links().get(index); if (link.portal()) { continue; }

@@ -90,6 +90,10 @@ public final class SaodgCommands {
                         .then(Commands.literal("metrics").executes(c -> execute(c, ctx -> metrics(ctx.getSource()))))
                         .then(Commands.literal("member").then(Commands.argument("player", EntityArgument.player())
                                 .executes(c -> execute(c, ctx -> memberStatus(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))))
+                        .then(Commands.literal("watch").then(Commands.argument("player", EntityArgument.player())
+                                .executes(c -> execute(c, ctx -> runtime(ctx).watch(ctx.getSource().getPlayerOrException(), EntityArgument.getPlayer(ctx, "player"))))))
+                        .then(Commands.literal("unwatch")
+                                .executes(c -> execute(c, ctx -> runtime(ctx).unwatch(ctx.getSource().getPlayerOrException()))))
                         .then(Commands.literal("recoverexperience").then(Commands.argument("operation", StringArgumentType.word()).executes(c -> execute(c, ctx -> {
                             var service = runtime(ctx).nativeExperience(); if (service == null || !service.healthy()) { throw new IllegalStateException("saodg.native_xp.unavailable"); }
                             UUID id = UUID.fromString(StringArgumentType.getString(ctx, "operation")); var entry = service.entry(id);
@@ -273,6 +277,7 @@ public final class SaodgCommands {
         else {
             source.sendSuccess(() -> Component.translatable("saodg.admin.member.run", run.record.id, run.record.phase.name(),
                     run.record.eliminated.contains(player.getUUID()), run.record.members.size()), false);
+            source.sendSuccess(() -> Component.translatable("saodg.admin.member.dimension", run.record.dimensionKey().location().toString()), false);
         }
         source.sendSuccess(() -> Component.translatable("saodg.admin.member.note"), false);
     }

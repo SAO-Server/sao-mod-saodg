@@ -11,11 +11,11 @@ public final class EnemyHighlights {
         var result = new ListTag();
         if (service.runForPlayer(viewer.getUUID()) != run || !run.record.members.contains(viewer.getUUID())
                 || run.record.eliminated.contains(viewer.getUUID()) || viewer.isSpectator()
-                || !viewer.level().dimension().equals(InstanceServiceDimension.KEY) || !run.record.phase.isCombatTimed()) { return result; }
+                || !viewer.level().dimension().equals(run.record.dimensionKey()) || !run.record.phase.isCombatTimed()) { return result; }
         for (var registration : run.record.managed.values()) {
             if (result.size() >= 64) { break; }
             if (!registration.required() || run.record.confirmedEnemyDeaths.contains(registration.id())) { continue; }
-            var entity = viewer.server.getLevel(InstanceServiceDimension.KEY).getEntity(registration.id());
+            var entity = viewer.serverLevel().getEntity(registration.id());
             if (!(entity instanceof LivingEntity living) || !living.isAlive() || !service.isRegisteredEnemy(run, entity)) { continue; }
             var metadata = entity.getPersistentData().getCompound("saodg");
             if (!metadata.contains("glow_at", Tag.TAG_LONG) || entity.level().getGameTime() < metadata.getLong("glow_at")) { continue; }

@@ -25,7 +25,8 @@ public final class CompanionService implements AutoCloseable {
     private final MinecraftServer server;
     private final InstanceService instances;
     private final CompanionPort port;
-    private final Map<UUID, ChunkPos> tickets = new HashMap<>();
+    private record RecoveryTicket(ServerLevel level, ChunkPos chunk) {}
+    private final Map<UUID, RecoveryTicket> tickets = new HashMap<>();
     private final Map<UUID, Long> retryAfter = new HashMap<>();
     private final Map<UUID, Recovery> recoveries = new HashMap<>();
     private long recoveryTick = -1;
@@ -48,7 +49,6 @@ public final class CompanionService implements AutoCloseable {
         }
         return pending;
     }
-    private ServerLevel level() { return server.getLevel(InstanceServiceDimension.KEY); }
     public void restorePending(InstanceService.RuntimeRun run) {
         for (var lease : run.record.companions.values()) {
             // Restart recovery changes the run phase before entities/chunks have been reconciled.
@@ -94,20 +94,20 @@ public final class CompanionService implements AutoCloseable {
     }
     public boolean canAcceptBirth(UUID owner) {
         var run = instances.runForPlayer(owner); var player = server.getPlayerList().getPlayer(owner);
-        return run != null && run.layout != null && player != null && player.level() == level() && instances.healthy()
+        return run != null && run.layout != null && player != null && instances.inWorld(run, player) && instances.healthy()
                 && run.record.phase.isCombatTimed() && !run.record.eliminated.contains(owner) && instances.inside(run, player.blockPosition())
                 && instances.canAct(owner) && instances.encounters().legalPosition(run, player) && port.available() && run.record.companions.size() < 128
                 && run.record.companions.values().stream().filter(lease -> lease.state == CompanionLease.State.ACTIVE && lease.purpose == CompanionLease.Purpose.INSTANCE
                 && lease.binding.owner().equals(owner)).count() < 4;
     }
     public void nativeBorn(Entity entity, ServerPlayer owner, long duration) throws Exception {
-        if (!server.isSameThread() || entity.level() != level() || owner.level() != level()
+        if (!server.isSameThread() || entity.level() != owner.level()
                 || server.getPlayerList().getPlayer(owner.getUUID()) != owner || !canAcceptBirth(owner.getUUID())) { return; }
         var run = instances.runForPlayer(owner.getUUID()); var binding = port.born(entity, owner, duration);
         if (binding.isEmpty() || !binding.get().owner().equals(owner.getUUID())) { return; }
         var from = instances.encounters().roomAt(run, owner.blockPosition()); var to = instances.encounters().roomAt(run, entity.blockPosition());
         boolean safe = from != null && to != null && instances.inside(run, entity.blockPosition()) && owner.distanceToSqr(entity) <= 64
-                && instances.encounters().canMoveBetween(run, from.index(), to.index()) && level().noCollision(entity);
+                && instances.encounters().canMoveBetween(run, from.index(), to.index()) && instances.level(run).noCollision(entity);
         add(run, binding.get(), CompanionLease.Purpose.INSTANCE, safe ? entity.blockPosition() : owner.blockPosition(), safe ? to.index() : from == null ? -1 : from.index());
         instances.checkpoint();
         if (!safe) {
@@ -133,7 +133,7 @@ public final class CompanionService implements AutoCloseable {
     }
     /** Called on the server join event and during bounded reconciliation of the actual instance volume. */
     public void joined(Entity entity) throws Exception {
-        if (level() == null || entity.level() != level() || entity instanceof ServerPlayer || !instances.healthy()) { return; }
+        if (!(entity.level() instanceof ServerLevel world) || world.getServer() != server || !InstanceServiceDimension.isDungeon(world.dimension()) || entity instanceof ServerPlayer || !instances.healthy()) { return; }
         var binding = port.inspect(entity); if (binding.isEmpty()) { return; }
         var owner = server.getPlayerList().getPlayer(binding.get().owner());
         var run = instances.runForPlayer(binding.get().owner());
@@ -141,11 +141,11 @@ public final class CompanionService implements AutoCloseable {
             run = instances.runs().stream().filter(candidate -> candidate.record.companions.values().stream()
                     .anyMatch(old -> port.sameAsset(old.binding, binding.get()))).findFirst().orElse(null);
         }
-        if (run == null || !instances.inside(run, entity.blockPosition())) { return; }
+        if (!instances.inWorld(run, entity) || !instances.inside(run, entity.blockPosition())) { return; }
         boolean recovering = !run.record.phase.isCombatTimed() || run.record.eliminated.contains(binding.get().owner());
         if (recovering) {
             if (run.record.companions.values().stream().noneMatch(old -> port.sameAsset(old.binding, binding.get()))) { return; }
-        } else if (owner == null || owner.level() != level() || run.layout == null || !instances.inside(run, owner.blockPosition())) { return; }
+        } else if (owner == null || owner.level() != instances.level(run) || run.layout == null || !instances.inside(run, owner.blockPosition())) { return; }
         var room = run.layout == null ? null : instances.encounters().roomAt(run, entity.blockPosition());
         if (!recovering && room == null) { return; }
         if (add(run, binding.get(), CompanionLease.Purpose.INSTANCE, entity.blockPosition(), room == null ? -1 : room.index())) {
@@ -170,7 +170,7 @@ public final class CompanionService implements AutoCloseable {
     public UUID runId(Entity entity) {
         if (!currentBody(entity)) { return null; }
         for (var run : instances.runs()) {
-            if (!run.record.phase.isCombatTimed()) { continue; }
+            if (!instances.inWorld(run, entity) || !run.record.phase.isCombatTimed()) { continue; }
             for (var lease : run.record.companions.values()) {
                 if (lease.state != CompanionLease.State.ACTIVE || lease.purpose != CompanionLease.Purpose.INSTANCE || !lease.binding.entity().equals(entity.getUUID())
                         || run.record.eliminated.contains(lease.binding.owner())) { continue; }
@@ -186,16 +186,16 @@ public final class CompanionService implements AutoCloseable {
                 .map(lease -> lease.binding.owner()).findFirst().orElse(null);
     }
     public boolean legalPosition(InstanceService.RuntimeRun run, Entity entity, int actualRoom) {
-        return currentBody(entity) && run.record.companions.values().stream().anyMatch(lease -> lease.state == CompanionLease.State.ACTIVE && lease.purpose == CompanionLease.Purpose.INSTANCE
+        return instances.inWorld(run, entity) && currentBody(entity) && run.record.companions.values().stream().anyMatch(lease -> lease.state == CompanionLease.State.ACTIVE && lease.purpose == CompanionLease.Purpose.INSTANCE
                 && lease.binding.entity().equals(entity.getUUID()) && lease.room >= 0 && instances.encounters().canMoveBetween(run, lease.room, actualRoom));
     }
     /** A matching native deployment proves ownership, while the live index proves which body may act. */
     private boolean currentBody(Entity entity) {
-        return entity != null && server.isSameThread() && !entity.isRemoved() && level() != null && entity.level() == level()
-                && level().getEntity(entity.getUUID()) == entity;
+        return entity != null && server.isSameThread() && !entity.isRemoved() && entity.level() instanceof ServerLevel world
+                && world.getServer() == server && InstanceServiceDimension.isDungeon(world.dimension()) && world.getEntity(entity.getUUID()) == entity;
     }
     public void tick(InstanceService.RuntimeRun run) {
-        if (level() == null || !instances.healthy() || server.getTickCount() % 5 != 0) { return; }
+        if (instances.level(run) == null || !instances.healthy() || server.getTickCount() % 5 != 0) { return; }
         try {
             if (run.record.phase.isCombatTimed() && run.layout != null || run.record.phase == cn.saodg.domain.run.RunPhase.RETURNING
                     || run.record.phase == cn.saodg.domain.run.RunPhase.CLEANING) {
@@ -204,7 +204,7 @@ public final class CompanionService implements AutoCloseable {
                     Set<UUID> scanned = new HashSet<>();
                     for (var region : run.record.regions) {
                         int x = run.record.slot * 1024 + region.cell().x() * region.stride(), z = region.cell().z() * region.stride();
-                        for (Entity entity : level().getEntities((Entity) null, new net.minecraft.world.phys.AABB(x, region.baseY(), z, x + region.stride(), Math.max(112, region.baseY() + region.height()), z + region.stride()))) {
+                        for (Entity entity : instances.level(run).getEntities((Entity) null, new net.minecraft.world.phys.AABB(x, region.baseY(), z, x + region.stride(), Math.max(112, region.baseY() + region.height()), z + region.stride()))) {
                             if (!scanned.add(entity.getUUID())) { continue; }
                             if (scanned.size() > 512) { throw new IOException("saodg.companion.scan_capacity"); }
                             joined(entity);
@@ -214,9 +214,9 @@ public final class CompanionService implements AutoCloseable {
             }
             for (CompanionLease lease : new ArrayList<>(run.record.companions.values())) {
                 if (lease.state == CompanionLease.State.CONFIRMED || lease.state == CompanionLease.State.CONFLICT) { continue; }
-                Entity entity = level().getEntity(lease.binding.entity());
+                Entity entity = instances.level(run).getEntity(lease.binding.entity());
                 ServerPlayer owner = server.getPlayerList().getPlayer(lease.binding.owner());
-                boolean returning = !run.record.phase.isCombatTimed() || run.record.eliminated.contains(lease.binding.owner()) || owner == null || owner.level() != level();
+                boolean returning = !run.record.phase.isCombatTimed() || run.record.eliminated.contains(lease.binding.owner()) || owner == null || owner.level() != instances.level(run);
                 if (returning || lease.state == CompanionLease.State.RETURN_INTENT || entity == null || entity.isRemoved() || !port.matches(lease.binding, entity)) {
                     if (server.getTickCount() >= retryAfter.getOrDefault(lease.id, 0L)) { recall(run, lease); }
                     continue;
@@ -282,16 +282,18 @@ public final class CompanionService implements AutoCloseable {
             }
             recovery = new Recovery(new ArrayList<>(chunks)); recoveries.put(lease.id, recovery);
         }
-        ChunkPos current = tickets.get(lease.id);
+        RecoveryTicket current = tickets.get(lease.id);
         if (current != null) {
-            if (!level().areEntitiesLoaded(current.toLong()) || server.getTickCount() - recovery.requested < 2) { return CompanionPort.Recall.WAITING; }
+            if (!current.level().areEntitiesLoaded(current.chunk().toLong()) || server.getTickCount() - recovery.requested < 2) { return CompanionPort.Recall.WAITING; }
             release(lease.id); recovery.cursor++;
         }
         if (recovery.cursor >= recovery.chunks.size()) { return port.missingAfterScan(lease.binding); }
         if (recoveryTick != server.getTickCount()) { recoveryTick = server.getTickCount(); primedThisTick = 0; }
         if (tickets.size() >= 16 || primedThisTick >= 2) { return CompanionPort.Recall.WAITING; }
-        ChunkPos next = recovery.chunks.get(recovery.cursor); tickets.put(lease.id, next); recovery.requested = server.getTickCount(); primedThisTick++;
-        level().getChunkSource().addRegionTicket(TICKET, next, 2, lease.id, true); level().getChunk(next.x, next.z);
+        ChunkPos next = recovery.chunks.get(recovery.cursor);
+        ServerLevel world = instances.level(run);
+        tickets.put(lease.id, new RecoveryTicket(world, next)); recovery.requested = server.getTickCount(); primedThisTick++;
+        world.getChunkSource().addRegionTicket(TICKET, next, 2, lease.id, true); world.getChunk(next.x, next.z);
         return CompanionPort.Recall.WAITING;
     }
     public boolean settled(InstanceService.RuntimeRun run) { return run.record.companions.values().stream().allMatch(lease -> lease.state == CompanionLease.State.CONFIRMED); }
@@ -302,7 +304,7 @@ public final class CompanionService implements AutoCloseable {
     public void followTeleport(InstanceService.RuntimeRun run, ServerPlayer owner, int room) throws IOException {
         for (var lease : new ArrayList<>(run.record.companions.values())) {
             if (lease.purpose != CompanionLease.Purpose.INSTANCE || lease.state != CompanionLease.State.ACTIVE || !lease.binding.owner().equals(owner.getUUID())) { continue; }
-            Entity entity = level().getEntity(lease.binding.entity());
+            Entity entity = instances.level(run).getEntity(lease.binding.entity());
             try { if (entity != null && port.matches(lease.binding, entity) && !move(run, lease, entity, room)) { recall(run, lease); } }
             catch (Exception error) { throw new IOException("saodg.companion.return_pending", error); }
         }
@@ -312,8 +314,8 @@ public final class CompanionService implements AutoCloseable {
         var placed = run.layout.rooms().get(room); var definition = run.snapshot.rooms().get(placed.definitionId());
         BlockPos position = StructurePlacer.world(run.record.slot, placed, definition, definition.arrival());
         var destination = new net.minecraft.world.phys.Vec3(position.getX() + .5, position.getY(), position.getZ() + .5);
-        if (!ReturnLocation.safe(level(), destination.x, destination.y, destination.z)
-                || !level().noCollision(entity, entity.getBoundingBox().move(destination.subtract(entity.position())))) { return false; }
+        if (!ReturnLocation.safe(instances.level(run), destination.x, destination.y, destination.z)
+                || !instances.level(run).noCollision(entity, entity.getBoundingBox().move(destination.subtract(entity.position())))) { return false; }
         entity.moveTo(destination.x, destination.y, destination.z, entity.getYRot(), entity.getXRot());
         entity.fallDistance = 0; lease.position = position; lease.room = room; return true;
     }
@@ -321,7 +323,8 @@ public final class CompanionService implements AutoCloseable {
         String key = run.record.id + ":" + error.getMessage(); if (warned.add(key)) { Saodg.LOGGER.warn("SAODG companion operation pending for {}", run.record.id, error); }
     }
     private void release(UUID lease) {
-        ChunkPos chunk = tickets.remove(lease); if (chunk != null && level() != null) { level().getChunkSource().removeRegionTicket(TICKET, chunk, 2, lease, true); }
+        RecoveryTicket ticket = tickets.remove(lease);
+        if (ticket != null) { ticket.level().getChunkSource().removeRegionTicket(TICKET, ticket.chunk(), 2, lease, true); }
     }
     public void closed(InstanceService.RuntimeRun run) {
         run.record.companions.keySet().forEach(this::release); run.record.companions.keySet().forEach(retryAfter::remove); run.record.companions.keySet().forEach(recoveries::remove);

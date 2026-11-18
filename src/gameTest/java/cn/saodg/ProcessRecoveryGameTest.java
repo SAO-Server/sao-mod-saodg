@@ -72,9 +72,9 @@ public final class ProcessRecoveryGameTest {
         var directory = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getParent();
         if (!preparingSettlement() || !directory.getFileName().toString().startsWith("gameTestServer-recovery-")) { throw new IllegalStateException("Settlement halt requires its explicit isolated experiment"); }
         helper.assertTrue(run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING && run.rewardChest != null
-                        && server.getLevel(InstanceServiceDimension.KEY).getBlockState(run.rewardChest).is(cn.saodg.platform.forge.SaodgRegistries.REWARD_CHEST.get()),
+                        && runtime.level(run).getEntity(run.rewardChestEntity) instanceof cn.saodg.platform.forge.entity.DungeonRewardChest,
                 "The crash must follow actual boss completion and reward chest placement");
-        var fixture = new CompoundTag(); fixture.putBoolean("settlement", true); fixture.putUUID("player", player.getUUID()); fixture.putUUID("run", run.record.id); fixture.putInt("slot", run.record.slot);
+        var fixture = new CompoundTag(); fixture.putBoolean("settlement", true); fixture.putUUID("player", player.getUUID()); fixture.putUUID("run", run.record.id); fixture.putInt("slot", run.record.slot); fixture.putLong("dimension_number", run.record.dimensionNumber);
         fixture.put("home", new ReturnLocation(helper.getLevel().dimension(), 1000.5, 70, 1000.5, 0, 0, GameType.CREATIVE).save());
         var offers = new net.minecraft.nbt.ListTag();
         runtime.rewards().offers(player.getUUID()).stream().filter(value -> value.runId().equals(run.record.id)).sorted(java.util.Comparator.comparing(value -> value.id().toString()))
@@ -123,23 +123,14 @@ public final class ProcessRecoveryGameTest {
         boolean cleanup = "cleanup".equals(System.getProperty("saodg.recoveryCheckpoint"));
         int[] cleanupBaseline = {0};
         int totalWrites = runtime.run(runId).placer.remaining();
-        helper.onEachTick(() -> {
+        Runnable crashAtCheckpoint = () -> {
             try {
                 var run = runtime.run(runId);
                 helper.assertTrue(run != null && (cleanup || run.record.phase != cn.saodg.domain.run.RunPhase.RETURNING), "The fixture must exist before deliberate interruption");
                 if (cleanup) {
-                    if (run.record.phase == cn.saodg.domain.run.RunPhase.EXPLORING && cleanupBaseline[0] == 0) {
-                        cleanupBaseline[0] = occupiedBlocks(server, slot, run.record.save().getList("regions", Tag.TAG_COMPOUND));
-                        helper.assertTrue(cleanupBaseline[0] > 0, "Cleanup must start from real placed rooms");
-                        runtime.abort(runId, "cleanup_interruption_fixture"); return;
-                    }
-                    if (run.record.phase != cn.saodg.domain.run.RunPhase.CLEANING || run.cleanup == null) { return; }
-                    var middle = run.record.regions.get(run.record.regions.size() / 2);
-                    var tail = run.record.regions.get(run.record.regions.size() - 1);
-                    var dungeon = server.getLevel(InstanceServiceDimension.KEY);
-                    if (!dungeon.getBlockState(regionBase(slot, middle.cell().x(), middle.cell().z(), middle.stride())).isAir()) { return; }
-                    helper.assertTrue(!dungeon.getBlockState(regionBase(slot, tail.cell().x(), tail.cell().z(), tail.stride())).isAir(),
-                            "Interrupt only after the middle floor is erased while the final room still exists");
+                    helper.assertTrue(run.record.phase == cn.saodg.domain.run.RunPhase.CLEANING
+                                    && run.record.dimensionDisposing && run.cleanup != null && run.cleanup.ticketCount() == 0,
+                            "Interrupt only after the disposal intent is durable and audit tickets are released");
                 }
                 if (generation) {
                     helper.assertTrue(run.record.phase == cn.saodg.domain.run.RunPhase.GENERATING && run.placer.remaining() > 0,
@@ -148,17 +139,17 @@ public final class ProcessRecoveryGameTest {
                 } else if (!cleanup && run.record.phase != cn.saodg.domain.run.RunPhase.EXPLORING) { return; }
                 runtime.checkpoint(); server.saveEverything(false, true, true);
                 var disk = PlayerSaveBarrier.singlePlayerFiles(server).read(player.getUUID());
-                helper.assertTrue(disk != null && disk.getString("Dimension").equals(generation || cleanup ? original.dimension().location().toString() : "saodg:dungeon")
+                helper.assertTrue(disk != null && disk.getString("Dimension").equals(generation || cleanup ? original.dimension().location().toString() : run.record.dimensionKey().location().toString())
                                 && disk.getInt("playerGameType") == (generation || cleanup ? original.gameMode().getId() : GameType.ADVENTURE.getId()),
                         "The crash must preserve a real player file in the correct pre/post-admission dimension and mode");
-                var fixture = new CompoundTag(); fixture.putUUID("player", player.getUUID()); fixture.putUUID("run", runId); fixture.putInt("slot", slot);
+                var fixture = new CompoundTag(); fixture.putUUID("player", player.getUUID()); fixture.putUUID("run", runId); fixture.putInt("slot", slot); fixture.putLong("dimension_number", run.record.dimensionNumber);
                 var arena = run.layout.rooms().stream().filter(room -> room.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS).findFirst().orElseThrow();
                 var arenaBase = cn.saodg.platform.forge.StructurePlacer.origin(slot, arena);
                 helper.assertTrue(arena.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN)
-                                && (generation || !server.getLevel(InstanceServiceDimension.KEY).getBlockState(arenaBase).isAir()), "The abrupt exit must retain its detached-arena reservation");
+                                && (generation || !runtime.level(run).getBlockState(arenaBase).isAir()), "The abrupt exit must retain its detached-arena reservation");
                 if (generation) {
                     var placedBase = cn.saodg.platform.forge.StructurePlacer.origin(slot, run.layout.rooms().get(0));
-                    helper.assertTrue(!server.getLevel(InstanceServiceDimension.KEY).getBlockState(placedBase).isAir()
+                    helper.assertTrue(!runtime.level(run).getBlockState(placedBase).isAir()
                                     && player.level() == helper.getLevel() && runtime.pendingReturns() == 1
                                     && runtime.slots().get(slot).state() == cn.saodg.domain.instance.SlotAllocator.State.RESERVED,
                             "Partly written rooms must be real while the player remains outside with a durable RESERVED slot and return marker");
@@ -173,18 +164,18 @@ public final class ProcessRecoveryGameTest {
                 }
                 if (cleanup) {
                     var regions = run.record.save().getList("regions", Tag.TAG_COMPOUND).copy();
-                    int remaining = occupiedBlocks(server, slot, regions);
-                    helper.assertTrue(remaining > 0 && remaining < cleanupBaseline[0] && player.level() == helper.getLevel()
-                                    && runtime.pendingReturns() == 0 && run.cleanup.ticketCount() > 0
+                    int remaining = occupiedBlocks(runtime.level(run), slot, regions);
+                    helper.assertTrue(remaining > 0 && remaining == cleanupBaseline[0] && player.level() == helper.getLevel()
+                                    && runtime.pendingReturns() == 0 && run.cleanup.ticketCount() == 0
                                     && runtime.slots().get(slot).state() == cn.saodg.domain.instance.SlotAllocator.State.CLEANING,
-                            "Partial cleanup must preserve real residual blocks and its CLEANING lease after the actual member return");
+                            "Disposal must keep the run terrain intact until storage is closed");
                     fixture.putBoolean("cleanup", true); fixture.putInt("initial_blocks", cleanupBaseline[0]); fixture.putInt("remaining_blocks", remaining);
                     fixture.put("regions", regions); fixture.put("review", review(runtime, player.getUUID(), runId).copy());
                     var journal = new AtomicNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt")).load();
                     helper.assertTrue(journal != null && journal.getList("runs", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
                                     .anyMatch(value -> value.getUUID("id").equals(runId) && value.getString("phase").equals("CLEANING")
-                                            && value.getList("regions", Tag.TAG_COMPOUND).equals(regions)),
-                            "The durable world journal must retain CLEANING and its exact cleanup manifest");
+                                            && value.getBoolean("dimension_disposing") && value.getList("regions", Tag.TAG_COMPOUND).equals(regions)),
+                            "The durable journal must confirm the disposal intent and its dimension manifest");
                     System.out.println("SAODG_CLEANUP_PARTIAL initial=" + cleanupBaseline[0] + " remaining=" + remaining);
                 }
                 fixture.putInt("arena_x", arenaBase.getX()); fixture.putInt("arena_y", arenaBase.getY()); fixture.putInt("arena_z", arenaBase.getZ());
@@ -194,6 +185,25 @@ public final class ProcessRecoveryGameTest {
                 System.out.println("SAODG_RECOVERY_CRASH_READY " + runId); System.out.flush();
                 Runtime.getRuntime().halt(73); // Explicit experiment only: skip all shutdown/stop/return callbacks.
             } catch (Exception error) { throw new GameTestAssertException("Recovery preparation failed: " + error); }
+        };
+        if (!cleanup) { helper.onEachTick(crashAtCheckpoint); return; }
+        java.util.function.Consumer<net.minecraftforge.event.level.LevelEvent.Unload> unload = event -> {
+            var run = runtime.run(runId);
+            if (run != null && event.getLevel() == runtime.level(run)) { crashAtCheckpoint.run(); }
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(unload);
+        helper.onEachTick(() -> {
+            var run = runtime.run(runId);
+            if (run == null) {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(unload);
+                throw new GameTestAssertException("Dimension was removed without the intentional unload interruption");
+            }
+            if (run.record.phase != cn.saodg.domain.run.RunPhase.EXPLORING || cleanupBaseline[0] != 0) { return; }
+            try {
+                cleanupBaseline[0] = occupiedBlocks(runtime.level(run), slot, run.record.save().getList("regions", Tag.TAG_COMPOUND));
+                helper.assertTrue(cleanupBaseline[0] > 0, "Disposal must start from real placed rooms");
+                runtime.abort(runId, "cleanup_interruption_fixture");
+            } catch (Exception error) { throw new GameTestAssertException("Cleanup interruption setup failed: " + error); }
         });
     }
 
@@ -241,37 +251,15 @@ public final class ProcessRecoveryGameTest {
                                 && (value.cleanup == null || value.cleanup.ticketCount() == 0)),
                         "Only verified cleanup releases the crashed run's slot and tickets");
                 if (fixture.getBoolean("generation") || fixture.getBoolean("cleanup")) {
-                    helper.assertTrue(observedCleanup[0] != null && observedCleanup[0].ticketCount() == 0,
-                            "The actual recovered cleanup job must release its tickets before its runtime index is removed");
+                    helper.assertTrue(fixture.getBoolean("cleanup") ? observedCleanup[0] == null
+                                    : observedCleanup[0] != null && observedCleanup[0].ticketCount() == 0,
+                            "Recovery must resume disposal directly or finish and release a fresh audit after partial generation");
                     helper.assertTrue(fixture.getBoolean("cleanup")
-                                    ? fixture.getInt("remaining_blocks") > 0 && fixture.getInt("remaining_blocks") < fixture.getInt("initial_blocks")
+                                    ? fixture.getInt("remaining_blocks") > 0 && fixture.getInt("remaining_blocks") == fixture.getInt("initial_blocks")
                                     : fixture.getInt("remaining_writes") > 0 && fixture.getInt("remaining_writes") <= fixture.getInt("total_writes") / 2,
                             "Recovery must use saved evidence of actual partial placement or cleanup");
-                    var dungeon = server.getLevel(InstanceServiceDimension.KEY);
-                    for (Tag value : fixture.getList("regions", Tag.TAG_COMPOUND)) {
-                        var region = (CompoundTag) value; int stride = cn.saodg.infrastructure.persistence.RunRecord.regionStride(region);
-                        var base = new BlockPos(slot * 1024 + region.getInt("x") * stride, 64, region.getInt("z") * stride);
-                        for (var at : BlockPos.betweenClosed(base, base.offset(stride - 1, region.getInt("height") - 1, stride - 1))) {
-                            helper.assertTrue(dungeon.getBlockState(at).isAir(), "Restart must erase every reserved partial-room/connector block using its persisted stride");
-                        }
-                    }
                 }
-                if (fixture.contains("arena_height")) {
-                    var arenaBase = new BlockPos(fixture.getInt("arena_x"), fixture.getInt("arena_y"), fixture.getInt("arena_z"));
-                    var dungeon = server.getLevel(InstanceServiceDimension.KEY);
-                    for (var at : BlockPos.betweenClosed(arenaBase, arenaBase.offset(47, fixture.getInt("arena_height") - 1, 47))) {
-                        helper.assertTrue(dungeon.getBlockState(at).isAir(), "Process restart must clean the saved detached arena even though no layout snapshot is regenerated");
-                    }
-                }
-                runtime.loggedIn(player); runtime.checkpoint();
-                helper.assertTrue(review(runtime, playerId, runId).equals(initial), "Repeated login/checkpoint cannot rewrite or duplicate the review");
-                var disk = PlayerSaveBarrier.singlePlayerFiles(server).read(playerId);
-                helper.assertTrue(disk.getString("Dimension").equals(home.dimension().location().toString()) && disk.getInt("playerGameType") == home.gameMode().getId(),
-                        "The returned position/mode must also have a real player-file receipt");
-                var inventory = disk.getList("Inventory", Tag.TAG_COMPOUND);
-                helper.assertTrue(inventory.size() == 1 && inventory.getCompound(0).getByte("Slot") == 0
-                                && ItemStack.of(inventory.getCompound(0)).is(Items.DIAMOND) && ItemStack.of(inventory.getCompound(0)).getCount() == 3,
-                        "The read-back player file must preserve exactly the original inventory too");
+                assertDimensionDisposed(helper, fixture.getLong("dimension_number"));
                 if (settlement) {
                     helper.assertTrue(runtime.rewards().offers(playerId).stream().filter(value -> value.runId().equals(runId)).count() == 2, "Cleanup cannot create or remove personal reward plans");
                     for (Tag value : fixture.getList("offers", Tag.TAG_COMPOUND)) {
@@ -290,6 +278,16 @@ public final class ProcessRecoveryGameTest {
         });
     }
 
+    static void assertDimensionDisposed(GameTestHelper helper, long number) {
+        var server = helper.getLevel().getServer();
+        var key = InstanceServiceDimension.key(number);
+        var parent = server.getWorldPath(LevelResource.ROOT).resolve("dimensions/saodg");
+        String name = key.location().getPath();
+        helper.assertTrue(number > 0 && server.getLevel(key) == null && !Files.exists(parent.resolve(name))
+                        && !Files.exists(parent.resolve("retired_" + name)),
+                "The temporary dimension and its disk data must both be gone");
+    }
+
     private static CompoundTag review(InstanceService runtime, UUID player, UUID run) {
         var matches = runtime.resultSummaries(player, 100).stream().map(value -> (CompoundTag) value).filter(value -> value.getUUID("id").equals(run)).toList();
         if (matches.size() != 1) { throw new IllegalStateException("Expected exactly one durable recovery review"); } return matches.get(0);
@@ -297,8 +295,8 @@ public final class ProcessRecoveryGameTest {
     private static BlockPos regionBase(int slot, int x, int z, int stride) {
         return new BlockPos(slot * 1024 + x * stride, 64, z * stride);
     }
-    private static int occupiedBlocks(MinecraftServer server, int slot, net.minecraft.nbt.ListTag regions) {
-        int occupied = 0; var dungeon = server.getLevel(InstanceServiceDimension.KEY);
+    private static int occupiedBlocks(net.minecraft.server.level.ServerLevel dungeon, int slot, net.minecraft.nbt.ListTag regions) {
+        int occupied = 0;
         for (Tag value : regions) {
             var region = (CompoundTag) value; int stride = cn.saodg.infrastructure.persistence.RunRecord.regionStride(region);
             var base = regionBase(slot, region.getInt("x"), region.getInt("z"), stride);

@@ -24,7 +24,7 @@ public final class SaoIceBowHooks {
     private static final Map<MinecraftServer, IdentityHashMap<Object, CastBirth>> CASTS = new WeakHashMap<>();
     private static final Map<MinecraftServer, IdentityHashMap<Object, TrailBirth>> TRAILS = new WeakHashMap<>();
     private static final Map<MinecraftServer, Integer> PRUNED = new WeakHashMap<>();
-    private static boolean scoped(ServerPlayer source) { return source.level().dimension().equals(InstanceServiceDimension.KEY) || SaodgApi.isManaged(source); }
+    private static boolean scoped(ServerPlayer source) { return InstanceServiceDimension.isDungeon(source.level().dimension()) || SaodgApi.isManaged(source); }
     public static boolean castAdded(ServerPlayer source, Object record) {
         if (!SaoSkillHooks.cast(source)) { return false; }
         if (!(record instanceof SaoIceCastAccess cast)) { return !scoped(source); }

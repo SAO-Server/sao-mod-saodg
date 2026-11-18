@@ -209,7 +209,7 @@ public final class UiSyncService {
             view.putInt("completed", run.record.completed.size()); view.putInt("total", run.layout.rooms().size());
             view.putInt("secrets", run.record.secrets.size()); view.putInt("deaths", run.record.deaths);
             view.put("participation", instances.participation(player.getUUID()));
-            var current = !readOnly && player.level().dimension().equals(InstanceServiceDimension.KEY) ? instances.encounters().roomAt(run, player.blockPosition()) : null;
+            var current = !readOnly && instances.inWorld(run, player) ? instances.encounters().roomAt(run, player.blockPosition()) : null;
             view.putInt("current_room", current == null ? -1 : current.index());
             boolean bossArena = readOnly ? run.record.phase == cn.saodg.domain.run.RunPhase.BOSS_ACTIVE || run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING
                     : current != null && current.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && current.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN);
@@ -265,7 +265,7 @@ public final class UiSyncService {
                 entry.putBoolean("eliminated", run.record.eliminated.contains(id));
                 entry.putBoolean("self", id.equals(player.getUUID()));
                 if (online != null && !run.record.eliminated.contains(id) && instances.runForPlayer(id) == run
-                        && online.level().dimension().equals(InstanceServiceDimension.KEY)) {
+                        && instances.inWorld(run, online)) {
                     float health = online.getHealth(), maximum = online.getMaxHealth();
                     if (!online.hasDisconnected() && online.isAlive() && Float.isFinite(health) && Float.isFinite(maximum) && maximum > 0) {
                         entry.putFloat("health", Math.max(0, Math.min(health, maximum)));

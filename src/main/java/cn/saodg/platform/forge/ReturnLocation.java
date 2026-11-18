@@ -56,11 +56,11 @@ public record ReturnLocation(ResourceKey<Level> dimension, double x, double y, d
      */
     public ReturnLocation safeDestination(MinecraftServer server, ServerPlayer player) throws IOException {
         ServerLevel original = server.getLevel(dimension);
-        if (original != null && !dimension.equals(InstanceServiceDimension.KEY) && safe(original, x, y, z)) { return this; }
+        if (original != null && !InstanceServiceDimension.isDungeon(dimension) && safe(original, x, y, z)) { return this; }
         if (SaodgConfig.RETURN_HUB_ENABLED.get()) {
             ResourceLocation hubId = ResourceLocation.tryParse(SaodgConfig.RETURN_HUB_DIMENSION.get());
             double hubX = SaodgConfig.RETURN_HUB_X.get(), hubY = SaodgConfig.RETURN_HUB_Y.get(), hubZ = SaodgConfig.RETURN_HUB_Z.get();
-            if (hubId != null && !hubId.equals(InstanceServiceDimension.KEY.location())
+            if (hubId != null && !InstanceServiceDimension.isDungeonId(hubId)
                     && Double.isFinite(hubX) && Double.isFinite(hubY) && Double.isFinite(hubZ)) {
                 ResourceKey<Level> hubKey = ResourceKey.create(Registries.DIMENSION, hubId);
                 ServerLevel hub = server.getLevel(hubKey);
@@ -71,7 +71,7 @@ public record ReturnLocation(ResourceKey<Level> dimension, double x, double y, d
         }
         if (player != null) {
             var anchor = playerRespawn(player);
-            if (anchor != null && !anchor.dimension().equals(InstanceServiceDimension.KEY)) {
+            if (anchor != null && !InstanceServiceDimension.isDungeon(anchor.dimension())) {
                 ServerLevel level = server.getLevel(anchor.dimension());
                 if (level != null && safe(level, anchor.x(), anchor.y(), anchor.z())) {
                     return new ReturnLocation(anchor.dimension(), anchor.x(), anchor.y(), anchor.z(), yaw, pitch, gameMode);

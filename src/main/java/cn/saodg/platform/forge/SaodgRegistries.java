@@ -36,7 +36,7 @@ public final class SaodgRegistries {
             @Override public String getDescriptionId() { return "item.saodg." + id; }
             @Override public void registerBlocks(java.util.Map<net.minecraft.world.level.block.Block, Item> map, Item item) { /* Preserve vanilla block-to-item mappings. */ }
             @Override public net.minecraft.world.InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
-                if (context.getPlayer() == null || !context.getPlayer().isCreative() || context.getLevel().dimension().equals(InstanceServiceDimension.KEY)) { return net.minecraft.world.InteractionResult.FAIL; }
+                if (context.getPlayer() == null || !context.getPlayer().isCreative() || InstanceServiceDimension.isDungeon(context.getLevel().dimension())) { return net.minecraft.world.InteractionResult.FAIL; }
                 return super.useOn(context);
             }
         });

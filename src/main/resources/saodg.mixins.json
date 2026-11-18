@@ -22,6 +22,7 @@
         "DungeonScreenShakeMixin",
         "ArrowPickupAccess",
         "PlayerSaveAccess",
+        "DungeonWorldAccess",
         "BowDebitMixin",
         "CrossbowDebitMixin",
         "TridentDebitMixin",

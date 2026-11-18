@@ -3,7 +3,6 @@ package cn.saodg;
 import cn.saodg.application.InstanceService;
 import cn.saodg.domain.instance.SlotAllocator;
 import cn.saodg.domain.run.RunPhase;
-import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.SaodgConfig;
 import cn.saodg.platform.forge.StructurePlacer;
 import com.mojang.authlib.GameProfile;
@@ -164,7 +163,7 @@ public final class ReconnectGameTest {
                                     && !run.disconnectedSince.containsKey(memberId),
                             "Rejoin must exclude offline ticks without erasing prior online watchdog time");
                     check(member.player() != originalBody && server.getPlayerList().getPlayer(memberId) == member.player(), "Rejoin must publish a different actual body with the same UUID");
-                    check(member.player().level().dimension().equals(InstanceServiceDimension.KEY)
+                    check(member.player().level().dimension().equals(run.record.dimensionKey())
                                     && member.player().position().distanceToSqr(arrival.getX() + .5, arrival.getY(), arrival.getZ() + .5) < .01
                                     && runtime.ownerOf(member.player()).equals(run.record.id) && runtime.ownerOf(originalBody) == null,
                             "Real login event must send the new body to the trusted non-entry arrival and cannot reauthorize the old body");
@@ -199,7 +198,7 @@ public final class ReconnectGameTest {
                     UUID leaderId = leader.player().getUUID(); ServerPlayer oldLeader = leader.player();
                     leader = join(leaderId, "rejoin_leader");
                     check(run.record.id.equals(runtime.ownerOf(leader.player())) && runtime.ownerOf(oldLeader) == null
-                                    && leader.player().level().dimension().equals(InstanceServiceDimension.KEY)
+                                    && leader.player().level().dimension().equals(run.record.dimensionKey())
                                     && leaderInventory.equals(leader.player().getInventory().save(new ListTag())),
                             "Last eligible member can actually reconnect inside the window without authorizing the old body");
                     disconnect(leader); disconnectedAt = server.getTickCount(); stage = 6;
@@ -246,7 +245,7 @@ public final class ReconnectGameTest {
                     var startBoss = runtime.encounters().getClass().getDeclaredMethod("startBoss", InstanceService.RuntimeRun.class);
                     startBoss.setAccessible(true); startBoss.invoke(runtime.encounters(), run);
                     bossState = runtime.encounters().rooms(run.record.id).values().stream().filter(value -> value.boss != null).findFirst().orElseThrow().boss;
-                    boss = (net.minecraft.world.entity.LivingEntity) helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY).getEntity(bossState.entity);
+                    boss = (net.minecraft.world.entity.LivingEntity) runtime.level(run).getEntity(bossState.entity);
                     check(boss != null && run.record.phase == RunPhase.BOSS_ACTIVE, "Production arena transfer and boss spawn must finish");
                     leaderInventory = leader.player().getInventory().save(new ListTag()); stage++;
                 }
@@ -309,7 +308,7 @@ public final class ReconnectGameTest {
             leader = join(oldLeader.getUUID(), "rejoin_leader"); member = join(memberId, "rejoin_member");
             for (Actor actor : List.of(leader, member)) {
                 check(run.record.id.equals(runtime.ownerOf(actor.player()))
-                                && actor.player().level().dimension().equals(InstanceServiceDimension.KEY)
+                                && actor.player().level().dimension().equals(run.record.dimensionKey())
                                 && runtime.encounters().roomAt(run, actor.player().blockPosition()).kind() == cn.saodg.domain.layout.Layout.Kind.BOSS,
                         "Actual replacement bodies must rejoin the independent boss arena");
             }

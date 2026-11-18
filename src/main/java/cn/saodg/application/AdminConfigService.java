@@ -60,7 +60,7 @@ public final class AdminConfigService {
         boolean hubEnabled = (Boolean) changes.getOrDefault(AdminConfigCatalog.entry("safeReturn.hubEnabled"), SaodgConfig.RETURN_HUB_ENABLED.get());
         if (hubEnabled || changes.containsKey(AdminConfigCatalog.entry("safeReturn.hubDimension"))) {
             var key = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(dimension));
-            if (key.equals(InstanceServiceDimension.KEY) || server.getLevel(key) == null) { throw new IllegalArgumentException("saodg.config.dimension"); }
+            if (InstanceServiceDimension.isDungeon(key) || server.getLevel(key) == null) { throw new IllegalArgumentException("saodg.config.dimension"); }
         }
         try {
             changes.forEach(AdminConfigCatalog.Entry::set);

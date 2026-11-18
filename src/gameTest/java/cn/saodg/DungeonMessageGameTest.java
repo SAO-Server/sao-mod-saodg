@@ -4,7 +4,6 @@ import cn.saodg.application.InstanceService;
 import cn.saodg.bootstrap.Saodg;
 import cn.saodg.domain.instance.SlotAllocator;
 import cn.saodg.domain.run.RunPhase;
-import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.SaodgConfig;
 import cn.saodg.platform.forge.UiSyncService;
 import net.minecraft.core.BlockPos;
@@ -95,7 +94,7 @@ public final class DungeonMessageGameTest {
                     }
                     if (second.record.phase != RunPhase.EXPLORING) { return; }
                     check(first.record.slot != second.record.slot, "Concurrent parties must own different slots");
-                    for (int i = 0; i < 4; i++) { check(actors.get(i).player().level().dimension().equals(InstanceServiceDimension.KEY), "All four members must be admitted to the shared dimension"); }
+                    for (int i = 0; i < 4; i++) { check(actors.get(i).player().level() == runtime.level(i < 2 ? first : second), "All four members must be admitted to their party dimension"); }
                     verifyMessages(first, second); verifyContexts();
                     runtime.leave(actors.get(0).player()); verifyNotice(first, Set.of(1));
                     verifyChat(0, Set.of(0, 4, 5));
@@ -144,7 +143,7 @@ public final class DungeonMessageGameTest {
             var visitor = actors.get(5).player(); var homeLevel = visitor.serverLevel();
             // Admission correctly rejects ordinary travel; force only this fixture's level lookup,
             // synchronously, to exercise an unbound dungeon visitor without weakening that gate.
-            visitor.setServerLevel(helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY));
+            visitor.setServerLevel(runtime.level(own));
             try { verifyChat(5, Set.of(5)); verifyChat(4, Set.of(4)); }
             finally { visitor.setServerLevel(homeLevel); }
             // Console broadcasts stay explicit server announcements.

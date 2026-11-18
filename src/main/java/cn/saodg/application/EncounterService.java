@@ -136,7 +136,7 @@ public final class EncounterService {
             for (var roomEntry : entry.getValue().entrySet()) {
                 BossRuntime state = roomEntry.getValue().boss;
                 if (state == null) { continue; }
-                Entity found = level().getEntity(state.entity);
+                Entity found = level(run) == null ? null : level(run).getEntity(state.entity);
                 if (run == null || !instances.healthy() || run.record.phase != RunPhase.BOSS_ACTIVE
                         || !(found instanceof LivingEntity boss) || !boss.isAlive()) { state.bar.removeAllPlayers(); continue; }
                 if (boss instanceof DungeonEnemy sentinel) { sentinel.sentinelPresentation(state.stages.phase().ordinal(), state.combat.presentation(server.getTickCount(), state.stages.phase())); }
@@ -150,7 +150,7 @@ public final class EncounterService {
                 Set<ServerPlayer> visible = new HashSet<>();
                 for (UUID member : run.record.members) {
                     ServerPlayer player = server.getPlayerList().getPlayer(member);
-                    if (player == null || !player.isAlive() || run.record.eliminated.contains(member) || player.level() != level()) { continue; }
+                    if (player == null || !player.isAlive() || run.record.eliminated.contains(member) || player.level() != level(run)) { continue; }
                     var placed = roomAt(run, player.blockPosition());
                     if (placed != null && placed.index() == roomEntry.getKey()) { visible.add(player); }
                 }
@@ -159,7 +159,7 @@ public final class EncounterService {
             }
         }
     }
-    private ServerLevel level() { return Objects.requireNonNull(server.getLevel(cn.saodg.platform.forge.InstanceServiceDimension.KEY)); }
+    private ServerLevel level(InstanceService.RuntimeRun run) { return instances.level(run); }
     private Map<Integer, RoomRuntime> mutableRooms(InstanceService.RuntimeRun run) { return rooms.computeIfAbsent(run.record.id, ignored -> new HashMap<>()); }
 
     public void tick(InstanceService.RuntimeRun run) throws IOException {
@@ -203,9 +203,9 @@ public final class EncounterService {
                 UUID actor = room.shortCircuitActor; room.shortCircuitActor = null;
                 var player = server.getPlayerList().getPlayer(actor); var at = player == null ? null : roomAt(run, player.blockPosition());
                 if (player != null && player.isAlive() && instances.canAct(actor) && legalPosition(run, player) && at != null && at.index() == roomId) {
-                    var bolt = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(level());
-                    if (bolt != null) { bolt.setVisualOnly(true); bolt.moveTo(player.getX(), player.getY(), player.getZ()); level().addFreshEntity(bolt); }
-                    player.hurt(level().damageSources().lightningBolt(), 5);
+                    var bolt = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(level(run));
+                    if (bolt != null) { bolt.setVisualOnly(true); bolt.moveTo(player.getX(), player.getY(), player.getZ()); level(run).addFreshEntity(bolt); }
+                    player.hurt(level(run).damageSources().lightningBolt(), 5);
                 }
             }
             boolean occupied = fighters.stream().anyMatch(player -> { var at = roomAt(run, player.blockPosition()); return at != null && at.index() == roomId; });
@@ -308,7 +308,7 @@ public final class EncounterService {
         }
         List<Mob> prepared = new ArrayList<>();
         var random = cn.saodg.domain.encounter.RoomEnemyRoster.random(run.record.seed, roomId, progress.wave());
-        var survey = boss ? List.<RoomSpawnPlacement.Spot>of() : RoomSpawnPlacement.survey(level(), run.record.slot, placed, definition);
+        var survey = boss ? List.<RoomSpawnPlacement.Spot>of() : RoomSpawnPlacement.survey(level(run), run.record.slot, placed, definition);
         var beforePortal = RoomSpawnPlacement.beforePortal(run.record.slot, placed, definition);
         var occupied = new ArrayList<RoomSpawnPlacement.Spot>();
         var placementPolicy = run.record.encounterTuning.placement();
@@ -321,36 +321,36 @@ public final class EncounterService {
                     ? run.record.encounterTuning.profile().select(random, run.record.encounterTuning.supportMobs(), run.record.nativeEntities, waveDefinition.isMiniboss(i)) : "";
             if (profileType.equals("AUTO")) { profileType = ""; }
             Mob enemy = !profileType.isEmpty() ? cn.saodg.domain.encounter.NativeEncounterIds.approved(profileType)
-                    ? cn.saodg.integration.NativeEncounterEntities.create(level(), profileType)
-                    : cn.saodg.platform.forge.RoomEnemyTypes.create(profileType, level()) : !boss && !configuredType.equals("AUTO")
+                    ? cn.saodg.integration.NativeEncounterEntities.create(level(run), profileType)
+                    : cn.saodg.platform.forge.RoomEnemyTypes.create(profileType, level(run)) : !boss && !configuredType.equals("AUTO")
                     ? cn.saodg.platform.forge.RoomEnemyTypes.create(configuredType.equals("CONSTRUCTS")
-                        ? cn.saodg.domain.encounter.RoomEnemyRoster.select(random, false, false, false) : configuredType, level()) : ranged ? SaodgRegistries.ARCHER.get().create(level()) : brute ? SaodgRegistries.BRUTE.get().create(level()) : run.record.nativeEntities ? cn.saodg.integration.NativeEncounterEntities.create(level(), boss ? cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS
-                    : cn.saodg.domain.encounter.RoomEnemyRoster.select(random, true, false, waveDefinition.isMiniboss(i))) : boss ? SaodgRegistries.SENTINEL.get().create(level())
-                    : cn.saodg.platform.forge.RoomEnemyTypes.create(cn.saodg.domain.encounter.RoomEnemyRoster.select(random, false, run.record.vanillaEnemies, waveDefinition.isMiniboss(i)), level());
+                        ? cn.saodg.domain.encounter.RoomEnemyRoster.select(random, false, false, false) : configuredType, level(run)) : ranged ? SaodgRegistries.ARCHER.get().create(level(run)) : brute ? SaodgRegistries.BRUTE.get().create(level(run)) : run.record.nativeEntities ? cn.saodg.integration.NativeEncounterEntities.create(level(run), boss ? cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS
+                    : cn.saodg.domain.encounter.RoomEnemyRoster.select(random, true, false, waveDefinition.isMiniboss(i))) : boss ? SaodgRegistries.SENTINEL.get().create(level(run))
+                    : cn.saodg.platform.forge.RoomEnemyTypes.create(cn.saodg.domain.encounter.RoomEnemyRoster.select(random, false, run.record.vanillaEnemies, waveDefinition.isMiniboss(i)), level(run));
             if (enemy == null) { throw new IOException("enemy factory failed"); }
             ranged = enemy.getType() == SaodgRegistries.ARCHER.get();
             Point marker = boss ? definition.spawns().get(0) : definition.spawns().get(i % definition.spawns().size());
             BlockPos spawn = StructurePlacer.world(run.record.slot, placed, definition, marker);
             if (!boss) {
                 try {
-                    spawn = RoomSpawnPlacement.chooseDistributed(level(), enemy, survey, ranged, random,
+                    spawn = RoomSpawnPlacement.chooseDistributed(level(run), enemy, survey, ranged, random,
                             pos -> { var at = roomAt(run, pos); return at != null && at.index() == roomId && beforePortal.test(pos); }, prepared, occupied, placementPolicy, playerPositions);
                 } catch (IOException noSpace) {
                     if (enemy.getBbWidth() <= .65 && enemy.getBbHeight() <= 2) { throw noSpace; }
                     // Large native bodies and spiders may not fit a narrow platform after earlier slots.
                     // Retain the role/star identity with our audited small melee body, without overlapping others.
-                    enemy = SaodgRegistries.ENEMY.get().create(level());
+                    enemy = SaodgRegistries.ENEMY.get().create(level(run));
                     brute = false; ranged = false;
-                    spawn = RoomSpawnPlacement.chooseDistributed(level(), enemy, survey, false, random,
+                    spawn = RoomSpawnPlacement.chooseDistributed(level(run), enemy, survey, false, random,
                             pos -> { var at = roomAt(run, pos); return at != null && at.index() == roomId && beforePortal.test(pos); }, prepared, occupied, placementPolicy, playerPositions);
                 }
             }
             enemy.moveTo(spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 180, 0);
             if (run.record.nativeEntities && cn.saodg.integration.NativeEncounterEntities.matches(enemy)) {
-                enemy.finalizeSpawn(level(), level().getCurrentDifficultyAt(spawn), net.minecraft.world.entity.MobSpawnType.EVENT, null, null);
+                enemy.finalizeSpawn(level(run), level(run).getCurrentDifficultyAt(spawn), net.minecraft.world.entity.MobSpawnType.EVENT, null, null);
             }
             if (enemy instanceof net.minecraft.world.entity.monster.Zombie zombie) { zombie.setBaby(false); zombie.setCanBreakDoors(false); }
-            if (!ReturnLocation.safe(level(), enemy.getX(), enemy.getY(), enemy.getZ()) || !level().noCollision(enemy)) {
+            if (!ReturnLocation.safe(level(run), enemy.getX(), enemy.getY(), enemy.getZ()) || !level(run).noCollision(enemy)) {
                 throw new IOException("unsafe enemy spawn: " + spawn);
             }
             cn.saodg.platform.forge.RoomEnemyTypes.prepareCombatStats(enemy,
@@ -374,7 +374,7 @@ public final class EncounterService {
             tag.putInt("spawn_wave", progress.wave());
             tag.putBoolean("tuned_arrows", !run.record.encounterTuning.profile().equals(cn.saodg.domain.encounter.EncounterProfile.LEGACY));
             tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : registration.miniboss() ? "miniboss" : required ? "required_enemy" : "ordinary_enemy");
-            tag.putLong("glow_at", level().getGameTime() + cn.saodg.platform.forge.SaodgConfig.ENEMY_GLOW_DELAY_TICKS.get());
+            tag.putLong("glow_at", level(run).getGameTime() + cn.saodg.platform.forge.SaodgConfig.ENEMY_GLOW_DELAY_TICKS.get());
             tag.putString("reward_policy", "managed_completion"); tag.putBoolean("starred", required); tag.putString("role", boss ? "boss" : required ? "required_enemy" : "normal_enemy"); enemy.getPersistentData().put("saodg", tag);
             prepared.add(enemy);
         }
@@ -416,7 +416,7 @@ public final class EncounterService {
         for (UUID id : run.record.managed.values().stream().filter(entity -> entity.room() == roomId).map(RunRecord.ManagedEntity::id).toList()) {
             if (run.record.confirmedEnemyDeaths.contains(id)) { continue; }
             if (progress.confirmed().contains(id)) { continue; }
-            Entity entity = level().getEntity(id);
+            Entity entity = level(run).getEntity(id);
             if (entity == null || entity.isRemoved()) {
                 if (!progress.required().contains(id)) { continue; }
                 if (!expectLoaded) { continue; }
@@ -431,12 +431,12 @@ public final class EncounterService {
                 var metadata = entity.getPersistentData().getCompound("saodg");
                 var registration = run.record.managed.get(id);
                 if (registration.required() && metadata.contains("glow_at", net.minecraft.nbt.Tag.TAG_LONG)
-                        && level().getGameTime() >= metadata.getLong("glow_at")) { entity.setGlowingTag(true); }
+                        && level(run).getGameTime() >= metadata.getLong("glow_at")) { entity.setGlowingTag(true); }
                 Layout.PlacedRoom actual = roomAt(run, entity.blockPosition());
                 var placed = run.layout.rooms().get(roomId); var definition = run.snapshot.rooms().get(placed.definitionId());
                 if (actual == null || actual.index() != roomId || entity.getY() < definition.baseY() + 1 || entity.getY() >= definition.baseY() + definition.height()) {
                     BlockPos spawn = StructurePlacer.world(run.record.slot, placed, definition, definition.spawns().get(0));
-                    if (!ReturnLocation.safe(level(), spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5)) { throw new IOException("enemy recovery point unsafe"); }
+                    if (!ReturnLocation.safe(level(run), spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5)) { throw new IOException("enemy recovery point unsafe"); }
                     if (entity instanceof net.minecraft.world.entity.Mob mob) { mob.getNavigation().stop(); mob.setTarget(null); }
                     entity.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
                     entity.moveTo(spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 0, 0);
@@ -623,20 +623,20 @@ public final class EncounterService {
         } else if (run.record.routePolicy == 1 && run.bloodRoute.keySources().containsValue(index)) {
             var definition = run.snapshot.rooms().get(placed.definitionId());
             var at = StructurePlacer.world(run.record.slot, placed, definition, definition.arrival());
-            if (defeatedAt != null && roomAt(run, defeatedAt) == placed && ReturnLocation.safe(level(), defeatedAt.getX() + .5, defeatedAt.getY(), defeatedAt.getZ() + .5)) { at = defeatedAt; }
-            var key = SaodgRegistries.DUNGEON_KEY.get().create(level());
+            if (defeatedAt != null && roomAt(run, defeatedAt) == placed && ReturnLocation.safe(level(run), defeatedAt.getX() + .5, defeatedAt.getY(), defeatedAt.getZ() + .5)) { at = defeatedAt; }
+            var key = SaodgRegistries.DUNGEON_KEY.get().create(level(run));
             if (key == null) { throw new IOException("key factory failed"); }
             key.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
             run.record.pendingKeys.put(index, key.getUUID()); instances.checkpoint();
-            if (!level().addFreshEntity(key)) { throw new IOException("key insertion rejected"); }
-            DungeonSounds.at(run, level(), at, Cue.KEY_SPAWN);
+            if (!level(run).addFreshEntity(key)) { throw new IOException("key insertion rejected"); }
+            DungeonSounds.at(run, level(run), at, Cue.KEY_SPAWN);
             broadcast(run, "saodg.key.spawned", (cn.saodg.platform.forge.SaodgConfig.KEY_AUTO_PICKUP_TICKS.get() + 19) / 20);
         }
         instances.checkpoint(); updateDoors(run); broadcast(run, "saodg.room.completed", index + 1);
         if (placed.kind() == Layout.Kind.OUTPOST) { broadcast(run, "saodg.boss.ready", run.record.revision); }
         if (placed.kind() != Layout.Kind.BOSS) {
             var definition = run.snapshot.rooms().get(placed.definitionId());
-            DungeonSounds.at(run, level(), StructurePlacer.world(run.record.slot, placed, definition, definition.arrival()), Cue.ROOM_CLEAR);
+            DungeonSounds.at(run, level(run), StructurePlacer.world(run.record.slot, placed, definition, definition.arrival()), Cue.ROOM_CLEAR);
         }
         roomEvents.cleared(run, index);
         if (placed.kind() == Layout.Kind.BOSS) { instances.completePrototype(run, score(run)); }
@@ -644,11 +644,11 @@ public final class EncounterService {
 
     private void tickKeys(InstanceService.RuntimeRun run) throws IOException {
         for (var entry : new ArrayList<>(run.record.pendingKeys.entrySet())) {
-            Entity entity = level().getEntity(entry.getValue());
+            Entity entity = level(run).getEntity(entry.getValue());
             if (!(entity instanceof cn.saodg.platform.forge.entity.DungeonKey key)) { throw new IOException("pending key missing"); }
             boolean nearby = onlineAlive(run).stream().anyMatch(player -> !player.isSpectator() && instances.canAct(player.getUUID())
                     && run.record.id.equals(instances.ownerOf(player)) && legalPosition(run, player)
-                    && player.level() == level() && player.distanceToSqr(key) <= Math.pow(cn.saodg.platform.forge.SaodgConfig.KEY_PICKUP_RADIUS.get(), 2) && player.hasLineOfSight(key));
+                    && player.level() == level(run) && player.distanceToSqr(key) <= Math.pow(cn.saodg.platform.forge.SaodgConfig.KEY_PICKUP_RADIUS.get(), 2) && player.hasLineOfSight(key));
             if (!nearby && key.tickCount < cn.saodg.platform.forge.SaodgConfig.KEY_AUTO_PICKUP_TICKS.get()) { continue; }
             run.record.pendingKeys.remove(entry.getKey());
             if (run.layout.rooms().get(entry.getKey()).kind() == Layout.Kind.OUTPOST) {
@@ -686,7 +686,7 @@ public final class EncounterService {
     private Layout.PlacedRoom bossRoom(InstanceService.RuntimeRun run) { return run.layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.BOSS).findFirst().orElseThrow(); }
     private List<ServerPlayer> onlineAlive(InstanceService.RuntimeRun run) {
         return run.record.members.stream().filter(id -> !run.record.eliminated.contains(id)).map(server.getPlayerList()::getPlayer)
-                .filter(Objects::nonNull).filter(ServerPlayer::isAlive).filter(p -> p.level() == level()).filter(p -> instances.canAct(p.getUUID())).toList();
+                .filter(Objects::nonNull).filter(ServerPlayer::isAlive).filter(p -> p.level() == level(run)).filter(p -> instances.canAct(p.getUUID())).toList();
     }
     private boolean locked(InstanceService.RuntimeRun run, Layout.Link link) {
         if (link.bossLock() && !run.record.bossGateOpened) { return true; }
@@ -707,7 +707,7 @@ public final class EncounterService {
         var room = roomAt(run, player.blockPosition()); if (room != null) { lastRoom.put(new MemberKey(run.record.id, player.getUUID()), room.index()); }
     }
     public boolean legalPosition(InstanceService.RuntimeRun run, Entity entity) {
-        if (run.layout == null || entity.level() != level() || !instances.inside(run, entity.blockPosition())) { return false; }
+        if (run.layout == null || entity.level() != level(run) || !instances.inside(run, entity.blockPosition())) { return false; }
         if (entity instanceof Projectile projectile) { return instances.projectiles().legalPosition(run, projectile); }
         var actual = roomAt(run, entity.blockPosition()); if (actual == null) { return false; }
         if (entity instanceof ServerPlayer player) {
@@ -725,7 +725,7 @@ public final class EncounterService {
         if (source instanceof Projectile projectile) { return instances.projectiles().canHit(projectile, target); }
         var run = instances.run(instances.ownerOf(target));
         UUID actor = instances.contributingPlayer(source);
-        if (run == null || !run.record.phase.isCombatTimed() || source.level() != level() || target.level() != level()
+        if (run == null || !run.record.phase.isCombatTimed() || source.level() != level(run) || target.level() != level(run)
                 || !legalPosition(run, source) || !legalPosition(run, target)
                 || !instances.inside(run, source.blockPosition()) || !instances.inside(run, target.blockPosition())
                 || !run.record.id.equals(instances.ownerOf(source))) { return false; }
@@ -742,16 +742,16 @@ public final class EncounterService {
             if (link.portal() && placed.kind() == Layout.Kind.BOSS) { continue; }
             if (authoredPortal(run, placed, link)) {
                 for (BlockPos pos : bossPortalCells(run)) {
-                    var actual = level().getBlockState(pos);
-                    if (level().getBlockEntity(pos) != null || !actual.isAir() && !actual.is(SaodgRegistries.BLOOD_PORTAL.get())) { throw new IOException("saodg.route.foreign_door"); }
+                    var actual = level(run).getBlockState(pos);
+                    if (level(run).getBlockEntity(pos) != null || !actual.isAir() && !actual.is(SaodgRegistries.BLOOD_PORTAL.get())) { throw new IOException("saodg.route.foreign_door"); }
                 }
                 continue;
             }
             var port = RoomGeometry.doorway(Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB()), link.portal());
             BlockPos base = StructurePlacer.origin(run.record.slot, placed);
             for (BlockPos pos : BlockPos.betweenClosed(base.offset(port.min().x(), port.min().y(), port.min().z()), base.offset(port.max().x(), port.max().y(), port.max().z()))) {
-                var actual = level().getBlockState(pos);
-                if (level().getBlockEntity(pos) != null || !(link.portal() && actual.is(Blocks.STONE_BRICKS)) && !cn.saodg.platform.forge.DoorwayBlocks.ownedDoorState(actual)) {
+                var actual = level(run).getBlockState(pos);
+                if (level(run).getBlockEntity(pos) != null || !(link.portal() && actual.is(Blocks.STONE_BRICKS)) && !cn.saodg.platform.forge.DoorwayBlocks.ownedDoorState(actual)) {
                     throw new IOException("saodg.route.foreign_door");
                 }
             }
@@ -784,9 +784,9 @@ public final class EncounterService {
                             facing.dx == 0 ? net.minecraft.core.Direction.Axis.X : net.minecraft.core.Direction.Axis.Z);
                     var cells = bossPortalCells(run);
                     boolean opening = run.record.phase == RunPhase.BOSS_READY
-                            && cells.stream().noneMatch(pos -> level().getBlockState(pos).is(SaodgRegistries.BLOOD_PORTAL.get()));
-                    for (BlockPos pos : cells) { level().setBlock(pos, run.record.phase == RunPhase.BOSS_READY ? state : Blocks.AIR.defaultBlockState(), 2 | 16); }
-                    if (opening) { cn.saodg.platform.forge.RunePortalEffects.opened(run, level(), cells); }
+                            && cells.stream().noneMatch(pos -> level(run).getBlockState(pos).is(SaodgRegistries.BLOOD_PORTAL.get()));
+                    for (BlockPos pos : cells) { level(run).setBlock(pos, run.record.phase == RunPhase.BOSS_READY ? state : Blocks.AIR.defaultBlockState(), 2 | 16); }
+                    if (opening) { cn.saodg.platform.forge.RunePortalEffects.opened(run, level(run), cells); }
                     continue;
                 }
                 var port = RoomGeometry.doorway(Layout.port(placed, endpoint == link.a() ? link.portA() : link.portB()), link.portal());
@@ -798,8 +798,8 @@ public final class EncounterService {
                     if (link.portal()) { state = Blocks.STONE_BRICKS.defaultBlockState(); }
                     if (!link.portal() && closed && link.bossLock() && placed.kind() == Layout.Kind.OUTPOST && run.record.phase == RunPhase.BOSS_READY
                             && cn.saodg.platform.forge.DoorwayBlocks.portalCell(port, base, pos)) { state = cn.saodg.platform.forge.DoorwayBlocks.portalState(port); }
-                    if (!link.portal() && !closed && !level().getBlockState(pos).isAir() && state.isAir()) { opened = true; }
-                    level().setBlock(pos, state, 2 | 16);
+                    if (!link.portal() && !closed && !level(run).getBlockState(pos).isAir() && state.isAir()) { opened = true; }
+                    level(run).setBlock(pos, state, 2 | 16);
                 }
                 if (opened) {
                     var center = base.offset((port.min().x() + port.max().x()) / 2, port.min().y() + 1, (port.min().z() + port.max().z()) / 2);
@@ -810,13 +810,13 @@ public final class EncounterService {
                     BlockPos inner = base.offset(-port.facing().dx, 0, -port.facing().dz);
                     for (BlockPos pos : BlockPos.betweenClosed(inner.offset(port.min().x(), port.min().y(), port.min().z()), inner.offset(port.max().x(), port.max().y(), port.max().z()))) {
                         if (!cn.saodg.platform.forge.DoorwayBlocks.portalCell(port, inner, pos)) { continue; }
-                        var actual = level().getBlockState(pos);
-                        if (level().getBlockEntity(pos) != null || !actual.isAir() && !actual.is(SaodgRegistries.BLOOD_PORTAL.get())) { throw new IOException("saodg.route.foreign_door"); }
-                        level().setBlock(pos, run.record.phase == RunPhase.BOSS_READY ? cn.saodg.platform.forge.DoorwayBlocks.portalState(port) : Blocks.AIR.defaultBlockState(), 2 | 16);
+                        var actual = level(run).getBlockState(pos);
+                        if (level(run).getBlockEntity(pos) != null || !actual.isAir() && !actual.is(SaodgRegistries.BLOOD_PORTAL.get())) { throw new IOException("saodg.route.foreign_door"); }
+                        level(run).setBlock(pos, run.record.phase == RunPhase.BOSS_READY ? cn.saodg.platform.forge.DoorwayBlocks.portalState(port) : Blocks.AIR.defaultBlockState(), 2 | 16);
                     }
                 }
             }
-            if (openedAt != null) { DungeonSounds.at(run, level(), openedAt, Cue.DOOR_OPEN); }
+            if (openedAt != null) { DungeonSounds.at(run, level(run), openedAt, Cue.DOOR_OPEN); }
         }
     }
 
@@ -824,7 +824,7 @@ public final class EncounterService {
         if (instances.settlement().interact(player, position)) { return true; }
         if (!server.isSameThread() || player.server != server || server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive() || player.isSpectator() || player.hasDisconnected()) { return false; }
         var run = instances.run(instances.ownerOf(player));
-        if (run == null || !instances.healthy() || !run.record.phase.isCombatTimed() || player.level() != level()
+        if (run == null || !instances.healthy() || !run.record.phase.isCombatTimed() || player.level() != level(run)
                 || !instances.canAct(player.getUUID()) || !legalPosition(run, player)
                 || !roomInteraction.reachable(player, position)) { return false; }
         int tick = server.getTickCount();
@@ -880,7 +880,7 @@ public final class EncounterService {
                     if (room.boss.stages.activateSeal(seal, false)) {
                         run.record.recordAction(player.getUUID(), "boss_seal:" + placed.index() + ":" + seal); diagnose(run, placed.index()); instances.checkpoint();
                         broadcast(run, "saodg.boss.seal", seal + 1);
-                        DungeonSounds.at(run, level(), marker, Cue.SEAL_ACTIVATE);
+                        DungeonSounds.at(run, level(run), marker, Cue.SEAL_ACTIVATE);
                     }
                     return true;
                 }
@@ -900,23 +900,23 @@ public final class EncounterService {
                     for (UUID contributor : room.puzzle.bonusContributors()) { run.record.recordAction(contributor, "circuit_bonus:" + placed.index()); }
                     diagnose(run, placed.index()); instances.checkpoint();
                     broadcast(run, "saodg.puzzle.circuit_bonus", run.record.rewardTuning.circuitBonus());
-                    DungeonSounds.at(run, level(), position, Cue.ROOM_CLEAR);
+                    DungeonSounds.at(run, level(run), position, Cue.ROOM_CLEAR);
                 }
                 if (room.puzzle.type().equals("circuit") && room.puzzle.revision() == previousRevision && !room.puzzle.circuitBonusCompleted()) {
                     player.sendSystemMessage(Component.translatable("saodg.puzzle.contactor_blocked"));
                 }
                 renderPuzzle(run, placed.index(), room.puzzle);
                 if (room.puzzle.revision() != previousRevision && !room.puzzle.shortCircuited()) {
-                    DungeonSounds.at(run, level(), position, Cue.PUZZLE_CLICK);
+                    DungeonSounds.at(run, level(run), position, Cue.PUZZLE_CLICK);
                 }
                 if (room.puzzle.shortCircuited()) {
                     // Resolve the room for traversal, but persist failure separately from solved rooms.
                     if (!room.puzzle.completed()) { run.record.failedPuzzles.add(placed.index()); }
                     run.record.completed.add(placed.index()); diagnose(run, placed.index()); instances.checkpoint(); updateDoors(run);
                     room.shortCircuitActor = player.getUUID(); room.shortCircuitStrikeAt = tick + 12;
-                    level().sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER, position.getX() + .5, position.getY() + .5, position.getZ() + .5, 1, 0, 0, 0, 0);
-                    level().playSound(null, position, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, net.minecraft.sounds.SoundSource.BLOCKS, 1.5F, .8F);
-                    player.hurt(level().damageSources().explosion(null, null), 6);
+                    level(run).sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER, position.getX() + .5, position.getY() + .5, position.getZ() + .5, 1, 0, 0, 0, 0);
+                    level(run).playSound(null, position, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, net.minecraft.sounds.SoundSource.BLOCKS, 1.5F, .8F);
+                    player.hurt(level(run).damageSources().explosion(null, null), 6);
                     broadcast(run, room.puzzle.completed() ? "saodg.puzzle.motor_short_circuit" : "saodg.puzzle.short_circuit", placed.index() + 1);
                 }
                 showPuzzleState(player, room.puzzle); diagnose(run, placed.index()); return true;
@@ -998,11 +998,11 @@ public final class EncounterService {
         var owned = java.util.Set.of(Blocks.RED_WOOL, Blocks.GREEN_WOOL, Blocks.BLUE_WOOL, Blocks.LIME_WOOL,
                 Blocks.WHITE_WOOL, Blocks.BLACK_WOOL, Blocks.GRAY_WOOL);
         for (var marker : updates.keySet()) {
-            if (!owned.contains(level().getBlockState(marker).getBlock()) || level().getBlockEntity(marker) != null) {
+            if (!owned.contains(level(run).getBlockState(marker).getBlock()) || level(run).getBlockEntity(marker) != null) {
                 throw new IllegalStateException("puzzle presentation ownership lost: " + marker);
             }
         }
-        updates.forEach((marker, state) -> level().setBlock(marker, state, 2));
+        updates.forEach((marker, state) -> level(run).setBlock(marker, state, 2));
     }
     private void showContactorStep(ServerPlayer player, PuzzleProgress puzzle) {
         long tick = server.getTickCount();
@@ -1052,10 +1052,10 @@ public final class EncounterService {
     }
 
     public boolean enterBossPortal(ServerPlayer player, BlockPos position) throws IOException {
+        var run = instances.runForPlayer(player.getUUID());
         if (!server.isSameThread() || player.server != server || server.getPlayerList().getPlayer(player.getUUID()) != player || !instances.healthy()
                 || !instances.canAct(player.getUUID()) || !player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(position))
-                || player.level() != level() || !level().getBlockState(position).is(SaodgRegistries.BLOOD_PORTAL.get())) { return false; }
-        var run = instances.runForPlayer(player.getUUID());
+                || player.level() != level(run) || !level(run).getBlockState(position).is(SaodgRegistries.BLOOD_PORTAL.get())) { return false; }
         if (run == null || run.record.eliminated.contains(player.getUUID()) || !run.record.members.contains(player.getUUID()) || !isBossPortal(run, position)) { return false; }
         var key = new MemberKey(run.record.id, player.getUUID());
         if (player.isShiftKeyDown()) {
@@ -1086,7 +1086,7 @@ public final class EncounterService {
     }
     /** Shared physical identity for the entry trigger and its non-mutating warning projection. */
     public boolean isBossPortal(InstanceService.RuntimeRun run, BlockPos position) {
-        if (run.layout == null || run.record.phase != RunPhase.BOSS_READY || !level().getBlockState(position).is(SaodgRegistries.BLOOD_PORTAL.get())) { return false; }
+        if (run.layout == null || run.record.phase != RunPhase.BOSS_READY || !level(run).getBlockState(position).is(SaodgRegistries.BLOOD_PORTAL.get())) { return false; }
         var blood = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
         if (!run.record.completed.contains(blood.index())) { return false; }
         if (run.snapshot.rooms().get(blood.definitionId()).portalScene() != null) {
@@ -1159,7 +1159,7 @@ public final class EncounterService {
 
     private void bossTick(InstanceService.RuntimeRun run, int index, RoomRuntime room) throws IOException {
         BossRuntime state = room.boss;
-        Entity found = level().getEntity(state.entity);
+        Entity found = level(run) == null ? null : level(run).getEntity(state.entity);
         if (state.nativeBoss) {
             if (found instanceof Mob nativeBoss && nativeBoss.isAlive()) {
                 if (onlineAlive(run).isEmpty()) {
@@ -1186,7 +1186,7 @@ public final class EncounterService {
                 spawnAdds(run, index, state.adds);
                 var placed = run.layout.rooms().get(index); var definition = run.snapshot.rooms().get(placed.definitionId());
                 for (int seal = 0; seal < 2; seal++) {
-                    level().setBlock(StructurePlacer.world(run.record.slot, placed, definition, definition.bossSeals().get(seal)), Blocks.AMETHYST_BLOCK.defaultBlockState(), 2);
+                    level(run).setBlock(StructurePlacer.world(run.record.slot, placed, definition, definition.bossSeals().get(seal)), Blocks.AMETHYST_BLOCK.defaultBlockState(), 2);
                 }
                 broadcast(run, "saodg.boss.intermission");
             } else { broadcast(run, "saodg.boss.final"); }
@@ -1211,11 +1211,11 @@ public final class EncounterService {
         var boss = run.snapshot.bosses().get(definition.boss());
         if (aliveRegistered(run) + boss.guardCount() > EncounterBalance.RUN_CAP || globalAlive() + boss.guardCount() > EncounterBalance.GLOBAL_CAP) { throw new IOException("guard budget exceeded"); }
         for (int i = 1; i <= boss.guardCount(); i++) {
-            var enemy = run.record.vanillaEnemies ? net.minecraft.world.entity.EntityType.ZOMBIE.create(level()) : SaodgRegistries.ENEMY.get().create(level());
+            var enemy = run.record.vanillaEnemies ? net.minecraft.world.entity.EntityType.ZOMBIE.create(level(run)) : SaodgRegistries.ENEMY.get().create(level(run));
             if (enemy == null) { throw new IOException("guard factory failed"); }
             BlockPos p = StructurePlacer.world(run.record.slot, placed, definition, definition.spawns().get(i % definition.spawns().size()));
             enemy.moveTo(p.getX() + .5, p.getY(), p.getZ() + .5, 0, 0);
-            if (!ReturnLocation.safe(level(), enemy.getX(), enemy.getY(), enemy.getZ()) || !level().noCollision(enemy)) { throw new IOException("unsafe intermission guard spawn"); }
+            if (!ReturnLocation.safe(level(run), enemy.getX(), enemy.getY(), enemy.getZ()) || !level(run).noCollision(enemy)) { throw new IOException("unsafe intermission guard spawn"); }
             cn.saodg.platform.forge.RoomEnemyTypes.prepareCombatStats(enemy, boss.guardHealth(), boss.guardAttack());
             if (!run.record.encounterTuning.profile().equals(cn.saodg.domain.encounter.EncounterProfile.LEGACY)) { applyProfile(run, enemy, "guard", roomId); }
             enemy.setHealth(enemy.getMaxHealth());
@@ -1227,7 +1227,7 @@ public final class EncounterService {
             instances.registerEnemy(run, new RunRecord.ManagedEntity(enemy.getUUID(), adds.id(), roomId, type, false)); prepared.add(enemy);
             CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
             tag.putUUID("encounter_id", adds.id()); tag.putInt("room_id", roomId); tag.putString("role", "required_enemy");
-            tag.putBoolean("starred", true); tag.putLong("glow_at", level().getGameTime() + cn.saodg.platform.forge.SaodgConfig.ENEMY_GLOW_DELAY_TICKS.get());
+            tag.putBoolean("starred", true); tag.putLong("glow_at", level(run).getGameTime() + cn.saodg.platform.forge.SaodgConfig.ENEMY_GLOW_DELAY_TICKS.get());
             tag.putString("reward_policy", "managed_completion"); enemy.getPersistentData().put("saodg", tag);
         }
         adds.beginWave(prepared.stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet())); instances.checkpoint();

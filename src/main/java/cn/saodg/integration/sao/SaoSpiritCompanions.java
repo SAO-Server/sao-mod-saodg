@@ -57,7 +57,6 @@ public final class SaoSpiritCompanions implements CompanionPort {
     @Override public List<Binding> entryBindings(ServerPlayer player) {
         if (detected) { ready(); } return List.of(); // Existing mounts never become disposable entry assets.
     }
-    private ServerLevel level() { return server.getLevel(InstanceServiceDimension.KEY); }
     private Entity loaded(UUID id) {
         for (var world : server.getAllLevels()) { var entity = world.getEntity(id); if (entity != null) { return entity; } } return null;
     }
@@ -93,15 +92,17 @@ public final class SaoSpiritCompanions implements CompanionPort {
         Birth birth = births.get(entity.getUUID());
         if (birth != null && birth.entity().get() == entity && identity(birth.binding(), entity)) { return Optional.of(birth.binding()); }
         // Journal identity can reattach a loaded body after restart, never a detached copy of its NBT.
-        if (entity.level() != level() || entity.isRemoved() || level() == null || level().getEntity(entity.getUUID()) != entity) { return Optional.empty(); }
+        if (!(entity.level() instanceof ServerLevel world) || world.getServer() != server
+                || !InstanceServiceDimension.isDungeon(world.dimension()) || entity.isRemoved() || world.getEntity(entity.getUUID()) != entity) { return Optional.empty(); }
         return journal.get().stream().map(lease -> lease.binding).filter(binding -> identity(binding, entity)).findFirst();
     }
     @Override public Optional<Binding> born(Entity entity, ServerPlayer owner, long duration) {
         if (!detected || mount == null || !mount.isInstance(entity)) { return Optional.empty(); }
         ready();
-        if (entity.level() != level() || owner.server != server || owner.level() != level() || duration < 1 || duration > 72000
-                || entity.tickCount != 0 || level().getEntity(entity.getUUID()) != null || !emptyAssets(entity)) { return Optional.empty(); }
-        var data = entity.getPersistentData(); long expected = Math.addExact(level().getGameTime(), duration);
+        var world = owner.serverLevel();
+        if (entity.level() != world || owner.server != server || !InstanceServiceDimension.isDungeon(world.dimension())
+                || duration < 1 || duration > 72000 || entity.tickCount != 0 || world.getEntity(entity.getUUID()) != null || !emptyAssets(entity)) { return Optional.empty(); }
+        var data = entity.getPersistentData(); long expected = Math.addExact(world.getGameTime(), duration);
         if (!data.hasUUID(ownerKey) || !owner.getUUID().equals(data.getUUID(ownerKey)) || !data.contains(untilKey, Tag.TAG_LONG) || data.getLong(untilKey) != expected
                 || data.contains("saodg") && !data.contains("saodg", Tag.TAG_COMPOUND)) { return Optional.empty(); }
         var marker = data.getCompound("saodg").copy(); if (marker.contains("birth_nonce")) { return Optional.empty(); }
@@ -125,8 +126,8 @@ public final class SaoSpiritCompanions implements CompanionPort {
             // Missing provenance does not turn a real dungeon body into disposable content.
             Birth observed = births.get(entity.getUUID());
             if (observed != null && observed.entity().get() == entity) { return false; }
-            var dungeon = level();
-            return dungeon == null || entity.level() != dungeon || dungeon.getEntity(entity.getUUID()) != entity;
+            return !(entity.level() instanceof ServerLevel world) || world.getServer() != server
+                    || !InstanceServiceDimension.isDungeon(world.dimension()) || world.getEntity(entity.getUUID()) != entity;
         }
         if (!emptyAssets(entity) || !binding.get().token().getString("caps").equals(caps(entity))) { return false; }
         endings.put(entity.getUUID(), new Birth(new WeakReference<>(entity), binding.get())); return true;
@@ -152,7 +153,7 @@ public final class SaoSpiritCompanions implements CompanionPort {
         if (!valid(binding)) { return Recall.CONFLICT; }
         Entity entity = loaded(binding.entity()); if (entity != null && !entity.isRemoved()) { return Recall.WAITING; }
         // Retire only authority. This is not a kill, an owner-file write, or permission to erase a later object.
-        return ended(binding) || level() != null && level().getGameTime() >= binding.token().getLong("until") ? Recall.CONFIRMED : Recall.WAITING;
+        return ended(binding) || server.overworld().getGameTime() >= binding.token().getLong("until") ? Recall.CONFIRMED : Recall.WAITING;
     }
     @Override public Optional<BlockPos> recoveryPosition(Binding binding) { return Optional.empty(); }
 }

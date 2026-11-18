@@ -12,7 +12,7 @@ import net.minecraft.world.entity.Entity;
 public final class SaoSpiritHooks {
     public static boolean canSummon(ServerPlayer player, long duration) {
         if (!player.server.isSameThread() || AssetGuard.frozen(player)) { return false; }
-        if (!player.level().dimension().equals(InstanceServiceDimension.KEY)) { return true; }
+        if (!InstanceServiceDimension.isDungeon(player.level().dimension())) { return true; }
         var service = InstanceService.find(player.server);
         return service != null && service.healthy() && duration > 0 && duration <= 72000 && service.companions().canAcceptBirth(player.getUUID());
     }

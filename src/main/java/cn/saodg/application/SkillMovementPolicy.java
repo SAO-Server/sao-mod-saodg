@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Skill owners retain their movement formula; this policy checks the instance path and final volume. */
 public final class SkillMovementPolicy {
-    private static boolean scoped(Entity entity) { return entity.level().dimension().equals(InstanceServiceDimension.KEY) || cn.saodg.api.SaodgApi.isManaged(entity); }
+    private static boolean scoped(Entity entity) { return InstanceServiceDimension.isDungeon(entity.level().dimension()) || cn.saodg.api.SaodgApi.isManaged(entity); }
     public static boolean allows(Entity entity, Vec3 destination, boolean teleport) {
         return allows(entity, destination, teleport, 64);
     }

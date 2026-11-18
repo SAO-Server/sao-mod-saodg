@@ -57,7 +57,8 @@ public final class AdminConfigCatalog {
         bool(SaodgConfig.ENABLE_DEVELOPMENT_RUNS, "runtime", Effect.IDLE);
         add(SaodgConfig.PRESET, "integration", Kind.ENUM, Effect.IDLE, 0, 0, List.of("STANDALONE", "SAO_SERVER"));
         integer(SaodgConfig.MAX_PLAYERS, "runtime", 1, 4, Effect.IDLE);
-        integer(SaodgConfig.MAX_CONCURRENT_RUNS, "runtime", 1, 2, Effect.IDLE);
+        integer(SaodgConfig.MAX_CONCURRENT_RUNS, "runtime", 1, 4, Effect.IDLE);
+        bool(SaodgConfig.ADMIN_WATCH_ENABLED, "runtime", Effect.LIVE);
         integer(SaodgConfig.LOBBY_TIMEOUT_TICKS, "runtime", 20, 72000, Effect.IDLE);
         integer(SaodgConfig.GENERATION_TIMEOUT_TICKS, "performance", 20, 72000, Effect.IDLE);
         integer(SaodgConfig.RECONNECT_WINDOW_TICKS, "runtime", 20, 72000, Effect.IDLE);

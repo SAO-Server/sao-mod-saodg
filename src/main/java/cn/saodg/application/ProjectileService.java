@@ -35,7 +35,6 @@ public final class ProjectileService {
     private int escrowedThisTick;
     private final Map<UUID, Long> nextEscrowAttempt = new HashMap<>();
     public ProjectileService(MinecraftServer server, InstanceService instances) { this.server = server; this.instances = instances; }
-    private ServerLevel level() { return server.getLevel(InstanceServiceDimension.KEY); }
     private static boolean known(Projectile projectile) {
         return projectile.getClass() == Arrow.class || projectile.getClass() == SpectralArrow.class || projectile.getClass() == ThrownTrident.class || projectile.getClass() == Snowball.class
                 || cn.saodg.integration.tacz.TaczHooks.known(projectile) || cn.saodg.integration.NativeEncounterEntities.missile(projectile);
@@ -66,9 +65,9 @@ public final class ProjectileService {
         return run != null && run.record.projectiles.get(entity.getUUID()).entityType.equals(type(entity));
     }
     public int heldFor(UUID player) {
-        if (level() == null) { return 0; }
-        return (int) instances.runs().stream().flatMap(run -> run.record.projectiles.values().stream()).filter(lease -> player.equals(lease.player) && lease.state == ProjectileLease.State.HELD)
-                .map(lease -> level().getEntity(lease.id)).filter(Objects::nonNull).filter(entity -> !entity.isRemoved()).count();
+        return (int) instances.runs().stream().filter(run -> instances.level(run) != null).flatMap(run -> run.record.projectiles.values().stream()
+                .filter(lease -> player.equals(lease.player) && lease.state == ProjectileLease.State.HELD)
+                .map(lease -> instances.level(run).getEntity(lease.id))).filter(Objects::nonNull).filter(entity -> !entity.isRemoved()).count();
     }
     private boolean identity(Projectile projectile, InstanceService.RuntimeRun run, ProjectileLease lease) {
         var object = objects.get(projectile.getUUID());
@@ -76,19 +75,19 @@ public final class ProjectileService {
     }
     private boolean savedIdentity(Projectile projectile, InstanceService.RuntimeRun run, ProjectileLease lease) {
         var data = projectile.getPersistentData().getCompound("saodg"); var parent = projectile.getOwner();
-        return known(projectile) && projectile.level() instanceof ServerLevel world && world.getServer() == server && lease.entityType.equals(type(projectile))
+        return known(projectile) && projectile.level() instanceof ServerLevel world && world.getServer() == server && instances.inWorld(run, projectile) && lease.entityType.equals(type(projectile))
                 && data.hasUUID("projectile_nonce") && data.getUUID("projectile_nonce").equals(lease.nonce) && data.hasUUID("run_id") && data.getUUID("run_id").equals(run.record.id)
                 && (parent == null || parent.getUUID().equals(lease.parent));
     }
     public void ownerAssigned(Projectile projectile, Entity parent) {
-        if (!server.isSameThread() || projectile.level() != level() || projectile.tickCount != 0 || !known(projectile)
-                || parent == null || parent == projectile || level().getEntity(projectile.getUUID()) != null || tracked(projectile)) { return; }
+        if (!server.isSameThread() || !(projectile.level() instanceof ServerLevel world) || world.getServer() != server || !InstanceServiceDimension.isDungeon(world.dimension()) || projectile.tickCount != 0 || !known(projectile)
+                || parent == null || parent == projectile || parent.level() != world || world.getEntity(projectile.getUUID()) != null || tracked(projectile)) { return; }
         var run = instances.run(instances.ownerOf(parent));
         Boolean factory = SkillAreaPolicy.projectileBirthPermission(parent);
         if (run == null || run.layout == null || !instances.healthy() || !run.record.phase.isCombatTimed() || (factory == null ? !instances.effectAllowed(parent) : !factory)
                 || !instances.encounters().legalPosition(run, parent)) { return; }
         var room = instances.encounters().roomAt(run, parent.blockPosition()); if (room == null) { return; }
-        long now = level().getGameTime(); births.entrySet().removeIf(value -> value.getValue().object().get() == null || now - value.getValue().observed() > 40);
+        long now = world.getGameTime(); births.entrySet().removeIf(value -> value.getValue().object().get() == null || now - value.getValue().observed() > 40);
         if (births.size() >= 512) { return; }
         cn.saodg.platform.forge.ProjectileDebits.Stamp debit;
         if (parent instanceof ServerPlayer player) { debit = cn.saodg.platform.forge.ProjectileDebits.current(player, run.record.id); }
@@ -102,8 +101,8 @@ public final class ProjectileService {
                 && (run.record.phase != cn.saodg.domain.run.RunPhase.BOSS_ACTIVE || run.layout != null && lease.room < run.layout.rooms().size()
                 && run.layout.rooms().get(lease.room).kind() == cn.saodg.domain.layout.Layout.Kind.BOSS)
                 && (instances.itemReturns() == null || instances.itemReturns().origin(projectile.getUUID()) == null)
-                && projectile.level() == level() && !projectile.isRemoved() && identity(projectile, run, lease)
-                && level().getGameTime() < lease.expires && emptyInventory(projectile) && lease.capabilities.equals(caps(projectile));
+                && instances.inWorld(run, projectile) && !projectile.isRemoved() && identity(projectile, run, lease)
+                && projectile.level().getGameTime() < lease.expires && emptyInventory(projectile) && lease.capabilities.equals(caps(projectile));
     }
     public UUID runId(Entity entity) {
         if (!(entity instanceof Projectile projectile)) { return null; }
@@ -128,10 +127,10 @@ public final class ProjectileService {
     }
     private long activeCount(InstanceService.RuntimeRun run) {
         return run.record.projectiles.values().stream().filter(lease -> lease.state != ProjectileLease.State.RETIRED)
-                .map(lease -> level().getEntity(lease.id)).filter(Objects::nonNull).filter(entity -> !entity.isRemoved()).count();
+                .map(lease -> instances.level(run).getEntity(lease.id)).filter(Objects::nonNull).filter(entity -> !entity.isRemoved()).count();
     }
     public void joined(Projectile projectile, boolean loadedFromDisk) throws IOException {
-        if (!server.isSameThread() || projectile.level() != level()) { return; }
+        if (!server.isSameThread() || !(projectile.level() instanceof ServerLevel world) || world.getServer() != server || !InstanceServiceDimension.isDungeon(world.dimension())) { return; }
         var existing = run(projectile.getUUID());
         if (existing != null) {
             // A loaded object may rebind to its journal. A new /summon object cannot take over the same UUID/nonce.
@@ -140,9 +139,9 @@ public final class ProjectileService {
         }
         if (loadedFromDisk || projectile.tickCount != 0 || !known(projectile) || !emptyInventory(projectile) || !instances.healthy()) { return; }
         Birth birth = births.remove(projectile.getUUID());
-        if (birth == null || birth.object().get() != projectile || level().getGameTime() - birth.observed() > 40) { return; }
+        if (birth == null || birth.object().get() != projectile || projectile.level().getGameTime() - birth.observed() > 40) { return; }
         var run = instances.run(birth.run());
-        if (run == null || run.layout == null || !run.record.phase.isCombatTimed() || !instances.inside(run, projectile.blockPosition())) { return; }
+        if (!instances.inWorld(run, projectile) || run.layout == null || !run.record.phase.isCombatTimed() || !instances.inside(run, projectile.blockPosition())) { return; }
         Entity parent = projectile.getOwner(); if (parent != null && !parent.getUUID().equals(birth.parent())) { return; }
         int depth = 0; UUID ancestor = birth.parent();
         while (run.record.projectiles.containsKey(ancestor)) { if (++depth >= 8) { throw new IOException("saodg.projectile.parent_chain"); } ancestor = run.record.projectiles.get(ancestor).parent; }
@@ -152,7 +151,7 @@ public final class ProjectileService {
         var root = projectile.getPersistentData();
         if (root.contains("saodg") && !root.contains("saodg", Tag.TAG_COMPOUND)) { throw new IOException("saodg.projectile.asset_changed"); }
         var marker = root.getCompound("saodg").copy(); if (marker.contains("projectile_nonce")) { return; }
-        UUID nonce = UUID.randomUUID(); long now = level().getGameTime();
+        UUID nonce = UUID.randomUUID(); long now = projectile.level().getGameTime();
         var lease = new ProjectileLease(projectile.getUUID(), birth.parent(), birth.player(), nonce, type(projectile), caps(projectile), disposable(projectile),
                 now, Math.addExact(now, 6000), birth.room(), birth.origin());
         lease.debitGroup = birth.debit().group(); lease.debitSequence = birth.debit().sequence(); lease.serverGift = birth.debit().gift();
@@ -179,7 +178,7 @@ public final class ProjectileService {
     public boolean canAffectAt(Projectile projectile, Entity target, Vec3 center) {
         var run = run(projectile.getUUID()); if (run == null || target == null) { return false; }
         var lease = run.record.projectiles.get(projectile.getUUID());
-        if (!live(projectile, run, lease) || target.level() != level() || !target.isAlive() || !run.record.id.equals(instances.ownerOf(target))
+        if (!live(projectile, run, lease) || target.level() != projectile.level() || !target.isAlive() || !run.record.id.equals(instances.ownerOf(target))
                 || !instances.encounters().legalPosition(run, target) || lease.player != null && instances.contributingPlayer(target) != null
                 || !path(run, lease, projectile.position()) || !path(run, lease, center)) { return false; }
         var room = instances.encounters().roomAt(run, BlockPos.containing(center));
@@ -201,7 +200,7 @@ public final class ProjectileService {
         return from != null && to != null && instances.encounters().canMoveBetween(run, from.index(), to.index());
     }
     public boolean scoped(Projectile projectile) {
-        return projectile.level().dimension().equals(InstanceServiceDimension.KEY) || tracked(projectile)
+        return InstanceServiceDimension.isDungeon(projectile.level().dimension()) || tracked(projectile)
                 || projectile.getOwner() != null && instances.ownerOf(projectile.getOwner()) != null;
     }
     public boolean canPickUp(AbstractArrow arrow, ServerPlayer player) {
@@ -241,9 +240,9 @@ public final class ProjectileService {
         if (changed) { instances.checkpoint(); }
     }
     public boolean readyForCleanup(InstanceService.RuntimeRun run) {
-        if (level() == null) { return false; }
+        if (instances.level(run) == null) { return false; }
         for (var lease : run.record.projectiles.values()) {
-            var entity = level().getEntity(lease.id);
+            var entity = instances.level(run).getEntity(lease.id);
             if (entity instanceof AbstractArrow arrow && !arrow.isRemoved() && arrow.pickup == AbstractArrow.Pickup.ALLOWED && lease.player != null
                     && identity(arrow, run, lease) && emptyInventory(arrow) && lease.capabilities.equals(caps(arrow))
                     && (instances.itemReturns() == null || instances.itemReturns().origin(lease.id) == null)) { return false; }
@@ -273,9 +272,9 @@ public final class ProjectileService {
         projectile.setDeltaMovement(Vec3.ZERO); projectile.setNoGravity(true); if (projectile instanceof AbstractArrow arrow && arrow.pickup == AbstractArrow.Pickup.ALLOWED) { arrow.setNoPhysics(true); }
     }
     public void tick(InstanceService.RuntimeRun run) throws IOException {
-        if (level() == null || !instances.healthy()) { return; }
+        if (instances.level(run) == null || !instances.healthy()) { return; }
         for (var lease : run.record.projectiles.values()) {
-            Entity found = level().getEntity(lease.id);
+            Entity found = instances.level(run).getEntity(lease.id);
             if (!(found instanceof Projectile projectile) || projectile.isRemoved()) { continue; }
             if (projectile instanceof AbstractArrow arrow && instances.itemReturns() != null && instances.itemReturns().origin(lease.id) != null) {
                 if (instances.itemReturns().suppressDuplicate(arrow)) { lease.state = ProjectileLease.State.RETIRED; continue; }

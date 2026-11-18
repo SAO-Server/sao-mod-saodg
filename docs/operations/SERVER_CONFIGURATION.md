@@ -10,6 +10,23 @@
 - 保存整批校验；一项越界、未知或受限就整批拒绝。其他管理员或文件更新导致快照过期时，必须重新加载后核对。关闭或重新加载时有暂存修改，需要再点一次确认放弃。
 - 保存位置为当前世界 `<存档>/serverconfig/saodg-server.toml`。不写入客户端本地配置，不自动修改 `defaultconfigs/`。已有存档显式配置值保留，缺少的新键由加载器补齐；新版默认值以源码为准。
 
+停服或退出单人存档后，可以直接编辑该文件的 `[dungeon]` 节。修改已有键，保存并重新启动世界。
+
+```toml
+[dungeon]
+maxConcurrentRuns = 2
+adminWatchEnabled = true
+backgroundPregeneration = true
+```
+
+并发上限为 1～4 局。开启后台预生成时，备用局会预留维度和槽位。将 `backgroundPregeneration` 设为 `false`，可让地牢仅在玩家开局时生成。已有存档的共享地牢会完成原有回收流程，新局使用递增编号的 `saodg:dungeon1`、`saodg:dungeon2` 等临时维度。
+
+## 旁观活动地牢
+
+- OP 等级至少 2，从游戏内执行 `/saodg admin watch <在线玩家>`，传到目标附近并切换为旁观模式。
+- 执行 `/saodg admin unwatch`，或等待该局结束，自动恢复观战前位置和游戏模式。离线旁观者下次上线时返程。
+- `/saodg admin member <在线玩家>` 显示实例 UUID、当前阶段和维度。回收遇到待归还资产或存储错误时，该局保留以供恢复。
+
 控制台省略斜线，使用 `list` / `set`，与GUI共享权限、校验和保存规则：
 
 ```text
@@ -22,7 +39,7 @@
 ## 生效规则
 
 - **立即生效**：生成/回收预算、自动同步间隔、部分交互和提示设置。
-- **空闲时可保存**：必须没有组队大厅、运行/待回收实例或建筑预览。人数/并发硬上限仍是4人/2局。
+- **空闲时可保存**：必须没有组队大厅、运行/待回收实例或建筑预览。每局人数和并发实例硬上限均为 4。
 - **仅新开局生效**：奖励开关、材料档案和旧击杀任务策略沿用既有开局快照；五项经验参数新增持久化快照，不重算已开的局或已生成奖励。
 - **下一次结算场景生效**：已有结算期限不变。
 - **新生成实体生效**：星标怪生成时记录发光期限，已有实体不重算。
@@ -40,7 +57,8 @@
 | `dungeon.unrestrictedDevelopmentEntry` | 放宽开发准入 | `true` | 开 / 关 | 服务器空闲时可保存 |
 | `dungeon.enableDevelopmentRuns` | 独立开发入口 | `false` | 开 / 关 | 服务器空闲时可保存 |
 | `dungeon.maxPlayers` | 每局人数上限 | `4` | 1 ～ 4 | 服务器空闲时可保存 |
-| `dungeon.maxConcurrentRuns` | 并发实例上限 | `2` | 1 ～ 2 | 服务器空闲时可保存 |
+| `dungeon.maxConcurrentRuns` | 并发实例上限 | `2` | 1 ～ 4 | 服务器空闲时可保存 |
+| `dungeon.adminWatchEnabled` | 允许管理员开始旁观 | `true` | 开 / 关 | 对新发起的旁观立即生效 |
 | `dungeon.lobbyTimeoutTicks` | 组队大厅有效期（刻） | `2400` | 20 ～ 72000 | 服务器空闲时可保存 |
 | `dungeon.reconnectWindowTicks` | 断线重连窗口（刻） | `2400` | 20 ～ 72000 | 服务器空闲时可保存 |
 | `dungeon.settlementStayTicks` | 通关结算停留（刻） | `2400` | 20 ～ 72000 | 下一次结算场景生效 |
