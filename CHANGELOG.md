@@ -1,5 +1,12 @@
 # 版本变更
 
+## 7.1 — 2026-11-18
+
+- 每局使用独立的 `saodg:dungeon1`、`saodg:dungeon2` 等临时维度。结算、返程和资产检查完成后自动卸载并删除该局目录。遇到未知资产或存储异常时保留实例，供管理员检查和恢复。
+- OP 2 级可用 `/saodg admin watch <玩家名>` 到目标身旁观战。执行 `/saodg admin unwatch`、该局结束或离线后重新上线时，恢复观战前的位置和游戏模式。`/saodg admin member <玩家名>` 也会显示实例维度。
+- 在世界的 `serverconfig/saodg-server.toml` 中可设置 `dungeon.maxConcurrentRuns`（默认 2，可设为 1～4）与 `dungeon.adminWatchEnabled`（默认开启）。配置说明见 [服务端配置](docs/operations/SERVER_CONFIGURATION.md)。
+- 纳入 SAO 剧情装备楼层准入桥。实例日志升级为 schema 5 并兼容读取旧实例，固定维度仍用于旧实例恢复和建筑预览。降级使用升级前备份。
+
 ## 7.0 — 2026-11-15
 
 - 普通房池替换为 57 间经过检查的完稿结构，安全房改为「春汐种舟驿」；保留北门到达、东门离开的转角通路及原有安全房出口钥匙门规则。活动房池共 74 间，入口、精英、谜题、封印大厅及三套首领场地继续沿用。
