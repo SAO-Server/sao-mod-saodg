@@ -286,8 +286,7 @@ public final class UiSyncService {
             view.put("team", team); root.put("run", view);
         }
         ListTag rewards = new ListTag();
-        for (RewardOperation operation : instances.rewards().offers(player.getUUID()).stream().filter(o -> o.state() != RewardOperation.State.CONFIRMED)
-                .sorted(Comparator.comparing((RewardOperation o) -> run == null || !o.runId().equals(run.record.id))).limit(20).toList()) {
+        for (RewardOperation operation : instances.rewards().hudOffers(player.getUUID(), run == null ? null : run.record.id)) {
             CompoundTag offer = new CompoundTag(); offer.putUUID("id", operation.id()); offer.putUUID("run", operation.runId());
             offer.putString("kind", operation.kind().name()); offer.putString("state", operation.state().name()); offer.putLong("revision", operation.revision());
             offer.putString("selected", operation.selected()); ListTag choices = new ListTag();

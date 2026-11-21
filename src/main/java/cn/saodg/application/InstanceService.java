@@ -49,6 +49,7 @@ public final class InstanceService {
     private final RewardService rewards;
     private final ProgressionService progression;
     private final RunReviewLedger reviews;
+    private final CompletionHistory completionHistory;
     private final cn.saodg.platform.forge.UiSyncService ui;
     private final AdminConfigService adminConfig;
     private final cn.saodg.integration.sao.SaoProviders profiles;
@@ -147,6 +148,7 @@ public final class InstanceService {
         this.preparedPlans = new cn.saodg.platform.forge.PreparedPlanCache(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/blueprints"));
         this.progression = new ProgressionService(data.state(), data::healthy);
         this.reviews = new RunReviewLedger(data.state());
+        this.completionHistory = new CompletionHistory(data.state());
         this.profiles = new cn.saodg.integration.sao.SaoProviders(server);
         this.encounters = new EncounterService(server, this);
         this.companions = new CompanionService(server, this, new cn.saodg.platform.forge.CompanionPorts(List.of(
@@ -344,12 +346,10 @@ public final class InstanceService {
     public boolean isDowned(UUID player) { var downed = profiles.downed(player); return downed.known() && downed.value(); }
     public ListTag resultSummaries(UUID player, int limit) {
         if (limit < 0 || limit > 100) { throw new IllegalArgumentException("invalid history page bound"); }
-        ListTag result = new ListTag(); ListTag records = data.state().getList("prototype_results", Tag.TAG_COMPOUND);
-        for (int i = records.size() - 1; i >= 0 && result.size() < limit; i--) {
-            CompoundTag record = records.getCompound(i);
-            CompoundTag member = record.getList("members", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
-                    .filter(value -> value.hasUUID("id") && value.getUUID("id").equals(player)).findFirst().orElse(null);
-            if (member == null) { continue; }
+        ListTag result = new ListTag();
+        for (var entry : completionHistory.recent(player, limit)) {
+            var record = entry.result();
+            var member = entry.member();
             CompoundTag summary = new CompoundTag(); summary.putUUID("id", record.getUUID("id"));
             summary.putString("outcome", "COMPLETED"); summary.putLong("history_sequence", record.contains("history_sequence", Tag.TAG_LONG) ? record.getLong("history_sequence") : -1);
             for (String key : new String[] {"score", "combat_score", "exploration_score", "time_score", "teamwork_score", "deaths"}) { summary.putInt(key, record.getInt(key)); }
@@ -384,8 +384,7 @@ public final class InstanceService {
     }
     private void archiveReview(RuntimeRun run, cn.saodg.domain.run.RunReview.Outcome outcome, String reason) throws IOException {
         if (run.record.background) { return; }
-        if (reviews.contains(run.record.id) || data.state().getList("prototype_results", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
-                .anyMatch(value -> value.hasUUID("id") && value.getUUID("id").equals(run.record.id))) { return; }
+        if (reviews.contains(run.record.id) || completionHistory.contains(run.record.id)) { return; }
         var progress = cn.saodg.domain.run.RunReview.Progress.unknown();
         if (run.layout != null && run.snapshot != null) {
             int combat = 0, combatTotal = 0, puzzles = 0, puzzleTotal = 0, secretTotal = 0;
@@ -569,7 +568,7 @@ public final class InstanceService {
         ListTag results = data.state().getList("prototype_results", Tag.TAG_COMPOUND);
         if (data.state().contains("prototype_results") && !data.state().contains("prototype_results", Tag.TAG_LIST)) { throw new IOException("corrupt prototype result ledger"); }
         if (results.size() >= 10000) { throw new IOException("prototype result ledger capacity reached; no records overwritten"); }
-        boolean exists = results.stream().map(value -> (CompoundTag) value).anyMatch(value -> value.hasUUID("id") && value.getUUID("id").equals(run.record.id));
+        boolean exists = completionHistory.contains(run.record.id);
         ProgressionService.Completion certified = null;
         CompoundTag completionResult = null;
         if (!exists) {
@@ -599,6 +598,7 @@ public final class InstanceService {
             results.add(result);
             completionResult = result;
             data.state().put("prototype_results", results);
+            completionHistory.index(result);
         }
         run.record.phase = RunPhase.SETTLING; run.record.revision++; checkpoint();
         if (certified != null) { progression.index(certified); }

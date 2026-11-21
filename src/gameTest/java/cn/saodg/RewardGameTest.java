@@ -93,7 +93,11 @@ public final class RewardGameTest {
         Journal journal = new Journal(server); RewardService service = new RewardService(server, journal.state, journal, () -> true, port, new Random(19));
         try {
             var first = prepare(service, player, profile("test-v1"));
+            helper.assertTrue(service.hudOffers(player.getUUID(), first.runId()).get(0).equals(first),
+                    "Newly staged base reward leads its current run's HUD offers");
             helper.assertTrue(service.claim(player, first.id(), "base", 0).status() == RewardService.Status.APPLIED, "First claim must apply and confirm through the real player file");
+            helper.assertTrue(service.hudOffers(player.getUUID(), first.runId()).stream().noneMatch(offer -> offer.id().equals(first.id())),
+                    "Confirmed base reward leaves the HUD while remaining in the ledger");
             helper.assertTrue(tokens(player) == 2 && xp(player) == 120, "Items and dungeon XP must be committed together");
             for (int replay = 0; replay < 10; replay++) {
                 helper.assertTrue(service.claim(player, first.id(), "base", 0).status() == RewardService.Status.ALREADY_APPLIED, "Repeated request must use receipt");
@@ -143,6 +147,8 @@ public final class RewardGameTest {
 
             var afterPlayer = prepare(service, player, profile("test-v1")); beforeTokens = tokens(player); beforeXp = xp(player); journal.failConfirmation = afterPlayer.id();
             helper.assertTrue(service.claim(player, afterPlayer.id(), "base", 0).status() == RewardService.Status.UNCONFIRMED, "World acknowledgement failure must retain player receipt");
+            helper.assertTrue(service.hudOffers(player.getUUID(), afterPlayer.runId()).get(0).id().equals(afterPlayer.id()),
+                    "Failed acknowledgement keeps the reward visible in its original order until retry");
             helper.assertTrue(tokens(player) == beforeTokens + 2 && xp(player) == beforeXp + 120, "Player-file commit must have happened once");
             journal.state = journal.disk.load();
             service = new RewardService(server, journal.state, journal, () -> true, port, new Random(99));

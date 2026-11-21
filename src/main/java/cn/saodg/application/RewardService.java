@@ -51,6 +51,8 @@ public final class RewardService {
     private final java.util.function.Supplier<RewardTransactionPort> assetResolver;
     private final RandomGenerator random;
     private final Map<UUID, RewardOperation> operations = new LinkedHashMap<>();
+    private final Map<UUID, List<UUID>> offersByPlayer = new HashMap<>();
+    private final Map<UUID, Set<UUID>> pendingByPlayer = new HashMap<>();
     private final Map<UUID, ConfirmedFact> facts = new LinkedHashMap<>();
     private final Set<UUID> inFlight = new HashSet<>();
     private final Set<UUID> durableIntents = new HashSet<>();
@@ -79,6 +81,7 @@ public final class RewardService {
             if (operations.put(operation.id(), operation) != null || !groups.add(operation.runId() + ":" + operation.playerId() + ":" + operation.kind())) {
                 throw new IOException("duplicate reward identity/group");
             }
+            indexOffer(operation);
         }
         for (Tag value : state.getList("outbox", Tag.TAG_COMPOUND)) {
             var fact = RewardCodec.fact((CompoundTag) value);
@@ -93,7 +96,20 @@ public final class RewardService {
             }
         }
     }
-    public List<RewardOperation> offers(UUID player) { return operations.values().stream().filter(o -> o.playerId().equals(player)).toList(); }
+    public List<RewardOperation> offers(UUID player) {
+        return offersByPlayer.getOrDefault(player, List.of()).stream().map(operations::get).toList();
+    }
+    public List<RewardOperation> hudOffers(UUID player, UUID currentRun) {
+        return pendingByPlayer.getOrDefault(player, Set.of()).stream().map(operations::get)
+                .filter(operation -> operation.state() != RewardOperation.State.CONFIRMED)
+                .sorted(Comparator.comparing(operation -> !operation.runId().equals(currentRun))).limit(20).toList();
+    }
+    private void indexOffer(RewardOperation operation) {
+        offersByPlayer.computeIfAbsent(operation.playerId(), ignored -> new ArrayList<>()).add(operation.id());
+        if (operation.state() != RewardOperation.State.CONFIRMED) {
+            pendingByPlayer.computeIfAbsent(operation.playerId(), ignored -> new LinkedHashSet<>()).add(operation.id());
+        }
+    }
     public RewardOperation operation(UUID id) { return operations.get(id); }
     public boolean boundMaterialPortReady(String portId) {
         assertThread();
@@ -155,7 +171,8 @@ public final class RewardService {
             plannedFacts.add(new ConfirmedFact(UUID.randomUUID(), "saodg:run_completed", completion.runId(), member.getKey(), details, false, 0));
         }
         if (operations.size() + planned.size() > 10000 || facts.size() + plannedFacts.size() > 10000) { throw new IOException("reward history full; original pending rewards preserved"); }
-        planned.forEach(o -> operations.put(o.id(), o)); plannedFacts.forEach(f -> facts.put(f.id(), f));
+        planned.forEach(o -> { operations.put(o.id(), o); indexOffer(o); });
+        plannedFacts.forEach(f -> facts.put(f.id(), f));
         if (persist) { persist(); }
     }
     public void ensureRunCapacity(int newMembers, int activeReservedMembers) throws IOException {
@@ -253,6 +270,8 @@ public final class RewardService {
                 Saodg.LOGGER.error("SAODG reward world acknowledgement unconfirmed: {}", operationId, error);
                 return new Result(Status.UNCONFIRMED, "saodg.reward.unconfirmed");
             }
+            var pending = pendingByPlayer.get(player.getUUID());
+            if (pending != null && pending.remove(operationId) && pending.isEmpty()) { pendingByPlayer.remove(player.getUUID()); }
             AssetGuard.unlock(server, player.getUUID(), operationId); player.inventoryMenu.broadcastFullState();
             if (applied) { cn.saodg.platform.forge.DungeonSounds.personal(player, cn.saodg.platform.forge.DungeonSounds.Cue.REWARD_CLAIM); }
             return new Result(applied ? Status.APPLIED : Status.ALREADY_APPLIED, applied ? "saodg.reward.applied" : "saodg.reward.already_applied");
@@ -269,6 +288,15 @@ public final class RewardService {
     private Result quarantine(ServerPlayer player, RewardOperation operation) {
         AssetGuard.lock(server, player.getUUID(), operation.id());
         operations.put(operation.id(), operation.advance(RewardOperation.State.QUARANTINED));
+        if (operation.state() == RewardOperation.State.CONFIRMED) {
+            // Reinsert at the original position if a previously confirmed receipt now conflicts.
+            UUID member = operation.playerId();
+            Set<UUID> pending = new LinkedHashSet<>();
+            for (UUID id : offersByPlayer.get(member)) {
+                if (operations.get(id).state() != RewardOperation.State.CONFIRMED) { pending.add(id); }
+            }
+            pendingByPlayer.put(member, pending);
+        }
         try { persist(); } catch (Exception error) { Saodg.LOGGER.error("SAODG conflicting reward frozen: {}", operation.id(), error); }
         return new Result(Status.CONFLICT, "saodg.reward.conflict");
     }
