@@ -19,12 +19,18 @@ import java.util.zip.GZIPInputStream;
 /** Explicit critical-state barrier: force, atomic replace, then disk read-back. */
 public final class AtomicNbtStore {
     private final Path path;
-    public AtomicNbtStore(Path path) { this.path = path; }
+    private final long compressedLimit;
+
+    public AtomicNbtStore(Path path) { this(path, 32L * 1024 * 1024); }
+
+    AtomicNbtStore(Path path, long compressedLimit) {
+        this.path = path;
+        this.compressedLimit = compressedLimit;
+    }
 
     public CompoundTag load() throws IOException {
         if (!Files.exists(path)) { return null; }
-        if (Files.size(path) > 32 * 1024 * 1024) { throw new IOException("journal exceeds size limit"); }
-        return decode(Files.readAllBytes(path));
+        return read(path);
     }
 
     public void save(CompoundTag state) throws IOException {
@@ -38,10 +44,15 @@ public final class AtomicNbtStore {
             while (buffer.hasRemaining()) { channel.write(buffer); }
             channel.force(true);
         }
-        if (!state.equals(decode(Files.readAllBytes(temporary)))) { throw new IOException("temporary read-back mismatch"); }
+        if (!state.equals(read(temporary))) { throw new IOException("temporary read-back mismatch"); }
         // Fail closed on filesystems that do not support atomic replacement.
         Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         if (!state.equals(load())) { throw new IOException("journal read-back mismatch"); }
+    }
+
+    private CompoundTag read(Path file) throws IOException {
+        if (Files.size(file) > compressedLimit) { throw new IOException("journal exceeds size limit"); }
+        return decode(Files.readAllBytes(file));
     }
 
     public static CompoundTag decode(byte[] compressed) throws IOException {
