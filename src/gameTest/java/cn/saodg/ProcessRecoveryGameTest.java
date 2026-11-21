@@ -260,6 +260,9 @@ public final class ProcessRecoveryGameTest {
                             "Recovery must use saved evidence of actual partial placement or cleanup");
                 }
                 assertDimensionDisposed(helper, fixture.getLong("dimension_number"));
+                helper.assertTrue(runtime.timing(InstanceService.TimingPhase.CLEANUP_WORLD_CLOSE).samples() > 0
+                                && runtime.timing(InstanceService.TimingPhase.CLEANUP_DISK).samples() > 0,
+                        "Recovered dimension disposal must record both server-thread and offline timings");
                 if (settlement) {
                     helper.assertTrue(runtime.rewards().offers(playerId).stream().filter(value -> value.runId().equals(runId)).count() == 2, "Cleanup cannot create or remove personal reward plans");
                     for (Tag value : fixture.getList("offers", Tag.TAG_COMPOUND)) {

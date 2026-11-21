@@ -76,6 +76,7 @@ public final class ConcurrentInstanceGameTest {
         int secondRoom;
         int stage;
         boolean closed;
+        boolean sawClosedStorageWithLease;
 
         Fixture(GameTestHelper helper) {
             this.helper = helper; runtime = InstanceService.require(helper.getLevel().getServer());
@@ -159,7 +160,13 @@ public final class ConcurrentInstanceGameTest {
                     kill(actors.get(2).player(), secondTarget); stage++;
                 }
                 case 3 -> {
+                    if (runtime.run(first.record.id) != null && first.record.dimensionDisposing && runtime.level(first) == null) {
+                        check(runtime.slots().get(first.record.slot).state() == SlotAllocator.State.CLEANING,
+                                "Closing the level must keep the slot leased across ticks until disk disposal is confirmed");
+                        sawClosedStorageWithLease = true;
+                    }
                     if (!second.record.confirmedEnemyDeaths.contains(secondTarget.getUUID()) || runtime.run(first.record.id) != null) { return; }
+                    check(sawClosedStorageWithLease, "Disk disposal must yield a server tick after closing the level");
                     check(runtime.slots().get(first.record.slot).state() == SlotAllocator.State.FREE && first.placer.ticketCount() == 0 && first.cleanup.ticketCount() == 0,
                             "Only verified cleanup may release the first slot and all of its tickets");
                     verifyDisposed(first);

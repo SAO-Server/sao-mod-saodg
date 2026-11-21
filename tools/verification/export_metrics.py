@@ -20,7 +20,12 @@ LABELS = {
     "槽位释放前区块保存": "chunk_save",
     "关键检查点（序列化与保存）": "checkpoint",
 }
+DISPOSAL_LABELS = {
+    "回收维度保存与卸载": "cleanup_world_close",
+    "回收维度后台磁盘处理": "cleanup_disk",
+}
 HEADER = "只读耗时快照："
+DISPOSAL_HEADER = "维度磁盘回收在后台执行"
 FIELDS = ("mean_ms", "p50_ms", "p95_ms", "p99_ms", "max_ms")
 NUMBER = r"([0-9]+(?:\.[0-9]+)?)"
 ROW = re.compile(r" \| 样本 ([0-9]+) \| 均值 " + NUMBER + r" \| P50 " + NUMBER
@@ -43,7 +48,7 @@ def extract_snapshot(text: str, number: int | None = None) -> dict:
     for index in range(start + 1, end):
         line = lines[index]
         # Console output includes a logger prefix; inspect only a recognized row suffix.
-        matches = [(label, key, line.find(label)) for label, key in LABELS.items() if label in line]
+        matches = [(label, key, line.find(label)) for label, key in (LABELS | DISPOSAL_LABELS).items() if label in line]
         if not matches:
             continue
         if len(matches) != 1:
@@ -67,7 +72,11 @@ def extract_snapshot(text: str, number: int | None = None) -> dict:
                 raise ValueError(f"Inconsistent percentile values for {key}")
             metrics[key] = {"samples": samples, **dict(zip(FIELDS, values))}
         last_line = index
-    missing = set(LABELS.values()) - metrics.keys()
+    required = set(LABELS.values())
+    disposal_keys = set(DISPOSAL_LABELS.values())
+    if DISPOSAL_HEADER in lines[start] or disposal_keys & metrics.keys():
+        required.update(disposal_keys)
+    missing = required - metrics.keys()
     if missing:
         raise ValueError(f"Snapshot {selected} is incomplete: missing {', '.join(sorted(missing))}")
     return {"snapshot_number": selected, "snapshots_in_log": len(starts), "first_line": start + 1,
@@ -105,7 +114,7 @@ def main() -> None:
             output.write(rendered)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Metrics export rejected: {error}\n")
-    print(f"Exported snapshot {report['snapshot_number']} with 9 metrics: {args.output.resolve()}")
+    print(f"Exported snapshot {report['snapshot_number']} with {len(report['metrics'])} metrics: {args.output.resolve()}")
     print("Descriptive rolling windows only; no performance acceptance result was inferred.")
 
 

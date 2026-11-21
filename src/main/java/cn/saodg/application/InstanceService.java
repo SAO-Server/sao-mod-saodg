@@ -79,7 +79,7 @@ public final class InstanceService {
     private boolean backgroundSelectionRestored;
     private long backgroundRetryAfter;
     private final cn.saodg.platform.forge.PreparedPlanCache preparedPlans;
-    public enum TimingPhase { IDLE, ACTIVE, GENERATING, CLEANING, PLACEMENT_JOB, CLEANUP_JOB, CHUNK_SAVE, CHECKPOINT }
+    public enum TimingPhase { IDLE, ACTIVE, GENERATING, CLEANING, PLACEMENT_JOB, CLEANUP_JOB, CLEANUP_WORLD_CLOSE, CLEANUP_DISK, CHUNK_SAVE, CHECKPOINT }
     private final EnumMap<TimingPhase, cn.saodg.domain.metrics.TickWindow> timing = new EnumMap<>(TimingPhase.class);
 
     public TimingPhase timingPhase() {
@@ -1133,7 +1133,11 @@ public final class InstanceService {
                         checkpoint();
                     }
                 } else if (run.record.phase == RunPhase.CLEANING) {
-                    if (!worldJobUsed && !generationPriority) { worldJobUsed = true; clean(run); }
+                    if (run.record.dimensionDisposing && temporaryWorlds.disposalInProgress(run.record)) {
+                        if (temporaryWorlds.pollDisposal(run.record, elapsed -> recordTiming(TimingPhase.CLEANUP_DISK, elapsed))) {
+                            finishCleanup(run);
+                        }
+                    } else if (!worldJobUsed && !generationPriority) { worldJobUsed = true; clean(run); }
                 } else if (run.record.phase.isCombatTimed()) {
                     run.record.elapsed++;
                     if (!refreshMemberStates(run)) { continue; }
@@ -1487,8 +1491,7 @@ public final class InstanceService {
             throw new CleanupJob.AssetPendingException("saodg.error.return_pending");
         }
         if (run.record.dimensionDisposing) {
-            temporaryWorlds.dispose(run.record);
-            finishCleanup(run);
+            startDisposal(run);
             return;
         }
         if (!companions.settled(run)) { return; }
@@ -1535,7 +1538,8 @@ public final class InstanceService {
                 run.cleanup.close();
                 run.record.dimensionDisposing = true;
                 checkpoint();
-                temporaryWorlds.dispose(run.record);
+                startDisposal(run);
+                return;
             } else {
                 long saveStarted = System.nanoTime();
                 try { level(run).getChunkSource().save(true); }
@@ -1543,6 +1547,12 @@ public final class InstanceService {
             }
             finishCleanup(run);
         }
+    }
+
+    private void startDisposal(RuntimeRun run) throws IOException {
+        long started = System.nanoTime();
+        try { temporaryWorlds.startDisposal(run.record); }
+        finally { recordTiming(TimingPhase.CLEANUP_WORLD_CLOSE, System.nanoTime() - started); }
     }
 
     private void finishCleanup(RuntimeRun run) throws IOException {
@@ -1669,6 +1679,7 @@ public final class InstanceService {
             catch (Exception error) { Saodg.LOGGER.error("SAODG stop recovery pending for {}", run.record.id, error); }
             finally { if (run.placer != null) { run.placer.close(); } if (run.cleanup != null) { run.cleanup.close(); } }
         }
+        temporaryWorlds.stop();
         SERVICES.remove(server);
         cn.saodg.platform.forge.ProjectileDebits.stopped(server);
         cn.saodg.integration.sao.SaoSkillHooks.stopped(server);

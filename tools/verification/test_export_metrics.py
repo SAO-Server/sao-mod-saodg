@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 
-from tools.verification.export_metrics import HEADER, LABELS, extract_snapshot, make_report
+from tools.verification.export_metrics import DISPOSAL_HEADER, DISPOSAL_LABELS, HEADER, LABELS, extract_snapshot, make_report
 
 
 def snapshot(count=46, p95="53.689"):
@@ -42,6 +42,18 @@ class ExportMetricsTest(unittest.TestCase):
             extract_snapshot(log)
         self.assertEqual(1, extract_snapshot(log, 1)["snapshot_number"])
         self.assertEqual(2, extract_snapshot(log, 1)["snapshots_in_log"])
+
+    def test_current_disposal_rows_are_required_while_older_snapshots_remain_readable(self):
+        previous = snapshot()
+        self.assertNotIn("cleanup_disk", extract_snapshot(previous)["metrics"])
+        current = previous.replace(HEADER, HEADER + DISPOSAL_HEADER)
+        with self.assertRaisesRegex(ValueError, "cleanup_disk"):
+            extract_snapshot(current)
+        rows = [label + " | 样本 2 | 均值 31.0 | P50 19.0 | P95 43.0 | P99 43.0 | 最大 43.0"
+                for label in DISPOSAL_LABELS]
+        complete = extract_snapshot(current + "\n" + "\n".join(rows))["metrics"]
+        self.assertEqual(2, complete["cleanup_world_close"]["samples"])
+        self.assertEqual(43, complete["cleanup_disk"]["p95_ms"])
 
     def test_duplicate_bad_values_and_percentile_order_are_rejected(self):
         cases = [snapshot() + "\n全服 tick：尚无样本。", snapshot(count=0), snapshot(count=101),
