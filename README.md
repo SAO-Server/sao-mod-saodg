@@ -2,7 +2,7 @@
 
 Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17 的独立多人迷宫区模组，接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。
 
-当前版本 **7.0**，网络协议 **30**。客户端和服务端需同步更新；发布产物及 CI 门禁见 [v7.0](https://github.com/Try2findwhoasked/SAODG/releases/tag/v7.0)，验证范围见 [7.0 发布记录](docs/validation/releases/RELEASE_7.0_2026-11-15.md)。版本发布不等于生产验收。
+当前版本 **7.1**，网络协议 **30**。客户端和服务端需同步更新，版本内容见 [7.1 变更记录](CHANGELOG.md#71--2026-11-18)。[7.0 发布记录](docs/validation/releases/RELEASE_7.0_2026-11-15.md)保留 7.0 当时的验证范围。
 
 [文档总目录](docs/README.md) · [版本变更](CHANGELOG.md) · [开发说明](docs/development/DEVELOPMENT.md) · [CI/CD](docs/development/CI_CD.md) · [工具分类](tools/README.md)
 
