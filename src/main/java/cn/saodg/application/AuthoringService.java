@@ -127,9 +127,9 @@ public final class AuthoringService {
         teleport.move(player, server.getLevel(destination.dimension()), destination.x(), destination.y(), destination.z(), destination.yaw(), destination.pitch());
         player.setGameMode(original.gameMode());
         if (!player.level().dimension().equals(destination.dimension()) || player.position().distanceToSqr(destination.x(), destination.y(), destination.z()) > 4) { throw new IOException("preview return rejected"); }
-        var persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG); var dungeon = persisted.getCompound("saodg");
-        dungeon.remove("authoring_return"); persisted.put("saodg", dungeon); player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
-        PlayerReturnConfirmation.saveAndConfirm(player, destination); visitors.remove(player.getUUID()); checkpoint();
+        // Legacy visitors may have only a personal marker. Confirm their destination with the marker still on disk first.
+        if (marker == null) { PlayerReturnConfirmation.saveAndConfirm(player, destination); }
+        PlayerReturnConfirmation.saveAndConfirm(player, destination, "authoring_return"); visitors.remove(player.getUUID()); checkpoint();
         player.sendSystemMessage(Component.translatable("saodg.run.returned")); return true;
     }
     public void clear(UUID actor, UUID id) throws Exception {

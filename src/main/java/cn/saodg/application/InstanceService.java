@@ -8,10 +8,10 @@ import cn.saodg.domain.lobby.Lobby;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.infrastructure.content.ContentCatalog;
 import cn.saodg.infrastructure.content.DungeonContent;
-import cn.saodg.infrastructure.persistence.AtomicNbtStore;
 import cn.saodg.infrastructure.persistence.DungeonWorldData;
 import cn.saodg.infrastructure.persistence.RunRecord;
 import cn.saodg.platform.forge.InstanceServiceDimension;
+import cn.saodg.platform.forge.PlayerReturnConfirmation;
 import cn.saodg.platform.forge.ReturnLocation;
 import cn.saodg.platform.forge.SaodgConfig;
 import cn.saodg.platform.forge.StructurePlacer;
@@ -1472,23 +1472,9 @@ public final class InstanceService {
         controlledTeleport(player, level, location.x(), location.y(), location.z(), location.yaw(), location.pitch());
         if (player.level() != level || player.position().distanceToSqr(location.x(), location.y(), location.z()) > 4) { throw new IOException("return teleport rejected"); }
         player.setGameMode(location.gameMode());
-        if (!watching) {
-            if (player.getPersistentData().contains(Player.PERSISTED_NBT_TAG) && !player.getPersistentData().contains(Player.PERSISTED_NBT_TAG, Tag.TAG_COMPOUND)) { throw new IOException("saodg.error.return_pending"); }
-            CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
-            if (persisted.contains("saodg") && !persisted.contains("saodg", Tag.TAG_COMPOUND)) { throw new IOException("saodg.error.return_pending"); }
-            CompoundTag dungeon = persisted.getCompound("saodg"); dungeon.remove("active_run"); dungeon.remove("return_location");
-            persisted.put("saodg", dungeon); player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
-        }
-        // PlayerList save may swallow IO failures. Read back this exact position before clearing the return journal.
-        player.getInventory().setChanged(); server.getPlayerList().saveAll();
-        var playerFile = server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(player.getUUID() + ".dat");
-        if (!Files.isRegularFile(playerFile)) { throw new IOException("returned player save is unconfirmed"); }
-        CompoundTag disk = AtomicNbtStore.decode(Files.readAllBytes(playerFile));
-        var position = disk.getList("Pos", Tag.TAG_DOUBLE);
-        if (!disk.getString("Dimension").equals(location.dimension().location().toString())
-                || disk.getInt("playerGameType") != location.gameMode().getId() || position.size() != 3
-                || Math.abs(position.getDouble(0) - player.getX()) > 0.01 || Math.abs(position.getDouble(1) - player.getY()) > 0.01
-                || Math.abs(position.getDouble(2) - player.getZ()) > 0.01) { throw new IOException("returned player save does not match"); }
+        player.getInventory().setChanged();
+        if (watching) { PlayerReturnConfirmation.saveAndConfirm(player, location); }
+        else { PlayerReturnConfirmation.saveAndConfirm(player, location, "active_run", "return_location"); }
         returns.remove(player.getUUID()); playerRuns.remove(player.getUUID()); reconnectUntil.remove(player.getUUID());
         for (RuntimeRun run : runs.values()) { run.disconnectedSince.remove(player.getUUID()); }
         checkpoint(); player.sendSystemMessage(Component.translatable("saodg.run.returned"));
@@ -1723,8 +1709,8 @@ public final class InstanceService {
         controlledTeleport(player, server.getLevel(destination.dimension()), destination.x(), destination.y(), destination.z(), destination.yaw(), destination.pitch());
         player.setGameMode(original.gameMode());
         if (!player.level().dimension().equals(destination.dimension()) || player.position().distanceToSqr(destination.x(), destination.y(), destination.z()) > 4) { throw new IOException("authoring fallback return rejected"); }
-        dungeon.remove("authoring_return"); persisted.put("saodg", dungeon); player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
-        cn.saodg.platform.forge.PlayerReturnConfirmation.saveAndConfirm(player, destination); return true;
+        PlayerReturnConfirmation.saveAndConfirm(player, destination);
+        PlayerReturnConfirmation.saveAndConfirm(player, destination, "authoring_return"); return true;
     }
 
     private UUID controlledTeleportPlayer;
