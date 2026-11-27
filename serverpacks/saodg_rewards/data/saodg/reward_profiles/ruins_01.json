@@ -1,6 +1,6 @@
 {
     "schema_version": 3,
-    "content_version": "ruins-apotheosis-weighted-1",
+    "content_version": "ruins-apotheosis-difficulty-pools-2",
     "base": [
         {
             "item": "saodg:trial_token",
@@ -26,94 +26,541 @@
                     "item": "apotheosis:common_material",
                     "min": 1,
                     "max": 3,
-                    "weight": 400
+                    "weight": 500,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:uncommon_material",
                     "min": 1,
                     "max": 2,
-                    "weight": 250
+                    "weight": 250,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:rare_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 150
+                    "weight": 100,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:epic_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 50
+                    "weight": 25,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:mythic_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 15
+                    "weight": 5,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 400,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 250,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 150,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 50,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 300,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 250,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 180,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 85,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 35,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 230,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 230,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 210,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 115,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 50,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
                 }
             ]
         },
@@ -134,94 +581,541 @@
                     "item": "apotheosis:common_material",
                     "min": 1,
                     "max": 3,
-                    "weight": 400
+                    "weight": 500,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:uncommon_material",
                     "min": 1,
                     "max": 2,
-                    "weight": 250
+                    "weight": 250,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:rare_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 150
+                    "weight": 100,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:epic_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 50
+                    "weight": 25,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:mythic_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 15
+                    "weight": 5,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 400,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 250,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 150,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 50,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 300,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 250,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 180,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 85,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 35,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 230,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 230,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 210,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 115,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 50,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
                 }
             ]
         },
@@ -242,94 +1136,541 @@
                     "item": "apotheosis:common_material",
                     "min": 1,
                     "max": 3,
-                    "weight": 400
+                    "weight": 500,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:uncommon_material",
                     "min": 1,
                     "max": 2,
-                    "weight": 250
+                    "weight": 250,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:rare_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 150
+                    "weight": 100,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:epic_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 50
+                    "weight": 25,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:mythic_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 15
+                    "weight": 5,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 400,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 250,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 150,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 50,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 300,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 250,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 180,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 85,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 35,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 230,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 230,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 210,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 115,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 50,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
                 }
             ]
         },
@@ -350,94 +1691,541 @@
                     "item": "apotheosis:common_material",
                     "min": 1,
                     "max": 3,
-                    "weight": 400
+                    "weight": 500,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:uncommon_material",
                     "min": 1,
                     "max": 2,
-                    "weight": 250
+                    "weight": 250,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:rare_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 150
+                    "weight": 100,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:epic_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 50
+                    "weight": 25,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:mythic_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 15
+                    "weight": 5,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 400,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 250,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 150,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 50,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 300,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 250,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 180,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 85,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 35,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 230,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 230,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 210,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 115,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 50,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
                 }
             ]
         },
@@ -458,94 +2246,541 @@
                     "item": "apotheosis:common_material",
                     "min": 1,
                     "max": 3,
-                    "weight": 400
+                    "weight": 500,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:uncommon_material",
                     "min": 1,
                     "max": 2,
-                    "weight": 250
+                    "weight": 250,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:rare_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 150
+                    "weight": 100,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:epic_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 50
+                    "weight": 25,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:mythic_material",
                     "min": 1,
                     "max": 1,
-                    "weight": 15
+                    "weight": 5,
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 25,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 12,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 3,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "trial"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 400,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 250,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 150,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 50,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 15,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
                 },
                 {
                     "item": "apotheosis:gem",
                     "min": 1,
                     "max": 1,
                     "weight": 5,
-                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}"
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "standard"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 300,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 250,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 180,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 85,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 35,
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 25,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 16,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 9,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "elite"
+                    ]
+                },
+                {
+                    "item": "apotheosis:common_material",
+                    "min": 1,
+                    "max": 3,
+                    "weight": 230,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:uncommon_material",
+                    "min": 1,
+                    "max": 2,
+                    "weight": 230,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:rare_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 210,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:epic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 115,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:mythic_material",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 50,
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:common\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 20,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:uncommon\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/ballast\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/guardian\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
+                },
+                {
+                    "item": "apotheosis:gem",
+                    "min": 1,
+                    "max": 1,
+                    "weight": 15,
+                    "tag": "{gem:\"apotheosis:core/lightning\",affix_data:{rarity:\"apotheosis:rare\"}}",
+                    "only_difficulties": [
+                        "extreme"
+                    ]
                 }
             ]
         }
