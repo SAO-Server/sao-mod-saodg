@@ -11,7 +11,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.network.NetworkHooks;
 
-/** Non-living, transient marker with its own geometry; carries neither equipment nor inventory. */
+/** Non-living, transient marker with a synchronized appearance variant. */
 public final class DungeonMarker extends Entity {
     private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(DungeonMarker.class, EntityDataSerializers.INT);
 

@@ -9,6 +9,7 @@ import net.minecraftforge.fml.common.Mod;
 import cn.saodg.platform.forge.SaodgNetwork;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.renderer.entity.ZombieRenderer;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
@@ -32,23 +33,22 @@ public final class ClientRegistration {
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.BLOOD_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.EXIT_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
     }); }
-    @SubscribeEvent public static void markerLayer(net.minecraftforge.client.event.EntityRenderersEvent.RegisterLayerDefinitions event) { event.registerLayerDefinition(DungeonMarkerRenderer.LAYER, DungeonMarkerRenderer::layer); }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.register(MENU); }
     @SubscribeEvent public static void overlays(RegisterGuiOverlaysEvent event) { event.registerAboveAll("dungeon", DungeonOverlay::render); }
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(SaodgRegistries.ARCHER.get(), net.minecraft.client.renderer.entity.SkeletonRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.BRUTE.get(), net.minecraft.client.renderer.entity.RavagerRenderer::new);
-        event.registerEntityRenderer(SaodgRegistries.END_GOLEM.get(), EndGolemRenderer::new);
-        event.registerEntityRenderer(SaodgRegistries.WARDEN.get(), RuinsEnemyRenderer::new);
-        event.registerEntityRenderer(SaodgRegistries.ENEMY.get(), RuinsEnemyRenderer::new);
-        event.registerEntityRenderer(SaodgRegistries.DUELIST.get(), RuinsEnemyRenderer::new);
-        event.registerEntityRenderer(SaodgRegistries.CHANNELER.get(), RuinsEnemyRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.END_GOLEM.get(), context -> new ScaledZombieRenderer(context, 3.1F, 1.2F));
+        event.registerEntityRenderer(SaodgRegistries.WARDEN.get(), ZombieRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.ENEMY.get(), ZombieRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.DUELIST.get(), ZombieRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.CHANNELER.get(), ZombieRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.MARKER.get(), DungeonMarkerRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.DUNGEON_KEY.get(), DungeonKeyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.REWARD_CHEST_ENTITY.get(), DungeonRewardChestRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.MATH_NPC.get(), net.minecraft.client.renderer.entity.VillagerRenderer::new);
-        event.registerEntityRenderer(SaodgRegistries.SENTINEL.get(), SentinelRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.SENTINEL.get(), context -> new ScaledZombieRenderer(context, 1.25F, .75F));
     }
     private ClientRegistration() {}
 }
