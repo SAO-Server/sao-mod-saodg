@@ -1,8 +1,9 @@
-"""Validate immutable release refs and prepare only the primary NeoForge artifact."""
+"""Validate immutable release refs and prepare the NeoForge JAR and reward datapack."""
 from __future__ import annotations
 
 import argparse
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import re
@@ -17,6 +18,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from tools.compat.story_access_manifest import inspect_bridge
 VERSION = re.compile(r"(?:[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z.-]+)?|[0-9]+\.[0-9]+(?:\.[0-9]+)?beta)\Z")
+REWARD_PACK = "saodg_rewards"
+REWARD_PACK_ENTRIES = ("pack.mcmeta", "data/saodg/reward_profiles/ruins_01.json")
 
 
 def is_prerelease(version):
@@ -80,6 +83,16 @@ def junit_summary(root, build_dir=None):
     return {**totals, "skipped_cases": skipped}
 
 
+def reward_datapack(root):
+    directory = root / "serverpacks" / REWARD_PACK
+    data = BytesIO()
+    with zipfile.ZipFile(data, "w") as archive:
+        for name in REWARD_PACK_ENTRIES:
+            archive.writestr(zipfile.ZipInfo(name), (directory / name).read_bytes(),
+                             compress_type=zipfile.ZIP_DEFLATED)
+    return data.getvalue()
+
+
 def prepare(root, output, build_dir=None):
     output = output.resolve()
     if output.exists():
@@ -115,17 +128,23 @@ def prepare(root, output, build_dir=None):
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     source_dirty = bool(subprocess.check_output(["git", "-c", "core.fileMode=false", "status", "--porcelain", "--untracked-files=normal"], cwd=root, text=True).strip())
     digest = hashlib.sha256(jar.read_bytes()).hexdigest()
+    pack = reward_datapack(root)
+    pack_name = f"{REWARD_PACK}.zip"
+    pack_digest = hashlib.sha256(pack).hexdigest()
     report = {"version": version, "source_commit": sha, "source_dirty": source_dirty,
               "compatibility": compatibility, "minecraft": props["minecraft_version"],
               "neoforge": props["neoforge_version"], "sha256": digest, "bytes": jar.stat().st_size,
+              "reward_datapack": {"name": pack_name, "sha256": pack_digest, "bytes": len(pack)},
               "templates": len(actual), "junit": junit, "runtime_tests": "separate CI jobs",
               "release_status": "development_only" if is_prerelease(version) else "not_production_acceptance"}
     output.mkdir(parents=True, exist_ok=False)
     shutil.copyfile(jar, output / jar.name)
+    (output / pack_name).write_bytes(pack)
     verification = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     (output / "verification.json").write_bytes(verification.encode('utf-8'))
     verification_digest = hashlib.sha256(verification.encode('utf-8')).hexdigest()
-    (output / "SHA256SUMS.txt").write_bytes(f"{digest}  {jar.name}\n{verification_digest}  verification.json\n".encode('utf-8'))
+    checksums = f"{digest}  {jar.name}\n{verification_digest}  verification.json\n{pack_digest}  {pack_name}\n"
+    (output / "SHA256SUMS.txt").write_bytes(checksums.encode("utf-8"))
     (output / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
     return report
 

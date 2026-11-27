@@ -79,6 +79,15 @@ jobs:
               raise SystemExit('Artifact source/version does not match the validated tag')
           if report['sha256'] != hashlib.sha256(jar.read_bytes()).hexdigest():
               raise SystemExit('Artifact digest does not match its verification metadata')
+          pack = Path('saodg_rewards.zip')
+          pack_report = report.get('reward_datapack')
+          if pack_report is None:
+              if pack.exists():
+                  raise SystemExit('Reward datapack lacks verification metadata')
+          elif not pack.is_file() or pack_report != {
+              'name': pack.name, 'sha256': hashlib.sha256(pack.read_bytes()).hexdigest(), 'bytes': pack.stat().st_size
+          }:
+              raise SystemExit('Reward datapack does not match its verification metadata')
           story = report.get('compatibility', {}).get('storyFloorAccess', {})
           if report.get('source_dirty') is not False or report.get('compatibility', {}).get('schema') != 1:
               raise SystemExit('Artifact source/compatibility schema was not verified')
@@ -104,5 +113,7 @@ jobs:
           [[ ${#jars[@]} == 1 && "${jars[0]}" == "saodg-$MOD_VERSION.jar" ]] || { echo 'Unexpected primary artifacts'; exit 1; }
           args=(--verify-tag --target "$SOURCE_SHA" --title "SAODG $MOD_VERSION" --notes-file RELEASE_NOTES.md --draft)
           if [[ "$IS_PRERELEASE" == true ]]; then args+=(--prerelease --latest=false); fi
-          gh release create "$RELEASE_TAG" "${args[@]}" "${jars[0]}" SHA256SUMS.txt verification.json
+          assets=("${jars[0]}" SHA256SUMS.txt verification.json)
+          if [[ -f saodg_rewards.zip ]]; then assets+=(saodg_rewards.zip); fi
+          gh release create "$RELEASE_TAG" "${args[@]}" "${assets[@]}"
           gh release edit "$RELEASE_TAG" --draft=false

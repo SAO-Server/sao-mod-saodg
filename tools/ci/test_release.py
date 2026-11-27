@@ -36,6 +36,12 @@ class ReleaseTest(unittest.TestCase):
         source = self.root / "src/main/resources/data/saodg/structures/room.nbt"
         source.parent.mkdir(parents=True, exist_ok=True)
         source.write_bytes(b"fixture-template")
+        reward_pack = self.root / "serverpacks/saodg_rewards"
+        reward_profile = reward_pack / "data/saodg/reward_profiles/ruins_01.json"
+        reward_profile.parent.mkdir(parents=True, exist_ok=True)
+        reward_profile.write_bytes(b'{"schema_version": 3}')
+        (reward_pack / "pack.mcmeta").write_bytes(b'{"pack": {"pack_format": 15}}')
+        (reward_pack / "README.md").write_bytes(b"Server instructions")
         with zipfile.ZipFile(lib / "saodg-1.2.3-dev.jar", "w") as jar:
             jar.writestr("META-INF/mods.toml", f'version="{options.get("version", "1.2.3-dev")}"')
             for name in ["mixins", "sao.mixins", "tacz.mixins", "ftb.mixins", "pfm.mixins", "refmap"]:
@@ -114,15 +120,35 @@ class ReleaseTest(unittest.TestCase):
         self.assertNotIn("forge", report)
         self.assertEqual(report["junit"]["skipped"], 1)
         self.assertEqual(len(list(out.glob("*.jar"))), 1)
+        pack = out / "saodg_rewards.zip"
+        metadata = report["reward_datapack"]
+        self.assertEqual(metadata, {"name": pack.name, "sha256": hashlib.sha256(pack.read_bytes()).hexdigest(),
+                                    "bytes": pack.stat().st_size})
+        self.assertEqual(json.loads((out / "verification.json").read_text())["reward_datapack"], metadata)
+        with zipfile.ZipFile(pack) as archive:
+            self.assertEqual(archive.namelist(), ["pack.mcmeta", "data/saodg/reward_profiles/ruins_01.json"])
+            for name in archive.namelist():
+                self.assertEqual(archive.read(name), (self.root / "serverpacks/saodg_rewards" / name).read_bytes())
         self.assertEqual(json.loads((out / "verification.json").read_text())["sha256"], report["sha256"])
         self.assertEqual(report['compatibility']['storyFloorAccess']['version'],1)
         self.assertTrue(report['source_dirty'], 'Uncommitted fixture source must not masquerade as an immutable release')
-        self.assertIn('verification.json', (out/'SHA256SUMS.txt').read_text(encoding='utf-8'))
-        for line in (out/'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines():
+        checksums = (out / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines()
+        self.assertEqual({line.split("  ", 1)[1] for line in checksums},
+                         {"saodg-1.2.3-dev.jar", "saodg_rewards.zip", "verification.json"})
+        for line in checksums:
             digest, filename = line.split('  ', 1)
             self.assertEqual(hashlib.sha256((out/filename).read_bytes()).hexdigest(), digest)
         with self.assertRaisesRegex(ValueError, "new directory"):
             prepare(self.root, out)
+
+    def test_package_rejects_missing_reward_profile_before_writing(self):
+        self.repository()
+        self.artifact()
+        (self.root / "serverpacks/saodg_rewards/data/saodg/reward_profiles/ruins_01.json").unlink()
+        output = self.root / "artifacts"
+        with self.assertRaisesRegex(FileNotFoundError, "ruins_01.json"):
+            prepare(self.root, output)
+        self.assertFalse(output.exists())
 
     def test_patch_beta_tag_is_validated_as_prerelease(self):
         path = self.root / "gradle.properties"
