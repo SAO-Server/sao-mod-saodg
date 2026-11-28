@@ -581,6 +581,22 @@ SaoExperiencePort 调用实际 PlayerData.get 完成合法原迁移，在保存�
 所有新源码与夹具均未编译/运行；引用类 SHA、静态调用清单和读盘检查代码不是实际事务通过。
 兼容额外 KubeJS XP/珂尔的补丁仍未安装，其他直接资产写入、原生恢复、完整故障矩阵、性能、备份升级和正式发布仍待完成。
 
+### OATH 0.8.3 Combat 合包经验契约
+
+SAODG 7.3.1 候选增加对已审计的 `sao-combat-0.8.3-optimized.jar` 的识别。验收输入的 JAR SHA-256 为 `1f4510336c60231e2169569b71d95f9337369fedce422aa62305d85197515fe5`。运行时要求 NeoForge 从同一个模组文件声明 `sao_combat` 和 `sao_gameplay_fixes`，要求该文件通过清单注册 `sao_gameplay_fixes.mixins.json`，并核对以下资源。四个类的类加载器字节与模组文件中的字节必须一致。
+
+| 资源 | SHA-256 |
+| --- | --- |
+| `local.sao.gameplay.GrowthPolicy` | `a2ec728d76cfbeb91ea8146fcbc4f01e3995a2b508451003a76666bc24f436b4` |
+| `local.sao.gameplay.mixin.LevelCurveMixin` | `9b688d0fe610ade5a795cc534f2cae7a6001ef41bf67f4836aa9eb973a89f6a5` |
+| `local.sao.gameplay.mixin.ProgressionDataMixin` | `a9b174fd74da740d4ebf618e136f101735bc400b0f23446b5a62c437a83d291c` |
+| `local.sao.gameplay.ProgressionRules` | `434cec9490b6d27dcc97255b4fb8070712f55db5b0743baca61036225b8b9ccb` |
+| `sao_gameplay_fixes.mixins.json` | `da3f61a176abc70116b13ae4dbf56fafbbcf192300c1ddc2af1dd090ecca5f7c` |
+
+原有 `PlayerData` 与 `ExternalKillXp` 指纹仍是前置条件。原装 Gameplay Fixes 仍按原版或 NeoForge 的完整指纹组识别。Gameplay Fixes 模组、Combat 模组和曲线类均缺席时，已批准的 r234 核心可走原版经验路径。未知来源、不完整指纹或混装继续拒绝。
+
+曲线 v2 由原生 `PlayerData.get(Player)` 初始化或迁移 `SaoProgress`，上限取 `GrowthPolicy.cap()`。经验所有者仍为 `saodg:sao_xp_curve_v2_1731657`。唯一的经验写入调用仍是 `PlayerData.xp(ServerPlayer, int)`。SAODG 继续负责死亡确认、归属、结算请求、存盘确认和防重复发放。此适配由 SAODG 维护。后续 Combat 构建如果改变经验实现字节，需要重新核验契约。
+
 
 ## 房间上下文和谜题操作（新增源码，未验证）
 

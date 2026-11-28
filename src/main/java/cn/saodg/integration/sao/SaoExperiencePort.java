@@ -10,24 +10,25 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.forgespi.language.IModFileInfo;
+import net.minecraftforge.forgespi.locating.IModFile;
 
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.security.MessageDigest;
+import java.util.Arrays;
 import java.util.HexFormat;
-import java.util.Map;
+import java.util.jar.Manifest;
 
 /** Native PlayerData.xp remains the only mutator. This adapter verifies its bounded result and the real player file. */
 public final class SaoExperiencePort implements NativeExperiencePort {
     private static final String PLAYER_DATA = "cn.blockforge.generated.mod1cab0b39.PlayerData";
     private static final String GROWTH = "local.sao.gameplay.GrowthPolicy";
-    private static final Map<String, String> FIXES = Map.of(
-            GROWTH, "de0032e05bc44b9c53552524fb26b412bcd51c28f5a5f9ae20b418f3555d86d9",
-            "local.sao.gameplay.mixin.LevelCurveMixin", "1f21e351ad8591bb59d9852a991cf0e4c33164f77f83cd06ba1768bf5852e618",
-            "local.sao.gameplay.mixin.ProgressionDataMixin", "5b9c24a078022ce5230368804f02b27328481581237eb248f0b5712f064992e8");
-    // NeoForge comparison-pack rebuild: same curve-v2 contract, distinct class bytes.
-    private static final Map<String, String> NEOFORGE_FIXES = Map.of(
-            GROWTH, "c8061db52a0892b11c8ab3f18b49bb391515eaa26833097d6f1eafdd015dd347",
-            "local.sao.gameplay.mixin.LevelCurveMixin", "ba0292efd5671a0c14fb4bd6f25638fd12eb3b080eb7d390932de8194b709eed",
-            "local.sao.gameplay.mixin.ProgressionDataMixin", "c9dfe842d4bc50dc41f101ffc3ecf307f045e6ae163899f3a0feab3bdbb76c5a");
+    private static final String AWARD = "local.sao.gameplay.mixin.LevelCurveMixin";
+    private static final String MIGRATION = "local.sao.gameplay.mixin.ProgressionDataMixin";
+    private static final String RULES = "local.sao.gameplay.ProgressionRules";
+    private static final String MIXIN_CONFIG = "sao_gameplay_fixes.mixins.json";
     private final PlayerSaveBarrier saves;
     private final String owner;
     private final int cap;
@@ -36,9 +37,13 @@ public final class SaoExperiencePort implements NativeExperiencePort {
         this.saves = saves; String found = ""; int maximum = 0; boolean patched = false;
         try {
             if (SaoExperienceCompatibility.supportsBase(classHash(PLAYER_DATA), classHash("cn.blockforge.generated.mod1cab0b39.ExternalKillXp"))) {
-                boolean fixesPresent = net.minecraftforge.fml.ModList.get().isLoaded("sao_gameplay_fixes") || resource(GROWTH) != null || resource("local.sao.gameplay.mixin.LevelCurveMixin") != null;
-                if (!fixesPresent) { maximum = 245025; found = "saodg:sao_xp_r234_v1"; }
-                else if (matches(FIXES) || matches(NEOFORGE_FIXES)) {
+                var mods = ModList.get();
+                var combat = mods.getModFileById("sao_combat");
+                var fixes = mods.getModFileById("sao_gameplay_fixes");
+                var curve = new SaoExperienceCompatibility.CurveClasses(classHash(GROWTH), classHash(AWARD), classHash(MIGRATION));
+                if (combat == null && fixes == null && curve.absent()) {
+                    maximum = 245025; found = "saodg:sao_xp_r234_v1";
+                } else if (combat == null ? SaoExperienceCompatibility.supportsStandaloneCurve(curve) : combatCurve(combat, fixes, curve)) {
                     maximum = ((Number) SaoAreaHooks.invokeNative(GROWTH, "cap", new Class<?>[0])).intValue();
                     if (maximum > 0) { patched = true; found = "saodg:sao_xp_curve_v2_" + maximum; }
                 }
@@ -46,22 +51,39 @@ public final class SaoExperiencePort implements NativeExperiencePort {
         } catch (Exception ignored) { found = ""; maximum = 0; }
         owner = found; cap = maximum; curveV2 = patched;
     }
-    private static byte[] resource(String name) throws Exception {
-        try (var input = SaoExperiencePort.class.getClassLoader().getResourceAsStream(name.replace('.', '/') + ".class")) {
-            if (input == null) { return null; } var bytes = input.readNBytes(2 * 1024 * 1024 + 1);
-            if (bytes.length > 2 * 1024 * 1024) { throw new IllegalStateException("oversized XP owner class"); } return bytes;
+    private static boolean combatCurve(IModFileInfo combat, IModFileInfo fixes,
+                                       SaoExperienceCompatibility.CurveClasses loaded) throws Exception {
+        if (fixes == null || combat.getFile() != fixes.getFile()) { return false; }
+        var file = combat.getFile();
+        var packaged = new SaoExperienceCompatibility.CurveClasses(
+                fileHash(file, classEntry(GROWTH)), fileHash(file, classEntry(AWARD)), fileHash(file, classEntry(MIGRATION)));
+        String rules = classHash(RULES);
+        if (!packaged.equals(loaded) || !rules.equals(fileHash(file, classEntry(RULES)))) { return false; }
+        try (var input = Files.newInputStream(file.findResource("META-INF", "MANIFEST.MF"))) {
+            String configs = new Manifest(input).getMainAttributes().getValue("MixinConfigs");
+            boolean registered = configs != null && Arrays.stream(configs.split(",")).map(String::trim).anyMatch(MIXIN_CONFIG::equals);
+            return SaoExperienceCompatibility.supportsCombatCurve(loaded, rules, fileHash(file, MIXIN_CONFIG), registered);
         }
     }
+
+    private static String classEntry(String name) { return name.replace('.', '/') + ".class"; }
+
     private static String classHash(String name) throws Exception {
-        var bytes = resource(name);
-        return bytes == null ? "" : HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-    }
-    private static boolean matches(Map<String, String> hashes) throws Exception {
-        for (var entry : hashes.entrySet()) {
-            var bytes = resource(entry.getKey());
-            if (bytes == null || !entry.getValue().equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)))) { return false; }
+        try (var input = SaoExperiencePort.class.getClassLoader().getResourceAsStream(classEntry(name))) {
+            return input == null ? "" : hash(input);
         }
-        return true;
+    }
+
+    private static String fileHash(IModFile file, String entry) throws Exception {
+        try (var input = Files.newInputStream(file.findResource(entry))) {
+            return hash(input);
+        }
+    }
+
+    private static String hash(InputStream input) throws Exception {
+        var bytes = input.readNBytes(2 * 1024 * 1024 + 1);
+        if (bytes.length > 2 * 1024 * 1024) { throw new IllegalStateException("oversized XP owner resource"); }
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
     public boolean available() { return !owner.isEmpty(); }
     public String id() { return owner; }
