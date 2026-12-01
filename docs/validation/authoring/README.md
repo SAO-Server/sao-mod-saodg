@@ -1,10 +1,13 @@
-# 建筑导入与素材验证验证记录
+# 建筑导入与素材验证记录
 
 [返回验证总目录](../README.md)
 
 每条记录仅代表对应版本、环境和命令的结果，不将历史通过统计外推到当前工作区。JSON 是配套证据，保持原始内容。
 
 - [完稿结构替换普通房与新安全房（2026-11-15）](FINALIZED_ROOM_IMPORT_2026-11-15.md)
+  - [结构导入记录](FINALIZED_ROOM_IMPORT_2026-11-15.json)
+  - [房间运行验证](FINALIZED_ROOM_RUNTIME_2026-11-15.json)
+- [重力色板适配记录](GRAVITY_PALETTE_ADAPTER_2026-11-16.json)
 
 - [全建筑超平坦展览验证（2026-10-31）](ALL_BUILDINGS_GALLERY_2026-10-31.md)
 - [BOSS_AND_FIXED_SHRINE_IMPORT_2026-10-30.json](BOSS_AND_FIXED_SHRINE_IMPORT_2026-10-30.json)

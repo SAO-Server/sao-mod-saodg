@@ -58,6 +58,7 @@
 - [与 gameplay-fixes 2.3.3 共存的职业治疗检查](PATCHED_HEALING_2026-10-28.md)
 - [0.41.58 属性点经验结算与实例回收](POINTS_CLEANUP_0.41.58_2026-10-30.md)
 - [SAO 在线资料与原生组队读取](PROFILE_PARTY_2026-10-28.md)
+- [SAO r234 NeoForge 原生阵容兼容](SAO_R234_NEOFORGE_2026-11-06.md)
 - [灵宠身份损坏时的身体与物品保护：0.41.41](SPIRIT_UNRESOLVED_IDENTITY_0.41.41_2026-10-29.md)
 - [临时原版敌人的原生经验路径](VANILLA_NATIVE_XP_2026-10-29.md)
 - [原版怪战术角色与三端接入第一步](VANILLA_TACTICS_AND_PACK_ROLLOUT_0.41.44_2026-10-30.md)

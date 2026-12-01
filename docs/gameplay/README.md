@@ -10,5 +10,7 @@
 - [难度、刷怪 JSON 与地牢等级纪念品](DIFFICULTY_JSON.md)
 - [房间怪物与副本内战斗成长](ENCOUNTER_BALANCE.md)
 - [房间秘密与团队线索笔记](ROOM_SECRETS.md)
+- [副本冒险事件](ADVENTURE_EVENTS.md)
 - [副本事件音效](EVENT_SOUNDS.md)
+- [遗迹宝箱奖励](REWARD_POOL_DRAFT.md)
 - [副本队伍](PARTY_USAGE.md)
