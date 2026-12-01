@@ -1,6 +1,18 @@
 # SAODG 文档总目录
 
-当前工作区：Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17，开发版本 `0.6`，网络协议 `30`。这些是工作区源码值，不代表已发布版本或全量验收通过。客户端和服务端需要使用一致协议。
+[返回仓库首页](../README.md)
+
+## 维护范围
+
+SAODG 维护多人副本、房间和奖励结算接口。当前源码以 Minecraft 1.20.1、NeoForge 47.1.106 和 Java 17 为基线，网络协议为 `30`。部署时让客户端和服务端使用一致协议。源码版本见 [Gradle 配置](../gradle.properties)，已发布版本见[变更记录](../CHANGELOG.md)。
+
+## 开发与验证
+
+从仓库根目录运行 `mise run build`、`mise run test` 或 `mise run game-test`。涉及完整整合包、真人多人和生产运行的改动，按验收计划记录条件与结果。[开发说明](development/DEVELOPMENT.md) · [验收计划](design/ACCEPTANCE_PLAN.md) · [验证记录](validation/README.md)
+
+## 专题资料
+
+按玩法、运维、建筑或集成入口查找说明。需要回看性能和联机结论时，按测试记录的版本与日期核对。
 
 ## 从这里开始
 
@@ -28,4 +40,4 @@
 
 当前行为说明放主题目录；日期/版本相关的命令、结果、日志及验收限制放 `validation/<主题>/`。归档资料需明确历史口径，不能用旧版测试计数替代当前证据。JSON 配套证据与所属主题同行，不修改原始测量内容。
 
-文档移动必须更新根 README、AGENTS、工具和相对链接；[旧路径映射](development/documentation_paths.json)供检索和脚本迁移使用。运行 `python tools/verification/documentation_audit.py --check` 检查文件链接与主题索引覆盖。生成物、世界、日志、模组 JAR 和本地编辑器状态保持忽略。
+文档移动必须更新根 README、AGENTS、工具和相对链接；[旧路径映射](development/documentation_paths.json)供检索和脚本迁移使用。从仓库根目录运行 `mise exec -- python -B tools/verification/documentation_audit.py --check` 检查文件链接与主题索引覆盖。生成物、世界、日志、模组 JAR 和本地编辑器状态保持忽略。
