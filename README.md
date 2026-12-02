@@ -20,11 +20,11 @@ Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17 的独立多人迷宫区模组，
 
 ## 开发
 
-在仓库根目录运行以下命令。`mise.toml` 固定 Java 17。
+在仓库根目录运行 `mise install`。`mise.toml` 为本地与 CI 声明 Java 17 和 Python 3.12，Gradle 通过仓库自带的 Wrapper 执行。`mise run check` 跑完整构建及 JUnit，包含耗时较长的地图种子回归。
 
 ```powershell
-mise run build
-mise run test
+mise run check
+mise run test:story-access
 mise run game-test
 mise exec -- .\gradlew.bat runClient
 mise exec -- .\gradlew.bat runServer
