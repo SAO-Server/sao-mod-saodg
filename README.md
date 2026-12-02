@@ -4,7 +4,13 @@ Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17 的独立多人迷宫区模组，
 
 当前版本 **7.3**，网络协议 **30**。客户端和服务端需同步更新。版本内容见 [7.3 变更记录](CHANGELOG.md#73--2026-11-28)，模组和可选奖励数据包见 [7.3 发布页](https://github.com/Try2findwhoasked/SAODG/releases/tag/v7.3)。
 
-[文档总目录](docs/README.md) · [版本变更](CHANGELOG.md) · [开发说明](docs/development/DEVELOPMENT.md) · [CI/CD](docs/development/CI_CD.md) · [工具分类](tools/README.md)
+## 从这里开始
+
+- 查玩法、配置、建筑制作或版本变更，见[文档总目录](docs/README.md)和[变更记录](CHANGELOG.md)。
+- 构建与测试见[开发](#开发)、[开发说明](docs/development/DEVELOPMENT.md)及 [CI/CD](docs/development/CI_CD.md)。建筑、校验和发布工具按[工具索引](tools/README.md)查找。
+- OATH 整合包侧的奖励配置和安装方式见[整合包奖励说明](https://github.com/SAO-Server/sao-pack-oath/blob/main/docs/06-systems/SAODG_REWARDS.md)。
+
+## 模组功能
 
 - 随机房间、主路钥匙门、谜题、独立首领场地、评分和个人奖励结算。
 - 当前活动房池 74 间；生产资源共 548 份模板，含保留的非活动房资源。建筑制作资料与生产内容分开管理。
@@ -14,15 +20,17 @@ Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17 的独立多人迷宫区模组，
 
 ## 开发
 
+在仓库根目录运行以下命令。`mise.toml` 固定 Java 17。
+
 ```powershell
 mise run build
 mise run test
 mise run game-test
-.\gradlew.bat runClient
-.\gradlew.bat runServer
+mise exec -- .\gradlew.bat runClient
+mise exec -- .\gradlew.bat runServer
 ```
 
-项目通过 `mise.toml` 固定 Java 17。请先阅读 [AGENTS.md](AGENTS.md)；不要在未保护 `build/` 内创作资产的情况下执行全项目 clean。`references/`、世界、日志、JAR 和本地 NBT 工具状态不提交。
+请先阅读 [AGENTS.md](AGENTS.md)；不要在未保护 `build/` 内创作资产的情况下执行全项目 clean。`references/`、世界、日志、JAR 和本地 NBT 工具状态不提交。
 
 ## 验证边界
 
