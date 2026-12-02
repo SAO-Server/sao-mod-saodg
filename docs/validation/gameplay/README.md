@@ -6,6 +6,7 @@
 
 - [队伍有效准备活动续时](LOBBY_ACTIVITY_2026-11-05.md)
 - [房间事件菜单与领取指引](EVENT_MENU_2026-11-05.md)
+- [冒险事件验证（2026-11-06）](ADVENTURE_EVENTS_2026-11-06.md)
 - [取消个人准备与风险确认撤销](LOBBY_UNREADY_2026-11-05.md)
 - [首领转场停留确认与探索提醒](PORTAL_CONFIRMATION_2026-11-05.md)
 - [随机事件管理员配置与完成奖励](ADMIN_EVENTS_0.6_2026-11-04.md)

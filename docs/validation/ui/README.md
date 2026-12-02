@@ -4,6 +4,8 @@
 
 每条记录仅代表对应版本、环境和命令的结果，不将历史通过统计外推到当前工作区。JSON 是配套证据，保持原始内容。
 
+- [6.3-beta 地图 HUD、房间引导与秘密直取](MAP_HUD_GUIDES_6.3_BETA_2026-11-11.md)
+- [6.2-beta SAO UI 集成](SAO_UI_INTEGRATION_6.2_BETA_2026-11-11.md)
 - [操作超时后的刷新恢复](REFRESH_RECOVERY_2026-11-05.md)
 - [PR #1 奖励箱与界面修复（历史分支记录）](PR1_REWARD_UI_2026-10-31.md)
 - [0.6 地牢弹窗显示修复](NOTIFICATION_POPUP_0.6_2026-11-04.md)
