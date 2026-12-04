@@ -10,6 +10,10 @@ SAODG 维护多人副本、房间和奖励结算接口。当前源码以 Minecra
 
 从仓库根目录运行 `mise run build`、`mise run test` 或 `mise run game-test`。涉及完整整合包、真人多人和生产运行的改动，按验收计划记录条件与结果。[开发说明](development/DEVELOPMENT.md) · [验收计划](design/ACCEPTANCE_PLAN.md) · [验证记录](validation/README.md)
 
+## 交接记录
+
+交接给 OATH 时记录 SAODG 源码提交、JAR 的 SHA-256、协议号、联测整合包版本和使用的奖励数据包。注明已跑的构建、JUnit、GameTest 分组及实际联机验收，列出已知失败或跳过项。版本锁由整合维护者在对应索引核对，适配改动按本仓库集成契约验证。 [仓库职责](../README.md#职责与交接) · [集成入口](integration/README.md) · [CI/CD](development/CI_CD.md)
+
 ## 专题资料
 
 按玩法、运维、建筑或集成入口查找说明。需要回看性能和联机结论时，按测试记录的版本与日期核对。

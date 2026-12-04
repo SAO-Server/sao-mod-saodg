@@ -2,13 +2,21 @@
 
 Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17 的独立多人迷宫区模组，接入现有 SAO 与 KubeJS，不使用归档的 SAO rewrite。
 
-当前版本 **7.3**，网络协议 **30**。客户端和服务端需同步更新。版本内容见 [7.3 变更记录](CHANGELOG.md#73--2026-11-28)，模组和可选奖励数据包见 [7.3 发布页](https://github.com/Try2findwhoasked/SAODG/releases/tag/v7.3)。
+已发布版本 **7.3**。开发版本见 [Gradle 配置](gradle.properties)。当前网络协议 **30**，客户端和服务端需同步更新。版本内容见 [7.3 变更记录](CHANGELOG.md#73--2026-11-28)，模组和可选奖励数据包见 [7.3 发布页](https://github.com/Try2findwhoasked/SAODG/releases/tag/v7.3)。
 
 ## 从这里开始
 
 - 查玩法、配置、建筑制作或版本变更，见[文档总目录](docs/README.md)和[变更记录](CHANGELOG.md)。
 - 构建与测试见[开发](#开发)、[开发说明](docs/development/DEVELOPMENT.md)及 [CI/CD](docs/development/CI_CD.md)。建筑、校验和发布工具按[工具索引](tools/README.md)查找。
 - OATH 整合包侧的奖励配置和安装方式见[整合包奖励说明](https://github.com/SAO-Server/sao-pack-oath/blob/main/docs/06-systems/SAODG_REWARDS.md)。
+
+## 职责与交接
+
+| 环节 | 维护方与交接内容 |
+| --- | --- |
+| 迷宫区规则 | SAODG 负责实例、房间、遭遇、评分、资格与奖励结算。玩法和模板变更提交到本仓库，客户端显示遵循服务器结果。 [文档总目录](docs/README.md) |
+| OATH 适配 | OATH 整合包负责部署配置和选用的奖励数据包。SAO 原生模组保有队伍、职业、钱包和经验等系统的状态，SAODG 通过兼容适配器读取或提交流程需要的数据。 [集成契约](docs/integration/INTEGRATION_SPEC.md) · [整合包奖励说明](https://github.com/SAO-Server/sao-pack-oath/blob/main/docs/06-systems/SAODG_REWARDS.md) |
+| 构建与联装 | 以 Gradle 声明的源码版本、本次构建的 JAR 及协议号交接。部署前核对 OATH 候选记录，客户端和服务端使用相同的 SAODG JAR，再按验收计划跑整合包和真人多人流程。 [源码版本](gradle.properties) · [验收计划](docs/design/ACCEPTANCE_PLAN.md) |
 
 ## 模组功能
 
