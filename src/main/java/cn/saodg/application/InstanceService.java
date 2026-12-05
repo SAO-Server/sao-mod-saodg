@@ -1443,8 +1443,10 @@ public final class InstanceService {
             return;
         }
         RuntimeRun run = marker.hasUUID("run") ? runs.get(marker.getUUID("run")) : null;
-        if (run == null || !run.record.phase.isCombatTimed() || run.record.eliminated.contains(member)
-                || !reconnectUntil.containsKey(member) || reconnectUntil.get(member) < ticks) {
+        if (run == null || !run.record.members.contains(member) || run.record.eliminated.contains(member)
+                || !reconnectUntil.containsKey(member) || reconnectUntil.get(member) < ticks
+                || !(run.record.phase.isCombatTimed() || run.record.phase == RunPhase.SETTLING
+                    && run.rewardChest != null && server.getTickCount() < run.rewardUntil && player.isAlive())) {
             if (run != null) { run.record.eliminated.add(member); checkpoint(); }
             returnPlayer(player); return;
         }
