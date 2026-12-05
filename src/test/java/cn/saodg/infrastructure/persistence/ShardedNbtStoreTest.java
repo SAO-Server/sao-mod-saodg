@@ -31,6 +31,35 @@ class ShardedNbtStoreTest {
         assertEquals(changed, new ShardedNbtStore(path).load());
     }
 
+    @Test void immutableRowsReuseFingerprintsAndOnlyChangedChunkIsEncoded() throws Exception {
+        var store = new ShardedNbtStore(directory.resolve("state.nbt"), true);
+        var state = new CompoundTag(); var rows = new ListTag();
+        for (int i = 0; i < 600; i++) { var row = new CompoundTag(); row.putInt("number", i); rows.add(row); }
+        state.put("rewards", rows); store.save(state); assertEquals(3, store.fingerprintCount());
+        store.save(state); assertEquals(3, store.fingerprintCount(), "unchanged chunks are neither hashed nor compressed again");
+        var replacement = new CompoundTag(); replacement.putInt("number", -1); rows.set(257, replacement);
+        store.save(state); assertEquals(4, store.fingerprintCount());
+        assertEquals(state, new ShardedNbtStore(directory.resolve("state.nbt")).load());
+    }
+
+    @Test void repeatedUpdatesRetainOnlyCurrentAndPreviousKnownChunks() throws Exception {
+        Path path = directory.resolve("state.nbt"); var store = new ShardedNbtStore(path, true);
+        var state = new CompoundTag(); var rows = new ListTag();
+        for (int i = 0; i < 6000; i++) { var row = new CompoundTag(); row.putInt("value", i); rows.add(row); }
+        state.put("rewards", rows); store.save(state);
+        Path shards = directory.resolve("state-shards");
+        Path unknown = shards.resolve("operator-note.txt"); Files.writeString(unknown, "keep");
+        Path foreignHash = shards.resolve("a".repeat(64) + ".nbt"); Files.writeString(foreignHash, "not ours");
+        for (int i = 1; i <= 80; i++) { var replacement = new CompoundTag(); replacement.putInt("value", -i); rows.set(0, replacement); store.save(state); }
+        try (var files = Files.list(shards)) { assertEquals(27, files.count()); }
+        assertEquals("keep", Files.readString(unknown)); assertEquals("not ours", Files.readString(foreignHash));
+        assertEquals(state, new ShardedNbtStore(path).load());
+        var previous = new AtomicNbtStore(directory.resolve("state.nbt.previous")).load();
+        String hash = previous.getCompound("sections").getList("rewards", 8).getString(0);
+        assertTrue(Files.isRegularFile(shards.resolve(hash + ".nbt")), "previous generation remains recoverable");
+        assertEquals(-79, new AtomicNbtStore(shards.resolve(hash + ".nbt")).load().getList("entries", 10).getCompound(0).getInt("value"));
+    }
+
     @Test void failedShardWriteKeepsPreviouslyPublishedManifest() throws Exception {
         Path path = directory.resolve("state.nbt"); var state = new CompoundTag();
         var rows = new ListTag(); var row = new CompoundTag(); row.putInt("value", 1); rows.add(row); state.put("rewards", rows);
@@ -40,6 +69,17 @@ class ShardedNbtStoreTest {
         var changed = state.copy(); changed.getList("rewards", 10).getCompound(0).putInt("value", 2);
         assertThrows(java.io.IOException.class, () -> new ShardedNbtStore(path).save(changed));
         Files.delete(directory.resolve("state-shards")); Files.move(directory.resolve("held"), directory.resolve("state-shards"));
+        assertEquals(state, new ShardedNbtStore(path).load());
+    }
+
+    @Test void failedManifestPublishPreservesPreviousReadableState() throws Exception {
+        Path path = directory.resolve("state.nbt"); var state = new CompoundTag();
+        var rows = new ListTag(); var row = new CompoundTag(); row.putInt("value", 1); rows.add(row); state.put("outbox", rows);
+        new ShardedNbtStore(path).save(state);
+        Path blocker = directory.resolve("state.nbt.tmp"); Files.createDirectory(blocker);
+        var changed = state.copy(); changed.getList("outbox", 10).getCompound(0).putInt("value", 2);
+        assertThrows(java.io.IOException.class, () -> new ShardedNbtStore(path).save(changed));
+        Files.delete(blocker);
         assertEquals(state, new ShardedNbtStore(path).load());
     }
 

@@ -39,8 +39,9 @@ final class RewardClaimRecoveryFixture {
         var directory = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getParent();
         boolean intentOnly = "reward_intent".equals(System.getProperty("saodg.recoveryCheckpoint"));
         check(ProcessRecoveryGameTest.preparingSettlement() && directory.getFileName().toString().startsWith("gameTestServer-recovery-"), "Explicit private crash experiment required");
-        check(run.record.phase == RunPhase.SETTLING && run.rewardChest != null
-                && player.level().getBlockState(run.rewardChest).is(SaodgRegistries.REWARD_CHEST.get()), "A real completed boss and reward chest must precede the claim");
+        check(run.record.phase == RunPhase.SETTLING && run.rewardChest != null && run.rewardChestEntity != null
+                && player.serverLevel().getEntity(run.rewardChestEntity) instanceof cn.saodg.platform.forge.entity.DungeonRewardChest chest
+                && runtime.settlement().ownsChest(run, chest), "A real completed boss and reward chest must precede the claim");
         var offers = runtime.rewards().offers(player.getUUID()).stream().filter(value -> value.runId().equals(run.record.id)).toList();
         check(offers.size() == 2, "The completed real run must have its two personal offers");
         var offer = offers.stream().filter(value -> value.kind() == RewardOperation.Kind.CHEST).findFirst().orElseThrow();
@@ -356,7 +357,7 @@ final class RewardClaimRecoveryFixture {
     }
     private static CompoundTag savedDungeon(CompoundTag disk) { return disk.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG).getCompound("saodg"); }
     private static CompoundTag receipt(ServerPlayer player, UUID operation) { return NativeRewardTransactionPort.dungeonData(player).getCompound("reward_receipts").getCompound(operation.toString()); }
-    private static CompoundTag journal(MinecraftServer server) throws Exception { return new AtomicNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt")).load(); }
+    private static CompoundTag journal(MinecraftServer server) throws Exception { return new cn.saodg.infrastructure.persistence.ShardedNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt")).load(); }
     private static RewardOperation operation(CompoundTag journal, UUID id) throws java.io.IOException {
         for (Tag value : journal.getList("rewards", Tag.TAG_COMPOUND)) {
             var operation = RewardCodec.operation((CompoundTag) value); if (operation.id().equals(id)) { return operation; }

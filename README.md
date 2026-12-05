@@ -26,6 +26,10 @@ Minecraft 1.20.1 / NeoForge 47.1.106 / Java 17 的独立多人迷宫区模组，
 - 生成支持数量/耗时双预算、空区段快检及分阶段指标；同实例星标怪提供远距定位。
 - 管理员使用 `/saodg admin config` 配置，`/saodg admin metrics` 查看指标；81 项服务端管理配置以源码 allowlist 为准。
 
+## 世界数据与备份
+
+升级后，`world/data/saodg/state.nbt` 和可选 FTB 接收器的 `quest_facts.nbt` 是分片清单，历史记录保存在同目录的 `state-shards/` 和 `quest_facts-shards/`。旧单文件存档可自动读取，并在下一次持久化时升级；分片缺失或校验失败时会拒绝加载。请在服务器停服后完整备份世界目录及其玩家数据，保留清单、`.previous` 上一代清单、所有分片和其他 SAODG 资产日志作为同一批次；不要单独复制清单或手工删除未引用分片。系统仅在新清单确认后有界清理曾被更早清单引用且不再被两代清单引用的分片，未知文件和链接不会作为清理目标。升级后的数据不能由旧版直接读取，回退旧版时需恢复升级前的完整一致备份。
+
 ## 开发
 
 在仓库根目录运行 `mise install`。`mise.toml` 为本地与 CI 声明 Java 17 和 Python 3.12，Gradle 通过仓库自带的 Wrapper 执行。`mise run check` 跑完整构建及 JUnit，包含耗时较长的地图种子回归。

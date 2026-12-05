@@ -5,7 +5,7 @@ import cn.saodg.api.ConfirmedFactSink;
 import cn.saodg.api.QuestAudienceProvider;
 import cn.saodg.domain.reward.ConfirmedFact;
 import cn.saodg.domain.reward.RewardPayload;
-import cn.saodg.infrastructure.persistence.AtomicNbtStore;
+import cn.saodg.infrastructure.persistence.ShardedNbtStore;
 import cn.saodg.infrastructure.persistence.RewardCodec;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -25,7 +25,7 @@ import java.util.*;
 public final class FtbQuestReceiver implements ConfirmedFactSink, QuestAudienceProvider {
     private final MinecraftServer server;
     private final Runnable binding;
-    private final AtomicNbtStore journal;
+    private final ShardedNbtStore journal;
     private final LinkedHashMap<UUID, CompoundTag> received = new LinkedHashMap<>();
     private final String dungeon;
     private final String chapter;
@@ -79,16 +79,16 @@ public final class FtbQuestReceiver implements ConfirmedFactSink, QuestAudienceP
         requireTasks(); // Refuse to wire an unrelated/absent chapter.
         Object api = teamsApiClass.getMethod("api").invoke(null);
         if (!(boolean) teamsApiInterface.getMethod("isManagerLoaded").invoke(api)) { throw new IllegalStateException("FTB team manager not ready"); }
-        Path path = server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/quest_facts.nbt"); journal = new AtomicNbtStore(path);
+        Path path = server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/quest_facts.nbt"); journal = new ShardedNbtStore(path, true);
         CompoundTag stored = journal.load();
-        if (stored == null && Files.exists(path.resolveSibling(path.getFileName() + ".tmp"))) { throw new IOException("quest fact temporary journal exists; preserved"); }
+        if (stored == null && (Files.exists(path.resolveSibling(path.getFileName() + ".tmp")) || Files.exists(path.resolveSibling(path.getFileName() + ".previous")) || Files.exists(path.resolveSibling("quest_facts-shards")))) { throw new IOException("quest fact temporary journal exists; preserved"); }
         if (stored != null) {
             if (stored.getInt("schema") != 1 || !stored.getString("route_hash").equals(routeHash)) { throw new IOException("unknown quest fact schema or changed route; explicit migration required"); }
             RewardCodec.requireList(stored, "received");
             for (Tag value : stored.getList("received", Tag.TAG_COMPOUND)) {
                 var entry = ((CompoundTag) value).copy();
                 if (!entry.hasUUID("id") || !entry.hasUUID("run") || !entry.hasUUID("player") || !entry.getString("payload_hash").equals(fingerprint(entry))
-                        || received.size() >= 10000 || received.put(entry.getUUID("id"), entry) != null) { throw new IOException("corrupt quest fact receipt"); }
+                        || received.put(entry.getUUID("id"), entry) != null) { throw new IOException("corrupt quest fact receipt"); }
             }
         }
         checkpoint();
@@ -164,20 +164,19 @@ public final class FtbQuestReceiver implements ConfirmedFactSink, QuestAudienceP
         String hash = fingerprint(payload); CompoundTag entry = received.get(fact.id());
         if (entry != null && !entry.getString("payload_hash").equals(hash)) { throw new IOException("quest fact ID reused with a different payload"); }
         if (entry == null) {
-            if (received.size() >= 10000) { throw new IOException("quest fact receipts full; original records preserved"); }
             entry = payload.copy(); entry.putString("payload_hash", hash); entry.putBoolean("projection_confirmed", false);
             received.put(fact.id(), entry); checkpoint(); // Receiver intent precedes FTB updates.
         }
         if (fact.type().equals("saodg:reward_committed") || !"true".equals(fact.data().get("eligible"))) {
-            entry.putBoolean("projection_confirmed", true); checkpoint(); return true;
+            entry = entry.copy(); entry.putBoolean("projection_confirmed", true); received.put(fact.id(), entry); checkpoint(); return true;
         }
         String audience = fact.data().getOrDefault("ftb_team", "");
         if (audience.isEmpty() || route.isEmpty()) {
             if (!personalOnlyForUnknownAudience) { return false; }
-            entry.putString("projection_note", "personal_only_unknown_completion_audience"); entry.putBoolean("projection_confirmed", true); checkpoint(); return true;
+            entry = entry.copy(); entry.putString("projection_note", "personal_only_unknown_completion_audience"); entry.putBoolean("projection_confirmed", true); received.put(fact.id(), entry); checkpoint(); return true;
         }
         UUID frozenTeam = UUID.fromString(audience); project(frozenTeam);
-        entry.putBoolean("projection_confirmed", true); checkpoint(); return true;
+        entry = entry.copy(); entry.putBoolean("projection_confirmed", true); received.put(fact.id(), entry); checkpoint(); return true;
     }
     private void project(UUID team) throws Exception {
         Object file = file(); Object data = baseFileClass.getMethod("getNullableTeamData", UUID.class).invoke(file, team);
@@ -218,7 +217,7 @@ public final class FtbQuestReceiver implements ConfirmedFactSink, QuestAudienceP
     }
     private void checkpoint() throws IOException {
         if (!healthy) { throw new IOException("quest fact journal frozen"); }
-        CompoundTag root = new CompoundTag(); root.putInt("schema", 1); root.putString("route_hash", routeHash); ListTag entries = new ListTag(); received.values().forEach(value -> entries.add(value.copy())); root.put("received", entries);
+        CompoundTag root = new CompoundTag(); root.putInt("schema", 1); root.putString("route_hash", routeHash); ListTag entries = new ListTag(); received.values().forEach(entries::add); root.put("received", entries);
         try { journal.save(root); } catch (IOException error) { healthy = false; throw error; }
     }
     private static String fingerprint(CompoundTag entry) throws IOException {

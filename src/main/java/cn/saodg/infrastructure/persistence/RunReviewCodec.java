@@ -52,7 +52,7 @@ public final class RunReviewCodec {
         if (!state.contains("run_reviews")) { return; }
         if (!state.contains("run_reviews", Tag.TAG_LIST)) { throw new IOException("invalid review ledger type"); }
         var list = (ListTag) state.get("run_reviews");
-        if (list.size() > 10000 || !list.isEmpty() && list.getElementType() != Tag.TAG_COMPOUND) { throw new IOException("invalid review ledger capacity/type"); }
+        if (!list.isEmpty() && list.getElementType() != Tag.TAG_COMPOUND) { throw new IOException("invalid review ledger capacity/type"); }
         var ids = new java.util.HashSet<UUID>();
         for (var value : list) { if (!ids.add(decode((CompoundTag) value).id())) { throw new IOException("duplicate run review identity"); } }
     }

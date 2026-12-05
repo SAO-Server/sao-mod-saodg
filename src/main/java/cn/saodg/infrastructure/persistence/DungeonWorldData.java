@@ -14,17 +14,19 @@ import java.util.UUID;
 /** SavedData is a mirror; the verified journal is authoritative for critical transitions. */
 public final class DungeonWorldData extends SavedData {
     public static final int SCHEMA = 5;
-    private final AtomicNbtStore barrier;
+    private final ShardedNbtStore barrier;
     private CompoundTag state;
     private boolean healthy = true;
 
     public DungeonWorldData(MinecraftServer server) throws IOException {
-        barrier = new AtomicNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt"));
+        barrier = new ShardedNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt"), true);
         state = barrier.load();
         if (state == null) {
             var dataDirectory = server.getWorldPath(LevelResource.ROOT).resolve("data");
             if (java.nio.file.Files.exists(dataDirectory.resolve("saodg_runtime.dat"))
                     || java.nio.file.Files.exists(dataDirectory.resolve("saodg/state.nbt.tmp"))
+                    || java.nio.file.Files.exists(dataDirectory.resolve("saodg/state.nbt.previous"))
+                    || java.nio.file.Files.exists(dataDirectory.resolve("saodg/state-shards"))
                     || java.nio.file.Files.exists(dataDirectory.resolve("saodg/native_xp"))
                     || java.nio.file.Files.exists(dataDirectory.resolve("saodg/item_returns"))) {
                 throw new IOException("authoritative journal missing while mirror/temporary/asset data exists; original files preserved");
@@ -64,7 +66,7 @@ public final class DungeonWorldData extends SavedData {
         if (!healthy) { throw new IOException("journal is frozen after an unconfirmed write; restart/recover required"); }
         state.putLong("revision", Math.incrementExact(state.getLong("revision")));
         try {
-            barrier.save(state.copy());
+            barrier.save(state);
             setDirty();
         } catch (IOException | RuntimeException error) {
             healthy = false;
@@ -73,7 +75,13 @@ public final class DungeonWorldData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag destination) { return state.copy(); }
+    public CompoundTag save(CompoundTag destination) {
+        // SavedData is only an existence/revision mirror; the sharded journal remains authoritative.
+        destination.putInt("schema_version", state.getInt("schema_version"));
+        destination.putLong("revision", state.getLong("revision"));
+        destination.putBoolean("authoritative_journal", true);
+        return destination;
+    }
 
     public static void validate(CompoundTag state) throws IOException {
         RunReviewCodec.validateLedger(state);
@@ -90,7 +98,7 @@ public final class DungeonWorldData extends SavedData {
             ListTag raw = (ListTag) state.get(key);
             if (!raw.isEmpty() && raw.getElementType() != Tag.TAG_COMPOUND) { throw new IOException("invalid journal section type: " + key); }
             ListTag entries = state.getList(key, Tag.TAG_COMPOUND);
-            if (entries.size() > 10000) { throw new IOException("journal section capacity exceeded: " + key); }
+            if (!key.equals("rewards") && !key.equals("outbox") && entries.size() > 10000) { throw new IOException("journal section capacity exceeded: " + key); }
             HashSet<UUID> ids = new HashSet<>();
             if (!key.equals("slots")) {
                 for (Tag value : entries) {
@@ -115,7 +123,7 @@ public final class DungeonWorldData extends SavedData {
         if (state.contains("prototype_results")) {
             if (!state.contains("prototype_results", Tag.TAG_LIST)) { throw new IOException("invalid prototype result ledger"); }
             ListTag results = (ListTag) state.get("prototype_results");
-            if (results.size() > 10000 || (!results.isEmpty() && results.getElementType() != Tag.TAG_COMPOUND)) {
+            if (!results.isEmpty() && results.getElementType() != Tag.TAG_COMPOUND) {
                 throw new IOException("invalid prototype result list type/capacity");
             }
             HashSet<UUID> resultIds = new HashSet<>();

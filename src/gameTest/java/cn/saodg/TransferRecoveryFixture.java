@@ -84,7 +84,7 @@ final class TransferRecoveryFixture {
                             "Both actual player files must confirm different admission states with their full original item NBT");
                 }
                 var record = run.record.save();
-                var journal = new AtomicNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt")).load();
+                var journal = new cn.saodg.infrastructure.persistence.ShardedNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt")).load();
                 check(journal != null && journal.getList("runs", Tag.TAG_COMPOUND).stream().anyMatch(record::equals)
                                 && journal.getList("returns", Tag.TAG_COMPOUND).size() == 2,
                         "The real world journal must preserve READY and both return records before the halt");
