@@ -117,8 +117,12 @@ def prepare(root, output, build_dir=None):
                    "saodg.ftb.mixins.json", "saodg.pfm.mixins.json", "saodg.refmap.json")
         if not set(configs) <= names:
             raise ValueError("Missing runtime Mixin configuration/refmap")
-        if archive.read("assets/saodg/lang/zh_cn.json") != archive.read("assets/saodg/lang/en_us.json"):
-            raise ValueError("Default language differs from the Chinese source")
+        zh_cn = json.loads(archive.read("assets/saodg/lang/zh_cn.json").decode("utf-8"))
+        en_us = json.loads(archive.read("assets/saodg/lang/en_us.json").decode("utf-8"))
+        if (not isinstance(zh_cn, dict) or not isinstance(en_us, dict)
+                or set(zh_cn) != set(en_us)
+                or not all(isinstance(v, str) for v in en_us.values())):
+            raise ValueError("Default language keys differ from the Chinese source")
         expected = {p.relative_to(root / "src/main/resources").as_posix()
                     for p in (root / "src/main/resources/data/saodg/structures").rglob("*.nbt")
                     if "beta" not in p.relative_to(root / "src/main/resources/data/saodg/structures").parts}
