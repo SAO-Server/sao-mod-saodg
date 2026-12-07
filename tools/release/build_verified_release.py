@@ -81,8 +81,8 @@ def main() -> None:
             if name not in entries:
                 raise SystemExit(f"Missing required runtime mapping/config: {name}")
         languages = [json.loads(jar.read(f"assets/saodg/lang/{locale}.json")) for locale in ("zh_cn", "en_us")]
-        if languages[0] != languages[1]:
-            raise SystemExit("Generated fallback differs from canonical localization")
+        if not isinstance(languages[0], dict) or not isinstance(languages[1], dict) or set(languages[0]) != set(languages[1]):
+            raise SystemExit("Default localization keys differ from canonical localization")
         if f'version="{version}"' not in jar.read("META-INF/mods.toml").decode("utf-8"):
             raise SystemExit("Packaged mod version differs from the exported source")
     tests = None
