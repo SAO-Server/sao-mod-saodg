@@ -50,10 +50,15 @@ public final class RewardService {
     private final BooleanSupplier healthy;
     private final java.util.function.Supplier<RewardTransactionPort> assetResolver;
     private final RandomGenerator random;
+    private record EncodedOperation(RewardOperation source, CompoundTag tag) {}
+    private record EncodedFact(ConfirmedFact source, CompoundTag tag) {}
+    private final Map<UUID, EncodedOperation> encodedOperations = new HashMap<>();
+    private final Map<UUID, EncodedFact> encodedFacts = new HashMap<>();
     private final Map<UUID, RewardOperation> operations = new LinkedHashMap<>();
     private final Map<UUID, List<UUID>> offersByPlayer = new HashMap<>();
     private final Map<UUID, Set<UUID>> pendingByPlayer = new HashMap<>();
     private final Map<UUID, ConfirmedFact> facts = new LinkedHashMap<>();
+    private final Set<UUID> pendingFacts = new LinkedHashSet<>();
     private final Set<UUID> inFlight = new HashSet<>();
     private final Set<UUID> durableIntents = new HashSet<>();
     private final Set<UUID> durableFacts = new HashSet<>();
@@ -86,8 +91,8 @@ public final class RewardService {
         for (Tag value : state.getList("outbox", Tag.TAG_COMPOUND)) {
             var fact = RewardCodec.fact((CompoundTag) value);
             if (facts.put(fact.id(), fact) != null) { throw new IOException("duplicate outbox identity"); }
+            if (!fact.acknowledged()) { pendingFacts.add(fact.id()); }
         }
-        if (operations.size() > 10000 || facts.size() > 10000) { throw new IOException("reward/outbox capacity exceeded"); }
         checkpointConfirmed();
         for (var operation : operations.values()) {
             if (operation.state() == RewardOperation.State.APPLIED_UNCONFIRMED) { recoveredApplications.add(operation.id()); }
@@ -111,6 +116,10 @@ public final class RewardService {
         }
     }
     public RewardOperation operation(UUID id) { return operations.get(id); }
+    public boolean hasActiveTransaction(UUID player) {
+        return pendingByPlayer.getOrDefault(player, Set.of()).stream().map(operations::get)
+                .anyMatch(operation -> operation.state() != RewardOperation.State.OFFERED && operation.state() != RewardOperation.State.CONFIRMED);
+    }
     public boolean boundMaterialPortReady(String portId) {
         assertThread();
         try { var owner = assetResolver.get(); return owner != null && owner.id().equals(portId) && owner.supportsBoundMaterials(); }
@@ -150,7 +159,6 @@ public final class RewardService {
             }
             if (persist) { persist(); } return;
         }
-        ensureRunCapacity(completion.members().size(), 0);
         List<RewardOperation> planned = new ArrayList<>(); List<ConfirmedFact> plannedFacts = new ArrayList<>();
         for (var member : completion.members().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
             boolean eligible = Score.eligible(member.getValue().presentTicks(), completion.elapsed(), member.getValue().actions());
@@ -170,22 +178,22 @@ public final class RewardService {
             }
             plannedFacts.add(new ConfirmedFact(UUID.randomUUID(), "saodg:run_completed", completion.runId(), member.getKey(), details, false, 0));
         }
-        if (operations.size() + planned.size() > 10000 || facts.size() + plannedFacts.size() > 10000) { throw new IOException("reward history full; original pending rewards preserved"); }
         planned.forEach(o -> { operations.put(o.id(), o); indexOffer(o); });
-        plannedFacts.forEach(f -> facts.put(f.id(), f));
+        plannedFacts.forEach(f -> { facts.put(f.id(), f); pendingFacts.add(f.id()); });
         if (persist) { persist(); }
     }
     public void ensureRunCapacity(int newMembers, int activeReservedMembers) throws IOException {
         assertThread();
-        Set<String> committed = new HashSet<>();
-        facts.values().stream().filter(f -> f.type().equals("saodg:reward_committed"))
-                .map(f -> f.data().get("operation")).filter(Objects::nonNull).forEach(committed::add);
-        long outstanding = operations.values().stream().filter(o -> o.state() != RewardOperation.State.CONFIRMED)
-                .filter(o -> !committed.contains(o.id().toString())).count();
-        long reserve = (long) newMembers + activeReservedMembers;
-        if (newMembers < 0 || activeReservedMembers < 0 || operations.size() + reserve * 2 > 10000 || facts.size() + outstanding + reserve * 3 > 10000) {
+        long outstanding = pendingByPlayer.values().stream().mapToLong(Set::size).sum();
+        if (!canReserve(outstanding, pendingFacts.size(), newMembers, activeReservedMembers, sink != null)) {
             throw new IOException("saodg.reward.history_capacity");
         }
+    }
+    static boolean canReserve(long outstanding, long pendingFacts, int newMembers, int activeReservedMembers, boolean hasSink) {
+        if (outstanding < 0 || pendingFacts < 0 || newMembers < 0 || activeReservedMembers < 0) { return false; }
+        long reserve = (long) newMembers + activeReservedMembers;
+        return outstanding + reserve * 2 <= 10000
+                && (!hasSink || pendingFacts + outstanding + reserve * 3 <= 10000);
     }
 
     public Result claim(ServerPlayer player, UUID operationId, String choice, long revision) {
@@ -218,9 +226,6 @@ public final class RewardService {
             if (selected.state() == RewardOperation.State.CONFIRMED) {
                 if (receipt != RewardTransactionPort.Receipt.MATCH) { return quarantine(player, selected); }
                 AssetGuard.unlock(server, player.getUUID(), operationId); return new Result(Status.ALREADY_APPLIED, "saodg.reward.already_applied");
-            }
-            if (facts.size() >= 10000 && facts.values().stream().noneMatch(f -> operationId.toString().equals(f.data().get("operation")))) {
-                return rejected("saodg.reward.history_capacity");
             }
             if (receipt == RewardTransactionPort.Receipt.NONE && selected.state() == RewardOperation.State.APPLIED_UNCONFIRMED) {
                 if (!recoveredApplications.contains(operationId) || !assets.canReplayAbsentReceipt(player, selected)) { return quarantine(player, selected); }
@@ -262,7 +267,7 @@ public final class RewardService {
             if (!hasFact) {
                 ConfirmedFact fact = new ConfirmedFact(UUID.randomUUID(), "saodg:reward_committed", selected.runId(), selected.playerId(),
                         Map.of("operation", operationId.toString(), "hash", selected.payload().hash(), "choice", selected.selected(), "port", assets.id()), false, 0);
-                if (facts.size() >= 10000) { throw new IOException("outbox capacity reached"); } facts.put(fact.id(), fact);
+                facts.put(fact.id(), fact); pendingFacts.add(fact.id());
             }
             try { operations.put(operationId, selected.advance(RewardOperation.State.CONFIRMED)); persist(); }
             catch (Exception error) {
@@ -302,7 +307,8 @@ public final class RewardService {
     }
     public void reconcile(ServerPlayer player) {
         assertThread();
-        for (RewardOperation operation : offers(player.getUUID())) {
+        for (UUID id : List.copyOf(pendingByPlayer.getOrDefault(player.getUUID(), Set.of()))) {
+            RewardOperation operation = operations.get(id);
             if (operation.state() != RewardOperation.State.OFFERED && operation.state() != RewardOperation.State.CONFIRMED
                     && operation.state() != RewardOperation.State.QUARANTINED) { claim(player, operation.id(), operation.selected(), operation.revision()); }
         }
@@ -318,11 +324,14 @@ public final class RewardService {
         assertThread();
         if (sink == null || !sinkAvailable.getAsBoolean() || !healthy.getAsBoolean()) { return; }
         int limit = 8;
-        for (ConfirmedFact fact : new ArrayList<>(facts.values())) {
-            if (fact.acknowledged() || !durableFacts.contains(fact.id()) || retryFactsAfter.getOrDefault(fact.id(), 0L) > server.getTickCount() || limit-- <= 0) { continue; }
+        for (UUID id : List.copyOf(pendingFacts)) {
+            ConfirmedFact fact = facts.get(id);
+            if (limit == 0) { break; }
+            if (!durableFacts.contains(fact.id()) || retryFactsAfter.getOrDefault(fact.id(), 0L) > server.getTickCount()) { continue; }
+            limit--;
             try {
                 boolean ack = sink.deliver(fact); facts.put(fact.id(), fact.attempted(ack)); persist();
-                if (ack) { retryFactsAfter.remove(fact.id()); }
+                if (ack) { pendingFacts.remove(fact.id()); retryFactsAfter.remove(fact.id()); }
                 else { retryFactsAfter.put(fact.id(), server.getTickCount() + Math.min(6000L, 100L << Math.min(6, fact.attempts()))); }
             } catch (Exception error) {
                 facts.put(fact.id(), fact.attempted(false)); retryFactsAfter.put(fact.id(), server.getTickCount() + Math.min(6000L, 100L << Math.min(6, fact.attempts())));
@@ -331,8 +340,16 @@ public final class RewardService {
         }
     }
     public void writeLedger() {
-        ListTag saved = new ListTag(); operations.values().forEach(o -> saved.add(RewardCodec.operation(o))); state.put("rewards", saved);
-        ListTag outbox = new ListTag(); facts.values().forEach(f -> outbox.add(RewardCodec.fact(f))); state.put("outbox", outbox);
+        ListTag saved = new ListTag(); operations.values().forEach(o -> {
+            var encoded = encodedOperations.get(o.id());
+            if (encoded == null || encoded.source() != o) { encoded = new EncodedOperation(o, RewardCodec.operation(o)); encodedOperations.put(o.id(), encoded); }
+            saved.add(encoded.tag());
+        }); state.put("rewards", saved);
+        ListTag outbox = new ListTag(); facts.values().forEach(f -> {
+            var encoded = encodedFacts.get(f.id());
+            if (encoded == null || encoded.source() != f) { encoded = new EncodedFact(f, RewardCodec.fact(f)); encodedFacts.put(f.id(), encoded); }
+            outbox.add(encoded.tag());
+        }); state.put("outbox", outbox);
     }
     public void checkpointConfirmed() {
         operations.values().stream().filter(o -> o.state() != RewardOperation.State.OFFERED).forEach(o -> durableIntents.add(o.id()));

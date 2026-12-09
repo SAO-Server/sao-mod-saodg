@@ -28,7 +28,6 @@ public final class RunReviewLedger {
     public void stage(RunReview review) throws IOException {
         var previous = records.getOrDefault(review.id(), pending.get(review.id()));
         if (previous != null) { if (!previous.equals(review)) { throw new IOException("conflicting run review identity"); } return; }
-        if (reserved() >= 10000) { throw new IOException("saodg.reward.history_capacity"); }
         var list = state.getList("run_reviews", Tag.TAG_COMPOUND); list.add(RunReviewCodec.encode(review)); state.put("run_reviews", list); pending.put(review.id(), review);
     }
     public void checkpointConfirmed() { pending.values().forEach(this::index); pending.clear(); }

@@ -21,7 +21,6 @@ import java.util.function.Predicate;
 /** Sharded origin tombstones outlive map slots. They coordinate inventory returns without minting a reward. */
 public final class ItemReturnService {
     public record Result(boolean confirmed, String reason) {}
-    private static final int CAPACITY = 100000;
     private final MinecraftServer server;
     private final Path directory;
     private final NativeItemReturnPort assets;
@@ -56,7 +55,7 @@ public final class ItemReturnService {
                     if (!Files.isRegularFile(committed)) { throw new IOException("orphan return temporary file preserved: " + path); } continue;
                 }
                 if (!name.endsWith(".nbt")) { continue; }
-                if (Files.isSymbolicLink(path) || Files.isSymbolicLink(path.getParent()) || Files.size(path) > 256 * 1024 || entries.size() >= CAPACITY) { throw new IOException("unsupported item return file/capacity"); }
+                if (Files.isSymbolicLink(path) || Files.isSymbolicLink(path.getParent()) || Files.size(path) > 256 * 1024) { throw new IOException("unsupported item return file/capacity"); }
                 ItemReturnRecord entry = ItemReturnRecord.load(new AtomicNbtStore(path).load());
                 if (!path.normalize().equals(path(entry.id).normalize()) || entries.put(entry.id, entry) != null || origins.put(entry.origin, entry.id) != null) { throw new IOException("duplicate/misplaced item return"); }
                 durable.add(entry.id);
@@ -68,7 +67,7 @@ public final class ItemReturnService {
     }
     public boolean healthy() { return healthy; }
     public boolean receiptConflict(UUID player) { return receiptConflicts.contains(player); }
-    public boolean hasCapacity(int reserve) { return healthy && reserve >= 0 && entries.size() + reserve <= CAPACITY && pendingCount + reserve <= 8192; }
+    public boolean hasCapacity(int reserve) { return healthy && reserve >= 0 && (long) pendingCount + reserve <= 8192; }
     public ItemReturnRecord origin(UUID origin) { UUID id = origins.get(origin); return id == null ? null : entries.get(id); }
     public ItemReturnRecord entry(UUID id) { return entries.get(id); }
     public boolean durable(UUID id) { return durable.contains(id); }

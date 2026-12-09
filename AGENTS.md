@@ -13,17 +13,17 @@ The project includes dungeon generation, encounters, rewards, persistence, and c
 
 ## Build, Test, and Development Commands
 
-Use the root Gradle 8.8 wrapper with JDK 17 and the pinned NeoForge 47.1.106 / ForgeGradle 6.0.54 baseline. Historical Forge 47.4.10 results do not establish NeoForge compatibility; see `docs/validation/releases/NEOFORGE_MIGRATION_2026-10-31.md`. No formatter is configured. Upstream builds do not build SAODG.
+Use `mise run check` for the CI-equivalent build and JUnit suite, and `mise run game-test` for local NeoForge GameTest. Tasks use the repository's Gradle 8.8 wrapper with JDK 17 and the pinned NeoForge 47.1.106 / ForgeGradle 6.0.54 baseline. Historical Forge 47.4.10 results do not establish NeoForge compatibility; see `docs/validation/releases/NEOFORGE_MIGRATION_2026-10-31.md`. No formatter is configured. Upstream builds do not build SAODG.
 
 Verified task names (see `docs/development/DEVELOPMENT.md` for dependencies and actual validation):
 
 ```powershell
-$env:JAVA_HOME = 'D:\Java\jdk-17' # Adjust for your installation.
-.\gradlew.bat build             # Compile, verify, and package.
-.\gradlew.bat test              # Run unit tests.
-.\gradlew.bat runGameTestServer # Run the isolated runtime suite and exit.
-.\gradlew.bat runClient         # Launch a development client.
-.\gradlew.bat runServer         # Launch a development server.
+mise install
+mise run check                       # Compile, verify, and package.
+mise run test                        # Run unit tests.
+mise run game-test                   # Run the isolated runtime suite and exit.
+mise exec -- .\gradlew.bat runClient  # Launch a development client on Windows.
+mise exec -- .\gradlew.bat runServer  # Launch a development server on Windows.
 ```
 
 Verify generated tasks before documenting them as available.
@@ -50,7 +50,9 @@ Cleanup removes only proven obsolete fixtures, exact duplicate copies with a ret
 
 ## Commit & Pull Request Guidelines
 
-The repository tracks `main` on its configured `origin`. Use Conventional Commits, such as `feat(dungeon): add room graph validation`. Keep each change focused. Tag verified version snapshots with an annotated `v<mod_version>` tag, preserving development suffixes. Check the remote and existing tags before pushing; do not rewrite published history or tags without explicit authorization.
+Use `dev` as the base for task branches when it exists. Create `dev` from `main` when needed. Integrate verified task branches into `dev` with approval. When the user authorizes release, squash `dev` into `main` and merge the resulting `main` back into `dev` to preserve the shared history.
+
+Use Conventional Commits, such as `feat(dungeon): add room graph validation`. Keep each change focused. Tag verified version snapshots with an annotated `v<mod_version>` tag, preserving development suffixes. Check the remote and existing tags before pushing; do not rewrite published history or tags without explicit authorization.
 
 PRs should explain behavior, link relevant issues, list actual validation results, and identify save/config compatibility changes. Include screenshots for HUD or menu changes.
 

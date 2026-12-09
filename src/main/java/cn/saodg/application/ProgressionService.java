@@ -39,7 +39,6 @@ public final class ProgressionService {
             throw new IOException("corrupt completion ledger preserved");
         }
         var records = state.getList("prototype_results", Tag.TAG_COMPOUND);
-        if (records.size() > 10000) { throw new IOException("completion ledger capacity exceeded"); }
         for (Tag record : records) {
             var value = (CompoundTag) record;
             if (value.contains("progression_schema")) { index(parse(value)); }
@@ -87,7 +86,6 @@ public final class ProgressionService {
         if (previous != null) {
             if (!previous.equals(completion)) { throw new IOException("conflicting completion identity preserved"); } return;
         }
-        if (completions.size() >= 10000) { throw new IOException("progression index capacity exceeded"); }
         completions.put(completion.run, completion);
         for (UUID player : completion.eligible) { clears.computeIfAbsent(player, ignored -> new HashMap<>()).merge(completion.route, 1, Math::addExact); }
     }

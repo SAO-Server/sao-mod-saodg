@@ -55,22 +55,24 @@ class PersonalHistoryTest {
     }
 
     @Test
-    void restoredRewardIndexKeepsCurrentRunFirstAndCapsOnlyPersonalPendingOffers() throws Exception {
+    void restoredRewardIndexKeepsCurrentRunFirstAndCapsOnlyPersonalPendingOffers(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
         var currentRun = new UUID(3, 28);
         var saved = new ListTag();
-        for (int i = 0; i < 8000; i++) { saved.add(RewardCodec.operation(offer(i, new UUID(2, i), SECOND, false))); }
+        for (int i = 0; i < 10000; i++) { saved.add(RewardCodec.operation(offer(i, new UUID(2, i), SECOND, false))); }
         var personal = new ArrayList<RewardOperation>();
         for (int i = 0; i < 30; i++) {
-            var offer = offer(8000 + i, new UUID(3, i), FIRST, i % 5 == 0);
+            var offer = offer(10000 + i, new UUID(3, i), FIRST, i % 5 == 0);
             personal.add(offer);
             saved.add(RewardCodec.operation(offer));
         }
         var state = new CompoundTag();
         state.put("rewards", saved);
         state.put("outbox", new ListTag());
+        var journal = new cn.saodg.infrastructure.persistence.ShardedNbtStore(directory.resolve("state.nbt"));
+        journal.save(state); state = new cn.saodg.infrastructure.persistence.ShardedNbtStore(directory.resolve("state.nbt")).load();
         var service = new RewardService(null, state, () -> {}, () -> true, (RewardTransactionPort) null);
         assertEquals(personal, service.offers(FIRST));
-        assertEquals(8000, service.offers(SECOND).size());
+        assertEquals(10000, service.offers(SECOND).size());
         assertTrue(service.hudOffers(NEWCOMER, currentRun).isEmpty());
 
         var expected = new ArrayList<RewardOperation>();

@@ -314,8 +314,7 @@ public final class InstanceService {
     private boolean canDeliverReturnedItem(UUID player) {
         var downed = profiles.downed(player);
         return !pendingRespawns.containsKey(player) && downed.known() && !downed.value()
-                && rewards.offers(player).stream().noneMatch(operation -> operation.state() != cn.saodg.domain.reward.RewardOperation.State.OFFERED
-                && operation.state() != cn.saodg.domain.reward.RewardOperation.State.CONFIRMED);
+                && !rewards.hasActiveTransaction(player);
     }
     private boolean canDeliverNativeExperience(UUID run, UUID player) {
         var current = runForPlayer(player);
@@ -567,7 +566,6 @@ public final class InstanceService {
         if (run.record.phase != RunPhase.BOSS_ACTIVE) { return; }
         ListTag results = data.state().getList("prototype_results", Tag.TAG_COMPOUND);
         if (data.state().contains("prototype_results") && !data.state().contains("prototype_results", Tag.TAG_LIST)) { throw new IOException("corrupt prototype result ledger"); }
-        if (results.size() >= 10000) { throw new IOException("prototype result ledger capacity reached; no records overwritten"); }
         boolean exists = completionHistory.contains(run.record.id);
         ProgressionService.Completion certified = null;
         CompoundTag completionResult = null;
@@ -915,8 +913,6 @@ public final class InstanceService {
         // Script admission is an external callback. Recheck its possible side effects before reserving a slot.
         requireEntryMembers(roster.members());
         requireProgressionMembers(actor, roster.members(), definition, roster.selection().difficulty());
-        if (data.state().getList("prototype_results", Tag.TAG_COMPOUND).size() + runs.size() >= 10000) { throw new IllegalStateException("saodg.reward.history_capacity"); }
-        if (reviews.reserved() + runs.values().stream().filter(run -> !reviews.contains(run.record.id)).count() >= 10000) { throw new IllegalStateException("saodg.reward.history_capacity"); }
         if (SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get()) {
             int active = runs.values().stream().filter(r -> r.record.rewardsEnabled && r.record.phase != RunPhase.RETURNING && r.record.phase != RunPhase.CLEANING && r.record.phase != RunPhase.CLOSED)
                     .mapToInt(r -> r.record.members.size()).sum();
@@ -1443,8 +1439,10 @@ public final class InstanceService {
             return;
         }
         RuntimeRun run = marker.hasUUID("run") ? runs.get(marker.getUUID("run")) : null;
-        if (run == null || !run.record.phase.isCombatTimed() || run.record.eliminated.contains(member)
-                || !reconnectUntil.containsKey(member) || reconnectUntil.get(member) < ticks) {
+        if (run == null || !run.record.members.contains(member) || run.record.eliminated.contains(member)
+                || !reconnectUntil.containsKey(member) || reconnectUntil.get(member) < ticks
+                || !(run.record.phase.isCombatTimed() || run.record.phase == RunPhase.SETTLING
+                    && run.rewardChest != null && server.getTickCount() < run.rewardUntil && player.isAlive())) {
             if (run != null) { run.record.eliminated.add(member); checkpoint(); }
             returnPlayer(player); return;
         }

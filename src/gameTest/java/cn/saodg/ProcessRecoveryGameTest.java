@@ -155,7 +155,7 @@ public final class ProcessRecoveryGameTest {
                             "Partly written rooms must be real while the player remains outside with a durable RESERVED slot and return marker");
                     fixture.putBoolean("generation", true); fixture.putInt("total_writes", totalWrites); fixture.putInt("remaining_writes", run.placer.remaining());
                     fixture.put("regions", run.record.save().getList("regions", Tag.TAG_COMPOUND).copy());
-                    var journal = new AtomicNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt")).load();
+                    var journal = new cn.saodg.infrastructure.persistence.ShardedNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt")).load();
                     helper.assertTrue(journal != null && journal.getList("runs", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
                                     .anyMatch(value -> value.getUUID("id").equals(runId) && value.getString("phase").equals("GENERATING")
                                             && value.getList("regions", Tag.TAG_COMPOUND).equals(fixture.getList("regions", Tag.TAG_COMPOUND))),
@@ -171,7 +171,7 @@ public final class ProcessRecoveryGameTest {
                             "Disposal must keep the run terrain intact until storage is closed");
                     fixture.putBoolean("cleanup", true); fixture.putInt("initial_blocks", cleanupBaseline[0]); fixture.putInt("remaining_blocks", remaining);
                     fixture.put("regions", regions); fixture.put("review", review(runtime, player.getUUID(), runId).copy());
-                    var journal = new AtomicNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt")).load();
+                    var journal = new cn.saodg.infrastructure.persistence.ShardedNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt")).load();
                     helper.assertTrue(journal != null && journal.getList("runs", Tag.TAG_COMPOUND).stream().map(value -> (CompoundTag) value)
                                     .anyMatch(value -> value.getUUID("id").equals(runId) && value.getString("phase").equals("CLEANING")
                                             && value.getBoolean("dimension_disposing") && value.getList("regions", Tag.TAG_COMPOUND).equals(regions)),

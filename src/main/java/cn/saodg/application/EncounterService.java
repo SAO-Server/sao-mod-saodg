@@ -1142,7 +1142,7 @@ public final class EncounterService {
     public void rejoined(InstanceService.RuntimeRun run, ServerPlayer player) throws IOException {
         portalCharges.remove(new MemberKey(run.record.id, player.getUUID()));
         int room;
-        if (run.record.phase == RunPhase.BOSS_ACTIVE) { room = bossRoom(run).index(); }
+        if (run.record.phase == RunPhase.BOSS_ACTIVE || run.record.phase == RunPhase.SETTLING) { room = bossRoom(run).index(); }
         else {
             // Only server-confirmed room progress is a checkpoint; saved player coordinates and NBT cannot select it.
             int previous = lastRoom.getOrDefault(new MemberKey(run.record.id, player.getUUID()), 0);

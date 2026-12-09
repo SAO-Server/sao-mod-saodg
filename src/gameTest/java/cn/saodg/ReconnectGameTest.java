@@ -35,19 +35,23 @@ import java.util.UUID;
 public final class ReconnectGameTest {
     @GameTest(template = "empty", batch = "reconnect", timeoutTicks = 4000)
     public static void replacementBodyRejoinsTrustedRoomButExpiredWindowReturnsHome(GameTestHelper helper) {
-        start(helper, false);
+        start(helper, false, false);
     }
     @GameTest(template = "empty", batch = "boss_reconnect", timeoutTicks = 4000)
     public static void bossOfflineWindowCancelsWindupAndPausesSealTimeout(GameTestHelper helper) {
-        start(helper, true);
+        start(helper, true, false);
     }
-    private static void start(GameTestHelper helper, boolean bossMode) {
+    @GameTest(template = "empty", batch = "settlement_reconnect", timeoutTicks = 4000)
+    public static void memberRejoinsOpenSettlement(GameTestHelper helper) {
+        start(helper, true, true);
+    }
+    private static void start(GameTestHelper helper, boolean bossMode, boolean settlementMode) {
         helper.startSequence().thenWaitUntil(() -> {
             var runtime = InstanceService.require(helper.getLevel().getServer());
             helper.assertTrue(runtime.runs().stream().allMatch(run -> runtime.slots().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED),
                     "Waiting for previous instance jobs");
         }).thenExecute(() -> {
-            try { new Fixture(helper, bossMode).start(); }
+            try { new Fixture(helper, bossMode, settlementMode).start(); }
             catch (Exception error) { throw new GameTestAssertException("Reconnect setup: " + error); }
         });
     }
@@ -55,7 +59,7 @@ public final class ReconnectGameTest {
     private static final class Fixture {
         final GameTestHelper helper;
         final InstanceService runtime;
-        final boolean bossMode;
+        final boolean bossMode, settlementMode;
         final List<Actor> actors = new ArrayList<>();
         final boolean oldEnabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get();
         final boolean oldRewards = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
@@ -84,8 +88,8 @@ public final class ReconnectGameTest {
         boolean forcedHome;
         int keys;
         boolean closed;
-        Fixture(GameTestHelper helper, boolean bossMode) {
-            this.helper = helper; this.bossMode = bossMode; runtime = InstanceService.require(helper.getLevel().getServer());
+        Fixture(GameTestHelper helper, boolean bossMode, boolean settlementMode) {
+            this.helper = helper; this.bossMode = bossMode; this.settlementMode = settlementMode; runtime = InstanceService.require(helper.getLevel().getServer());
             oldKeep = helper.getLevel().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY); pendingBefore = runtime.pendingReturns();
         }
         void start() throws Exception {
@@ -287,6 +291,11 @@ public final class ReconnectGameTest {
                             "Fixture home must remain safe before cleanup: " + home + ", blocks="
                                     + helper.getLevel().getBlockState(home.below()) + "," + helper.getLevel().getBlockState(home)
                                     + "," + helper.getLevel().getBlockState(home.above()));
+                    if (settlementMode) {
+                        disconnect(member); disconnectedAt = now;
+                        run.record.phase = RunPhase.SETTLING; runtime.settlement().begin(run, helper.getLevel().getServer());
+                        stage = 7; return;
+                    }
                     runtime.abort(run.record.id, "boss_reconnect_fixture_complete"); stage++;
                 }
                 case 6 -> {
@@ -296,6 +305,24 @@ public final class ReconnectGameTest {
                                     && leaderInventory.equals(leader.player().getInventory().save(new ListTag())),
                             "Boss reconnect cleanup must release returns and slot while preserving both inventories");
                     close(); helper.succeed();
+                }
+                case 7 -> {
+                    if (now - disconnectedAt < 5) { return; }
+                    member = join(memberId, "rejoin_member");
+                    check(runtime.runForPlayer(memberId) == run && !run.record.eliminated.contains(memberId)
+                                    && member.player().level().dimension().equals(run.record.dimensionKey())
+                                    && runtime.encounters().roomAt(run, member.player().blockPosition()).kind() == cn.saodg.domain.layout.Layout.Kind.BOSS,
+                            "A member reconnecting within both windows returns to the settlement boss room");
+                    var chest = (cn.saodg.platform.forge.entity.DungeonRewardChest) runtime.level(run).getEntity(run.rewardChestEntity);
+                    check(chest != null, "Settlement reward entrance remains available");
+                    member.player().setPos(chest.getX(), chest.getY(), chest.getZ() + 3);
+                    check(runtime.settlement().interact(member.player(), chest), "Reconnected real member can open the reward entrance");
+                    disconnect(member); run.rewardUntil = now;
+                    member = join(memberId, "rejoin_member");
+                    check(runtime.runForPlayer(memberId) == null && run.record.eliminated.contains(memberId)
+                                    && member.player().level() == helper.getLevel(),
+                            "An expired settlement rejects reconnect even within the disconnect window");
+                    runtime.leave(leader.player()); stage = 6;
                 }
                 default -> throw new IllegalStateException("Unexpected boss reconnect stage " + stage);
             }

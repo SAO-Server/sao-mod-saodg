@@ -78,7 +78,7 @@ public final class NativeExperienceService {
                     if (!Files.isRegularFile(path.resolveSibling(name.substring(0, name.length() - 4)))) { throw new IOException("orphan native XP temporary file preserved"); } continue;
                 }
                 if (!name.endsWith(".nbt")) { continue; }
-                if (Files.isSymbolicLink(path) || Files.isSymbolicLink(path.getParent()) || Files.size(path) > 64 * 1024 || entries.size() >= 100000) { throw new IOException("unsupported native XP file/capacity"); }
+                if (Files.isSymbolicLink(path) || Files.isSymbolicLink(path.getParent()) || Files.size(path) > 64 * 1024) { throw new IOException("unsupported native XP file/capacity"); }
                 var entry = NativeExperienceRecord.load(new AtomicNbtStore(path).load());
                 if (!path.normalize().equals(path(entry.id).normalize()) || entries.put(entry.id, entry) != null || kills.put(key(entry.run, entry.enemy), entry.id) != null) { throw new IOException("duplicate/misplaced native XP request"); }
                 if (entry.state != NativeExperienceRecord.State.WAITING_DEATH && entry.state != NativeExperienceRecord.State.CANCELLED) { durableReady.add(entry.id); }
@@ -121,7 +121,7 @@ public final class NativeExperienceService {
     public String owner() { return assets.id(); }
     public String readiness(ServerPlayer player) { return assets.readiness(player); }
     public boolean receiptConflict(UUID player) { return receiptConflicts.contains(player); }
-    public boolean hasCapacity(int reserve) { return healthy && reserve >= 0 && entries.size() + reserve <= 100000 && pending + reserve <= 8192; }
+    public boolean hasCapacity(int reserve) { return healthy && reserve >= 0 && (long) pending + reserve <= 8192; }
     public int pending(UUID player) { return Math.max(receiptConflicts.contains(player) ? 1 : 0, pendingByPlayer.getOrDefault(player, 0)); }
     public NativeExperienceRecord entry(UUID id) { return entries.get(id); }
     /** Read-only explanation: querying status never attempts an XP or player-data write. */

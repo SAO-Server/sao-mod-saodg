@@ -59,7 +59,7 @@ public final class PointsExperienceSettlement {
                     continue;
                 }
                 if (!name.endsWith(".nbt")) { throw new IOException("unknown points journal file preserved"); }
-                if (Files.isSymbolicLink(file) || Files.isSymbolicLink(file.getParent()) || Files.size(file) > 256 * 1024 || entries.size() >= 100000) { throw new IOException("unsupported points journal file"); }
+                if (Files.isSymbolicLink(file) || Files.isSymbolicLink(file.getParent()) || Files.size(file) > 256 * 1024) { throw new IOException("unsupported points journal file"); }
                 var entry = new AtomicNbtStore(file).load(); validate(entry);
                 if (!file.equals(path(entry.getUUID("id"))) || entries.put(entry.getUUID("id"), entry) != null) { throw new IOException("misplaced points source"); }
                 if (entry.getString("state").equals("INTENT") || entry.getString("state").equals("CONFLICT")) {
@@ -123,7 +123,7 @@ public final class PointsExperienceSettlement {
         var entry = entries.get(entity.getUUID());
         if (entry != null && (!matches(entry, source) || !entry.getUUID("run").equals(run.id))) { return false; }
         if (entry == null) {
-            if (!available() || entries.size() >= 100000) { throw new CleanupJob.AssetPendingException("saodg.points.unavailable"); }
+            if (!available()) { throw new CleanupJob.AssetPendingException("saodg.points.unavailable"); }
             entry = new CompoundTag(); entry.putInt("schema", 1); entry.putUUID("id", entity.getUUID()); entry.putUUID("run", run.id);
             entry.putUUID("player", source.player()); entry.putInt("amount", source.amount()); entry.putString("state", "READY"); persist(entry);
         }

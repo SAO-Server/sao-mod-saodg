@@ -1,18 +1,27 @@
 [tools]
 java = "17.0.21"
+python = "3.12"
+
+[tasks.check]
+description = "Compile, run the full JUnit suite, and package the mod"
+depends = ["build"]
 
 [tasks.test]
-run = '.\gradlew.bat test'
+run = 'bash ./gradlew test'
+run_windows = '.\gradlew.bat test'
 
 [tasks.build]
-run = '.\gradlew.bat build'
+run = 'bash ./gradlew --no-daemon --console=plain build'
+run_windows = '.\gradlew.bat --no-daemon --console=plain build'
 
 [tasks.game-test]
-run = '.\gradlew.bat runGameTestServer'
+run = 'bash ./gradlew --no-daemon --console=plain runGameTestServer'
+run_windows = '.\gradlew.bat --no-daemon --console=plain runGameTestServer'
 
 [tasks."test:story-access"]
 description = "Check story gear access; optional SAODG_GAMEPLAY_REFERENCE_JAR pins the installed legacy addon"
-run = '.\gradlew.bat test --tests "cn.saodg.integration.sao.StoryFloorAccess*"'
+run = 'bash ./gradlew test --tests "cn.saodg.integration.sao.StoryFloorAccess*"'
+run_windows = '.\gradlew.bat test --tests "cn.saodg.integration.sao.StoryFloorAccess*"'
 
 [tasks."verify:story-access-artifact"]
 description = "Read-only verification.json/JAR/owner check; pass explicit paths and pinned source SHA"

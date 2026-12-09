@@ -51,7 +51,7 @@ class ReleaseTest(unittest.TestCase):
                 jar.writestr(BASE+'SaoHookStatus.class', b'fixture')
                 jar.writestr(BASE+'SaoProviders.class', b'story-floor-access')
                 jar.writestr(BASE+'mixin/SaoStoryFloorAccessMixin.class', b'HOOKS_OBSERVED unlocked')
-            jar.writestr("assets/saodg/lang/zh_cn.json", "{}")
+            jar.writestr("assets/saodg/lang/zh_cn.json", options.get("zh_cn", "{}"))
             jar.writestr("assets/saodg/lang/en_us.json", options.get("fallback", "{}"))
             jar.writestr("data/saodg/structures/room.nbt", b"fixture-template")
             if options.get("fixture"):
@@ -160,13 +160,19 @@ class ReleaseTest(unittest.TestCase):
 
     def test_package_rejects_version_fixtures_and_language_drift_before_writing(self):
         for options, error in [({"version": "0.0.0"}, "version"), ({"fixture": True}, "fixtures"),
-                               ({"fallback": '{"changed":true}'}, "language"), ({'missing_story':True}, 'story floor')]:
+                               ({"fallback": '{"changed":"Added"}'}, "language"), ({'missing_story':True}, 'story floor')]:
             with self.subTest(options=options):
                 # Rewrite only this fixture's synthetic JAR; no real build output is involved.
                 self.artifact(**options)
                 with self.assertRaisesRegex(ValueError, error):
                     prepare(self.root, self.root / "artifacts")
                 self.assertFalse((self.root / "artifacts").exists())
+
+    def test_package_accepts_translated_en_us_with_matching_keys(self):
+        self.repository()
+        self.artifact(zh_cn='{"saodg.title":"试炼"}', fallback='{"saodg.title":"Trial"}')
+        report = prepare(self.root, self.root / "artifacts")
+        self.assertEqual(report["version"], "1.2.3-dev")
 
     def test_read_only_contract_rejects_tamper_wrong_source_and_unknown_owner(self):
         self.repository();self.artifact();out=self.root/'artifacts';report=prepare(self.root,out)

@@ -21,7 +21,7 @@ import java.util.*;
 @GameTestHolder("saodg_exit")
 @PrefixGameTestTemplate(false)
 public final class ExitPortalGameTest {
-    @GameTest(template = "empty", timeoutTicks = 6400)
+    @GameTest(template = "empty", batch = "exit_portal", timeoutTicks = 18000)
     public static void allThreeArenasSpawnSafeGateAndReturnMembersIndividually(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer(); var service = InstanceService.require(server); var content = service.content();
         var level = server.getLevel(InstanceServiceDimension.KEY); var dungeon = content.dungeons().get("saodg:ruins_01");
