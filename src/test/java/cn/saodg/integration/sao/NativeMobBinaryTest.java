@@ -8,9 +8,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
 import java.nio.file.Path;
-import java.security.MessageDigest;
 import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
 
@@ -19,7 +17,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** Inspect the installed binary without loading optional SAO or Minecraft gameplay classes. */
 class NativeMobBinaryTest {
-    @Test void approvedSaoBodiesExistInThePinnedBinaryWithModelsAndBoundedDimensions() throws Exception {
+    @Test void approvedCoreBodiesHaveModelsAndBoundedDimensions() throws Exception {
         String jarPath = System.getenv("SAODG_NATIVE_MOB_JAR");
         assumeTrue(jarPath != null && !jarPath.isBlank(), "Set SAODG_NATIVE_MOB_JAR to audit the optional SAO binary");
         try (var jar = new JarFile(Path.of(jarPath).toFile())) {
@@ -27,8 +25,6 @@ class NativeMobBinaryTest {
             try (var input = jar.getInputStream(jar.getJarEntry("cn/blockforge/generated/mod1cab0b39/SaoMonster.class"))) {
                 bytes = input.readAllBytes();
             }
-            assertEquals("5b0356fc643c342560027431d94b32385ad18ba633bfd89a982beace18ee63cb",
-                    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)), "Keep the production adapter's exact binary fence");
             var original = new ClassNode(); new ClassReader(bytes).accept(original, 0);
             // Only execute literal array initialization, with its fields remapped onto an Object subclass.
             // The audited binary's constructor/AI and Minecraft superclass are never loaded here.
@@ -59,12 +55,12 @@ class NativeMobBinaryTest {
                 System.out.println("Native body: " + ids.get(i) + " width=" + widths[i] + " height=" + heights[i]);
             }
             for (String id : Stream.concat(NativeEncounterIds.ORDINARY.stream(), NativeEncounterIds.MINIBOSSES.stream())
-                    .filter(id -> id.startsWith("mod_1cab0b39:")).toList()) {
+                    .filter(id -> id.startsWith("sao_core:")).toList()) {
                 int index = ids.indexOf(id.substring(id.indexOf(':') + 1));
                 assertTrue(index >= 0, "Missing native body: " + id);
                 float maxWidth = NativeEncounterIds.MINIBOSSES.contains(id) ? 4 : 3;
                 assertTrue(widths[index] > 0 && widths[index] <= maxWidth && heights[index] > 0 && heights[index] <= 4, id);
-                assertNotNull(jar.getJarEntry("assets/mod_1cab0b39/textures/entity/monsters/" + models[index] + ".png"), id);
+                assertNotNull(jar.getJarEntry("assets/sao_core/textures/entity/monsters/" + models[index] + ".png"), id);
             }
         }
     }

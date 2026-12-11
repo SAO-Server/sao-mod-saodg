@@ -3,7 +3,6 @@ package cn.saodg.packtest;
 import cn.saodg.application.InstanceService;
 import cn.saodg.domain.instance.SlotAllocator;
 import cn.saodg.infrastructure.persistence.PlayerSaveBarrier;
-import cn.saodg.integration.sao.SaoHookStatus;
 import cn.saodg.platform.forge.InstanceServiceDimension;
 import cn.saodg.platform.forge.SaodgConfig;
 import com.google.gson.GsonBuilder;
@@ -30,7 +29,6 @@ final class NativeCrystalDropProbe {
     private static final UUID RUN = UUID.fromString("f99ebe03-0e35-4e73-822a-063b6b01c318");
     private static final UUID TARGET = UUID.fromString("c1efef37-7f7a-4eac-8b05-3b3faa891b65");
     private static final UUID ORIGINAL_ITEM = UUID.fromString("5807e079-af9f-4057-92de-000f4bfec4c6");
-    private static final String OWNER = "cn.blockforge.generated.mod1cab0b39.MoonlightCrystalDrops";
     private final Map<String, Object> report = new LinkedHashMap<>();
     private NativeTrialProbe connection;
     private boolean done, forced, targetForced, itemForced;
@@ -64,18 +62,17 @@ final class NativeCrystalDropProbe {
             require(target.isAlive() && runtime.isRegisteredEnemy(run, target) && RUN.equals(runtime.ownerOf(target)), "Managed target must have exact runtime registration");
             require(level.getEntity(ORIGINAL_ITEM) instanceof ItemEntity, "Existing quarantined item must remain physically present");
             var original = (ItemEntity) level.getEntity(ORIGINAL_ITEM); var originalStack = original.getItem().copy();
-            require(itemId(originalStack).equals("mod_1cab0b39:moonlight_crystal") && originalStack.getCount() == 1, "Existing physical asset does not match evidence");
+            require(itemId(originalStack).equals("sao_core:moonlight_crystal") && originalStack.getCount() == 1, "Existing physical asset does not match evidence");
             connection = new NativeTrialProbe(false); var actor = NativeOwnerProbe.prepareActor(server, "dg_crystal"); connection.actors.add(actor);
             server.getPlayerList().placeNewPlayer(actor.connection(), actor.player()); var player = actor.player();
             require(player.level() == server.overworld() && runtime.runForPlayer(player.getUUID()) == null, "Probe actor must stay outside every instance");
-            var nativeHandler = Class.forName(OWNER).getMethod("onDeath", LivingDeathEvent.class);
             var ordinary = Objects.requireNonNull(EntityType.ZOMBIE.create(server.overworld())); ordinary.moveTo(player.getX(), player.getY(), player.getZ(), 0, 0);
             var forged = new CompoundTag(); forged.putUUID("run_id", RUN); ordinary.getPersistentData().put("saodg", forged);
             long seed = dropSeed(ordinary); ordinary.getRandom().setSeed(seed);
             var bounds = player.getBoundingBox().inflate(4); var beforeItems = server.overworld().getEntitiesOfClass(ItemEntity.class, bounds).stream().map(ItemEntity::getUUID).collect(java.util.stream.Collectors.toSet());
-            nativeHandler.invoke(null, new LivingDeathEvent(ordinary, ordinary.damageSources().playerAttack(player)));
+            MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(ordinary, ordinary.damageSources().playerAttack(player)));
             var created = server.overworld().getEntitiesOfClass(ItemEntity.class, bounds).stream().filter(item -> !beforeItems.contains(item.getUUID())).toList();
-            require(created.size() == 1 && itemId(created.get(0).getItem()).equals("mod_1cab0b39:moonlight_crystal") && created.get(0).getItem().getCount() == 1,
+            require(created.size() == 1 && itemId(created.get(0).getItem()).equals("sao_core:moonlight_crystal") && created.get(0).getItem().getCount() == 1,
                     "Seeded native ordinary-world callback must still produce exactly one real crystal despite forged run NBT");
             var positive = created.get(0); var crystal = positive.getItem().getItem(); int oldCount = count(player.getInventory().items, crystal);
             positive.setNoPickUpDelay(); positive.playerTouch(player);
@@ -86,17 +83,16 @@ final class NativeCrystalDropProbe {
             var managedBounds = target.getBoundingBox().inflate(8); var beforeManagedItems = level.getEntitiesOfClass(ItemEntity.class, managedBounds).stream().map(ItemEntity::getUUID).collect(java.util.stream.Collectors.toSet());
             float health = target.getHealth(); var deaths = Set.copyOf(run.record.confirmedEnemyDeaths); var links = Map.copyOf(run.record.nativeExperienceLinks);
             target.getRandom().setSeed(seed); var managedEvent = new LivingDeathEvent(target, target.damageSources().playerAttack(player));
-            nativeHandler.invoke(null, managedEvent);
+            MinecraftForge.EVENT_BUS.post(managedEvent);
             require(level.getEntitiesOfClass(ItemEntity.class, managedBounds).stream().map(ItemEntity::getUUID).collect(java.util.stream.Collectors.toSet()).equals(beforeManagedItems)
                     && !managedEvent.isCanceled() && target.isAlive() && target.getHealth() == health
                     && run.record.confirmedEnemyDeaths.equals(deaths) && run.record.nativeExperienceLinks.equals(links), "Managed native drop callback must create no item and change no death or XP facts");
-            require(SaoHookStatus.binary(OWNER).equals("HOOK_OBSERVED"), "Actual native handler must execute the applied pinned mixin");
             require(level.getEntity(ORIGINAL_ITEM) == original && ItemStack.matches(original.getItem(), originalStack)
                     && runtime.slots().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED, "Existing unknown asset and quarantine must stay intact");
             report.put("scope", "actual_native_transformed_drop_handler_seeded_explicit_death_events_not_real_kill_or_full_dual_trial");
             report.put("actor", player.getUUID().toString()); report.put("seed", seed); report.put("positive_control_item", positive.getUUID().toString());
             report.put("ordinary_forged_nbt_drop_and_saved_pickup", true); report.put("managed_native_callback_suppressed", true);
-            report.put("original_asset_and_quarantine_preserved", true); report.put("hook_status", SaoHookStatus.binary(OWNER)); finish(server, true);
+            report.put("original_asset_and_quarantine_preserved", true); finish(server, true);
         } catch (Throwable error) {
             report.put("error", error.toString()); LoggerFactory.getLogger("SAODG-Native-Crystal").error("SAODG_NATIVE_CRYSTAL_FAILED", error); finish(server, false);
         }

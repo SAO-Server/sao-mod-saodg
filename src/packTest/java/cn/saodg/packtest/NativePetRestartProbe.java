@@ -114,8 +114,6 @@ final class NativePetRestartProbe {
             ledger = nativeLedger.getMethod("get", MinecraftServer.class).invoke(null, server); pets = nativeLedger.getMethod("pets", UUID.class);
             var system = Class.forName("cn.blockforge.generated.mod1cab0b39.PetSystem");
             var saves = PlayerSaveBarrier.nativeFiles(server); connections = new NativeTrialProbe(false);
-            var teams = NativeTrialProbe.class.getDeclaredField("teams"); teams.setAccessible(true);
-            teams.set(connections, Class.forName("com.sao.saomenu.party.SAOTeamManager"));
             var names = checkpoint.getCompound("names"); var savedPlayers = checkpoint.getCompound("players");
             for (String key : savedPlayers.getAllKeys().stream().sorted().toList()) {
                 UUID uuid = UUID.fromString(key); var before = saves.read(uuid);
@@ -157,8 +155,7 @@ final class NativePetRestartProbe {
                 require(adapter.recall(binding) == CompanionPort.Recall.CONFIRMED && row.equals(beforeOldRetry) && !next.isRemoved(), "Retired lease recalled or rewrote the newer native deployment");
             }
             report.put("new_native_deployment_survives_ten_old_lease_retries", true);
-            system.getMethod("recall", ServerPlayer.class, int.class).invoke(null, owner, 0);
-            require(next.isRemoved() && !row.getBoolean("Deployed"), "Final native storage failed");
+            require(cn.saodg.integration.sao.SaoCoreApiBridge.storePet(next) && next.isRemoved() && !row.getBoolean("Deployed"), "Final native storage failed");
             ((SavedData) ledger).setDirty(); server.overworld().getDataStorage().save();
             require(AtomicNbtStore.decode(Files.readAllBytes(server.getWorldPath(LevelResource.ROOT).resolve("data/sao_pet_roster.dat"))).getCompound("data")
                     .equals(((SavedData) ledger).save(new CompoundTag())), "Final native storage file unconfirmed");

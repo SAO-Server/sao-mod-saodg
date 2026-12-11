@@ -15,6 +15,6 @@ class NativeEncounterIdsTest {
         assertEquals(new HashSet<>(NativeEncounterIds.MINIBOSSES), minibosses);
         assertFalse(ordinary.contains(NativeEncounterIds.FINAL_BOSS)); assertFalse(minibosses.contains(NativeEncounterIds.FINAL_BOSS));
         assertFalse(NativeEncounterIds.approved("cataclysm:ignis"));
-        assertFalse(NativeEncounterIds.approved("mod_1cab0b39:unknown"));
+        assertFalse(NativeEncounterIds.approved("sao_core:unknown"));
     }
 }

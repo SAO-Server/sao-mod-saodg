@@ -68,7 +68,6 @@ public final class InstanceEvents {
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            cn.saodg.integration.sao.SaoEpicHooks.loggedOut(player);
             var service = InstanceService.find(player.server); if (service != null) { service.loggedOut(player); }
         }
     }

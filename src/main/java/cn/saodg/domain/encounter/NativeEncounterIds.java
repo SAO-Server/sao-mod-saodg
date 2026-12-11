@@ -5,13 +5,13 @@ import java.util.Set;
 
 /** Audited native roster; no wildcard namespaces or arbitrary entity factories. */
 public final class NativeEncounterIds {
-    public static final List<String> ORDINARY = List.of("mod_1cab0b39:green_goblin", "mod_1cab0b39:gray_goblin", "cataclysm:draugr",
-            "mod_1cab0b39:goblin_guard", "mod_1cab0b39:enderling", "mod_1cab0b39:ender_crawler",
-            "mod_1cab0b39:end_wraith", "mod_1cab0b39:skeleton_warrior",
-            "mod_1cab0b39:goblin", "mod_1cab0b39:goblin_archer", "mod_1cab0b39:enderbruiser",
-            "mod_1cab0b39:abyss_goblin", "mod_1cab0b39:skeleton_archer", "mod_1cab0b39:skeleton_mage");
-    public static final List<String> MINIBOSSES = List.of("mod_1cab0b39:goblin_chieftain", "cataclysm:royal_draugr",
-            "mod_1cab0b39:empowered_enderbruiser", "mod_1cab0b39:endermauler");
+    public static final List<String> ORDINARY = List.of("sao_core:green_goblin", "sao_core:gray_goblin", "cataclysm:draugr",
+            "sao_core:goblin_guard", "sao_core:enderling", "sao_core:ender_crawler",
+            "sao_core:end_wraith", "sao_core:skeleton_warrior",
+            "sao_core:goblin", "sao_core:goblin_archer", "sao_core:enderbruiser",
+            "sao_core:abyss_goblin", "sao_core:skeleton_archer", "sao_core:skeleton_mage");
+    public static final List<String> MINIBOSSES = List.of("sao_core:goblin_chieftain", "cataclysm:royal_draugr",
+            "sao_core:empowered_enderbruiser", "sao_core:endermauler");
     public static final String FINAL_BOSS = "cataclysm:the_prowler";
     private static final Set<String> ALL = java.util.stream.Stream.concat(java.util.stream.Stream.concat(ORDINARY.stream(), MINIBOSSES.stream()),
             java.util.stream.Stream.of(FINAL_BOSS)).collect(java.util.stream.Collectors.toUnmodifiableSet());

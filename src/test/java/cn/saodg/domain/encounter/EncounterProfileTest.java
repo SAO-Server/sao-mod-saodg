@@ -66,9 +66,9 @@ class EncounterProfileTest {
                 assertEquals(expected, seen, "Every admitted native type has a nonzero default weight");
             }
         }
-        assertTrue(presets().get("trial").roster().stream().filter(e -> e.entity().equals("mod_1cab0b39:goblin")).findFirst().orElseThrow().weight()
-                > presets().get("extreme").roster().stream().filter(e -> e.entity().equals("mod_1cab0b39:goblin")).findFirst().orElseThrow().weight());
-        var heavy = new EncounterProfile.Entry("mod_1cab0b39:empowered_enderbruiser", 1);
+        assertTrue(presets().get("trial").roster().stream().filter(e -> e.entity().equals("sao_core:goblin")).findFirst().orElseThrow().weight()
+                > presets().get("extreme").roster().stream().filter(e -> e.entity().equals("sao_core:goblin")).findFirst().orElseThrow().weight());
+        var heavy = new EncounterProfile.Entry("sao_core:empowered_enderbruiser", 1);
         var onlyHeavy = new EncounterProfile(1, 0, 0, Map.of(), Map.of(), Map.of(), List.of(heavy));
         assertEquals("", onlyHeavy.select(new Random(1), true, true, false));
         assertEquals(heavy.entity(), onlyHeavy.select(new Random(1), true, true, true));
@@ -86,7 +86,7 @@ class EncounterProfileTest {
     @Test void malformedOrUnsafeJsonCannotBeAccepted() throws Exception {
         String json = EncounterProfiles.encode(presets().get("trial"));
         assertThrows(RuntimeException.class, () -> EncounterProfiles.parse(json.replace("\"density\"", "\"densitty\"")));
-        assertThrows(RuntimeException.class, () -> EncounterProfiles.parse(json.replace("mod_1cab0b39:goblin_guard", "minecraft:wither")));
+        assertThrows(RuntimeException.class, () -> EncounterProfiles.parse(json.replace("sao_core:goblin_guard", "minecraft:wither")));
         assertThrows(RuntimeException.class, () -> EncounterProfiles.parse(json.replace("\"speed\": 0.23", "\"speed\": 9")));
         assertThrows(IllegalArgumentException.class, () -> new EncounterProfile(Double.NaN, 0, 0, Map.of(), Map.of(), Map.of(), List.of()));
     }

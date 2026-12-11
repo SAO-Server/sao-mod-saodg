@@ -19,10 +19,10 @@ run = 'bash ./gradlew --no-daemon --console=plain runGameTestServer'
 run_windows = '.\gradlew.bat --no-daemon --console=plain runGameTestServer'
 
 [tasks."test:story-access"]
-description = "Check story gear access; optional SAODG_GAMEPLAY_REFERENCE_JAR pins the installed legacy addon"
+description = "Check the story clearance tag parser"
 run = 'bash ./gradlew test --tests "cn.saodg.integration.sao.StoryFloorAccess*"'
 run_windows = '.\gradlew.bat test --tests "cn.saodg.integration.sao.StoryFloorAccess*"'
 
 [tasks."verify:story-access-artifact"]
-description = "Read-only verification.json/JAR/owner check; pass explicit paths and pinned source SHA"
+description = "Read-only verification.json/JAR check for the optional SAO Core bridge"
 run = 'python -B -m tools.compat.story_access_manifest'

@@ -34,7 +34,7 @@ final class NativeTrialProbe {
     private final Map<UUID, Integer> lastPlayerTick = new HashMap<>(), initialXp = new HashMap<>();
     final Map<String, Object> report = new LinkedHashMap<>();
     InstanceService.RuntimeRun run;
-    private Class<?> teams;
+    private net.minecraft.world.scores.PlayerTeam team;
     private Boolean oldKeep;
     private int ticks, phase, phaseSince, attacker, drivenTicks, keepAliveReplies, teleportReplies;
     private boolean done, portalObserved;
@@ -150,7 +150,6 @@ final class NativeTrialProbe {
     }
     void prepareTeam(MinecraftServer server, InstanceService runtime, String prefix, long seed, int size, String difficulty) throws Exception {
         require(size >= 1 && size <= 4, "Unsupported private party size");
-        teams = Class.forName("com.sao.saomenu.party.SAOTeamManager");
         for (int i = 0; i < size; i++) {
             var actor = NativeOwnerProbe.prepareActor(server, prefix + i); actors.add(actor);
             server.getPlayerList().placeNewPlayer(actor.connection(), actor.player());
@@ -159,11 +158,7 @@ final class NativeTrialProbe {
         }
         var owner = actors.get(0).player();
         require(actors.stream().allMatch(actor -> ReturnLocation.safe(server.overworld(), actor.player().getX(), actor.player().getY(), actor.player().getZ())), "Native login must provide safe original return points");
-        for (int index = 1; index < size; index++) {
-            var guest = actors.get(index).player();
-            teams.getMethod("handleInvite", MinecraftServer.class, ServerPlayer.class, String.class).invoke(null, server, owner, guest.getGameProfile().getName());
-            teams.getMethod("handleInviteResponse", MinecraftServer.class, ServerPlayer.class, boolean.class).invoke(null, server, guest, true);
-        }
+        if (size > 1) { team = CorePartyFixture.create(server, actors); }
         var party = runtime.profiles().party(owner.getUUID());
         require(party.known() && new HashSet<>(party.value().onlineMembers()).equals(actors.stream().map(actor -> actor.player().getUUID()).collect(java.util.stream.Collectors.toSet())), "Native social party mismatch");
         report.put("party_size", size);
@@ -310,16 +305,16 @@ final class NativeTrialProbe {
             try {
                 var runtime = InstanceService.require(server);
                 if (runtime.lobbyFor(actor.player().getUUID()) != null) { runtime.leave(actor.player()); }
-                if (teams != null) { teams.getMethod("clearPending", UUID.class).invoke(null, actor.player().getUUID()); teams.getMethod("handleLeave", MinecraftServer.class, ServerPlayer.class).invoke(null, server, actor.player()); }
                 if (server.getPlayerList().getPlayer(actor.player().getUUID()) == actor.player()) { server.getPlayerList().remove(actor.player()); }
             } catch (Throwable error) { report.put("cleanup_error", error.toString()); }
             finally { actor.channel().finishAndReleaseAll(); }
         }
+        CorePartyFixture.remove(server, team);
         if (oldKeep != null) { server.overworld().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(oldKeep, server); }
         report.put("embedded_connection_ticks", drivenTicks);
         report.put("embedded_keep_alive_replies", keepAliveReplies);
         report.put("embedded_teleport_acknowledgements", teleportReplies);
     }
-    private static int xp(ServerPlayer player) { return player.getPersistentData().getCompound("SaoProgress").getInt("xp"); }
+    private static int xp(ServerPlayer player) { return cn.saodg.integration.sao.SaoCoreApiBridge.xp(player); }
     private static void require(boolean value, String message) { if (!value) { throw new IllegalStateException(message); } }
 }

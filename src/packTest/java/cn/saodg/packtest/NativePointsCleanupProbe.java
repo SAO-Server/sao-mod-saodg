@@ -8,7 +8,7 @@ import cn.saodg.domain.layout.LayoutGenerator;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.infrastructure.persistence.PlayerSaveBarrier;
 import cn.saodg.infrastructure.persistence.RunRecord;
-import cn.saodg.integration.sao.SaoAreaHooks;
+import cn.saodg.integration.sao.SaoCoreApiBridge;
 import cn.saodg.integration.sao.SaoPointsExperiencePort;
 import cn.saodg.platform.forge.AssetGuard;
 import cn.saodg.platform.forge.InstanceServiceDimension;
@@ -96,7 +96,7 @@ final class NativePointsCleanupProbe {
                 int age = orb.saveWithoutId(new CompoundTag()).getInt("Age");
                 if (!report.containsKey("held_age")) { report.put("held_age", age); wait = 0; return; }
                 if (wait < 4) { return; }
-                require(age == ((Number) report.get("held_age")).intValue(), "Actual pinned orb mixin must stop expiration while reserved");
+                require(age == ((Number) report.get("held_age")).intValue(), "Vanilla dispatch must stop orb expiration while reserved");
                 report.put("spectator_wait_preserves_source_and_blocks", true);
                 actor.player().setGameMode(GameType.SURVIVAL); failSave = true; phase = 3; wait = 0; return;
             }
@@ -144,8 +144,8 @@ final class NativePointsCleanupProbe {
     private NativeOwnerProbe.Actor prepare(MinecraftServer server, String name) throws Exception {
         var result = NativeOwnerProbe.prepareActor(server, name); var player = result.player();
         server.getPlayerList().placeNewPlayer(result.connection(), player); player.setGameMode(GameType.SURVIVAL); player.setInvulnerable(true);
-        SaoAreaHooks.invokeNative("cn.blockforge.generated.mod1cab0b39.PlayerData", "get", new Class<?>[]{net.minecraft.world.entity.player.Player.class}, player);
-        SaoAreaHooks.invokeNative("local.sao.points.PointsData", "get", new Class<?>[]{net.minecraft.world.entity.player.Player.class}, player);
+        SaoCoreApiBridge.profileLevel(player);
+        require(!nativePort.full(player), "Fresh native points profile must be below the cap");
         require(nativePort.eligible(player), "Native points profile not eligible"); return result;
     }
     private void seed(MinecraftServer server, InstanceService runtime) throws Exception {
@@ -161,9 +161,15 @@ final class NativePointsCleanupProbe {
         var region = record.regions.get(0); floor = new BlockPos(record.slot * 1024 + region.cell().x() * region.stride() + 5, 65, region.cell().z() * region.stride() + 5);
         var chunk = new net.minecraft.world.level.ChunkPos(floor); world.setChunkForced(chunk.x, chunk.z, true);
         world.getChunkAt(floor); world.setBlock(floor, Blocks.STONE.defaultBlockState(), 3);
-        require(Boolean.TRUE.equals(SaoAreaHooks.invokeNative("local.sao.points.PointsOrb", "drop",
-                new Class<?>[]{ServerLevel.class, double.class, double.class, double.class, int.class, UUID.class},
-                world, floor.getX() + .5, 66.0, floor.getZ() + .5, 12, actor.player().getUUID())), "Native points drop rejected");
+        var orbId = new net.minecraft.resources.ResourceLocation("sao_core", "points_experience");
+        var type = java.util.Objects.requireNonNull(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getValue(orbId));
+        var points = java.util.Objects.requireNonNull(type.create(world));
+        var state = new CompoundTag();
+        state.putInt("Points", 12);
+        state.putUUID("Owner", actor.player().getUUID());
+        points.load(state);
+        points.setPos(floor.getX() + .5, 66, floor.getZ() + .5);
+        require(nativePort.source(points) != null && world.addFreshEntity(points), "Native points fixture rejected");
         foreign = new ItemEntity(world, floor.getX() + 1.5, 66, floor.getZ() + .5, new ItemStack(Items.IRON_INGOT, 3));
         foreign.setNoGravity(true); foreign.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         require(world.addFreshEntity(foreign), "Foreign item control rejected");
@@ -199,6 +205,7 @@ final class NativePointsCleanupProbe {
     private static void replace(Object owner, String name, Object value) throws Exception {
         var field = owner.getClass().getDeclaredField(name); field.setAccessible(true); field.set(owner, value);
     }
+
     private static void require(boolean condition, String message) { if (!condition) { throw new IllegalStateException(message); } }
     private void finish(MinecraftServer server, boolean passed) {
         if (world != null && floor != null) { var chunk = new net.minecraft.world.level.ChunkPos(floor); world.setChunkForced(chunk.x, chunk.z, false); }

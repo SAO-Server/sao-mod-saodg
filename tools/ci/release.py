@@ -113,7 +113,7 @@ def prepare(root, output, build_dir=None):
             raise ValueError("Development fixtures or authoring experiments entered the JAR")
         if f'version="{version}"' not in archive.read("META-INF/mods.toml").decode():
             raise ValueError("Packaged version differs from gradle.properties")
-        configs = ("saodg.mixins.json", "saodg.sao.mixins.json", "saodg.tacz.mixins.json",
+        configs = ("saodg.mixins.json", "saodg.tacz.mixins.json",
                    "saodg.ftb.mixins.json", "saodg.pfm.mixins.json", "saodg.refmap.json")
         if not set(configs) <= names:
             raise ValueError("Missing runtime Mixin configuration/refmap")

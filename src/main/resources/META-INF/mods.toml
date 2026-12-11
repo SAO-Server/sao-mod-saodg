@@ -16,6 +16,13 @@ ordering="NONE"
 side="BOTH"
 
 [[dependencies.saodg]]
+modId="sao_core"
+mandatory=false
+versionRange="[2.0.0-alpha.1,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.saodg]]
 modId="kubejs"
 mandatory=false
 versionRange="[2001.6.5-build.26,2002)"

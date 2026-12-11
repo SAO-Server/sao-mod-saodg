@@ -77,7 +77,7 @@ def main() -> None:
             raise SystemExit("Packaged structures differ from registered committed content; retained for inspection")
         if any(path.startswith(("references/", "run/", "logs/", "src/gameTest/", "cn/saodg/packtest/")) or path.endswith(".dat") for path in entries):
             raise SystemExit("Development/world content entered the JAR")
-        for name in ("saodg.mixins.json", "saodg.sao.mixins.json", "saodg.tacz.mixins.json", "saodg.ftb.mixins.json", "saodg.refmap.json"):
+        for name in ("saodg.mixins.json", "saodg.tacz.mixins.json", "saodg.ftb.mixins.json", "saodg.pfm.mixins.json", "saodg.refmap.json"):
             if name not in entries:
                 raise SystemExit(f"Missing required runtime mapping/config: {name}")
         languages = [json.loads(jar.read(f"assets/saodg/lang/{locale}.json")) for locale in ("zh_cn", "en_us")]

@@ -3,12 +3,7 @@ package cn.saodg.packtest;
 import cn.saodg.api.SaodgApi;
 import cn.saodg.application.InstanceService;
 import cn.saodg.application.SkillAreaPolicy;
-import cn.saodg.domain.layout.Layout;
-import cn.saodg.integration.sao.SaoIceBowHooks;
-import cn.saodg.integration.sao.SaoSkillHooks;
-import cn.saodg.integration.sao.mixin.SaoIceCastAccess;
 import cn.saodg.platform.forge.ReturnLocation;
-import cn.saodg.platform.forge.StructurePlacer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
@@ -72,7 +67,7 @@ final class NativeIceCastProbe {
             if (slot > 0) { prepareFixture(nativeData); }
             int before = resource(), cost = charged ? before : ((int[]) combat.getField("COST").get(null))[slot];
             int cooldown = ((int[]) combat.getField("COOLDOWN").get(null))[slot];
-            report.put("entry_conditions", Map.of("allowed", SaoSkillHooks.cast(player), "style", combat.getMethod("style", Player.class).invoke(null, player),
+            report.put("entry_conditions", Map.of("allowed", SaodgApi.canCast(player), "style", combat.getMethod("style", Player.class).invoke(null, player),
                     "mastery29", nativeData().getInt("mastery29"), "combo", nativeData().getInt("combo"), "resource", before,
                     "windup", nativeData().getInt("windup"), "hitsLeft", nativeData().getInt("hitsLeft"), "recovery", nativeData().getInt("recovery")));
             require(before >= cost && nativeData().getInt(cooldownKey()) == 0, "Native actor is not ready for the selected skill");
@@ -80,22 +75,15 @@ final class NativeIceCastProbe {
             report.put("entry_observed", Map.of("records", records().size(), "resource", resource(), "cooldown", nativeData().getInt(cooldownKey()), "expected_cost", cost, "expected_cooldown", cooldown));
             require(records().size() == 1 && resource() == before - cost && nativeData().getInt(cooldownKey()) == cooldown, "Native skill entry, cost or cooldown failed");
             require(slot != 3 || nativeData().getBoolean("iceBowEternal") == charged, "Native finisher selected the wrong charge branch");
-            previous = records().get(0); center = ((SaoIceCastAccess) previous).saodg$origin();
+            previous = records().get(0); center = (Vec3) castValue(previous, "origin");
             age = previous.getClass().getMethod("age"); age.setAccessible(true);
-            require(SaoIceBowHooks.castAllowed(player, previous) && center.distanceToSqr(target.position()) < 9, "Native aim has no valid original field near the target");
+            require(center.distanceToSqr(target.position()) < 9, "Native aim has no valid original field near the target");
             report.put("native_combat_entry_cost_and_cooldown", true); report.put("resource_cost", cost); report.put("cooldown", cooldown);
             cast.invoke(null, player, slot);
             require(records().size() == 1 && records().get(0) == previous && resource() == before - cost, "Cooldown retry consumed resources or created a second cast");
             report.put("duplicate_cast_rejected_without_spending", true);
-            var foreign = target(other); var foreignBefore = foreign.saveWithoutId(new CompoundTag());
-            SaoIceBowHooks.area(player, previous, foreign.position(), 3.5, 14F, 60);
-            require(foreign.saveWithoutId(new CompoundTag()).equals(foreignBefore), "A cast accepted a different instance's center");
-            report.put("foreign_center_rebinding_rejected", true);
-            int room = distantRoom(runtime, own);
-            runtime.teleportToRoom(own.run, player, room);
-            runtime.encounters().authorizedSkillLocation(own.run, player);
-            require(SaoSkillHooks.cast(player) && !SaodgApi.canHarm(player, target) && player.distanceToSqr(target) > 32 * 32, "Movement control does not distinguish original field from current caster");
-            report.put("caster_moved_to_other_room_without_direct_target_permission", room);
+            var foreign = target(other);
+            require(!SaodgApi.canHarm(player, foreign), "Foreign target must be outside the player's damage scope");
             since = player.server.getTickCount(); stage = 1; return false;
         }
         require(player.server.getTickCount() - since < 460, "Native ice skill timeline or cooldown failed to finish");
@@ -108,36 +96,32 @@ final class NativeIceCastProbe {
         if (!current.isEmpty()) {
             require(current.size() == 1, "Unexpected concurrent native ice casts"); var next = current.get(0);
             int currentAge = (int) age.invoke(next);
-            require(currentAge > lastAge && next != previous && !SaoIceBowHooks.castAllowed(player, previous)
-                    && SaoIceBowHooks.castAllowed(player, next) && ((SaoIceCastAccess) next).saodg$origin().equals(center), "Native replacement lost its birth provenance or retained the previous record");
+            require(currentAge > lastAge && next != previous && center.equals(castValue(next, "origin")), "Native replacement lost its birth provenance or retained the previous record");
             previous = next; lastAge = currentAge; replacements++;
             if (target.getHealth() < health) {
                 require((slot == 1 ? currentAge >= 20 && currentAge <= 70 && currentAge % 10 == 0 : hit ? charged && currentAge > 56 && (currentAge - 56) % 8 == 0 : currentAge == (slot == 3 ? 56 : 22))
-                        && target.isAlive() && !SaodgApi.canHarm(player, target)
+                        && target.isAlive()
                         && target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && target.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getAmplifier() >= (slot == 3 && !hit ? 6 : 2)
                         && SkillAreaPolicy.permission(player, target) == null, "Native end-of-attack burst did not use its original field or leaked its scope");
                 hitAges.add(currentAge); health = target.getHealth(); hit = true;
                 report.put("native_damage_ages", hitAges); report.put("actual_health_loss", (slot == 0 ? originalHealth : 512F) - health);
-                report.put("original_field_hits_after_caster_moves", true);
+                report.put("native_field_damage_observed", true);
             }
             if ((slot == 2 && currentAge == 22) || (slot == 3 && currentAge == 56)) {
-                require(SaoSkillHooks.boundEffect(target, "ice_frost") && target.getPersistentData().getUUID("IceFrostOwner").equals(player.getUUID()), "Native cage or dragon did not bind frost to its caster");
+                require(target.getPersistentData().getUUID("IceFrostOwner").equals(player.getUUID()), "Native cage or dragon did not bind frost to its caster");
                 if (slot == 3) {
-                    require(SaoSkillHooks.boundEffect(target, "ice_freeze") && target.getPersistentData().getLong("IceFrozenUntil") == player.serverLevel().getGameTime() + (charged ? 70 : 40), "Native dragon freeze duration or instance binding changed");
+                    require(target.getPersistentData().getLong("IceFrozenUntil") == player.serverLevel().getGameTime() + (charged ? 70 : 40), "Native dragon freeze duration or instance binding changed");
                 }
-                report.put("native_frost_and_freeze_binding", true);
+                report.put("native_frost_and_freeze_observed", true);
             }
             return false;
         }
-        require(hit && replacements >= 30 && !SaoIceBowHooks.castAllowed(player, previous), "Timeline or retired record cleanup failed");
+        require(hit && replacements >= 30, "Timeline or retired record cleanup failed");
         require(slot != 1 || hitAges.stream().anyMatch(value -> value != 30), "Only the shared final burst hit; native rain damage remains unverified");
         require(!charged || hitAges.stream().anyMatch(value -> value > 56), "Charged finisher sustained damage remains unverified");
         require(slot == 0 || run.record.confirmedEnemyDeaths.size() == deathsBefore, "Nonlethal skill fixture caused a death or XP award");
-        var before = target.saveWithoutId(new CompoundTag());
-        SaoIceBowHooks.area(player, previous, center, 3.5, 14F, 60);
-        require(target.saveWithoutId(new CompoundTag()).equals(before) && SkillAreaPolicy.permission(player, target) == null, "Retired cast regained damage permission or left an area scope");
-        report.put("record_replacements", replacements); report.put("retired_cast_rejected_and_scope_unwound", true);
-        report.put("scope", "native_combat_cast_entry_real_player_ticks_controlled_teleport_and_fixture_inputs_not_remote_input");
+        report.put("record_replacements", replacements); report.put("cast_records_cleared", true);
+        report.put("scope", "native_combat_cast_entry_real_player_ticks_and_fixture_inputs");
         stage = 2; return false;
     }
 
@@ -167,16 +151,6 @@ final class NativeIceCastProbe {
                 "native_level", requiredLevel, "temporary_xp", experience, "protected_targets", targets.size()));
     }
 
-    private int distantRoom(InstanceService runtime, NativeTrialProbe team) {
-        var targetRoom = runtime.encounters().roomAt(team.run, target.blockPosition());
-        for (var room : team.run.layout.rooms().stream().sorted(java.util.Comparator.comparingInt(room -> room.kind() == Layout.Kind.SAFE || room.kind() == Layout.Kind.ENTRANCE ? 0 : 1)).toList()) {
-            if (room.kind() == Layout.Kind.BOSS || runtime.encounters().canMoveBetween(team.run, room.index(), targetRoom.index())) { continue; }
-            var definition = team.run.snapshot.rooms().get(room.definitionId()); var block = StructurePlacer.world(team.run.record.slot, room, definition, definition.arrival());
-            var point = new Vec3(block.getX() + .5, block.getY(), block.getZ() + .5);
-            if (point.distanceToSqr(target.position()) > 32 * 32 && ReturnLocation.safe(player.serverLevel(), point.x, point.y, point.z)) { return room.index(); }
-        }
-        throw new IllegalStateException("No legal distant room for the native fixed-field control");
-    }
     private void aim() {
         var point = target.position().add(0, -.2, 0);
         for (var offset : new Vec3[] {new Vec3(0, 0, -5), new Vec3(0, 0, 5), new Vec3(-5, 0, 0), new Vec3(5, 0, 0)}) {
@@ -190,7 +164,8 @@ final class NativeIceCastProbe {
         throw new IllegalStateException("No safe native field aiming point near target");
     }
     private void equip() {
-        var bow = ForgeRegistries.ITEMS.getValues().stream().filter(item -> item.getClass().getName().equals("cn.blockforge.generated.mod1cab0b39.ElementalBow")).findFirst().orElseThrow();
+        var bow = java.util.Objects.requireNonNull(ForgeRegistries.ITEMS.getValue(new net.minecraft.resources.ResourceLocation("sao_core", "northern_icebow")));
+        require(cn.saodg.integration.sao.SaoRangedItems.bow(new ItemStack(bow)), "Core API did not recognize the registered ice bow");
         if (!player.getMainHandItem().isEmpty()) {
             for (int index = 9; index < 36; index++) { if (player.getInventory().getItem(index).isEmpty()) { displaced = index; break; } }
             require(displaced >= 0, "No free inventory slot; do not overwrite starter items");
@@ -198,9 +173,18 @@ final class NativeIceCastProbe {
         }
         player.getInventory().setItem(selected, new ItemStack(bow));
     }
-    @SuppressWarnings("unchecked")
-    private List<Object> records() throws IllegalAccessException {
-        return ((List<Object>) casts.get(null)).stream().filter(value -> value instanceof SaoIceCastAccess record && record.saodg$player().equals(player.getUUID())).toList();
+    private static Object castValue(Object record, String accessor) throws ReflectiveOperationException {
+        var method = record.getClass().getDeclaredMethod(accessor);
+        method.setAccessible(true);
+        return method.invoke(record);
+    }
+
+    private List<Object> records() throws ReflectiveOperationException {
+        var owned = new java.util.ArrayList<Object>();
+        for (Object record : (List<?>) casts.get(null)) {
+            if (player.getUUID().equals(castValue(record, "player"))) { owned.add(record); }
+        }
+        return owned;
     }
     private CompoundTag nativeData() throws Exception { return (CompoundTag) data.invoke(null, player); }
     private int resource() throws Exception { return (int) resource.invoke(null, player); }

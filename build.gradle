@@ -13,7 +13,6 @@ apply plugin: 'org.spongepowered.mixin'
 mixin {
     add sourceSets.main, 'saodg.refmap.json'
     config 'saodg.mixins.json'
-    config 'saodg.sao.mixins.json'
     config 'saodg.tacz.mixins.json'
     config 'saodg.ftb.mixins.json'
     config 'saodg.pfm.mixins.json'
@@ -133,7 +132,14 @@ repositories {
     }
 }
 
+def saoCoreJar = file(providers.gradleProperty('saoCoreJar')
+        .orElse(providers.environmentVariable('SAO_CORE_JAR'))
+        .getOrElse('../sao-mod-core/build/libs/sao_core-2.0.0-alpha.1.jar'))
+
 dependencies {
+    if (saoCoreJar.isFile()) {
+        compileOnly files(saoCoreJar)
+    }
     // NeoForge 1.20.1 retains Forge package names and the forge runtime mod ID.
     minecraft "net.neoforged:forge:${minecraft_version}-${neoforge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
@@ -154,7 +160,7 @@ tasks.named('test', Test) {
 }
 
 // Compile runtime fixtures on every build; executing them remains an explicit server task.
-tasks.named('check') { dependsOn 'gameTestClasses', 'packTestClasses' }
+tasks.named('check') { dependsOn 'gameTestClasses', 'packTestClasses', 'reobfJar' }
 
 // Test-only addon for the explicitly authorized private production-mapped pack.
 tasks.register('packTestJar', Jar) {
@@ -178,6 +184,6 @@ tasks.withType(Jar).configureEach {
 }
 
 tasks.named('jar', Jar) {
-    manifest.attributes('Implementation-Version': mod_version, 'MixinConfigs': 'saodg.mixins.json,saodg.sao.mixins.json,saodg.tacz.mixins.json,saodg.ftb.mixins.json,saodg.pfm.mixins.json')
+    manifest.attributes('Implementation-Version': mod_version, 'MixinConfigs': 'saodg.mixins.json,saodg.tacz.mixins.json,saodg.ftb.mixins.json,saodg.pfm.mixins.json')
     finalizedBy 'reobfJar'
 }

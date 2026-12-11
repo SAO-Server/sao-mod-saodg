@@ -52,31 +52,31 @@
       "floors": {},
       "roster": [
         {
-          "entity": "mod_1cab0b39:goblin_guard",
+          "entity": "sao_core:goblin_guard",
           "weight": 30
         },
         {
-          "entity": "mod_1cab0b39:enderling",
+          "entity": "sao_core:enderling",
           "weight": 20
         },
         {
-          "entity": "mod_1cab0b39:ender_crawler",
+          "entity": "sao_core:ender_crawler",
           "weight": 12
         },
         {
-          "entity": "mod_1cab0b39:end_wraith",
+          "entity": "sao_core:end_wraith",
           "weight": 5
         },
         {
-          "entity": "mod_1cab0b39:green_goblin",
+          "entity": "sao_core:green_goblin",
           "weight": 3
         },
         {
-          "entity": "mod_1cab0b39:gray_goblin",
+          "entity": "sao_core:gray_goblin",
           "weight": 2
         },
         {
-          "entity": "mod_1cab0b39:skeleton_warrior",
+          "entity": "sao_core:skeleton_warrior",
           "weight": 2
         },
         {
@@ -84,7 +84,7 @@
           "weight": 12
         },
         {
-          "entity": "mod_1cab0b39:goblin_chieftain",
+          "entity": "sao_core:goblin_chieftain",
           "weight": 10
         },
         {
@@ -96,35 +96,35 @@
           "weight": 30
         },
         {
-          "entity": "mod_1cab0b39:goblin",
+          "entity": "sao_core:goblin",
           "weight": 18
         },
         {
-          "entity": "mod_1cab0b39:goblin_archer",
+          "entity": "sao_core:goblin_archer",
           "weight": 8
         },
         {
-          "entity": "mod_1cab0b39:enderbruiser",
+          "entity": "sao_core:enderbruiser",
           "weight": 2
         },
         {
-          "entity": "mod_1cab0b39:abyss_goblin",
+          "entity": "sao_core:abyss_goblin",
           "weight": 3
         },
         {
-          "entity": "mod_1cab0b39:skeleton_archer",
+          "entity": "sao_core:skeleton_archer",
           "weight": 2
         },
         {
-          "entity": "mod_1cab0b39:skeleton_mage",
+          "entity": "sao_core:skeleton_mage",
           "weight": 1
         },
         {
-          "entity": "mod_1cab0b39:empowered_enderbruiser",
+          "entity": "sao_core:empowered_enderbruiser",
           "weight": 1
         },
         {
-          "entity": "mod_1cab0b39:endermauler",
+          "entity": "sao_core:endermauler",
           "weight": 1
         }
       ],
@@ -210,31 +210,31 @@
       "floors": {},
       "roster": [
         {
-          "entity": "mod_1cab0b39:goblin_guard",
+          "entity": "sao_core:goblin_guard",
           "weight": 20
         },
         {
-          "entity": "mod_1cab0b39:enderling",
+          "entity": "sao_core:enderling",
           "weight": 18
         },
         {
-          "entity": "mod_1cab0b39:ender_crawler",
+          "entity": "sao_core:ender_crawler",
           "weight": 18
         },
         {
-          "entity": "mod_1cab0b39:end_wraith",
+          "entity": "sao_core:end_wraith",
           "weight": 12
         },
         {
-          "entity": "mod_1cab0b39:green_goblin",
+          "entity": "sao_core:green_goblin",
           "weight": 8
         },
         {
-          "entity": "mod_1cab0b39:gray_goblin",
+          "entity": "sao_core:gray_goblin",
           "weight": 6
         },
         {
-          "entity": "mod_1cab0b39:skeleton_warrior",
+          "entity": "sao_core:skeleton_warrior",
           "weight": 8
         },
         {
@@ -242,7 +242,7 @@
           "weight": 18
         },
         {
-          "entity": "mod_1cab0b39:goblin_chieftain",
+          "entity": "sao_core:goblin_chieftain",
           "weight": 10
         },
         {
@@ -254,35 +254,35 @@
           "weight": 30
         },
         {
-          "entity": "mod_1cab0b39:goblin",
+          "entity": "sao_core:goblin",
           "weight": 10
         },
         {
-          "entity": "mod_1cab0b39:goblin_archer",
+          "entity": "sao_core:goblin_archer",
           "weight": 12
         },
         {
-          "entity": "mod_1cab0b39:enderbruiser",
+          "entity": "sao_core:enderbruiser",
           "weight": 8
         },
         {
-          "entity": "mod_1cab0b39:abyss_goblin",
+          "entity": "sao_core:abyss_goblin",
           "weight": 7
         },
         {
-          "entity": "mod_1cab0b39:skeleton_archer",
+          "entity": "sao_core:skeleton_archer",
           "weight": 6
         },
         {
-          "entity": "mod_1cab0b39:skeleton_mage",
+          "entity": "sao_core:skeleton_mage",
           "weight": 3
         },
         {
-          "entity": "mod_1cab0b39:empowered_enderbruiser",
+          "entity": "sao_core:empowered_enderbruiser",
           "weight": 4
         },
         {
-          "entity": "mod_1cab0b39:endermauler",
+          "entity": "sao_core:endermauler",
           "weight": 2
         }
       ],
@@ -368,31 +368,31 @@
       "floors": {},
       "roster": [
         {
-          "entity": "mod_1cab0b39:goblin_guard",
+          "entity": "sao_core:goblin_guard",
           "weight": 8
         },
         {
-          "entity": "mod_1cab0b39:enderling",
+          "entity": "sao_core:enderling",
           "weight": 10
         },
         {
-          "entity": "mod_1cab0b39:ender_crawler",
+          "entity": "sao_core:ender_crawler",
           "weight": 15
         },
         {
-          "entity": "mod_1cab0b39:end_wraith",
+          "entity": "sao_core:end_wraith",
           "weight": 20
         },
         {
-          "entity": "mod_1cab0b39:green_goblin",
+          "entity": "sao_core:green_goblin",
           "weight": 15
         },
         {
-          "entity": "mod_1cab0b39:gray_goblin",
+          "entity": "sao_core:gray_goblin",
           "weight": 12
         },
         {
-          "entity": "mod_1cab0b39:skeleton_warrior",
+          "entity": "sao_core:skeleton_warrior",
           "weight": 18
         },
         {
@@ -400,7 +400,7 @@
           "weight": 24
         },
         {
-          "entity": "mod_1cab0b39:goblin_chieftain",
+          "entity": "sao_core:goblin_chieftain",
           "weight": 10
         },
         {
@@ -412,35 +412,35 @@
           "weight": 30
         },
         {
-          "entity": "mod_1cab0b39:goblin",
+          "entity": "sao_core:goblin",
           "weight": 4
         },
         {
-          "entity": "mod_1cab0b39:goblin_archer",
+          "entity": "sao_core:goblin_archer",
           "weight": 10
         },
         {
-          "entity": "mod_1cab0b39:enderbruiser",
+          "entity": "sao_core:enderbruiser",
           "weight": 14
         },
         {
-          "entity": "mod_1cab0b39:abyss_goblin",
+          "entity": "sao_core:abyss_goblin",
           "weight": 12
         },
         {
-          "entity": "mod_1cab0b39:skeleton_archer",
+          "entity": "sao_core:skeleton_archer",
           "weight": 10
         },
         {
-          "entity": "mod_1cab0b39:skeleton_mage",
+          "entity": "sao_core:skeleton_mage",
           "weight": 7
         },
         {
-          "entity": "mod_1cab0b39:empowered_enderbruiser",
+          "entity": "sao_core:empowered_enderbruiser",
           "weight": 8
         },
         {
-          "entity": "mod_1cab0b39:endermauler",
+          "entity": "sao_core:endermauler",
           "weight": 5
         }
       ],
@@ -526,31 +526,31 @@
       "floors": {},
       "roster": [
         {
-          "entity": "mod_1cab0b39:goblin_guard",
+          "entity": "sao_core:goblin_guard",
           "weight": 3
         },
         {
-          "entity": "mod_1cab0b39:enderling",
+          "entity": "sao_core:enderling",
           "weight": 5
         },
         {
-          "entity": "mod_1cab0b39:ender_crawler",
+          "entity": "sao_core:ender_crawler",
           "weight": 10
         },
         {
-          "entity": "mod_1cab0b39:end_wraith",
+          "entity": "sao_core:end_wraith",
           "weight": 24
         },
         {
-          "entity": "mod_1cab0b39:green_goblin",
+          "entity": "sao_core:green_goblin",
           "weight": 20
         },
         {
-          "entity": "mod_1cab0b39:gray_goblin",
+          "entity": "sao_core:gray_goblin",
           "weight": 18
         },
         {
-          "entity": "mod_1cab0b39:skeleton_warrior",
+          "entity": "sao_core:skeleton_warrior",
           "weight": 24
         },
         {
@@ -558,7 +558,7 @@
           "weight": 30
         },
         {
-          "entity": "mod_1cab0b39:goblin_chieftain",
+          "entity": "sao_core:goblin_chieftain",
           "weight": 10
         },
         {
@@ -570,35 +570,35 @@
           "weight": 30
         },
         {
-          "entity": "mod_1cab0b39:goblin",
+          "entity": "sao_core:goblin",
           "weight": 2
         },
         {
-          "entity": "mod_1cab0b39:goblin_archer",
+          "entity": "sao_core:goblin_archer",
           "weight": 8
         },
         {
-          "entity": "mod_1cab0b39:enderbruiser",
+          "entity": "sao_core:enderbruiser",
           "weight": 18
         },
         {
-          "entity": "mod_1cab0b39:abyss_goblin",
+          "entity": "sao_core:abyss_goblin",
           "weight": 16
         },
         {
-          "entity": "mod_1cab0b39:skeleton_archer",
+          "entity": "sao_core:skeleton_archer",
           "weight": 14
         },
         {
-          "entity": "mod_1cab0b39:skeleton_mage",
+          "entity": "sao_core:skeleton_mage",
           "weight": 10
         },
         {
-          "entity": "mod_1cab0b39:empowered_enderbruiser",
+          "entity": "sao_core:empowered_enderbruiser",
           "weight": 12
         },
         {
-          "entity": "mod_1cab0b39:endermauler",
+          "entity": "sao_core:endermauler",
           "weight": 8
         }
       ],

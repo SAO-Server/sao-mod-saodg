@@ -151,9 +151,7 @@ public final class InstanceService {
         this.completionHistory = new CompletionHistory(data.state());
         this.profiles = new cn.saodg.integration.sao.SaoProviders(server);
         this.encounters = new EncounterService(server, this);
-        this.companions = new CompanionService(server, this, new cn.saodg.platform.forge.CompanionPorts(List.of(
-                new cn.saodg.integration.sao.SaoCompanions(server), new cn.saodg.integration.sao.SaoSpiritCompanions(server,
-                () -> runs.values().stream().flatMap(run -> run.record.companions.values().stream()).toList()))));
+        this.companions = new CompanionService(server, this, new cn.saodg.integration.sao.SaoCompanions(server));
         this.projectiles = new ProjectileService(server, this);
         var nativeRewards = new cn.saodg.platform.forge.NativeRewardTransactionPort(cn.saodg.infrastructure.persistence.PlayerSaveBarrier.nativeFiles(server));
         this.rewards = new RewardService(server, data.state(), this::checkpoint, data::healthy, () ->
@@ -1680,12 +1678,8 @@ public final class InstanceService {
         temporaryWorlds.stop();
         SERVICES.remove(server);
         cn.saodg.platform.forge.ProjectileDebits.stopped(server);
-        cn.saodg.integration.sao.SaoSkillHooks.stopped(server);
         cn.saodg.integration.sao.SaoAbilityItems.stopped(server);
         cn.saodg.application.InstanceMessages.stopped(server);
-        cn.saodg.integration.sao.SaoProfessionAreaHooks.stopped(server);
-        cn.saodg.integration.sao.SaoEpicHooks.stopped(server);
-        cn.saodg.integration.sao.SaoIceBowHooks.stopped(server);
         cn.saodg.integration.tacz.TaczOrigins.stopped(server);
         companions.close();
         cn.saodg.integration.kubejs.BridgeRegistry.remove(server);

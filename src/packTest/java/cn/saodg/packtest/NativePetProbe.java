@@ -5,17 +5,16 @@ import cn.saodg.application.InstanceService;
 import cn.saodg.infrastructure.persistence.AtomicNbtStore;
 import cn.saodg.infrastructure.persistence.CompanionLease;
 import cn.saodg.integration.sao.SaoCompanions;
+import cn.saodg.integration.sao.SaoCoreApiBridge;
 import cn.saodg.platform.forge.ReturnLocation;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraftforge.registries.RegistryObject;
 
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -59,13 +58,12 @@ final class NativePetProbe {
             require(((ListTag) pets.invoke(ledger, player.getUUID())).isEmpty(), "Fixture requires a new actor with no existing pet assets");
             beforeOwners = ((SavedData) ledger).save(new CompoundTag()).getCompound("Owners").copy();
             beforeOwners.remove(player.getUUID().toString());
-            @SuppressWarnings("unchecked") var types = (Map<String, RegistryObject<EntityType<?>>>) Class.forName("cn.blockforge.generated.mod1cab0b39.GeneratedMod").getField("PET_TYPES").get(null);
-            var type = types.entrySet().stream().sorted(Map.Entry.comparingByKey()).findFirst().orElseThrow().getValue().get();
-            var seed = (Mob) type.create(player.serverLevel()); require(seed != null && nativePet.isInstance(seed), "Registered native pet factory unavailable");
+            var type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getValue(new net.minecraft.resources.ResourceLocation("sao_core", "pet_assassin"));
+            require(type != null, "Registered native pet type unavailable");
+            var seed = type.create(player.serverLevel()); require(SaoCoreApiBridge.isPet(seed), "Registered native pet factory unavailable");
             // Prepare one new native roster record, without claiming a wild capture or forging ledger/deployment tags.
             seed.setPos(player.position()); nativePet.getMethod("begin", ServerPlayer.class).invoke(seed, player);
-            nativeLedger.getMethod("store", nativePet, boolean.class).invoke(ledger, seed, false);
-            require(seed.isRemoved(), "Native preparation store must retire its original body");
+            require(SaoCoreApiBridge.storePet(seed) && seed.isRemoved(), "Native preparation store must retire its original body");
             var rows = (ListTag) pets.invoke(ledger, player.getUUID()); require(rows.size() == 1, "Native pet preparation did not create exactly one record");
             row = rows.getCompound(0); require(!row.getBoolean("Deployed") && row.hasUUID("Id"), "Native record must be stored before summon");
             report.put("fixture_native_registration_not_wild_capture", true); report.put("record", row.getUUID("Id").toString());
@@ -76,7 +74,7 @@ final class NativePetProbe {
             system.getMethod("summon", ServerPlayer.class).invoke(null, player);
             require(row.getBoolean("Deployed") && row.hasUUID("Entity"), "Actual native summon did not deploy the stored pet");
             pet = (Mob) player.serverLevel().getEntity(row.getUUID("Entity"));
-            require(pet != null && nativePet.isInstance(pet), "Summoned native body missing from live entity index");
+            require(SaoCoreApiBridge.isPet(pet) && player.getUUID().equals(SaoCoreApiBridge.petOwner(pet)), "Summoned native body missing from live entity index");
             pet.setNoAi(true);
             lease = run.record.companions.values().stream().filter(value -> value.binding.entity().equals(pet.getUUID())).findFirst().orElseThrow();
             require(run.record.id.equals(runtime.ownerOf(pet)) && player.getUUID().equals(runtime.contributingPlayer(pet))

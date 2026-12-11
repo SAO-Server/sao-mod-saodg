@@ -28,13 +28,9 @@ public final class RewardBoundaryGameTest {
         var vanilla = Objects.requireNonNull(net.minecraft.world.entity.EntityType.ZOMBIE.create(dungeon));
         var wild = Objects.requireNonNull(net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel()));
         var forged = new CompoundTag(); forged.putUUID("run_id", UUID.randomUUID()); forged.putInt("schema", 1); wild.getPersistentData().put("saodg", forged);
-        var inDungeon = new net.minecraftforge.event.entity.living.LivingDeathEvent(vanilla, dungeon.damageSources().generic());
-        var outside = new net.minecraftforge.event.entity.living.LivingDeathEvent(wild, helper.getLevel().damageSources().generic());
-        helper.assertTrue(cn.saodg.integration.sao.SaoExperienceHooks.scoped(inDungeon), "Temporary vanilla enemies in the dungeon cannot bypass deferred native XP");
-        helper.assertTrue(!cn.saodg.integration.sao.SaoExperienceHooks.scoped(outside), "Forged NBT cannot suppress ordinary-world native XP");
+        helper.assertTrue(cn.saodg.integration.sao.SaoExperienceHooks.scopedEntity(vanilla), "Core cannot grant direct kill XP for temporary vanilla enemies in a dungeon");
+        helper.assertTrue(!cn.saodg.integration.sao.SaoExperienceHooks.scopedEntity(wild), "Forged NBT cannot suppress ordinary-world native XP");
         var player = new ServerPlayer(server, dungeon, new GameProfile(UUID.randomUUID(), "xp_scope_boundary"));
-        // There is deliberately no SAO owner in this isolated suite. Incorrect fallthrough would try to load it.
-        cn.saodg.integration.sao.SaoExperienceHooks.nativeAward(player, 1, inDungeon);
         var record = new cn.saodg.infrastructure.persistence.NativeExperienceRecord(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 vanilla.getUUID(), UUID.randomUUID(), player.getUUID(), 1, "minecraft:zombie", "saodg:fixture_owner", "temporary zombie");
         var decoded = cn.saodg.infrastructure.persistence.NativeExperienceRecord.load(record.save());

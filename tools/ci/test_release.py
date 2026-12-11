@@ -7,7 +7,7 @@ import unittest
 import zipfile
 
 from tools.ci.release import is_prerelease, prepare, properties, release_notes, validate_tag
-from tools.compat.story_access_manifest import BASE, KNOWN_OWNERS, PREFIX, TARGET, verify
+from tools.compat.story_access_manifest import BASE, verify
 
 
 class ReleaseTest(unittest.TestCase):
@@ -28,7 +28,12 @@ class ReleaseTest(unittest.TestCase):
         self.git("config", "user.name", "Fixture")
         self.git("config", "user.email", "fixture@example.invalid")
         self.git("add", ".")
-        self.git("-c", "commit.gpgSign=false", "commit", "-m", "fixture")
+        self.fixture_commit("fixture")
+
+    def fixture_commit(self, message, *parents):
+        tree = self.git("write-tree")
+        commit = self.git("-c", "commit.gpgSign=false", "commit-tree", tree, "-m", message, *parents)
+        self.git("update-ref", "HEAD", commit)
 
     def artifact(self, **options):
         lib = self.root / "build/libs"
@@ -44,13 +49,13 @@ class ReleaseTest(unittest.TestCase):
         (reward_pack / "README.md").write_bytes(b"Server instructions")
         with zipfile.ZipFile(lib / "saodg-1.2.3-dev.jar", "w") as jar:
             jar.writestr("META-INF/mods.toml", f'version="{options.get("version", "1.2.3-dev")}"')
-            for name in ["mixins", "sao.mixins", "tacz.mixins", "ftb.mixins", "pfm.mixins", "refmap"]:
-                jar.writestr(f"saodg.{name}.json", json.dumps({'mixins':['SaoStoryFloorAccessMixin']}) if name=='sao.mixins' else "{}")
-            if not options.get('missing_story'):
-                jar.writestr(BASE+'StoryFloorAccess.class', (' '.join([PREFIX,TARGET,*KNOWN_OWNERS])).encode())
-                jar.writestr(BASE+'SaoHookStatus.class', b'fixture')
-                jar.writestr(BASE+'SaoProviders.class', b'story-floor-access')
-                jar.writestr(BASE+'mixin/SaoStoryFloorAccessMixin.class', b'HOOKS_OBSERVED unlocked')
+            for name in ["mixins", "tacz.mixins", "ftb.mixins", "pfm.mixins", "refmap"]:
+                jar.writestr(f"saodg.{name}.json", "{}")
+            if not options.get("missing_bridge"):
+                jar.writestr(BASE + "SaoCoreApiBridge.class", b"fixture")
+                jar.writestr(BASE + "SaoCoreApiBridge$CoreRuntime.class", b"fixture")
+            if options.get("retired_mixin"):
+                jar.writestr("saodg.sao.mixins.json", "{}")
             jar.writestr("assets/saodg/lang/zh_cn.json", options.get("zh_cn", "{}"))
             jar.writestr("assets/saodg/lang/en_us.json", options.get("fallback", "{}"))
             jar.writestr("data/saodg/structures/room.nbt", b"fixture-template")
@@ -74,7 +79,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(validate_tag(self.root, "v1.2.3-dev")["prerelease"], "true")
         (self.root / "next.txt").write_text("next")
         self.git("add", ".")
-        self.git("-c", "commit.gpgSign=false", "commit", "-m", "next")
+        self.fixture_commit("next", "-p", "HEAD")
         with self.assertRaisesRegex(ValueError, "Checkout"):
             validate_tag(self.root, "v1.2.3-dev")
 
@@ -130,7 +135,7 @@ class ReleaseTest(unittest.TestCase):
             for name in archive.namelist():
                 self.assertEqual(archive.read(name), (self.root / "serverpacks/saodg_rewards" / name).read_bytes())
         self.assertEqual(json.loads((out / "verification.json").read_text())["sha256"], report["sha256"])
-        self.assertEqual(report['compatibility']['storyFloorAccess']['version'],1)
+        self.assertTrue(report["compatibility"]["saoCore"]["optional"])
         self.assertTrue(report['source_dirty'], 'Uncommitted fixture source must not masquerade as an immutable release')
         checksums = (out / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines()
         self.assertEqual({line.split("  ", 1)[1] for line in checksums},
@@ -160,7 +165,7 @@ class ReleaseTest(unittest.TestCase):
 
     def test_package_rejects_version_fixtures_and_language_drift_before_writing(self):
         for options, error in [({"version": "0.0.0"}, "version"), ({"fixture": True}, "fixtures"),
-                               ({"fallback": '{"changed":"Added"}'}, "language"), ({'missing_story':True}, 'story floor')]:
+                               ({"fallback": '{"changed":"Added"}'}, "language"), ({"missing_bridge": True}, "Core API bridge"), ({"retired_mixin": True}, "Retired cross-SAO")]:
             with self.subTest(options=options):
                 # Rewrite only this fixture's synthetic JAR; no real build output is involved.
                 self.artifact(**options)
@@ -174,17 +179,15 @@ class ReleaseTest(unittest.TestCase):
         report = prepare(self.root, self.root / "artifacts")
         self.assertEqual(report["version"], "1.2.3-dev")
 
-    def test_read_only_contract_rejects_tamper_wrong_source_and_unknown_owner(self):
+    def test_read_only_contract_rejects_tamper_wrong_source_and_invalid_metadata(self):
         self.repository();self.artifact();out=self.root/'artifacts';report=prepare(self.root,out)
         jar=next(out.glob('*.jar'));report['source_dirty']=False
-        verify(jar,report,report['source_commit'],KNOWN_OWNERS[1])
+        verify(jar,report,report['source_commit'])
         with self.assertRaisesRegex(ValueError,'Source commit'):
             verify(jar,report,'0'*40)
         with self.assertRaisesRegex(ValueError,'Pinned artifact'):
             verify(jar,report,expected_digest='0'*64)
-        with self.assertRaisesRegex(ValueError,'owner'):
-            verify(jar,report,expected_owner='f'*64)
-        report['compatibility']['storyFloorAccess']['version']=2
+        report['compatibility']['saoCore']['optional'] = False
         with self.assertRaisesRegex(ValueError,'manifest'):
             verify(jar,report)
         report=prepare(self.root,self.root/'second')

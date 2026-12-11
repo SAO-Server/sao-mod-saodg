@@ -54,17 +54,17 @@ public final class ManagedDropGameTest {
                 var zombie = created.get(i);
                 runtime.registerEnemy(run, new RunRecord.ManagedEntity(zombie.getUUID(), UUID.randomUUID(), 1, "minecraft:zombie", false, i == 0));
                 var event = new LivingDeathEvent(zombie, zombie.damageSources().generic());
-                helper.assertTrue(SaoManagedDropHooks.suppress(event) && !event.isCanceled(), "Both starred and ordinary registered enemies suppress only the native drop handler, never the death event");
+                helper.assertTrue(SaoManagedDropHooks.isManagedEnemy(event.getEntity()) && !event.isCanceled(), "Both starred and ordinary registered enemies suppress only the native drop handler, never the death event");
             }
             var forged = created.get(2); var forgedTag = new net.minecraft.nbt.CompoundTag(); forgedTag.putUUID("run_id", record.id);
             forged.getPersistentData().put("saodg", forgedTag);
-            helper.assertTrue(!SaoManagedDropHooks.suppress(new LivingDeathEvent(forged, forged.damageSources().generic())), "Forged run NBT cannot suppress ordinary drops");
+            helper.assertTrue(!SaoManagedDropHooks.isManagedEnemy(forged), "Forged run NBT cannot suppress ordinary drops");
             var impostor = EntityType.ZOMBIE.create(server.getLevel(InstanceServiceDimension.KEY)); impostor.setUUID(created.get(0).getUUID());
-            helper.assertTrue(!SaoManagedDropHooks.suppress(new LivingDeathEvent(impostor, impostor.damageSources().generic())), "A matching UUID without the exact registered live body is not managed");
+            helper.assertTrue(!SaoManagedDropHooks.isManagedEnemy(impostor), "A matching UUID without the exact registered live body is not managed");
             var ordinary = EntityType.ZOMBIE.create(helper.getLevel()); ordinary.setUUID(created.get(0).getUUID()); ordinary.getPersistentData().put("saodg", forgedTag.copy());
-            helper.assertTrue(!SaoManagedDropHooks.suppress(new LivingDeathEvent(ordinary, ordinary.damageSources().generic())), "An ordinary-world body cannot borrow another dimension's registration");
+            helper.assertTrue(!SaoManagedDropHooks.isManagedEnemy(ordinary), "An ordinary-world body cannot borrow another dimension's registration");
             record.vanillaEnemies = false;
-            helper.assertTrue(!SaoManagedDropHooks.suppress(new LivingDeathEvent(created.get(0), created.get(0).damageSources().generic())), "Vanilla replacement registration must match the frozen run policy");
+            helper.assertTrue(!SaoManagedDropHooks.isManagedEnemy(created.get(0)), "Vanilla replacement registration must match the frozen run policy");
             helper.assertTrue(record.confirmedEnemyDeaths.isEmpty() && record.completed.isEmpty() && record.nativeExperienceLinks.isEmpty(), "Scope checks cannot confirm deaths, grant XP or complete rooms");
         } finally { created.forEach(Zombie::discard); record.managed.keySet().forEach(entities::remove); runs.remove(record.id); }
     }

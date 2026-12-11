@@ -43,7 +43,7 @@ final class NativeAiProbe {
         require(team.run.record.nativeEntities && !SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get(), "Native AI requires native bodies and custom skills disabled");
         int now = team.actors.get(0).player().server.getTickCount();
         if (enemies.isEmpty()) {
-            var types = boss ? List.of(cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS) : List.of("mod_1cab0b39:", "cataclysm:draugr");
+            var types = boss ? List.of(cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS) : List.of("sao_core:", "cataclysm:draugr");
             for (String type : types) {
                 var selected = team.run.record.managed.values().stream().filter(entry -> entry.boss() == boss
                         && !entry.miniboss() && (type.endsWith(":") ? entry.entityType().startsWith(type) : entry.entityType().equals(type)))

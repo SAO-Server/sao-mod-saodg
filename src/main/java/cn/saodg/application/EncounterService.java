@@ -451,7 +451,7 @@ public final class EncounterService {
         Entity source = event.getSource().getDirectEntity() instanceof Projectile ? event.getSource().getDirectEntity() : event.getSource().getEntity();
         source = ProjectileEffectScope.source(source);
         var candidate = new DeathCandidate(runId, event, server.getTickCount() + 1L, instances.contributingPlayer(source), instances.ownerOf(source),
-                cn.saodg.integration.sao.SaoRescueHooks.nativeFinalDeath(event.getEntity(), event.getSource()));
+                cn.saodg.integration.sao.SaoRescueHooks.nativeFinalDeath(event));
         if (!(event.getEntity() instanceof ServerPlayer)) {
             if (!enemyDeaths.containsKey(event.getEntity().getUUID()) && enemyDeaths.size() >= 512) { ambiguousEnemyRuns.add(runId); return; }
             var candidates = enemyDeaths.computeIfAbsent(event.getEntity().getUUID(), ignored -> new ArrayList<>());

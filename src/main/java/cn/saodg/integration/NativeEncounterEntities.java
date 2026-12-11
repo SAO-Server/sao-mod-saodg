@@ -1,6 +1,7 @@
 package cn.saodg.integration;
 
 import cn.saodg.domain.encounter.NativeEncounterIds;
+import cn.saodg.integration.sao.SaoCoreApiBridge;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -12,24 +13,20 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Optional pack adapters. Only audited registry IDs and exact runtime classes participate. */
+/** Optional pack adapters for approved Core and audited Cataclysm entities. */
 public final class NativeEncounterEntities {
-    private static final String SAO = "cn.blockforge.generated.mod1cab0b39.SaoMonster";
     private static final String CATA = "com.github.L_Ender.cataclysm.entity.InternalAnimationMonster.";
     private static final String MISSILE = "com.github.L_Ender.cataclysm.entity.projectile.Wither_Homing_Missile_Entity";
     private static final Map<String, String> HASHES = Map.of(
-            cn.saodg.integration.sao.SaoEventsBinary.CLASS_NAME, cn.saodg.integration.sao.SaoEventsBinary.LEGACY_SHA256,
-            SAO, "5b0356fc643c342560027431d94b32385ad18ba633bfd89a982beace18ee63cb",
             CATA + "Draugar.Draugr_Entity", "23089b548ed8fe17958aee7dd114b6cef8adb6f89ce93627e4258e521d017193",
             CATA + "Draugar.Royal_Draugr_Entity", "e115232bef60780bc38204ed165eed1e9de0d5f80f414f7cc5aa83ade47fc233",
             CATA + "The_Prowler_Entity", "c69f4d87d778a8a18168c0c1430277ce1edd0400c48628648e4b33d4431b79a1",
             MISSILE, "3623354335731ab30680d436de53edc083626920f48211ae23eaf3a6b42bdf1e");
     private static final Map<String, Boolean> VERIFIED = new ConcurrentHashMap<>();
     public static boolean packPresent() {
-        return net.minecraftforge.fml.ModList.get().isLoaded("mod_1cab0b39") && net.minecraftforge.fml.ModList.get().isLoaded("cataclysm");
+        return SaoCoreApiBridge.isLoaded() && net.minecraftforge.fml.ModList.get().isLoaded("cataclysm");
     }
     private static String expectedClass(String id) {
-        if (id.startsWith("mod_1cab0b39:") && NativeEncounterIds.approved(id)) { return SAO; }
         return switch (id) {
             case "cataclysm:draugr" -> CATA + "Draugar.Draugr_Entity";
             case "cataclysm:royal_draugr" -> CATA + "Draugar.Royal_Draugr_Entity";
@@ -45,23 +42,26 @@ public final class NativeEncounterEntities {
                 byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
                 if (bytes.length > 2 * 1024 * 1024) { return false; }
                 String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-                return cn.saodg.integration.sao.SaoEventsBinary.CLASS_NAME.equals(key)
-                        ? cn.saodg.integration.sao.SaoEventsBinary.supported(digest) : HASHES.get(key).equals(digest);
+                return HASHES.get(key).equals(digest);
             } catch (Exception unavailable) { return false; }
         });
     }
     public static boolean available() {
-        return packPresent() && verified("cn.blockforge.generated.mod1cab0b39.SaoEvents") && java.util.stream.Stream.concat(NativeEncounterIds.ORDINARY.stream(), NativeEncounterIds.MINIBOSSES.stream())
+        return packPresent() && java.util.stream.Stream.concat(NativeEncounterIds.ORDINARY.stream(), NativeEncounterIds.MINIBOSSES.stream())
                 .allMatch(NativeEncounterEntities::registered) && registered(NativeEncounterIds.FINAL_BOSS) && verified(MISSILE);
     }
     private static boolean registered(String id) {
-        return ForgeRegistries.ENTITY_TYPES.containsKey(new ResourceLocation(id)) && verified(expectedClass(id));
+        return NativeEncounterIds.approved(id) && ForgeRegistries.ENTITY_TYPES.containsKey(new ResourceLocation(id))
+                && (isCoreId(id) ? SaoCoreApiBridge.isLoaded() : verified(expectedClass(id)));
+    }
+    private static boolean isCoreId(String id) {
+        return id.startsWith("sao_core:");
     }
     public static boolean matches(Entity entity) {
         if (!(entity instanceof Mob)) { return false; }
         String id = String.valueOf(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()));
-        String expected = expectedClass(id);
-        return !expected.isEmpty() && entity.getClass().getName().equals(expected) && verified(expected);
+        return registered(id) && (isCoreId(id) ? SaoCoreApiBridge.isCoreMonster(entity)
+                : entity.getClass().getName().equals(expectedClass(id)));
     }
     public static Mob create(ServerLevel world, String id) {
         if (!registered(id)) { throw new IllegalStateException("saodg.native_mobs.unavailable"); }

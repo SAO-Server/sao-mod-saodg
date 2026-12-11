@@ -287,7 +287,11 @@ public final class StructurePlacer implements AutoCloseable {
     }
 
     public static BlockPos origin(int slot, Layout.PlacedRoom room) {
-        return new BlockPos(slot * 1024 + room.origin().x() * RoomGeometry.CELL_STRIDE, 64, room.origin().z() * RoomGeometry.CELL_STRIDE);
+        return cellOrigin(slot, room.origin().x(), room.origin().z());
+    }
+
+    public static BlockPos cellOrigin(int slot, int cellX, int cellZ) {
+        return new BlockPos(slot * 1024 + cellX * RoomGeometry.CELL_STRIDE, 64, cellZ * RoomGeometry.CELL_STRIDE);
     }
 
     public static BlockPos world(int slot, Layout.PlacedRoom room, DungeonContent.Room definition, Point local) {

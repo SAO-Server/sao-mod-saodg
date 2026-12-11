@@ -68,7 +68,7 @@ JSON 的 `AUTO` 抽签项用于原版/构装体后备路线。为兼容此前已
 
 允许的原生条目为 `NativeEncounterIds.ORDINARY` / `MINIBOSSES` 中已核验的具体 ID，包括 SAO 哥布林守卫、末影类怪、骷髅战士、哥布林酋长，灾变 `cataclysm:draugr`、`cataclysm:royal_draugr`。普通怪与小首领分别抽签，最终 Boss 不进入随机池；缺少原生适配时跳过这些条目。`entities` 同样支持这些已核验原生 ID。
 
-2026-11-04 扩充 SAO 原生池：普通怪由 8 种增至 14 种，小首领由 2 种增至 4 种。下表为新增条目及随包默认权重，ID 均加前缀 `mod_1cab0b39:`。名称沿用该版 SAO 的实体显示名；其内部 ID 与外观名并不总是对应。
+2026-11-04 扩充 SAO 原生池：普通怪由 8 种增至 14 种，小首领由 2 种增至 4 种。下表为新增条目及随包默认权重，ID 均加前缀 `sao_core:`。名称沿用该版 SAO 的实体显示名；其内部 ID 与外观名并不总是对应。
 
 | ID 后缀 | 显示名 / 用途 | trial | standard | elite | extreme |
 |---|---|---|---|---|---|
@@ -81,9 +81,9 @@ JSON 的 `AUTO` 抽签项用于原版/构装体后备路线。为兼容此前已
 | `empowered_enderbruiser` | 强化野猪战将，仅小首领 | 1 | 4 | 8 | 12 |
 | `endermauler` | 石甲巨兽，仅小首领 | 1 | 2 | 5 | 8 |
 
-新增条目使用已有 SAO 二进制校验、出生装备指纹、箭矢归属和清理流程。大体型无法安全放入候选位置时仍使用既有小型近战后备，不强行重叠生成。没有扩充原版/独立运行的后备池，最终 Boss 仍为 `cataclysm:the_prowler`。仍需安装且通过现有 SAO + 灾变适配验证，并使用 `enemyType=AUTO`、开启 `dungeon.nativeEncounterMobs`。
+SAO Core 条目按模组、实体注册表和实际实体类校验，继续使用出生装备指纹、箭矢归属和清理流程。大体型无法安全放入候选位置时仍使用既有小型近战后备，不强行重叠生成。没有扩充原版/独立运行的后备池，最终 Boss 仍为 `cataclysm:the_prowler`。仍需安装并验证 SAO Core 和灾变，并使用 `enemyType=AUTO`、开启 `dungeon.nativeEncounterMobs`。
 
-**已有 `config/saodg/encounters.json` 不会自动追加新怪。** 要保留自定义数值并启用新怪，在目标难度的 `roster` 数组内追加对应条目，例如标准难度追加 `{"entity":"mod_1cab0b39:goblin_archer","weight":12}`。可按表添加全部八项；普通/小首领在抽签时自动分组，权重只在所属组内比较。保存后下次新开局生效。全新配置才直接使用上述默认池，活动副本不受修改影响。
+**已有 `config/saodg/encounters.json` 不会自动迁移实体命名空间或追加新怪。** 升级时将自定义 `roster` 和 `entities` 中的 SAO 实体改为 `sao_core:*`。 要保留自定义数值并启用新怪，在目标难度的 `roster` 数组内追加对应条目，例如标准难度追加 `{"entity":"sao_core:goblin_archer","weight":12}`。可按表添加全部八项；普通/小首领在抽签时自动分组，权重只在所属组内比较。保存后下次新开局生效。全新配置才直接使用上述默认池，活动副本不受修改影响。
 
 允许的后备怪物：`AUTO`、`saodg:ruins_enemy`、`saodg:ruins_duelist`、`saodg:ruins_channeler`、`saodg:ruins_archer`、`saodg:ruins_brute`、`saodg:ruins_warden`、`saodg:end_golem`，以及 `minecraft:zombie`、`minecraft:husk`、`minecraft:spider`、`minecraft:vindicator`。`AUTO` 只能用于怪物池。
 

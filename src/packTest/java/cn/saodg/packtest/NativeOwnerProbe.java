@@ -42,6 +42,7 @@ public final class NativeOwnerProbe {
         new LegacyKillProbe();
         new SpawnPublicationProbe();
         new ProfilePartyProbe();
+        new CoreConsolidationProbe();
         new BindingAssetProbe();
         new LegacyWalletFenceProbe();
         new NativeExperienceProbe();
@@ -89,7 +90,7 @@ public final class NativeOwnerProbe {
             var combat = Class.forName("cn.blockforge.generated.mod1cab0b39.Combat");
             var professions = Class.forName("cn.blockforge.generated.mod1cab0b39.Professions");
             var damage = player.damageSources().playerAttack(player);
-            int level = (Integer) Class.forName("cn.blockforge.generated.mod1cab0b39.PlayerData").getMethod("level", net.minecraft.world.entity.player.Player.class).invoke(null, player);
+            int level = cn.saodg.integration.sao.SaoCoreApiBridge.profileLevel(player);
             float factor = ((Number) Class.forName("local.sao.gameplay.GrowthPolicy").getDeclaredMethod("skillFactor", int.class).invoke(null, level)).floatValue();
             invokeDamage(report, "sword", merged(combat, "sao_scale"), target, damage, 5F, 5F * factor);
             var progression = Class.forName("local.sao.gameplay.ProgressionRules").getDeclaredMethod("damage", ServerPlayer.class, float.class); progression.setAccessible(true);

@@ -46,7 +46,6 @@ final class NativeDualTrialProbe {
     private NativeTacticalProbe tacticalProbe;
     private NativeAiProbe nativeAiProbe;
     private NativeAiProbe nativeBossAiProbe;
-    private NativeSpiritProbe spiritProbe;
     private NativeExplorationProbe explorationProbe;
     private NativeExplorationProbe secondExplorationProbe;
     private long firstExplorationSeed, secondExplorationSeed;
@@ -120,7 +119,6 @@ final class NativeDualTrialProbe {
                 team.drivePlayers(server); freeze(server, team);
                 if (stage != 99 && Boolean.getBoolean("saodg.packNativePartySizeMatrixAcceptance") && team.run != null) { observeScaling(server, team); }
             }
-            if (spiritProbe != null) { spiritProbe.observe(runtime); }
             if (stage == 0) { setup(server, runtime); return; }
             require(server.getTickCount() - since < (stage == 99 ? 3600 : 9000), "Dual trial timed out at stage " + stage);
             if (stage == 99) {
@@ -157,7 +155,7 @@ final class NativeDualTrialProbe {
                 if (!damageChecked) {
                     probeDamage(runtime, first, second); probeDamage(runtime, second, first);
                     if (Boolean.getBoolean("saodg.packNativeIceTargetsAcceptance")) {
-                        report.put("native_ice_targets", NativeIceTargetProbe.verify(runtime, first, second));
+                        report.put("native_ice_targets", NativeIceTargetProbe.verify(first, second));
                     }
                     damageChecked = true;
                 }
@@ -171,11 +169,7 @@ final class NativeDualTrialProbe {
                     if (!nativeAiProbe.tick(runtime, first)) { return; }
                     report.put("native_ai", nativeAiProbe.report);
                 }
-                if (Boolean.getBoolean("saodg.packNativeSpiritAcceptance")) {
-                    if (spiritProbe == null) { spiritProbe = new NativeSpiritProbe(); }
-                    if (!spiritProbe.tick(runtime, first)) { return; }
-                    report.put("native_spirit", spiritProbe.report);
-                } else if (Boolean.getBoolean("saodg.packNativePetAcceptance")) {
+                if (Boolean.getBoolean("saodg.packNativePetAcceptance")) {
                     if (petProbe == null) { petProbe = new NativePetProbe(); }
                     if (!petProbe.tick(runtime, first, second)) { return; }
                     report.put("native_pet", petProbe.report);
@@ -236,7 +230,6 @@ final class NativeDualTrialProbe {
                 for (var actor : second.actors) { require(runtime.runForPlayer(actor.player().getUUID()) == second.run && actor.player().level() == level, "Active second members must not return with the first party"); }
                 if (runtime.run(first.run.record.id) != null) { return; }
                 first.verifyReturned(server, runtime);
-                if (spiritProbe != null) { spiritProbe.returned(runtime); }
                 require(runtime.pendingReturns() == secondPartySize, "Only the second party's return markers must remain");
                 for (UUID id : first.run.record.managed.keySet()) { require(level.getEntity(id) == null, "First cleanup left a managed enemy"); }
                 report.put("first_cleanup_preserves_active_second_party", true); stage = 6;
@@ -269,7 +262,6 @@ final class NativeDualTrialProbe {
             if (iceCastProbe != null) { iceCastProbe.close(); report.put("native_ice_cast", iceCastProbe.report); }
             if (iceMatrixProbe != null) { iceMatrixProbe.close(); report.put("native_ice_matrix", iceMatrixProbe.report); }
             if (petProbe != null) { petProbe.close(); report.put("native_pet", petProbe.report); }
-            if (spiritProbe != null) { spiritProbe.restore(runtime); report.put("native_spirit", spiritProbe.report); }
             if (explorationProbe != null) { report.put("native_exploration", explorationProbe.report); }
             if (secondExplorationProbe != null) { report.put("native_exploration_second", secondExplorationProbe.report); }
             if (bowProbe != null) { bowProbe.close(); report.put("native_bow_flight", bowProbe.report); }
@@ -481,7 +473,7 @@ final class NativeDualTrialProbe {
         }
         if (Boolean.getBoolean("saodg.packNativeRosterAcceptance")) {
             var types = team.run.record.managed.values().stream().map(cn.saodg.infrastructure.persistence.RunRecord.ManagedEntity::entityType).collect(java.util.stream.Collectors.toSet());
-            require(types.stream().anyMatch(type -> type.startsWith("mod_1cab0b39:")) && types.stream().anyMatch(type -> type.startsWith("cataclysm:")), "Actual spawns must include both native mods");
+            require(types.stream().anyMatch(type -> type.startsWith("sao_core:")) && types.stream().anyMatch(type -> type.startsWith("cataclysm:")), "Actual spawns must include both native mods");
             require(team.run.record.managed.values().stream().filter(cn.saodg.infrastructure.persistence.RunRecord.ManagedEntity::boss)
                     .allMatch(entity -> entity.entityType().equals(cn.saodg.domain.encounter.NativeEncounterIds.FINAL_BOSS)), "Final boss must use the actual native Prowler body");
             team.report.put("native_types_observed", types);

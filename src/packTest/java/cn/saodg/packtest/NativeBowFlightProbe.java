@@ -1,8 +1,6 @@
 package cn.saodg.packtest;
 
 import cn.saodg.application.InstanceService;
-import cn.saodg.integration.sao.SaoIceBowHooks;
-import cn.saodg.integration.sao.SaoSkillHooks;
 import cn.saodg.platform.forge.ProjectileDebits;
 import cn.saodg.platform.forge.RangedUsePolicy;
 import cn.saodg.platform.forge.ReturnLocation;
@@ -12,7 +10,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
@@ -52,7 +49,8 @@ final class NativeBowFlightProbe {
             yaw = player.getYRot(); pitch = player.getXRot();
             target = target(own); health = target.getHealth();
             require(!player.isCreative(), "Native bow test requires real ammunition consumption");
-            var bow = nativeItem("ElementalBow");
+            var bow = ForgeRegistries.ITEMS.getValue(new net.minecraft.resources.ResourceLocation("sao_core", "northern_icebow"));
+            require(bow != null && cn.saodg.integration.sao.SaoRangedItems.bow(new ItemStack(bow)), "Core API did not recognize the registered ice bow");
             require(RangedUsePolicy.ranged(new ItemStack(bow))
                     && RangedUsePolicy.ranged(new ItemStack(Items.BOW))
                     && !RangedUsePolicy.ranged(new ItemStack(Items.STICK)), "Pinned native bow or ordinary item policy incorrect");
@@ -91,15 +89,13 @@ final class NativeBowFlightProbe {
             report.put("charged_release_registration_and_saved_debit", true); report.put("arrow", arrow.getUUID().toString());
             var foreign = target(other); var before = foreign.saveWithoutId(new CompoundTag());
             foreign.hurt(foreign.damageSources().arrow(arrow, player), 1F);
-            SaoIceBowHooks.arrowHit(player, foreign, arrow);
-            require(foreign.saveWithoutId(new CompoundTag()).equals(before), "Foreign projectile damage or native hit bridge changed another instance");
-            report.put("foreign_damage_call_and_hit_bridge_rejected", true); stage = 2; return false;
+            require(foreign.saveWithoutId(new CompoundTag()).equals(before), "Foreign projectile damage changed another instance");
+            report.put("foreign_projectile_damage_rejected", true); stage = 2; return false;
         }
         if (!impact || target.getHealth() >= health || target.getPersistentData().getInt("IceFrostStacks") < 1) { return false; }
         require(target.isAlive() && arrow.position().distanceToSqr(origin) > 1
                 && target.getPersistentData().getUUID("IceFrostOwner").equals(player.getUUID())
-                && SaoSkillHooks.boundEffect(target, "ice_frost") && SaoSkillHooks.boundEffect(target, "ice_freeze")
-                && target.getPersistentData().getLong("IceFrozenUntil") > player.serverLevel().getGameTime(), "Physical native arrow hit did not retain ice effects and provenance");
+                && target.getPersistentData().getLong("IceFrozenUntil") > player.serverLevel().getGameTime(), "Physical native arrow hit did not retain ice effects");
         report.put("physical_flight_impact_and_native_ice_effects", true); report.put("actual_health_loss", health - target.getHealth());
         report.put("scope", "server_use_packet_real_charge_release_flight_impact_with_explicit_foreign_negative_calls_not_remote_input");
         close(); return true;
@@ -133,10 +129,6 @@ final class NativeBowFlightProbe {
             }
             player.getInventory().selected = selected; player.setPos(home); player.setYRot(yaw); player.setXRot(pitch);
         }
-    }
-    private static Item nativeItem(String name) {
-        return ForgeRegistries.ITEMS.getValues().stream().filter(item -> item.getClass().getName().equals("cn.blockforge.generated.mod1cab0b39." + name))
-                .findFirst().orElseThrow(() -> new IllegalStateException("Native item unavailable: " + name));
     }
     private static LivingEntity target(NativeTrialProbe team) {
         var level = team.actors.get(0).player().serverLevel();

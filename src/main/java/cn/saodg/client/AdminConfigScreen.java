@@ -12,6 +12,8 @@ import java.util.*;
 public final class AdminConfigScreen extends Screen {
     private final cn.saodg.client.view.ScreenUi ui = new cn.saodg.client.view.ScreenUi(this, cn.saodg.client.view.ScreenUi.Surface.ADMIN, this::uiModel);
     public cn.saodg.client.view.UiControls uiControls() { return ui.controls(); }
+    public CompoundTag serverView() { return data.copy(); }
+    public String statusKey() { return status; }
     private int tabExtra;
     private static final List<String> GROUPS = List.of("runtime", "performance", "interaction", "rewards", "return", "integration", "difficulty", "events", "display");
     private final Screen parent;

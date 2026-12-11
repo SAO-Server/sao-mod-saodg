@@ -95,12 +95,22 @@ public final class PointsExperienceSettlement {
     private static boolean matches(CompoundTag entry, PointsExperiencePort.Source source) {
         return source != null && entry.getUUID("player").equals(source.player()) && entry.getInt("amount") == source.amount();
     }
+    /** Called from vanilla tick and touch dispatch before a reserved source can change. */
+    public static boolean holdReservedSource(Entity entity) {
+        if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel level) || !level.getServer().isSameThread()) {
+            return false;
+        }
+        var runtime = InstanceService.find(level.getServer());
+        var settlement = runtime == null ? null : runtime.pointsExperience();
+        return settlement != null && settlement.holdNative(entity);
+    }
+
     /** Once reserved, native ticking/pickup must not race the durable settlement or expire the orb. */
     public boolean holdNative(Entity entity) {
-        if (!server.isSameThread() || !(entity.level() instanceof net.minecraft.server.level.ServerLevel level)
-                || level.getEntity(entity.getUUID()) != entity) { return false; }
+        if (!server.isSameThread()) { return false; }
         var entry = entries.get(entity.getUUID());
-        if (entry == null || !matches(entry, port.source(entity))) { return false; }
+        if (entry == null || !(entity.level() instanceof net.minecraft.server.level.ServerLevel level)
+                || level.getEntity(entity.getUUID()) != entity || !matches(entry, port.source(entity))) { return false; }
         if (entry.getString("state").equals("PAID")) { entity.discard(); }
         return true;
     }

@@ -30,7 +30,7 @@ public final class NativeExperienceRecord {
     public static int maximumAmount(String type) {
         if (cn.saodg.domain.reward.CompletionExperience.TYPE.equals(type)) { return cn.saodg.domain.reward.CompletionExperience.MAXIMUM; }
         // Pinned SaoMonster constructor caps mobLevel at45; its native award is12+3*mobLevel.
-        return type != null && type.startsWith("mod_1cab0b39:") && cn.saodg.domain.encounter.NativeEncounterIds.approved(type) ? 147 : 120;
+        return type != null && type.startsWith("sao_core:") && cn.saodg.domain.encounter.NativeEncounterIds.approved(type) ? 147 : 120;
     }
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("id", id); tag.putUUID("commit", commit);

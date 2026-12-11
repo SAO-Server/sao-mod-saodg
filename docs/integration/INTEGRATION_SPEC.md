@@ -2,6 +2,41 @@
 
 设计稿 v0.1，2026-10-27。本文是[完整方案](../design/DUNGEON_DESIGN.md)的目标契约；当前已写入源码的查询、注册桥接和脚本材料见[集成实现说明](INTEGRATION_IMPLEMENTATION.md)。本轮暂停构建/运行验收，不能据此认定实际 SAO/KubeJS/FTB 兼容已通过。
 
+## P3B 当前接入
+
+SAODG 通过可选的 `SaoCoreApiBridge` 接入 `cn.saomod.core.api`。`PlayerProfileApi` 提供角色资料、在线队伍、已开放楼层、攻略经验和属性点 XP。`CombatRulesApi` 提供武器、弓、敌人和宠物分类。`CombatGuardRegistry` 过滤技能伤害、治疗、宠物部署和击杀经验。月光结晶守卫和原生击杀掉落守卫分别注册，两者均使用 SAODG 已登记敌人的判定。原生掉落守卫覆盖 Core 直接发放的 `crystal_shard` 和 `refining_stone` 分支。救援使用 `DownedRescueEvent`，`DownedTimeoutEvent` 只标记同一刻的原生致死候选，下一刻仍检查死亡是否实际成立。
+
+攻略经验和属性点 XP 保留既有磁盘投影和回执格式。属性点原生回执用于确认同一来源已支付，零整点收益也可能已记账。已登记的属性点经验球在原版实体更新和玩家拾取入口被冻结，直到存档校验结束。宠物租约通过 `PetRecoveryApi` 核对主人、记录 UUID、出战令牌和实体身份。Core 执行原生收回，将名册文件强制刷盘，并读回对照完整名册后才确认。待恢复租约沿用 `sao:pet_roster_v1` 和 `schema=1`。难度的 `requiredFloor` 继续读取 FTB 已完成任务。Core 的 `unlockedFloor` 也包含剧情开放标记，供资料视图显示。
+
+### Pack UI 客户端入口
+
+以下入口只在物理客户端使用，并在 Minecraft 客户端线程注册、读取或调用。原生界面继续持有界面交互和网络请求。Pack UI 可通过可选的编译依赖和加载检查直接调用以下类型。
+
+| Pack UI 消费方 | SAODG 入口 |
+| --- | --- |
+| `DungeonData` | `ClientState.snapshot()` 返回独立快照。`revision()`、`receivedAt()`、`generation()` 和等待状态可用于更新前端。`addStateListener(Runnable)`、`removeStateListener(Runnable)` 订阅状态同步、本地请求和断线清除。`action(ClientState.Action, UUID, long, String)` 与 `requestFull()` 复用现有协议。 |
+| `DungeonMaps` / `PublicPlacement` | `DungeonMapAccess.isDungeonId(ResourceLocation)`、`cellStride()`、`cellOrigin(int slot, int cellX, int cellZ)` 使用和服务器布置相同的坐标。 |
+| 地牢、领奖、显示设置和管理页 | `ScreenUi.register(ScreenUi.Surface, Function<Screen, ScreenUi.Painter>)` 的面分别为 `DUNGEON`、`REWARD_CHEST`、`DISPLAY`、`ADMIN`。`Frame` 提供对应的 `UiModels` 和 `UiControls`。领奖动作用 `RewardChestScreen.uiAction(RewardChestScreen.UiAction)`。给指定面注册 `null` 可恢复原生绘制。 |
+| `AdminConfigData` | `AdminConfigScreen.serverView()` 和 `statusKey()` 提供当前视图和状态。`AdminConfigClient.open()`、`waiting()`、`refresh(AdminConfigScreen)`、`maxEdits()`、`save(AdminConfigScreen, String, Map<String,String>)` 复用经服务端校验的管理协议。 |
+| `DungeonHud` / `HudSettingsData` | `HudUi.register(HudUi.Painter)` 接管地牢 HUD 绘制，`DungeonOverlay.uiModel(int, int)` 可读取当前视图。`ClientOptions` 提供类型化配置，`HudSettingsScreen.uiRefresh()` 重建原生控件。 |
+
+### 联装验证
+
+在 SAODG 根目录使用新版 Core JAR 编译测试附加模组。将 Core、SAODG 与 `*-pack-acceptance.jar` 放入全新的、仅绑定回环地址的 NeoForge 47.1.106 安装 `build/recovery-gaps/joint-runtime/mods`。测试使用该安装内的 `libraries`、独立世界及临时角色。
+
+```powershell
+mise exec -- .\gradlew.bat --no-daemon --console=plain jar packTestJar
+Push-Location build/recovery-gaps/joint-runtime
+mise exec -- java '-Xmx2G' '-XX:ActiveProcessorCount=2' '-Dsaodg.packCoreConsolidationAcceptance=true' '@libraries/net/neoforged/forge/1.20.1-47.1.106/win_args.txt' nogui
+Pop-Location
+```
+
+日志标记 `SAODG_CORE_CONSOLIDATION_PASSED` 覆盖 Core 队伍和资料、剧情开放层数、注册物分类、攻略经验与属性点磁盘回执、开放世界 Core 怪物的结晶碎片，以及离线主人宠物收回、保存失败后的重试和实体身份冲突。完整整合包中的真实客户端、救援、宠物重启、Cataclysm、FTB 和钱包有各自的验收范围。
+
+跨局救援探测使用 `-Dsaodg.packNativeRescueAcceptance=true`。它要求全新的 `pack-acceptance-20261028-081137-fd148a65` 私有运行目录，使用 `SAO_SERVER` 预设并关闭后台预生成和开发入场。在救援候选循环接入治疗守卫的 Core 构建中，跨局拒绝及同局救援计分均已通过。同样的隔离配置也可运行 `-Dsaodg.packNativeXpPipelineAcceptance=true`，通过真实伤害击杀登记在地牢波次中的 Core 怪物，核对背包无原生击杀掉落，且下一刻正常确认死亡。
+
+以下 r234 记载保留作历史设计依据。
+
 ## 1. 接入基线与核对方式
 
 已检查本机服务端目录中的 `mod_1cab0b39_1cab0b39-1.2.0-r234.jar` 公共方法，以及现有静态脚本仓库的相关脚本；没有据此确认远程服务器正在运行同一套文件。正式适配以实际 SAO 核心、`sao-gameplay-fixes` 和其他战斗/职业补丁的哈希清单为准。

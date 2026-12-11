@@ -1,5 +1,6 @@
 package cn.saodg.bootstrap;
 
+import cn.saodg.integration.sao.SaoCoreApiBridge;
 import cn.saodg.platform.forge.SaodgCommands;
 import cn.saodg.platform.forge.SaodgConfig;
 import cn.saodg.platform.forge.SaodgNetwork;
@@ -37,6 +38,7 @@ public final class Saodg {
                 SaodgConfig.SPEC.setConfig(cn.saodg.infrastructure.config.ReloadSafeFileConfig.wrap(event.getConfig().getConfigData()));
             }
         });
+        SaoCoreApiBridge.init();
         SaodgNetwork.register();
         SaodgRegistries.register(FMLJavaModLoadingContext.get().getModEventBus());
         cn.saodg.platform.forge.DungeonSounds.register(FMLJavaModLoadingContext.get().getModEventBus());

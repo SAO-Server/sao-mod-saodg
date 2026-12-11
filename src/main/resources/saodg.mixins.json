@@ -11,6 +11,8 @@
         "ServerAssetPacketMixin",
         "InventoryAssetTickMixin",
         "LivingItemUseAssetMixin",
+        "ReservedPointsTickMixin",
+        "ReservedPointsTouchMixin",
         "BoundMaterialPickupMixin",
         "BoundMaterialRecipeMixin",
         "BoundMaterialMerchantMixin",
