@@ -20,6 +20,12 @@ public final class SaoPointsExperiencePort implements PointsExperiencePort {
             "PointsData", "0e9702e4316fceb552fd517a8d97dd2a421a4fae1fb05582d9275b7b2acb7f6f",
             "PointsCore", "3164d1d41b6fbeaea9ffcdd303277ecbb57a4e82052f17405dd57c63942174df",
             "PointsConfig", "89db70f2dc7ca1bd81e866be6f1a7c2298578b00a89ad725a020e8bdba015ca3");
+    // OATH Combat uses the same UUID receipt ring, with thirds carried in the native profile.
+    static boolean supportsClass(String name, String hash) {
+        return hash != null && (hash.equals(HASHES.get(name))
+                || "PointsData".equals(name) && hash.equals("17e898e24bffa0d0f5bed1c8f027993151329d882aa80fef50dbe2a373801e7a"));
+    }
+
     private final boolean available = verify();
     private static boolean verify() {
         try {
@@ -27,7 +33,7 @@ public final class SaoPointsExperiencePort implements PointsExperiencePort {
                 try (var input = SaoPointsExperiencePort.class.getClassLoader().getResourceAsStream((PREFIX + entry.getKey()).replace('.', '/') + ".class")) {
                     if (input == null) { return false; }
                     byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
-                    if (bytes.length > 2 * 1024 * 1024 || !entry.getValue().equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)))) { return false; }
+                    if (bytes.length > 2 * 1024 * 1024 || !supportsClass(entry.getKey(), HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)))) { return false; }
                 }
             }
             return true;
@@ -40,9 +46,28 @@ public final class SaoPointsExperiencePort implements PointsExperiencePort {
                 || entity.isPassenger() || entity.isVehicle()) { return null; }
         var tag = entity.saveWithoutId(new CompoundTag());
         if (!tag.hasUUID("Owner") || !tag.contains("Points", Tag.TAG_INT) || tag.getInt("Points") < 1
-                || !tag.getCompound("ForgeData").isEmpty() || tag.contains("ForgeCaps")) { return null; }
+                || !safeAttachments(tag)) { return null; }
         return new Source(tag.getUUID("Owner"), tag.getInt("Points"));
     }
+    /** Only the inert attachment shapes seen on OATH native points orbs may pass. */
+    static boolean safeAttachments(CompoundTag tag) {
+        if (tag.contains("ForgeData") && !tag.contains("ForgeData", Tag.TAG_COMPOUND)
+                || tag.contains("ForgeCaps") && !tag.contains("ForgeCaps", Tag.TAG_COMPOUND)) return false;
+        var data = tag.getCompound("ForgeData");
+        if (!data.isEmpty() && (data.size() != 1 || !data.contains("despawn_timer", Tag.TAG_INT)
+                || data.getInt("despawn_timer") < 0)) return false;
+        var caps = tag.getCompound("ForgeCaps");
+        for (String key : caps.getAllKeys()) {
+            if (!caps.contains(key, Tag.TAG_COMPOUND)) return false;
+            var value = caps.getCompound(key);
+            if (key.equals("neobackports:test_attachment") && value.isEmpty()) continue;
+            if (key.equals("structure_gel:gel_entity") && value.size() == 1
+                    && value.getString("portal").equals("structure_gel:empty")) continue;
+            return false;
+        }
+        return true;
+    }
+
     private static CompoundTag checked(CompoundTag forgeData) {
         if (!forgeData.contains("sao_points", Tag.TAG_COMPOUND)) { throw new IllegalStateException("saodg.points.profile_pending"); }
         return forgeData.getCompound("sao_points").copy();

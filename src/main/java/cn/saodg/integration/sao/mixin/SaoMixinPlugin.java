@@ -46,6 +46,19 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
             Map.entry("cn.blockforge.generated.mod1cab0b39.EpicACGWeaponSkills", "756e2fedcccc3727322153e3fd9f0b2b44de57dda1800634c0fe70d9d4705191"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.ExternalKillXp", "7a224762f30f6f398f75e3bef0a226ce5eac0504bfd7b061047bb7c7627c8b90"),
             Map.entry("cn.blockforge.generated.mod1cab0b39.MoonlightCrystalDrops", "cebc0fba735c981e420fd3b081a8e150906e03bc17c34a08910f7159a7eafbd8"));
+    // Exact growth builds. The original r234 binaries remain valid for existing packs.
+    static boolean growthBinary(String name, String hash) {
+        return switch (name) {
+            case "cn.blockforge.generated.mod1cab0b39.PetSystem" ->
+                    "c8835da99245734c92ac36cd22d905eb30fc063db95297dcb9550b28d1cbc547".equals(hash)
+                    || "5beb645e4b23baae1513230e1aacafa03ecfdd5a750800e2b284f9c3b8cf7113".equals(hash);
+            case "cn.blockforge.generated.mod1cab0b39.PetSkills" ->
+                    "4f97e8cc3bfd3302b97c8b800b23953d91a932b00225ade3a4bddb1f4b01266f".equals(hash)
+                    || "58453f71a0b98c77267c04b8a67ae28068394a2b82241f0375c94c7b524b5747".equals(hash);
+            default -> false;
+        };
+    }
+
     @Override public void onLoad(String mixinPackage) { HASHES.keySet().forEach(target -> SaoHookStatus.binary(target, "PENDING_BINARY_MATCH")); }
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
@@ -58,7 +71,7 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
             byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
             String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
             boolean supported = SaoEventsBinary.CLASS_NAME.equals(targetClassName) ? SaoEventsBinary.supported(digest) :
-                    StoryFloorAccess.TARGET.equals(targetClassName) ? StoryFloorAccess.supportedOwner(digest) : hash.equals(digest);
+                    StoryFloorAccess.TARGET.equals(targetClassName) ? StoryFloorAccess.supportedOwner(digest) : hash.equals(digest) || growthBinary(targetClassName, digest);
             if (bytes.length > 2 * 1024 * 1024 || !supported) {
                 SaoHookStatus.binary(targetClassName, "UNSUPPORTED_BINARY"); return false;
             }
