@@ -19,3 +19,4 @@ gradlew text eol=lf
 *.ogg binary
 # Exact upstream snapshot; SOURCE.json pins original bytes, including CRLF.
 compat/legacy-ui/sao_ui_core.js -text
+compat/patches/oath-084-v73.patch text eol=lf
