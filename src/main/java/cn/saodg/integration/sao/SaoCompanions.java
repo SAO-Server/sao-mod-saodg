@@ -24,6 +24,7 @@ public final class SaoCompanions implements CompanionPort {
     private Class<?> petClass;
     private Method getLedger, roster, record, find, owns, store;
     private String ownerKey;
+    private Method beforeRecall;
     private boolean detected;
     public SaoCompanions(MinecraftServer server) {
         this.server = server;
@@ -36,6 +37,12 @@ public final class SaoCompanions implements CompanionPort {
             getLedger = ledger.getMethod("get", MinecraftServer.class); roster = ledger.getMethod("pets", UUID.class);
             record = ledger.getMethod("record", petClass); find = ledger.getMethod("find", UUID.class, UUID.class);
             owns = ledger.getMethod("ownsDeployment", petClass, CompoundTag.class); store = ledger.getMethod("store", petClass, boolean.class);
+            try {
+                Class<?> training = Class.forName("cn.blockforge.generated.mod1cab0b39.DungeonTraining", false, loader);
+                beforeRecall = training.getMethod("beforeRecall", ServerPlayer.class);
+            } catch (ClassNotFoundException legacy) {
+                // Stock r234 has no training ledger.
+            }
             ownerKey = (String) petClass.getField("OWNER").get(null);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) { /* Unsupported is explicitly unavailable, never an empty roster. */ }
     }
@@ -70,6 +77,8 @@ public final class SaoCompanions implements CompanionPort {
             if (binding.isEmpty() || !binding.get().owner().equals(player.getUUID())) { throw new IOException("saodg.companion.deployment_unavailable"); }
             bindings.add(binding.get()); if (bindings.size() > 32) { throw new IOException("saodg.companion.capacity"); }
         }
+        // Both early and normal admission call this before removing any pet from the world.
+        if (beforeRecall != null) { beforeRecall.invoke(null, player); }
         return List.copyOf(bindings);
     }
     @Override public Optional<Binding> inspect(Entity entity) throws Exception {

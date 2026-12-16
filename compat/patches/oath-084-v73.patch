@@ -1,0 +1,404 @@
+diff --git a/src/main/java/cn/saodg/application/InstanceService.java b/src/main/java/cn/saodg/application/InstanceService.java
+--- a/src/main/java/cn/saodg/application/InstanceService.java
++++ b/src/main/java/cn/saodg/application/InstanceService.java
+@@ -104,6 +104,7 @@
+         public long generationStart;
+         public long generationWorkTicks;
+         public boolean earlyAdmitted;
++        private final Set<UUID> protectedMembers = new HashSet<>();
+         public CleanupJob cleanup;
+         public String cleanupWait = "";
+         public final Map<UUID, Long> downedSince = new HashMap<>();
+@@ -816,9 +817,8 @@
+                     || player.isSpectator() || playerRuns.containsKey(member) || returns.containsKey(member) || pendingRespawns.containsKey(member)
+                     || cn.saodg.platform.forge.AssetGuard.frozen(player) || cn.saodg.platform.forge.AssetGuard.writing(player)
+                     || InstanceServiceDimension.isDungeon(player.level().dimension())) { throw new IllegalStateException("saodg.error.busy"); }
+-            // Reject before reserving a slot or placing blocks; arrival rechecks mutable rules.
+-            if (!player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)
+-                    || !dimension().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
++            // Entry with drops enabled requires both personal consent (below) and a live defeat guard.
++            if (deathRisk(player) && !cn.saodg.platform.forge.InstanceEvents.defeatGuardReady()) {
+                 throw new IllegalStateException("saodg.error.death_assets");
+             }
+             if (profiles.detected()) {
+@@ -997,6 +997,7 @@
+         for (UUID member : roster.members()) {
+             ServerPlayer player = server.getPlayerList().getPlayer(member);
+             CompoundTag entry = new CompoundTag(); entry.putUUID("id", member); entry.putUUID("run", runId);
++            if (deathRisk(player) && deathRiskConfirmed(player, lobby)) runtime.protectedMembers.add(member);
+             entry.put("location", ReturnLocation.capture(player).save()); returns.put(member, entry);
+             playerRuns.put(member, runId);
+         }
+@@ -1357,9 +1358,41 @@
+         if (!downed.known() || downed.value()) { throw new IOException("saodg.integration.member_unavailable"); }
+         String reason = progression.rejection(player, run.snapshot.dungeons().get(run.record.dungeonId), run.record.difficulty);
+         if (!reason.isEmpty()) { throw new IOException(reason); }
+-        if (!player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY) || !level(run).getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
++        boolean drops = !player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)
++                || !level(run).getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
++        if (!safeArrival(drops, run.protectedMembers.contains(player.getUUID()),
++                cn.saodg.platform.forge.InstanceEvents.defeatGuardReady())) {
+             throw new IOException("saodg.error.death_assets");
+         }
++    }
++
++    static boolean safeArrival(boolean drops, boolean accepted, boolean guard) {
++        return !drops || accepted && guard;
++    }
++
++    /** No global game-rule writes or inventory copies. Use the existing elimination and deferred return path. */
++    public boolean protectDefeat(ServerPlayer player) {
++        assertThread();
++        UUID member = player.getUUID();
++        RuntimeRun run = runForPlayer(member);
++        if (run == null || !run.record.members.contains(member) || !inWorld(run, player)
++                || !pendingReturn(run, member) || server.getPlayerList().getPlayer(member) != player) return false;
++        if (!run.protectedMembers.contains(member)
++                && player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) return false;
++        if (run.record.eliminated.add(member)) {
++            if (run.record.phase.isCombatTimed() && run.record.confirmedPlayerDeaths.add(member)) {
++                run.record.deaths++;
++                notifyRun(run, "saodg.run.member_died", player.getDisplayName(), run.record.deaths);
++            }
++            try {
++                checkpoint();
++                companions.requestReturn(run, member);
++            } catch (IOException | RuntimeException error) {
++                Saodg.LOGGER.error("SAODG defeat return pending for {}", member, error);
++            }
++        }
++        pendingRespawns.putIfAbsent(member, server.getTickCount() + 1L);
++        return true;
+     }
+
+     public void abort(UUID runId, String reason) throws IOException {
+diff --git a/src/main/java/cn/saodg/integration/sao/SaoCompanions.java b/src/main/java/cn/saodg/integration/sao/SaoCompanions.java
+--- a/src/main/java/cn/saodg/integration/sao/SaoCompanions.java
++++ b/src/main/java/cn/saodg/integration/sao/SaoCompanions.java
+@@ -24,6 +24,7 @@
+     private Class<?> petClass;
+     private Method getLedger, roster, record, find, owns, store;
+     private String ownerKey;
++    private Method beforeRecall;
+     private boolean detected;
+     public SaoCompanions(MinecraftServer server) {
+         this.server = server;
+@@ -36,6 +37,12 @@
+             getLedger = ledger.getMethod("get", MinecraftServer.class); roster = ledger.getMethod("pets", UUID.class);
+             record = ledger.getMethod("record", petClass); find = ledger.getMethod("find", UUID.class, UUID.class);
+             owns = ledger.getMethod("ownsDeployment", petClass, CompoundTag.class); store = ledger.getMethod("store", petClass, boolean.class);
++            try {
++                Class<?> training = Class.forName("cn.blockforge.generated.mod1cab0b39.DungeonTraining", false, loader);
++                beforeRecall = training.getMethod("beforeRecall", ServerPlayer.class);
++            } catch (ClassNotFoundException legacy) {
++                // Stock r234 has no training ledger.
++            }
+             ownerKey = (String) petClass.getField("OWNER").get(null);
+         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) { /* Unsupported is explicitly unavailable, never an empty roster. */ }
+     }
+@@ -70,6 +77,8 @@
+             if (binding.isEmpty() || !binding.get().owner().equals(player.getUUID())) { throw new IOException("saodg.companion.deployment_unavailable"); }
+             bindings.add(binding.get()); if (bindings.size() > 32) { throw new IOException("saodg.companion.capacity"); }
+         }
++        // Both early and normal admission call this before removing any pet from the world.
++        if (beforeRecall != null) { beforeRecall.invoke(null, player); }
+         return List.copyOf(bindings);
+     }
+     @Override public Optional<Binding> inspect(Entity entity) throws Exception {
+diff --git a/src/main/java/cn/saodg/integration/sao/SaoExperienceCompatibility.java b/src/main/java/cn/saodg/integration/sao/SaoExperienceCompatibility.java
+--- a/src/main/java/cn/saodg/integration/sao/SaoExperienceCompatibility.java
++++ b/src/main/java/cn/saodg/integration/sao/SaoExperienceCompatibility.java
+@@ -8,10 +8,40 @@
+             "eb92019282348809f4867ca4f832efd44c259cd4bab952bce0fd5a8039ff5cb1",
+             "714d12e48c4c8c6bc4b83692297e1da3b8e35f0b49b8bb31210eb3ac3d4c14f3");
+     private static final String EXTERNAL_KILL_XP = "7a224762f30f6f398f75e3bef0a226ce5eac0504bfd7b061047bb7c7627c8b90";
++    private static final CurveClasses ORIGINAL_FIXES = new CurveClasses(
++            "de0032e05bc44b9c53552524fb26b412bcd51c28f5a5f9ae20b418f3555d86d9",
++            "1f21e351ad8591bb59d9852a991cf0e4c33164f77f83cd06ba1768bf5852e618",
++            "5b9c24a078022ce5230368804f02b27328481581237eb248f0b5712f064992e8");
++    private static final CurveClasses NEOFORGE_FIXES = new CurveClasses(
++            "c8061db52a0892b11c8ab3f18b49bb391515eaa26833097d6f1eafdd015dd347",
++            "ba0292efd5671a0c14fb4bd6f25638fd12eb3b080eb7d390932de8194b709eed",
++            "c9dfe842d4bc50dc41f101ffc3ecf307f045e6ae163899f3a0feab3bdbb76c5a");
++    // The optimized OATH 0.8.3 Combat build recompiles the same curve-v2 owner.
++    private static final CurveClasses COMBAT_FIXES = new CurveClasses(
++            "a2ec728d76cfbeb91ea8146fcbc4f01e3995a2b508451003a76666bc24f436b4",
++            "9b688d0fe610ade5a795cc534f2cae7a6001ef41bf67f4836aa9eb973a89f6a5",
++            "a9b174fd74da740d4ebf618e136f101735bc400b0f23446b5a62c437a83d291c");
++    private static final String COMBAT_PROGRESSION_RULES = "434cec9490b6d27dcc97255b4fb8070712f55db5b0743baca61036225b8b9ccb";
++    private static final String COMBAT_MIXIN_CONFIG = "da3f61a176abc70116b13ae4dbf56fafbbcf192300c1ddc2af1dd090ecca5f7c";
++
++    record CurveClasses(String growthPolicy, String awardMixin, String migrationMixin) {
++        boolean absent() {
++            return growthPolicy.isEmpty() && awardMixin.isEmpty() && migrationMixin.isEmpty();
++        }
++    }
+
+     static boolean supportsBase(String playerData, String externalKillXp) {
+         return playerData != null && PLAYER_DATA.contains(playerData) && EXTERNAL_KILL_XP.equals(externalKillXp);
+     }
+
++    static boolean supportsStandaloneCurve(CurveClasses classes) {
++        return ORIGINAL_FIXES.equals(classes) || NEOFORGE_FIXES.equals(classes);
++    }
++
++    static boolean supportsCombatCurve(CurveClasses classes, String rules, String mixinConfig, boolean registered) {
++        return registered && COMBAT_FIXES.equals(classes) && COMBAT_PROGRESSION_RULES.equals(rules)
++                && COMBAT_MIXIN_CONFIG.equals(mixinConfig);
++    }
++
+     private SaoExperienceCompatibility() {}
+ }
+diff --git a/src/main/java/cn/saodg/integration/sao/SaoExperiencePort.java b/src/main/java/cn/saodg/integration/sao/SaoExperiencePort.java
+--- a/src/main/java/cn/saodg/integration/sao/SaoExperiencePort.java
++++ b/src/main/java/cn/saodg/integration/sao/SaoExperiencePort.java
+@@ -10,24 +10,25 @@
+ import net.minecraft.nbt.Tag;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.entity.player.Player;
+-
++import net.minecraftforge.fml.ModList;
++import net.minecraftforge.forgespi.language.IModFileInfo;
++import net.minecraftforge.forgespi.locating.IModFile;
++
++import java.io.InputStream;
++import java.nio.file.Files;
+ import java.security.MessageDigest;
++import java.util.Arrays;
+ import java.util.HexFormat;
+-import java.util.Map;
++import java.util.jar.Manifest;
+
+ /** Native PlayerData.xp remains the only mutator. This adapter verifies its bounded result and the real player file. */
+ public final class SaoExperiencePort implements NativeExperiencePort {
+     private static final String PLAYER_DATA = "cn.blockforge.generated.mod1cab0b39.PlayerData";
+     private static final String GROWTH = "local.sao.gameplay.GrowthPolicy";
+-    private static final Map<String, String> FIXES = Map.of(
+-            GROWTH, "de0032e05bc44b9c53552524fb26b412bcd51c28f5a5f9ae20b418f3555d86d9",
+-            "local.sao.gameplay.mixin.LevelCurveMixin", "1f21e351ad8591bb59d9852a991cf0e4c33164f77f83cd06ba1768bf5852e618",
+-            "local.sao.gameplay.mixin.ProgressionDataMixin", "5b9c24a078022ce5230368804f02b27328481581237eb248f0b5712f064992e8");
+-    // NeoForge comparison-pack rebuild: same curve-v2 contract, distinct class bytes.
+-    private static final Map<String, String> NEOFORGE_FIXES = Map.of(
+-            GROWTH, "c8061db52a0892b11c8ab3f18b49bb391515eaa26833097d6f1eafdd015dd347",
+-            "local.sao.gameplay.mixin.LevelCurveMixin", "ba0292efd5671a0c14fb4bd6f25638fd12eb3b080eb7d390932de8194b709eed",
+-            "local.sao.gameplay.mixin.ProgressionDataMixin", "c9dfe842d4bc50dc41f101ffc3ecf307f045e6ae163899f3a0feab3bdbb76c5a");
++    private static final String AWARD = "local.sao.gameplay.mixin.LevelCurveMixin";
++    private static final String MIGRATION = "local.sao.gameplay.mixin.ProgressionDataMixin";
++    private static final String RULES = "local.sao.gameplay.ProgressionRules";
++    private static final String MIXIN_CONFIG = "sao_gameplay_fixes.mixins.json";
+     private final PlayerSaveBarrier saves;
+     private final String owner;
+     private final int cap;
+@@ -36,9 +37,13 @@
+         this.saves = saves; String found = ""; int maximum = 0; boolean patched = false;
+         try {
+             if (SaoExperienceCompatibility.supportsBase(classHash(PLAYER_DATA), classHash("cn.blockforge.generated.mod1cab0b39.ExternalKillXp"))) {
+-                boolean fixesPresent = net.minecraftforge.fml.ModList.get().isLoaded("sao_gameplay_fixes") || resource(GROWTH) != null || resource("local.sao.gameplay.mixin.LevelCurveMixin") != null;
+-                if (!fixesPresent) { maximum = 245025; found = "saodg:sao_xp_r234_v1"; }
+-                else if (matches(FIXES) || matches(NEOFORGE_FIXES)) {
++                var mods = ModList.get();
++                var combat = mods.getModFileById("sao_combat");
++                var fixes = mods.getModFileById("sao_gameplay_fixes");
++                var curve = new SaoExperienceCompatibility.CurveClasses(classHash(GROWTH), classHash(AWARD), classHash(MIGRATION));
++                if (combat == null && fixes == null && curve.absent()) {
++                    maximum = 245025; found = "saodg:sao_xp_r234_v1";
++                } else if (combat == null ? SaoExperienceCompatibility.supportsStandaloneCurve(curve) : combatCurve(combat, fixes, curve)) {
+                     maximum = ((Number) SaoAreaHooks.invokeNative(GROWTH, "cap", new Class<?>[0])).intValue();
+                     if (maximum > 0) { patched = true; found = "saodg:sao_xp_curve_v2_" + maximum; }
+                 }
+@@ -46,22 +51,39 @@
+         } catch (Exception ignored) { found = ""; maximum = 0; }
+         owner = found; cap = maximum; curveV2 = patched;
+     }
+-    private static byte[] resource(String name) throws Exception {
+-        try (var input = SaoExperiencePort.class.getClassLoader().getResourceAsStream(name.replace('.', '/') + ".class")) {
+-            if (input == null) { return null; } var bytes = input.readNBytes(2 * 1024 * 1024 + 1);
+-            if (bytes.length > 2 * 1024 * 1024) { throw new IllegalStateException("oversized XP owner class"); } return bytes;
+-        }
+-    }
++    private static boolean combatCurve(IModFileInfo combat, IModFileInfo fixes,
++                                       SaoExperienceCompatibility.CurveClasses loaded) throws Exception {
++        if (fixes == null || combat.getFile() != fixes.getFile()) { return false; }
++        var file = combat.getFile();
++        var packaged = new SaoExperienceCompatibility.CurveClasses(
++                fileHash(file, classEntry(GROWTH)), fileHash(file, classEntry(AWARD)), fileHash(file, classEntry(MIGRATION)));
++        String rules = classHash(RULES);
++        if (!packaged.equals(loaded) || !rules.equals(fileHash(file, classEntry(RULES)))) { return false; }
++        try (var input = Files.newInputStream(file.findResource("META-INF", "MANIFEST.MF"))) {
++            String configs = new Manifest(input).getMainAttributes().getValue("MixinConfigs");
++            boolean registered = configs != null && Arrays.stream(configs.split(",")).map(String::trim).anyMatch(MIXIN_CONFIG::equals);
++            return SaoExperienceCompatibility.supportsCombatCurve(loaded, rules, fileHash(file, MIXIN_CONFIG), registered);
++        }
++    }
++
++    private static String classEntry(String name) { return name.replace('.', '/') + ".class"; }
++
+     private static String classHash(String name) throws Exception {
+-        var bytes = resource(name);
+-        return bytes == null ? "" : HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+-    }
+-    private static boolean matches(Map<String, String> hashes) throws Exception {
+-        for (var entry : hashes.entrySet()) {
+-            var bytes = resource(entry.getKey());
+-            if (bytes == null || !entry.getValue().equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)))) { return false; }
+-        }
+-        return true;
++        try (var input = SaoExperiencePort.class.getClassLoader().getResourceAsStream(classEntry(name))) {
++            return input == null ? "" : hash(input);
++        }
++    }
++
++    private static String fileHash(IModFile file, String entry) throws Exception {
++        try (var input = Files.newInputStream(file.findResource(entry))) {
++            return hash(input);
++        }
++    }
++
++    private static String hash(InputStream input) throws Exception {
++        var bytes = input.readNBytes(2 * 1024 * 1024 + 1);
++        if (bytes.length > 2 * 1024 * 1024) { throw new IllegalStateException("oversized XP owner resource"); }
++        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+     }
+     public boolean available() { return !owner.isEmpty(); }
+     public String id() { return owner; }
+diff --git a/src/main/java/cn/saodg/integration/sao/SaoPointsExperiencePort.java b/src/main/java/cn/saodg/integration/sao/SaoPointsExperiencePort.java
+--- a/src/main/java/cn/saodg/integration/sao/SaoPointsExperiencePort.java
++++ b/src/main/java/cn/saodg/integration/sao/SaoPointsExperiencePort.java
+@@ -20,6 +20,12 @@
+             "PointsData", "0e9702e4316fceb552fd517a8d97dd2a421a4fae1fb05582d9275b7b2acb7f6f",
+             "PointsCore", "3164d1d41b6fbeaea9ffcdd303277ecbb57a4e82052f17405dd57c63942174df",
+             "PointsConfig", "89db70f2dc7ca1bd81e866be6f1a7c2298578b00a89ad725a020e8bdba015ca3");
++    // OATH Combat uses the same UUID receipt ring, with thirds carried in the native profile.
++    static boolean supportsClass(String name, String hash) {
++        return hash != null && (hash.equals(HASHES.get(name))
++                || "PointsData".equals(name) && hash.equals("17e898e24bffa0d0f5bed1c8f027993151329d882aa80fef50dbe2a373801e7a"));
++    }
++
+     private final boolean available = verify();
+     private static boolean verify() {
+         try {
+@@ -27,7 +33,7 @@
+                 try (var input = SaoPointsExperiencePort.class.getClassLoader().getResourceAsStream((PREFIX + entry.getKey()).replace('.', '/') + ".class")) {
+                     if (input == null) { return false; }
+                     byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
+-                    if (bytes.length > 2 * 1024 * 1024 || !entry.getValue().equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)))) { return false; }
++                    if (bytes.length > 2 * 1024 * 1024 || !supportsClass(entry.getKey(), HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)))) { return false; }
+                 }
+             }
+             return true;
+@@ -40,9 +46,28 @@
+                 || entity.isPassenger() || entity.isVehicle()) { return null; }
+         var tag = entity.saveWithoutId(new CompoundTag());
+         if (!tag.hasUUID("Owner") || !tag.contains("Points", Tag.TAG_INT) || tag.getInt("Points") < 1
+-                || !tag.getCompound("ForgeData").isEmpty() || tag.contains("ForgeCaps")) { return null; }
++                || !safeAttachments(tag)) { return null; }
+         return new Source(tag.getUUID("Owner"), tag.getInt("Points"));
+     }
++    /** Only the inert attachment shapes seen on OATH native points orbs may pass. */
++    static boolean safeAttachments(CompoundTag tag) {
++        if (tag.contains("ForgeData") && !tag.contains("ForgeData", Tag.TAG_COMPOUND)
++                || tag.contains("ForgeCaps") && !tag.contains("ForgeCaps", Tag.TAG_COMPOUND)) return false;
++        var data = tag.getCompound("ForgeData");
++        if (!data.isEmpty() && (data.size() != 1 || !data.contains("despawn_timer", Tag.TAG_INT)
++                || data.getInt("despawn_timer") < 0)) return false;
++        var caps = tag.getCompound("ForgeCaps");
++        for (String key : caps.getAllKeys()) {
++            if (!caps.contains(key, Tag.TAG_COMPOUND)) return false;
++            var value = caps.getCompound(key);
++            if (key.equals("neobackports:test_attachment") && value.isEmpty()) continue;
++            if (key.equals("structure_gel:gel_entity") && value.size() == 1
++                    && value.getString("portal").equals("structure_gel:empty")) continue;
++            return false;
++        }
++        return true;
++    }
++
+     private static CompoundTag checked(CompoundTag forgeData) {
+         if (!forgeData.contains("sao_points", Tag.TAG_COMPOUND)) { throw new IllegalStateException("saodg.points.profile_pending"); }
+         return forgeData.getCompound("sao_points").copy();
+diff --git a/src/main/java/cn/saodg/integration/sao/mixin/SaoMixinPlugin.java b/src/main/java/cn/saodg/integration/sao/mixin/SaoMixinPlugin.java
+--- a/src/main/java/cn/saodg/integration/sao/mixin/SaoMixinPlugin.java
++++ b/src/main/java/cn/saodg/integration/sao/mixin/SaoMixinPlugin.java
+@@ -46,6 +46,19 @@
+             Map.entry("cn.blockforge.generated.mod1cab0b39.EpicACGWeaponSkills", "756e2fedcccc3727322153e3fd9f0b2b44de57dda1800634c0fe70d9d4705191"),
+             Map.entry("cn.blockforge.generated.mod1cab0b39.ExternalKillXp", "7a224762f30f6f398f75e3bef0a226ce5eac0504bfd7b061047bb7c7627c8b90"),
+             Map.entry("cn.blockforge.generated.mod1cab0b39.MoonlightCrystalDrops", "cebc0fba735c981e420fd3b081a8e150906e03bc17c34a08910f7159a7eafbd8"));
++    // Exact growth builds. The original r234 binaries remain valid for existing packs.
++    static boolean growthBinary(String name, String hash) {
++        return switch (name) {
++            case "cn.blockforge.generated.mod1cab0b39.PetSystem" ->
++                    "c8835da99245734c92ac36cd22d905eb30fc063db95297dcb9550b28d1cbc547".equals(hash)
++                    || "5beb645e4b23baae1513230e1aacafa03ecfdd5a750800e2b284f9c3b8cf7113".equals(hash);
++            case "cn.blockforge.generated.mod1cab0b39.PetSkills" ->
++                    "4f97e8cc3bfd3302b97c8b800b23953d91a932b00225ade3a4bddb1f4b01266f".equals(hash)
++                    || "58453f71a0b98c77267c04b8a67ae28068394a2b82241f0375c94c7b524b5747".equals(hash);
++            default -> false;
++        };
++    }
++
+     @Override public void onLoad(String mixinPackage) { HASHES.keySet().forEach(target -> SaoHookStatus.binary(target, "PENDING_BINARY_MATCH")); }
+     @Override public String getRefMapperConfig() { return null; }
+     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+@@ -58,7 +71,7 @@
+             byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
+             String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+             boolean supported = SaoEventsBinary.CLASS_NAME.equals(targetClassName) ? SaoEventsBinary.supported(digest) :
+-                    StoryFloorAccess.TARGET.equals(targetClassName) ? StoryFloorAccess.supportedOwner(digest) : hash.equals(digest);
++                    StoryFloorAccess.TARGET.equals(targetClassName) ? StoryFloorAccess.supportedOwner(digest) : hash.equals(digest) || growthBinary(targetClassName, digest);
+             if (bytes.length > 2 * 1024 * 1024 || !supported) {
+                 SaoHookStatus.binary(targetClassName, "UNSUPPORTED_BINARY"); return false;
+             }
+diff --git a/src/main/java/cn/saodg/platform/forge/InstanceEvents.java b/src/main/java/cn/saodg/platform/forge/InstanceEvents.java
+--- a/src/main/java/cn/saodg/platform/forge/InstanceEvents.java
++++ b/src/main/java/cn/saodg/platform/forge/InstanceEvents.java
+@@ -27,6 +27,29 @@
+ import net.minecraftforge.eventbus.api.SubscribeEvent;
+
+ public final class InstanceEvents {
++    private static boolean defeatGuard;
++
++    // Register after the SAO revive/downed handlers. A canceled death must never count twice.
++    @SubscribeEvent
++    public static synchronized void installDefeatGuard(net.minecraftforge.event.server.ServerStartingEvent event) {
++        if (defeatGuard) return;
++        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false,
++                LivingDeathEvent.class, InstanceEvents::protectFinalDeath);
++        defeatGuard = true;
++    }
++
++    public static boolean defeatGuardReady() { return defeatGuard; }
++
++    private static void protectFinalDeath(LivingDeathEvent event) {
++        if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer player) || !dungeon(player.level())) return;
++        var service = InstanceService.find(player.server);
++        if (service == null || !service.protectDefeat(player)) return;
++        event.setCanceled(true);
++        player.setHealth(1.0f);
++        player.clearFire();
++        player.fallDistance = 0;
++    }
++
+     private static boolean dungeon(Level level) { return InstanceServiceDimension.isDungeon(level.dimension()); }
+
+     /** Food and drinks keep their unmodified vanilla use; no extra nutrition or full-hunger bypass is granted. */
+diff --git a/src/main/resources/assets/saodg/lang/zh_cn.json b/src/main/resources/assets/saodg/lang/zh_cn.json
+--- a/src/main/resources/assets/saodg/lang/zh_cn.json
++++ b/src/main/resources/assets/saodg/lang/zh_cn.json
+@@ -14,7 +14,7 @@
+     "saodg.error.owner": "仅队长可操作",
+     "saodg.error.disabled": "副本暂未开放",
+     "saodg.error.content_changed": "副本已更新 · 请重选难度并重新准备",
+-    "saodg.error.death_assets": "入场被拒绝：开发模式要求来源世界和迷宫区均启用背包保留，尚不支持装备遗留副本。",
++    "saodg.error.death_assets": "死亡保护尚未就绪或规则已改变，请检查队伍状态并重新确认。",
+     "saodg.error.generation_busy": "地图生成中 · 请稍后开始",
+     "saodg.error.no_lobby": "尚未加入副本队伍 · 可在攻略面板创建队伍或接受邀请",
+     "saodg.error.unknown_run": "找不到这场挑战的记录。",
+@@ -977,7 +977,7 @@
+     "saodg.ui.result_report": "本次战斗报告",
+     "saodg.ui.confirm_loss_ready": "确认风险并准备",
+     "saodg.ui.death_risk_title": "死亡物品遗失风险",
+-    "saodg.ui.death_risk_warning": "未开启死亡不掉落：死亡后物品可能全部遗失 · 确认后才可准备入场",
++    "saodg.ui.death_risk_warning": "世界未开启死亡不掉落。迷宫内最终战败会保留背包并退出，离开后仍按世界规则掉落。请本人确认。",
+     "saodg.ui.death_risk_required": "请先确认死亡物品遗失风险 · 命令：/saodg ready confirm_loss",
+     "saodg.progression.floor_locked": "SAO 已通关层数不足，未达到本难度要求",
+     "saodg.progression.floor_unavailable": "无法读取 SAO 已通关层数，暂不能入场。",

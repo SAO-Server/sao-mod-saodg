@@ -27,6 +27,29 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 public final class InstanceEvents {
+    private static boolean defeatGuard;
+
+    // Register after the SAO revive/downed handlers. A canceled death must never count twice.
+    @SubscribeEvent
+    public static synchronized void installDefeatGuard(net.minecraftforge.event.server.ServerStartingEvent event) {
+        if (defeatGuard) return;
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false,
+                LivingDeathEvent.class, InstanceEvents::protectFinalDeath);
+        defeatGuard = true;
+    }
+
+    public static boolean defeatGuardReady() { return defeatGuard; }
+
+    private static void protectFinalDeath(LivingDeathEvent event) {
+        if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer player) || !dungeon(player.level())) return;
+        var service = InstanceService.find(player.server);
+        if (service == null || !service.protectDefeat(player)) return;
+        event.setCanceled(true);
+        player.setHealth(1.0f);
+        player.clearFire();
+        player.fallDistance = 0;
+    }
+
     private static boolean dungeon(Level level) { return InstanceServiceDimension.isDungeon(level.dimension()); }
 
     /** Food and drinks keep their unmodified vanilla use; no extra nutrition or full-hunger bypass is granted. */

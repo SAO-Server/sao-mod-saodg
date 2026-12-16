@@ -104,6 +104,7 @@ public final class InstanceService {
         public long generationStart;
         public long generationWorkTicks;
         public boolean earlyAdmitted;
+        private final Set<UUID> protectedMembers = new HashSet<>();
         public CleanupJob cleanup;
         public String cleanupWait = "";
         public final Map<UUID, Long> downedSince = new HashMap<>();
@@ -814,9 +815,8 @@ public final class InstanceService {
                     || player.isSpectator() || playerRuns.containsKey(member) || returns.containsKey(member) || pendingRespawns.containsKey(member)
                     || cn.saodg.platform.forge.AssetGuard.frozen(player) || cn.saodg.platform.forge.AssetGuard.writing(player)
                     || InstanceServiceDimension.isDungeon(player.level().dimension())) { throw new IllegalStateException("saodg.error.busy"); }
-            // Reject before reserving a slot or placing blocks; arrival rechecks mutable rules.
-            if (!player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)
-                    || !dimension().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
+            // Entry with drops enabled requires both personal consent (below) and a live defeat guard.
+            if (deathRisk(player) && !cn.saodg.platform.forge.InstanceEvents.defeatGuardReady()) {
                 throw new IllegalStateException("saodg.error.death_assets");
             }
             if (profiles.detected()) {
@@ -993,6 +993,7 @@ public final class InstanceService {
         for (UUID member : roster.members()) {
             ServerPlayer player = server.getPlayerList().getPlayer(member);
             CompoundTag entry = new CompoundTag(); entry.putUUID("id", member); entry.putUUID("run", runId);
+            if (deathRisk(player) && deathRiskConfirmed(player, lobby)) runtime.protectedMembers.add(member);
             entry.put("location", ReturnLocation.capture(player).save()); returns.put(member, entry);
             playerRuns.put(member, runId);
         }
@@ -1353,9 +1354,41 @@ public final class InstanceService {
         if (!downed.known() || downed.value()) { throw new IOException("saodg.integration.member_unavailable"); }
         String reason = progression.rejection(player, run.snapshot.dungeons().get(run.record.dungeonId), run.record.difficulty);
         if (!reason.isEmpty()) { throw new IOException(reason); }
-        if (!player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY) || !level(run).getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
+        boolean drops = !player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)
+                || !level(run).getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
+        if (!safeArrival(drops, run.protectedMembers.contains(player.getUUID()),
+                cn.saodg.platform.forge.InstanceEvents.defeatGuardReady())) {
             throw new IOException("saodg.error.death_assets");
         }
+    }
+
+    static boolean safeArrival(boolean drops, boolean accepted, boolean guard) {
+        return !drops || accepted && guard;
+    }
+
+    /** No global game-rule writes or inventory copies. Use the existing elimination and deferred return path. */
+    public boolean protectDefeat(ServerPlayer player) {
+        assertThread();
+        UUID member = player.getUUID();
+        RuntimeRun run = runForPlayer(member);
+        if (run == null || !run.record.members.contains(member) || !inWorld(run, player)
+                || !pendingReturn(run, member) || server.getPlayerList().getPlayer(member) != player) return false;
+        if (!run.protectedMembers.contains(member)
+                && player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) return false;
+        if (run.record.eliminated.add(member)) {
+            if (run.record.phase.isCombatTimed() && run.record.confirmedPlayerDeaths.add(member)) {
+                run.record.deaths++;
+                notifyRun(run, "saodg.run.member_died", player.getDisplayName(), run.record.deaths);
+            }
+            try {
+                checkpoint();
+                companions.requestReturn(run, member);
+            } catch (IOException | RuntimeException error) {
+                Saodg.LOGGER.error("SAODG defeat return pending for {}", member, error);
+            }
+        }
+        pendingRespawns.putIfAbsent(member, server.getTickCount() + 1L);
+        return true;
     }
 
     public void abort(UUID runId, String reason) throws IOException {
