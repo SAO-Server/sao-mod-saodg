@@ -59,11 +59,36 @@ class ContactorTest {
         r = p.revision(); p.reset(); p.interact(0, solver, 500); assertFalse(p.startMotor(solver, 500));
         assertEquals(r, p.revision());
     }
+    @Test void stoppingDuringAccelerationReturnsToReadyWithoutReusingTheOldDeadline() {
+        var p = prepared();
+        assertTrue(p.startMotor(engineer, 10));
+        p.interact(0, engineer, 90);
+        assertFalse(p.motorStarted());
+        assertEquals(List.of(0, 1, 0), p.controlValues());
+        assertTrue(p.canStartMotor());
+        assertEquals("saodg.puzzle.motor_ready", p.motorStatus(90));
+        assertEquals(0, p.remainingTicks(90));
+        assertEquals(Set.of(solver), p.contributors());
+        assertTrue(p.bonusContributors().isEmpty());
+
+        p.interact(0, solver, 95);
+        assertTrue(p.motorStarted());
+        assertFalse(p.advance(110));
+        assertEquals(85, p.remainingTicks(110));
+        assertTrue(p.advance(195));
+        p.interact(1, solver, 195);
+        p.interact(2, solver, 205);
+        assertTrue(p.circuitBonusCompleted());
+        assertEquals(Set.of(solver), p.bonusContributors());
+    }
     @Test void stopPreservesClearButRequiresFreshStarAcceleration() {
         var p = prepared(); p.startMotor(engineer, 10); p.interact(1, engineer, 110);
         p.interact(0, engineer, 111); assertTrue(p.completed()); assertFalse(p.circuitBonusCompleted());
+        assertFalse(p.motorStarted());
+        assertEquals("saodg.puzzle.motor_stopped", p.motorStatus(111));
         p.interact(2, engineer, 121); assertFalse(p.canStartMotor()); p.interact(0, engineer, 122);
         assertEquals(0, p.controlValues().get(0)); p.interact(2, engineer, 123); p.interact(1, engineer, 124);
+        assertEquals("saodg.puzzle.motor_ready", p.motorStatus(124));
         assertTrue(p.startMotor(engineer, 125)); p.interact(1, engineer, 224);
         assertEquals(1, p.controlValues().get(1)); p.interact(1, engineer, 225); p.interact(2, engineer, 235);
         assertTrue(p.circuitBonusCompleted()); assertFalse(p.failureRecorded());
@@ -91,6 +116,7 @@ class ContactorTest {
                 if (random.nextInt(10) == 0) { p.startMotor(engineer, tick); }
                 else { p.interact(random.nextInt(3), engineer, tick); }
                 var c = p.controlValues(); assertFalse(c.get(1) == 1 && c.get(2) == 1);
+                assertEquals(c.get(0) == 1, p.motorStarted());
                 assertTrue(p.completed() || c.get(0) == 0); assertFalse(p.shortCircuited());
             }
         }

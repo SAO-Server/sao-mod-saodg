@@ -30,7 +30,6 @@ public final class PuzzleProgress {
     private long starOpenedAt = -1;
     private boolean accelerationAnnounced;
     private boolean gapAnnounced;
-    private boolean motorStarted;
     private boolean circuitBonusCompleted;
     private final Set<UUID> bonusContributors = new HashSet<>();
     private long revision;
@@ -57,7 +56,7 @@ public final class PuzzleProgress {
     public boolean failed() { return failed; }
     public boolean completed() { return completed; }
     public boolean shortCircuited() { return shortCircuited; }
-    public boolean motorStarted() { return motorStarted; }
+    public boolean motorStarted() { return motorStartedAt >= 0; }
     public boolean circuitBonusCompleted() { return circuitBonusCompleted; }
     public boolean canStartMotor() {
         return type.equals("circuit") && completed && !circuitBonusCompleted && !shortCircuited
@@ -65,14 +64,13 @@ public final class PuzzleProgress {
     }
     public boolean startMotor(UUID actor, long tick) {
         if (actor == null || tick < 0 || !canStartMotor()) { return false; }
-        motorStarted = true; controls[0] = 1; motorStartedAt = tick; starOpenedAt = -1; accelerationAnnounced = false; gapAnnounced = false;
+        controls[0] = 1; motorStartedAt = tick; starOpenedAt = -1; accelerationAnnounced = false; gapAnnounced = false;
         controlEditors.clear(); bonusContributors.clear(); bonusContributors.add(actor); revision++; return true;
     }
     public String motorStatus(long tick) {
         if (!completed) { return "saodg.puzzle.motor_prepare"; }
         if (circuitBonusCompleted) { return "saodg.puzzle.motor_bonus_done"; }
-        if (!motorStarted) { return canStartMotor() ? "saodg.puzzle.motor_ready" : "saodg.puzzle.motor_stopped"; }
-        if (controls[0] == 0) { return "saodg.puzzle.motor_stopped"; }
+        if (!motorStarted()) { return canStartMotor() ? "saodg.puzzle.motor_ready" : "saodg.puzzle.motor_stopped"; }
         if (controls[1] == 1) { return tick - motorStartedAt < MOTOR_ACCELERATION_TICKS
                 ? "saodg.puzzle.motor_accelerating" : "saodg.puzzle.motor_transfer_ready"; }
         return tick - starOpenedAt < CONTACTOR_GAP_TICKS ? "saodg.puzzle.motor_gap" : "saodg.puzzle.motor_delta_ready";
@@ -145,7 +143,7 @@ public final class PuzzleProgress {
     public int distinctActors() { return new HashSet<>(seals.values()).size(); }
     public long remainingTicks(long tick) {
         if (type.equals("circuit")) {
-            return !motorStarted || controls[0] == 0 || circuitBonusCompleted ? 0
+            return !motorStarted() || circuitBonusCompleted ? 0
                     : controls[1] == 1 ? Math.max(0, motorStartedAt + MOTOR_ACCELERATION_TICKS - tick)
                     : Math.max(0, starOpenedAt + CONTACTOR_GAP_TICKS - tick);
         }
@@ -161,7 +159,7 @@ public final class PuzzleProgress {
     public boolean ownedControl(int control, UUID actor) { return actor != null && actor.equals(seals.get(control)); }
     public boolean advance(long tick) {
         if (tick < 0) { throw new IllegalArgumentException("negative puzzle tick"); }
-        if (type.equals("circuit") && motorStarted && controls[0] == 1 && !circuitBonusCompleted) {
+        if (motorStarted() && !circuitBonusCompleted) {
             if (controls[1] == 1 && !accelerationAnnounced && tick - motorStartedAt >= MOTOR_ACCELERATION_TICKS) {
                 accelerationAnnounced = true; return true;
             }
@@ -178,7 +176,7 @@ public final class PuzzleProgress {
 
     public boolean interact(int control, UUID actor, long tick) {
         if (control < 0 || control > 2 || actor == null || tick < 0 || shortCircuited || circuitBonusCompleted
-                || completed && !motorStarted && !type.equals("circuit")) { return false; }
+                || completed && !type.equals("circuit")) { return false; }
         if (type.equals("circuit")) { return contactor(control, actor, tick); }
         advance(tick); revision++;
         switch (type) {
