@@ -3,7 +3,6 @@ package cn.saodg.client;
 import cn.saodg.platform.forge.SaodgRegistries;
 import cn.saodg.platform.forge.block.RewardChestBlock;
 import cn.saodg.platform.forge.block.RewardChestTier;
-import com.mojang.blaze3d.vertex.BufferBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -12,7 +11,6 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.util.LinkedHashMap;
@@ -21,7 +19,7 @@ import java.util.Map;
 /** Client-only, bounded decoration: no entities, terrain changes, block entities or continuous packets. */
 @Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
 public final class RewardChestEffects {
-    private static final int INTRO_TICKS = 16, OPEN_TICKS = 18;
+    private static final int INTRO_TICKS = 16, OPEN_TICKS = 26;
     private static final double RANGE = 48, FADE_FROM = 38;
     private static final class Visible {
         final long since; long tick; int entityId = -1; Boolean open; long openedAt = Long.MIN_VALUE;
@@ -51,7 +49,7 @@ public final class RewardChestEffects {
         if (client.level == null || client.level != observedLevel) { VISIBLE.clear(); observedLevel = client.level; return; }
         if (VISIBLE.isEmpty()) { return; }
         var camera = event.getCamera().getPosition(); long now = client.level.getGameTime(); float partial = event.getPartialTick();
-        GlowShapes.draw(out -> {
+        LightBrush.draw(matrix, brush -> {
             for (var iterator = VISIBLE.entrySet().iterator(); iterator.hasNext();) {
                 var entry = iterator.next(); var at = entry.getKey(); var seen = entry.getValue();
                 if (now - seen.tick > 200 || !client.level.hasChunkAt(at)) { iterator.remove(); continue; }
@@ -69,40 +67,50 @@ public final class RewardChestEffects {
                 double distance = position.distanceTo(camera); if (distance > RANGE) { continue; }
                 float fade = (float) Math.min(1, (RANGE - distance) / (RANGE - FADE_FROM));
                 float opening = seen.openedAt == Long.MIN_VALUE ? 1 : Math.min(1, (now - seen.openedAt + partial) / OPEN_TICKS);
-                halo(out, matrix, position.subtract(camera).add(0, .04, 0), tier, size, (now - seen.since + partial) / INTRO_TICKS, opening, (now % 24000 + partial) * .012, fade);
+                halo(brush, position.subtract(camera).add(0, .04, 0), tier, size, (now - seen.since + partial) / INTRO_TICKS, opening, now % 24000 + partial, at.hashCode(), fade);
             }
         });
     }
 
-    private static void halo(BufferBuilder out, Matrix4f matrix, Vec3 at, RewardChestTier tier, double size, float age, float opening, double phase, float fade) {
-        // Rarer chests take longer to arrive and stand under a taller light, so the tier reads before the colour does.
-        float intro = Math.min(1, age / (1 + tier.ordinal() * .25F)), left = 1 - intro, eased = 1 - left * left * left; double grown = size * (.35 + .65 * eased);
-        var color = cn.saodg.platform.forge.RewardChestScene.color(tier).getColor(); float glow = fade * eased, pulse = 1 + .1F * (float) Math.sin(phase * 3.2);
-        GlowShapes.ring(out, matrix, at, 1.44 * grown, .11 * size, color, .72F * glow); GlowShapes.ring(out, matrix, at, 1.78 * grown, .06 * size, color, .62F * glow);
-        GlowShapes.ring(out, matrix, at, 1.60 * grown, .55 * size, color, .13F * glow * pulse);
-        GlowShapes.pillar(out, matrix, at, .95 * size, (1.6 + tier.ordinal() * 1.15) * eased, color, (.10F + .045F * tier.ordinal()) * glow * pulse);
-        if (left > 0) { GlowShapes.pillar(out, matrix, at, 1.3 * size * left, 4 + tier.ordinal() * 1.5, color, .55F * left * fade); GlowShapes.ring(out, matrix, at, (1.8 + 1.8 * eased) * size, .3 * size, color, .7F * left * fade); }
-        if (opening < 1) {
-            float rest = 1 - opening; double wave = 1 - rest * rest * rest;
-            GlowShapes.ring(out, matrix, at.add(0, .02, 0), (.6 + 3 * wave) * size, (.18 + .3 * opening) * size, color, .9F * rest * fade);
-            GlowShapes.glow(out, matrix, at.add(0, 1.1 * size, 0), (1 + .8 * wave) * size, color, .7F * rest * rest * fade);
+    private static void halo(LightBrush brush, Vec3 at, RewardChestTier tier, double size, float age, float opening, float time, int seed, float fade) {
+        // Rarer chests take longer to arrive and stand under a taller, fuller light, so the tier reads before the colour does.
+        int rank = tier.ordinal(); float intro = Math.min(1, age / (1 + rank * .25F)), left = 1 - intro, eased = 1 - left * left * left; double grown = size * (.35 + .65 * eased);
+        var color = cn.saodg.platform.forge.RewardChestScene.color(tier).getColor(); var bright = new Vector3f(color).lerp(new Vector3f(1, 1, 1), .45F); float glow = fade * eased;
+        // Light wells up out of the floor around the chest and drains back into the middle.
+        brush.with(LightBrush.POOL, seed).flatDisc(at, (1.75 + .16 * rank) * grown, color, (.62F + .08F * rank) * glow);
+        if (!LightBrush.detailed()) { brush.with(0, seed).flatRing(at, 1.5 * grown, .35 * size, color, .5F * glow); }
+        brush.with(LightBrush.BEAM, seed + 3).beam(at, (.62 + .10 * rank) * size, (1.7 + rank * 1.25) * eased, color, (.34F + .11F * rank) * glow);
+        if (rank >= 3) { brush.with(LightBrush.BEAM, seed + 9).beam(at, .30 * size, (3.4 + rank * 1.6) * eased, bright, .55F * glow); }
+        if (left > 0) {
+            // Arrival: a column that slams shut while its ring tears across the floor.
+            brush.with(LightBrush.BEAM, seed + 5).beam(at, 1.5 * size * left, 4 + rank * 1.6, color, .95F * (float) Math.sqrt(left) * fade);
+            brush.with(LightBrush.RING, seed + 1).flatRing(at.add(0, .02, 0), (.7 + 2.6 * eased) * size, (.25 + .3 * intro) * size, color, left * fade);
         }
-        int count = 6 + tier.ordinal() * 2;
-        for (int i = 0; i < count; i++) {
-            double angle = phase + i * Math.PI * 2 / count;
-            // Runic marks turn between the rings while their sparks drift the other way.
-            for (int step = 0; step < 3; step++) { mark(out, matrix, at, angle + step * .035, .030, 1.50 * grown, 1.72 * grown, color, .55F * glow * (1 - step * .28F)); }
-            double other = -phase * 1.4 + i * Math.PI * 2 / count;
-            GlowShapes.glow(out, matrix, at.add(Math.cos(other) * 1.78 * grown, (.24 + Math.sin(phase * 2 + i * 1.7) * .09) * size, Math.sin(other) * 1.78 * grown), .13 * size, color, .85F * glow);
+        motes(brush, at, rank, size, time, seed, color, bright, glow);
+        if (opening < 1) { open(brush, at, rank, size, opening * OPEN_TICKS, seed, color, bright, fade); }
+    }
+    /** Small lights that leave the floor one after another, curl around the chest and burn out above it. */
+    private static void motes(LightBrush brush, Vec3 at, int rank, double size, float time, int seed, Vector3f color, Vector3f bright, float glow) {
+        for (int i = 0, count = Math.round((7 + rank * 4) * cn.saodg.client.combat.FxSettings.density()); i < count; i++) {
+            double beat = time * (.011 + .004 * (i % 3)) + i * .618, share = beat - Math.floor(beat); var random = new java.util.Random((long) Math.floor(beat) * 7919 + i * 131L + seed);
+            double angle = random.nextDouble() * Math.PI * 2, radius = (.55 + .95 * random.nextDouble()) * size, high = (1.1 + .45 * rank) * size * (.6 + .8 * random.nextDouble()), width = (.022 + .022 * random.nextDouble()) * size; float power = (float) (Math.sin(Math.PI * Math.sqrt(share)) * (.75 + .25 * Math.sin(time * .5 + i * 2))) * glow;
+            brush.with(LightBrush.STREAK, i * 7).streak(path(at, angle, radius, high, Math.max(0, share - .05)), path(at, angle, radius, high, share), width * .2, width, share < .5 ? bright : color, power * .1F, power, i);
         }
     }
-    private static void mark(BufferBuilder out, Matrix4f matrix, Vec3 at, double angle, double width, double inner, double outer, Vector3f color, float alpha) {
-        double middle = (inner + outer) / 2;
-        for (double edge : new double[] {inner, outer}) {
-            for (int turn = 0; turn < 2; turn++) {
-                double a = turn == 0 ? angle : angle + width, r = turn == 0 ? middle : edge; GlowShapes.vertex(out, matrix, at.x + Math.cos(a) * r, at.y, at.z + Math.sin(a) * r, color, turn == 0 ? alpha : 0);
-                double b = turn == 0 ? angle + width : angle; GlowShapes.vertex(out, matrix, at.x + Math.cos(b) * r, at.y, at.z + Math.sin(b) * r, color, turn == 0 ? alpha : 0);
-            }
+    private static Vec3 path(Vec3 at, double angle, double radius, double high, double share) {
+        double turned = angle + share * 2.4, near = radius * (1 - .45 * share); return at.add(Math.cos(turned) * near, high * share * (.35 + .65 * share), Math.sin(turned) * near);
+    }
+    /** The lid flies up: shafts of light, a torn shock ring, and a fountain of sparks that falls back around the chest. */
+    private static void open(LightBrush brush, Vec3 at, int rank, double size, float age, int seed, Vector3f color, Vector3f bright, float fade) {
+        double burst = 1 - Math.pow(1 - Math.min(1, age / 4), 3); float ebb = (float) Math.exp(-age * .13), left = Math.max(0, 1 - age / OPEN_TICKS), flash = cn.saodg.client.combat.FxSettings.flash(); var mouth = at.add(0, .8 * size, 0);
+        brush.with(LightBrush.RAYS, seed).disc(mouth, (2 + .4 * rank) * size * (.4 + .6 * burst), bright, ebb * Math.min(1, left * 3) * fade * (.4F + .6F * flash));
+        brush.with(LightBrush.BEAM, seed + 7).beam(mouth, (.95 + .12 * rank) * size * burst * Math.pow(left, 1.2), (3.2 + 1.5 * rank) * burst, color, .95F * (float) Math.pow(left, .6) * fade);
+        if (age < 12) { float rest = 1 - age / 12; brush.with(LightBrush.RING, seed + 2).flatRing(at.add(0, .03, 0), (.6 + 3.4 * (1 - Math.pow(rest, 3))) * size, (.22 + .4 * age / 12) * size, color, (float) Math.pow(rest, 1.3) * fade); }
+        var random = new java.util.Random(seed * 31L);
+        for (int i = 0, count = Math.round((22 + rank * 12) * cn.saodg.client.combat.FxSettings.density()); i < count; i++) {
+            double angle = random.nextDouble() * Math.PI * 2, out = .02 + random.nextDouble() * .10, up = .16 + random.nextDouble() * .24; float lasts = OPEN_TICKS * (.45F + .55F * random.nextFloat()), t = age - random.nextFloat() * 2.5F; double width = (.018 + .026 * random.nextDouble()) * size; if (t <= 0 || t >= lasts) { continue; }
+            var speed = new Vec3(Math.cos(angle) * out, up, Math.sin(angle) * out).scale(size); float share = t / lasts, power = (1 - share * share) * fade;
+            brush.with(LightBrush.STREAK, i).streak(cn.saodg.client.combat.BlastLight.flight(mouth, speed, .026 * size, Math.max(0, t - 1.4), at.y), cn.saodg.client.combat.BlastLight.flight(mouth, speed, .026 * size, t, at.y), width * .15, width * (1 - share * .5), share < .35 ? bright : color, 0, power, i);
         }
     }
     private RewardChestEffects() {}

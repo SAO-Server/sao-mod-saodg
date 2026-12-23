@@ -6,9 +6,6 @@ import cn.saodg.platform.forge.network.CombatEffect;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.RenderShape;
@@ -18,7 +15,6 @@ import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,6 +36,8 @@ public final class CombatEffectsClient {
     private static final Map<Integer, Ending> ENDINGS = new HashMap<>();
     private static ClientLevel level;
     static int clock;
+    /** Whether an enraged boss is in sight, which burns without any cue. */
+    static boolean burning;
     private static int shakeStart;
     private static float shake;
 
@@ -90,15 +88,15 @@ public final class CombatEffectsClient {
             if (cue.finished(clock)) { iterator.remove(); continue; }
             if (cue.mode == CombatCue.Mode.WINDUP) {
                 Entity source = client.level.getEntity(cue.effect.entity());
-                if (source != null && source.isAlive()) { cue.seenEntity = true; gather(client.level, cue, source); }
+                if (source != null && source.isAlive()) { cue.seenEntity = true; }
                 else if (cue.seenEntity) { cue.stop(clock); }
             } else if (cue.mode == CombatCue.Mode.DASH) { dashDust(client.level, cue); }
         }
-        List<Integer> shielded = new ArrayList<>();
+        List<Integer> shielded = new ArrayList<>(); burning = false;
         for (Entity entity : client.level.entitiesForRendering()) {
             if (!(entity instanceof DungeonEnemy boss) || !boss.isAlive()) { continue; }
             if (boss.sentinelPhase() == 1) { shielded.add(boss.getId()); SHELLS.computeIfAbsent(boss.getId(), id -> new float[2]); }
-            else if (boss.sentinelPhase() == 3 && clock % 2 == 0 && FxSettings.quality() > 0) { embers(client.level, boss); }
+            else if (boss.sentinelPhase() == 3) { burning = true; }
         }
         SHELLS.entrySet().removeIf(entry -> {
             float[] size = entry.getValue(); size[0] = size[1];
@@ -126,67 +124,50 @@ public final class CombatEffectsClient {
         if (strength > 0 && (strength >= shake || clock - shakeStart > SHAKE_TICKS / 2)) { shake = strength; shakeStart = clock; }
     }
 
+    /** Matter that has to be simulated: stone and dust. Light is drawn from the cue's age, see {@link BlastLight}. */
     private static void burst(ClientLevel level, CombatCue cue) {
-        var effect = cue.effect; var zone = effect.zone(); double extent = zone.extent(); boolean boss = cue.boss();
-        switch (effect.kind()) {
-            case IMPACT -> {
-                if (cue.mode == CombatCue.Mode.DASH) { return; }
-                if (zone.shape() == AttackZone.Shape.CONE) {
-                    for (int i = -1; i <= 1; i++) {
-                        double angle = zone.width() * i * .6;
-                        add(level, ParticleTypes.SWEEP_ATTACK, effect.point(Math.sin(angle) * extent * .6, Math.cos(angle) * extent * .6).add(0, boss ? 1.4 : 1, 0), Vec3.ZERO);
-                    }
-                }
-                rubble(level, cue); wall(level, cue);
-            }
-            case BREAK -> spray(level, ParticleTypes.ELECTRIC_SPARK, chest(level, effect), 18, .5);
-            case SPAWN -> { for (int i = 0; i < count(boss ? 26 : 8); i++) { double angle = RANDOM.nextDouble() * Math.PI * 2;
-                add(level, boss ? ParticleTypes.LARGE_SMOKE : ParticleTypes.SMOKE, effect.point(Math.sin(angle) * extent * .7, Math.cos(angle) * extent * .7).add(0, .1, 0), new Vec3(0, .05 + RANDOM.nextDouble() * .06, 0)); } }
-            case PHASE -> {
-                ParticleOptions particle = switch (effect.style()) { case ENRAGE -> ParticleTypes.FLAME; case SEAL -> ParticleTypes.REVERSE_PORTAL; default -> ParticleTypes.ELECTRIC_SPARK; };
-                spray(level, particle, chest(level, effect), 60, effect.style() == CombatEffect.Style.ENRAGE ? .32 : .6);
-            }
-            case DEFEAT -> spray(level, boss ? ParticleTypes.END_ROD : new DustParticleOptions(new Vector3f(1, .82F, .35F), .8F), chest(level, effect), boss ? 46 : 14, boss ? .28 : .2);
-            default -> {}
-        }
+        if (cue.effect.kind() == CombatEffect.Kind.IMPACT && cue.mode != CombatCue.Mode.DASH) { rubble(level, cue); wall(level, cue); }
+        else if (cue.effect.kind() == CombatEffect.Kind.SPAWN || cue.effect.kind() == CombatEffect.Kind.PHASE) { ringOfDust(level, cue); }
     }
     private static int count(int full) { return Math.round(full * FxSettings.density()); }
-    /** Pieces of the struck floor: fine chips everywhere, and for blows from above solid lumps thrown to head height. */
+    /** Pieces of the struck floor: fine chips everywhere, jagged rocks thrown to head height, and slabs that stand up around a crater. */
     private static void rubble(ClientLevel level, CombatCue cue) {
         var zone = cue.effect.zone(); boolean boss = cue.boss(), circle = zone.shape() == AttackZone.Shape.CIRCLE;
         for (int i = 0; i < count(boss ? 60 : 22); i++) {
             var at = inside(zone); var outward = new Vec3(at[0], 0, at[1]).normalize();
-            debris(level, cue, at[0], at[1], outward.scale(.05 + RANDOM.nextDouble() * .12), .14 + RANDOM.nextDouble() * (boss ? .34 : .2), 0);
+            debris(level, cue, at[0], at[1], outward.scale(.05 + RANDOM.nextDouble() * .12), .14 + RANDOM.nextDouble() * (boss ? .34 : .2), .045F + RANDOM.nextFloat() * .06F);
         }
-        for (int i = 0; i < count(circle ? boss ? 26 : 7 : boss ? 9 : 0); i++) {
+        for (int i = 0; i < count(circle ? boss ? 34 : 9 : boss ? 14 : 3); i++) {
             var at = inside(zone); double reach = .35 + .5 * RANDOM.nextDouble(); var outward = new Vec3(at[0], 0, at[1]).normalize();
             // Under particle gravity .38 climbs about a block and a half, .5 about two and a half.
-            double up = circle && boss ? .38 + RANDOM.nextDouble() * .12 : .24 + RANDOM.nextDouble() * .1;
-            debris(level, cue, at[0] * reach, at[1] * reach, outward.scale(.05 + RANDOM.nextDouble() * .11), up, (boss ? .17F : .11F) + RANDOM.nextFloat() * (boss ? .21F : .08F));
+            double up = circle && boss ? .34 + RANDOM.nextDouble() * .18 : .22 + RANDOM.nextDouble() * .12;
+            debris(level, cue, at[0] * reach, at[1] * reach, outward.scale(.05 + RANDOM.nextDouble() * .13), up, (boss ? .16F : .10F) + RANDOM.nextFloat() * RANDOM.nextFloat() * (boss ? .42F : .16F));
+        }
+        for (int i = 0, slabs = circle ? count(boss ? 17 : 8) : 0; i < slabs; i++) {
+            double angle = (i + RANDOM.nextDouble() * .7) * Math.PI * 2 / slabs, reach = zone.extent() * (.66 + .24 * RANDOM.nextDouble()), side = Math.sin(angle) * reach, along = Math.cos(angle) * reach; var at = struck(cue, side, along); var block = BlockPos.containing(at.x, at.y - .05, at.z);
+            if (level.getBlockState(block).getRenderShape() == RenderShape.INVISIBLE || tooFar(at) || Math.abs(at.y - cue.effect.origin().y) > .6) { continue; }
+            var out = cue.effect.point(Math.sin(angle), Math.cos(angle)).subtract(cue.effect.origin()); Minecraft.getInstance().particleEngine.add(new RaisedSlab(level, at, out, level.getBlockState(block), block, (boss ? .62F : .38F) + RANDOM.nextFloat() * (boss ? .5F : .25F)));
         }
     }
-    /** Dust thrown up along the edge, so the blow has height and its size reads from any angle. */
+    /** Dust thrown up by a blow. It rolls outwards along the floor ahead of the light, so the blow has size from any angle. */
     private static void wall(ClientLevel level, CombatCue cue) {
-        var zone = cue.effect.zone(); boolean boss = cue.boss(), circle = zone.shape() == AttackZone.Shape.CIRCLE; int count = count(boss ? circle ? 60 : 26 : circle ? 16 : 7);
+        var zone = cue.effect.zone(); boolean boss = cue.boss(), circle = zone.shape() == AttackZone.Shape.CIRCLE; int count = count(boss ? circle ? 64 : 26 : circle ? 22 : 10);
         for (int i = 0; i < count; i++) {
-            double share = (i + RANDOM.nextDouble()) / count, reach = zone.extent() * (.62 + .36 * RANDOM.nextDouble()), side, along;
-            if (zone.shape() == AttackZone.Shape.LANE) { side = (i % 2 * 2 - 1) * zone.width() * .8; along = share * zone.extent(); }
+            double share = (i + RANDOM.nextDouble()) / count, reach = zone.extent() * (.40 + .46 * RANDOM.nextDouble()), side, along;
+            if (zone.shape() == AttackZone.Shape.LANE) { side = (i % 2 * 2 - 1) * zone.width() * .6; along = share * zone.extent(); }
             else { double angle = circle ? share * Math.PI * 2 : (share * 2 - 1) * zone.width(); side = Math.sin(angle) * reach; along = Math.cos(angle) * reach; }
-            double up = boss && circle ? .16 + RANDOM.nextDouble() * .22 : .05 + RANDOM.nextDouble() * (boss ? .1 : .08), away = .05 + RANDOM.nextDouble() * .06, length = Math.max(.01, Math.hypot(side, along));
-            dust(level, cue, side, along, new Vec3(side / length * away, 0, along / length * away), up, (boss ? .65F : .32F) + RANDOM.nextFloat() * (boss ? .55F : .22F), boss ? .78F : .55F, (boss ? 20 : 12) + RANDOM.nextInt(8));
+            double strength = .4 + RANDOM.nextDouble() * .6, away = strength * (boss && circle ? .52 : boss ? .34 : circle ? .28 : .16), up = (boss ? .09 : .05) * RANDOM.nextDouble() + .02, length = Math.max(.01, Math.hypot(side, along));
+            var push = zone.shape() == AttackZone.Shape.LANE ? new Vec3(Math.signum(side) * away, 0, away * .4) : new Vec3(side / length * away, 0, along / length * away);
+            dust(level, cue, side, along, push, up, (boss ? .85F : .55F) + RANDOM.nextFloat() * (boss ? .75F : .45F), boss ? .92F : .62F, (boss ? 26 : 16) + RANDOM.nextInt(boss ? 22 : 12), .55F);
         }
-        for (int i = 0; i < (boss && circle ? count(9) : 0); i++) {
-            double angle = RANDOM.nextDouble() * Math.PI * 2; dust(level, cue, Math.sin(angle) * .7, Math.cos(angle) * .7, new Vec3(Math.sin(angle) * .03, 0, Math.cos(angle) * .03), .22 + RANDOM.nextDouble() * .2, .7F + RANDOM.nextFloat() * .3F, .55F, 16 + RANDOM.nextInt(8));
+        // The column in the middle climbs while the rest rolls away.
+        for (int i = 0; i < (circle ? count(boss ? 18 : 6) : 0); i++) {
+            double angle = RANDOM.nextDouble() * Math.PI * 2, out = RANDOM.nextDouble() * zone.extent() * .22; dust(level, cue, Math.sin(angle) * out, Math.cos(angle) * out, new Vec3(Math.sin(angle) * .06, 0, Math.cos(angle) * .06), (boss ? .16 : .09) + RANDOM.nextDouble() * (boss ? .38 : .18), (boss ? .6F : .35F) + RANDOM.nextFloat() * .5F, .85F, 18 + RANDOM.nextInt(16), 1);
         }
     }
-    /** Glyphs drawn into a cast that can still be stopped, denser as it completes. */
-    private static void gather(ClientLevel level, CombatCue cue, Entity source) {
-        if (!cue.interruptible() || FxSettings.quality() == 0) { return; }
-        int count = cue.progress(clock, 0) > .5F ? 2 : 1;
-        for (int i = 0; i < count; i++) {
-            var from = new Vec3(RANDOM.nextGaussian(), RANDOM.nextGaussian() * .5, RANDOM.nextGaussian()).normalize().scale(1.4);
-            add(level, ParticleTypes.ENCHANT, orb(source, 1), from);
-        }
+    private static void ringOfDust(ClientLevel level, CombatCue cue) {
+        boolean boss = cue.effect.kind() == CombatEffect.Kind.PHASE || cue.effect.style() == CombatEffect.Style.BOSS; int count = count(boss ? 26 : 8); double from = boss ? 1 : cue.effect.zone().extent() * .5;
+        for (int i = 0; i < count; i++) { double angle = (i + RANDOM.nextDouble()) * Math.PI * 2 / count, away = (boss ? .34 : .11) * (.5 + RANDOM.nextDouble() * .5); dust(level, cue, Math.sin(angle) * from, Math.cos(angle) * from, new Vec3(Math.sin(angle) * away, 0, Math.cos(angle) * away), .02 + RANDOM.nextDouble() * .05, (boss ? .6F : .3F) + RANDOM.nextFloat() * .35F, .7F, 18 + RANDOM.nextInt(14), .2F); }
     }
     /** Where a cast's light gathers: just above the head. */
     static Vec3 orb(Entity source, float partial) { return source.getPosition(partial).add(0, source.getBbHeight() + .45, 0); }
@@ -194,15 +175,10 @@ public final class CombatEffectsClient {
     private static void dashDust(ClientLevel level, CombatCue cue) {
         double front = cue.progress(clock, 0) * cue.effect.zone().extent(); if (front > cue.effect.zone().extent()) { return; }
         for (int side = -1; side <= 1; side += 2) {
-            for (int i = 0; i < count(3); i++) { debris(level, cue, side * cue.effect.zone().width() * (.4 + RANDOM.nextDouble() * .4), front, new Vec3(side * .12, 0, -.04), .16 + RANDOM.nextDouble() * .16, i == 0 ? .12F + RANDOM.nextFloat() * .12F : 0); }
-            for (int i = 0; i < count(2); i++) { dust(level, cue, side * (.35 + RANDOM.nextDouble() * .5), front, new Vec3(side * .05, 0, -.03), .05 + RANDOM.nextDouble() * .11, .45F + RANDOM.nextFloat() * .3F, .5F, 12 + RANDOM.nextInt(8)); }
+            for (int i = 0; i < count(3); i++) { debris(level, cue, side * cue.effect.zone().width() * (.4 + RANDOM.nextDouble() * .4), front, new Vec3(side * .12, 0, -.04), .16 + RANDOM.nextDouble() * .16, i == 0 ? .12F + RANDOM.nextFloat() * .12F : .05F + RANDOM.nextFloat() * .05F); }
+            for (int i = 0; i < count(3); i++) { dust(level, cue, side * (.35 + RANDOM.nextDouble() * .5), front, new Vec3(side * (.10 + RANDOM.nextDouble() * .16), 0, -.05), .02 + RANDOM.nextDouble() * .08, .42F + RANDOM.nextFloat() * .42F, .85F, 16 + RANDOM.nextInt(16), .35F); }
         }
     }
-    private static void embers(ClientLevel level, DungeonEnemy boss) {
-        double angle = RANDOM.nextDouble() * Math.PI * 2, radius = boss.getBbWidth() * (.5 + RANDOM.nextDouble() * .5);
-        add(level, RANDOM.nextInt(3) == 0 ? ParticleTypes.FLAME : ParticleTypes.SMALL_FLAME, boss.position().add(Math.cos(angle) * radius, RANDOM.nextDouble() * boss.getBbHeight(), Math.sin(angle) * radius), new Vec3(0, .035, 0));
-    }
-
     private static double[] inside(AttackZone zone) {
         double reach = Math.sqrt(RANDOM.nextDouble()) * zone.extent();
         return switch (zone.shape()) {
@@ -216,30 +192,23 @@ public final class CombatEffectsClient {
         var at = struck(cue, side, along); var block = BlockPos.containing(at.x, at.y - .05, at.z); var state = level.getBlockState(block);
         if (state.getRenderShape() == RenderShape.INVISIBLE || tooFar(at)) { return; }
         var velocity = cue.effect.point(push.x, push.z).subtract(cue.effect.origin()).add(0, up, 0);
-        Minecraft.getInstance().particleEngine.add(lump > 0 ? new BlastChunk(level, at.add(0, .05, 0), velocity, state, block, lump) : new BlastChip(level, at.add(0, .1, 0), velocity, state, block));
+        Minecraft.getInstance().particleEngine.add(new BlastChunk(level, at.add(0, .05, 0), velocity, state, block, lump));
     }
-    private static void dust(ClientLevel level, CombatCue cue, double side, double along, Vec3 push, double up, float size, float alpha, int ticks) {
+    /** @param warm how strongly the blow itself lights this cloud at first */
+    private static void dust(ClientLevel level, CombatCue cue, double side, double along, Vec3 push, double up, float size, float alpha, int ticks, float warm) {
         var at = struck(cue, side, along); var block = BlockPos.containing(at.x, at.y - .05, at.z); if (tooFar(at)) { return; }
-        Minecraft.getInstance().particleEngine.add(new DustPuff(level, at.add(0, size * .4, 0), cue.effect.point(push.x, push.z).subtract(cue.effect.origin()).add(0, up, 0), level.getBlockState(block).getMapColor(level, block).col, size, alpha, ticks));
+        int stone = level.getBlockState(block).getMapColor(level, block).col; var velocity = cue.effect.point(push.x, push.z).subtract(cue.effect.origin()).add(0, up, 0); var from = at.add(0, size * .28, 0);
+        if (!CombatEffectsRenderer.plain()) { cue.dust.add(new BlastDust(from, velocity, at.y, size, alpha, clock + RANDOM.nextFloat() * 1.4F, ticks, RANDOM.nextInt(256), BlastDust.tint(stone, .86F + RANDOM.nextFloat() * .14F), warm)); }
+        else { Minecraft.getInstance().particleEngine.add(new DustPuff(level, from, velocity.multiply(.8, 1.6, .8), stone, size * .8F, alpha * .8F, Math.min(28, ticks))); }
     }
     private static Vec3 struck(CombatCue cue, double side, double along) {
         var flat = cue.effect.point(side, along); return flat.add(0, cue.ground.height(flat.x - cue.effect.origin().x, flat.z - cue.effect.origin().z), 0);
     }
     /** These are added directly to keep their custom look, so vanilla's particle range is applied here. */
     private static boolean tooFar(Vec3 at) { return Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(at) > 1024; }
-    private static void spray(ClientLevel level, ParticleOptions particle, Vec3 at, int count, double speed) {
-        for (int i = 0; i < count(count); i++) {
-            var direction = new Vec3(RANDOM.nextGaussian(), RANDOM.nextGaussian() * .7 + .2, RANDOM.nextGaussian()).normalize();
-            add(level, particle, at.add(direction.scale(.25)), direction.scale(speed * (.4 + RANDOM.nextDouble() * .6)));
-        }
-    }
     static Vec3 chest(ClientLevel level, CombatEffect effect) {
         Entity source = level.getEntity(effect.entity());
         return source == null ? effect.origin().add(0, 1.1, 0) : source.position().add(0, source.getBbHeight() * .6, 0);
-    }
-    /** Goes through the normal particle setting, so "Minimal" stays minimal. */
-    private static void add(ClientLevel level, ParticleOptions particle, Vec3 at, Vec3 velocity) {
-        level.addParticle(particle, at.x, at.y, at.z, velocity.x, velocity.y, velocity.z);
     }
     private CombatEffectsClient() {}
 }

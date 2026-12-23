@@ -7,8 +7,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/** A chip of the struck floor, lit by the blast and cooling as it falls. Vanilla block particles are darkened, so on a bright zone they read as soot. */
-class BlastChip extends TerrainParticle {
+/** Something torn out of the struck floor, lit by the blast and cooling as it falls. Vanilla block particles are darkened, so on a bright zone they read as soot. */
+abstract class BlastChip extends TerrainParticle {
     private static final float VANILLA_SHADE = .6F, COOL_TICKS = 12;
     private final float red, green, blue;
 

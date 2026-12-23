@@ -10,34 +10,38 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** A solid lump of the struck floor: a textured cube that tumbles through the air and settles. */
-final class BlastChunk extends BlastChip {
+/** A jagged rock torn out of the struck floor. No two have the same shape; each face is lit by where it points. */
+class BlastChunk extends BlastChip {
     private static final int SINK_TICKS = 8;
-    /** Normal, then the two directions along the face, so that right x up points outwards. */
-    private static final Vector3f[][] FACES = {
-            face(0, 1, 0, 1, 0, 0, 0, 0, -1), face(0, -1, 0, 1, 0, 0, 0, 0, 1), face(0, 0, 1, 1, 0, 0, 0, 1, 0),
-            face(0, 0, -1, -1, 0, 0, 0, 1, 0), face(1, 0, 0, 0, 0, -1, 0, 1, 0), face(-1, 0, 0, 0, 0, 1, 0, 1, 0)};
-    private final float half, spinX, spinY, spinZ;
+    /** Corner numbers of each face, anticlockwise from outside. Bit 1 is x, bit 2 is y, bit 4 is z. */
+    private static final int[][] FACES = {{2, 6, 7, 3}, {0, 1, 5, 4}, {4, 5, 7, 6}, {1, 0, 2, 3}, {5, 1, 3, 7}, {0, 4, 6, 2}};
+    private static final Vector3f SUN = new Vector3f(.42F, .82F, .38F).normalize();
+    private final Vector3f[] corners = new Vector3f[8];
+    private final float spinX, spinY, spinZ;
     private float turned, before;
 
     BlastChunk(ClientLevel level, Vec3 at, Vec3 velocity, BlockState state, BlockPos floor, float size) {
-        super(level, at, velocity, state, floor); half = size / 2; setSize(size * .8F, size * .8F); setPos(at.x, at.y, at.z);
-        lifetime = 26 + random.nextInt(12); friction = .98F;
-        spinX = (random.nextFloat() - .5F) * .55F; spinY = (random.nextFloat() - .5F) * .35F; spinZ = (random.nextFloat() - .5F) * .55F; turned = before = random.nextFloat() * 40;
+        super(level, at, velocity, state, floor); setSize(size * .7F, size * .6F); setPos(at.x, at.y, at.z); shape(size * .62F, size * (.34F + .24F * random.nextFloat()), size * (.40F + .22F * random.nextFloat()));
+        lifetime = 28 + random.nextInt(18); friction = .98F;
+        spinX = (random.nextFloat() - .5F) * .75F; spinY = (random.nextFloat() - .5F) * .45F; spinZ = (random.nextFloat() - .5F) * .75F; turned = before = random.nextFloat() * 40;
     }
-    private static Vector3f[] face(float nx, float ny, float nz, float rx, float ry, float rz, float ux, float uy, float uz) { return new Vector3f[] {new Vector3f(nx, ny, nz), new Vector3f(rx, ry, rz), new Vector3f(ux, uy, uz)}; }
+    /** A block with every corner pushed in by a different amount, some of them almost to a point. */
+    final void shape(float x, float y, float z) {
+        for (int i = 0; i < 8; i++) { corners[i] = new Vector3f((i & 1) == 0 ? -x : x, (i & 2) == 0 ? -y : y, (i & 4) == 0 ? -z : z).mul(.42F + .58F * random.nextFloat(), .5F + .5F * random.nextFloat(), .42F + .58F * random.nextFloat()); }
+    }
     @Override public void tick() { super.tick(); before = turned; if (!onGround) { turned++; } }
     @Override public void render(VertexConsumer out, Camera camera, float partial) {
-        var eye = camera.getPosition(); float x = (float) (Mth.lerp(partial, xo, this.x) - eye.x), y = (float) (Mth.lerp(partial, yo, this.y) - eye.y) + bbHeight / 2, z = (float) (Mth.lerp(partial, zo, this.z) - eye.z);
-        float left = Math.min(1, (lifetime - age - partial) / SINK_TICKS), size = half * Math.max(0, left), turn = Mth.lerp(partial, before, turned); int light = getLightColor(partial);
-        var spin = new Quaternionf().rotationXYZ(turn * spinX, turn * spinY, turn * spinZ); var normal = new Vector3f(); var corner = new Vector3f();
+        float turn = Mth.lerp(partial, before, turned), left = Math.min(1, (lifetime - age - partial) / SINK_TICKS);
+        solid(out, camera, partial, new Quaternionf().rotationXYZ(turn * spinX, turn * spinY, turn * spinZ), Math.max(0, left), bbHeight / 2);
+    }
+    final void solid(VertexConsumer out, Camera camera, float partial, Quaternionf spin, float size, float lift) {
+        var eye = camera.getPosition(); float x = (float) (Mth.lerp(partial, xo, this.x) - eye.x), y = (float) (Mth.lerp(partial, yo, this.y) - eye.y) + lift, z = (float) (Mth.lerp(partial, zo, this.z) - eye.z); int light = getLightColor(partial);
+        var at = new Vector3f[8]; for (int i = 0; i < 8; i++) { at[i] = new Vector3f(corners[i]).mul(size).rotate(spin); }
         for (var face : FACES) {
-            normal.set(face[0]).rotate(spin); float shade = .62F + .30F * normal.y + .08F * Math.abs(normal.x);
-            for (int i = 0; i < 4; i++) {
-                int right = i == 1 || i == 2 ? 1 : -1, up = i >= 2 ? 1 : -1;
-                corner.set(face[0]).add(face[1].x * right + face[2].x * up, face[1].y * right + face[2].y * up, face[1].z * right + face[2].z * up).mul(size).rotate(spin);
-                out.vertex(x + corner.x, y + corner.y, z + corner.z).uv(right > 0 ? getU1() : getU0(), up > 0 ? getV0() : getV1()).color(rCol * shade, gCol * shade, bCol * shade, 1).uv2(light).endVertex();
-            }
+            var normal = new Vector3f(at[face[2]]).sub(at[face[0]]).cross(new Vector3f(at[face[3]]).sub(at[face[1]])); if (normal.lengthSquared() < 1.0E-10F) { continue; } normal.normalize();
+            // Far more contrast than block shading: a dark side, a lit side and warm light from the blow while it lasts.
+            float lit = .30F + .74F * Math.max(0, normal.dot(SUN)) + .14F * Math.max(0, -normal.y) * Math.max(0, 1 - age / 10F);
+            for (int i = 0; i < 4; i++) { var corner = at[face[i]]; out.vertex(x + corner.x, y + corner.y, z + corner.z).uv(i == 1 || i == 2 ? getU1() : getU0(), i >= 2 ? getV0() : getV1()).color(Math.min(1, rCol * lit), Math.min(1, gCol * lit), Math.min(1, bCol * lit), 1).uv2(light).endVertex(); }
         }
     }
 }

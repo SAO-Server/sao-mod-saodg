@@ -36,6 +36,8 @@ public final class ClientRegistration {
     @SubscribeEvent public static void shaders(net.minecraftforge.client.event.RegisterShadersEvent event) throws java.io.IOException {
         event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), new net.minecraft.resources.ResourceLocation(Saodg.MOD_ID, "combat_zone"),
                 com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR), cn.saodg.client.combat.CombatEffectsRenderer::shader);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), new net.minecraft.resources.ResourceLocation(Saodg.MOD_ID, "combat_light"),
+                com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP), LightBrush::shader);
     }
     @SubscribeEvent public static void models(net.minecraftforge.client.event.ModelEvent.ModifyBakingResult event) { PortalModel.install(event); }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.register(MENU); }

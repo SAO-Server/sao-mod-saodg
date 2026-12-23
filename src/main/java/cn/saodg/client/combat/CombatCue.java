@@ -3,6 +3,7 @@ package cn.saodg.client.combat;
 import cn.saodg.domain.encounter.AttackZone;
 import cn.saodg.platform.forge.network.CombatEffect;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** One cue on the client's own clock. All motion is a function of age, so nothing depends on frame rate. */
@@ -20,6 +21,8 @@ final class CombatCue {
     private float stoppedAt;
     /** Ticks a struck floor stays broken, counted from the blow. */
     private int scar;
+    /** Dust this cue has thrown up so far; it may outlast everything else. */
+    final List<BlastDust> dust = new ArrayList<>();
     boolean seenEntity;
     private List<double[]> rim;
     private List<ZoneShapes.Cell> cells;
@@ -49,7 +52,7 @@ final class CombatCue {
     }
     private void set(Mode next, int ticks) { mode = next; length = ticks; scar = 0; }
     private int scarTicks(AttackZone.Shape shape) {
-        return switch (shape) { case CIRCLE -> boss() ? 38 : 18; case CONE -> boss() ? 26 : 0; case LANE -> 0; };
+        return switch (shape) { case CIRCLE -> boss() ? 44 : 24; case CONE -> boss() ? 32 : 0; case LANE -> 0; };
     }
     boolean boss() { return effect.style() == CombatEffect.Style.BOSS; }
     boolean interruptible() { return effect.style() == CombatEffect.Style.INTERRUPTIBLE; }
@@ -61,7 +64,10 @@ final class CombatCue {
     }
     /** A windup whose outcome never arrives lets go shortly after it should have landed. */
     void expire(int clock) { if (mode == Mode.WINDUP && clock - start > length + OVERDUE_TICKS) { stop(clock); } }
-    boolean finished(int clock) { return mode != Mode.WINDUP && clock - start >= Math.max(length, scar) + (mode == Mode.DASH ? DASH_TAIL_TICKS : 0); }
+    boolean finished(int clock) {
+        if (mode == Mode.WINDUP || clock - start < Math.max(length, scar) + (mode == Mode.DASH ? DASH_TAIL_TICKS : 0)) { return false; }
+        dust.removeIf(puff -> puff.over(clock)); return dust.isEmpty();
+    }
     float age(int clock, float partial) { return Math.max(0, clock - start + partial); }
 
     float progress(int clock, float partial) {

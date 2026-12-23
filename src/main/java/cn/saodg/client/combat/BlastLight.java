@@ -1,0 +1,289 @@
+package cn.saodg.client.combat;
+
+import cn.saodg.client.LightBrush;
+import cn.saodg.domain.encounter.AttackZone;
+import cn.saodg.platform.forge.network.CombatEffect;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+
+import java.util.Random;
+
+/**
+ * Everything a cue raises above the floor: slashes, thrusts, bursts, sparks, crystal shards, beams. All of it is a function
+ * of the cue's age. Attacks arrive within three ticks, hold for a moment and then come apart unevenly.
+ */
+public final class BlastLight {
+    private static final Vector3f WHITE = new Vector3f(1, 1, 1), PALE = new Vector3f(1, .95F, .84F);
+    /** Direction the light on solid shards comes from. */
+    private static final Vec3 SUN = new Vec3(.42, .82, .38).normalize();
+    private final LightBrush brush;
+    private final Minecraft client;
+    private final Vec3 camera, origin;
+    private final CombatCue cue;
+    private final CombatEffect effect;
+    private final AttackZone zone;
+    private final CombatPalette colors;
+    private final double extent;
+    private final float time, partial, age, progress, opacity, flash;
+
+    private BlastLight(LightBrush brush, Minecraft client, Vec3 camera, CombatCue cue, int clock, float partial) {
+        this.brush = brush; this.client = client; this.camera = camera; this.cue = cue; this.partial = partial; effect = cue.effect; zone = effect.zone(); extent = zone.extent(); colors = CombatPalette.of(cue);
+        time = clock % 24000 + partial; age = cue.age(clock, partial); progress = Math.min(1, cue.progress(clock, partial)); opacity = cue.opacity(clock, partial); flash = FxSettings.flash(); origin = effect.origin().subtract(camera);
+    }
+    static void paint(LightBrush brush, Minecraft client, Vec3 camera, CombatCue cue, int clock, float partial) {
+        var light = new BlastLight(brush, client, camera, cue, clock, partial);
+        switch (cue.mode) {
+            case WINDUP, FADE -> light.windup();
+            case IMPACT -> { switch (light.zone.shape()) { case CONE -> light.slash(); case LANE -> light.thrust(); case CIRCLE -> light.slam(); } }
+            case DASH -> light.dash(); case BREAK -> light.shatter(); case ARRIVAL -> light.arrival(); case SHOCKWAVE -> light.shockwave();
+        }
+    }
+    private static double ease(double t) { t = 1 - Mth.clamp(t, 0, 1); return 1 - t * t * t; }
+    private static double lazy(double t) { t = Mth.clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+    private static Vector3f mix(Vector3f from, Vector3f to, double amount) { return new Vector3f(from).lerp(to, (float) Mth.clamp(amount, 0, 1)); }
+    private Vec3 point(double side, double along, double height) { return effect.point(side, along).subtract(camera).add(0, height, 0); }
+    private Random random(int salt) { return new Random(cue.seed * 31L + salt); }
+
+    private void windup() {
+        float heat = progress * progress; var color = mix(colors.tint(), colors.hot(), heat);
+        curtain(.34 + .46 * heat, color, (.34F + .46F * heat) * opacity);
+        var source = client.level.getEntity(effect.entity()); if (source == null) { return; }
+        if (cue.interruptible()) { gathering(CombatEffectsClient.orb(source, partial).subtract(camera), color); }
+        else if (cue.mode == CombatCue.Mode.WINDUP) {
+            // One gleam just before the blow: the moment to act, readable without looking at the floor.
+            float due = cue.length() - age, t = 1 - (due - 1.5F) / 6; if (t <= 0 || t >= 1) { return; }
+            var at = source.getPosition(partial).add(0, source.getBbHeight() * 1.02, 0).subtract(camera); at = at.subtract(at.normalize().scale(.6)); float power = (float) Math.sin(Math.PI * Math.sqrt(t)) * (.35F + .65F * flash); double size = cue.boss() ? 1.9 : 1.15;
+            brush.with(LightBrush.RAYS, cue.seed).disc(at, size * (.5 + .5 * power), colors.hot(), power * .9F);
+            var side = LightBrush.level(at); var up = new Vec3(0, 1, 0);
+            brush.with(LightBrush.STREAK, cue.seed); double wide = size * .85 * power;
+            brush.streak(at, at.add(side.scale(wide)), .055, .002, PALE, power, 0, 0); brush.streak(at, at.add(side.scale(-wide)), .055, .002, PALE, power, 0, 3);
+            brush.streak(at, at.add(up.scale(wide * .55)), .045, .002, PALE, power, 0, 5); brush.streak(at, at.add(up.scale(-wide * .55)), .045, .002, PALE, power, 0, 7);
+        }
+    }
+    /** A cast that can be stopped: a boiling core that feeds on strands of light pulled in from around it. */
+    private void gathering(Vec3 at, Vector3f color) {
+        brush.with(LightBrush.ORB, cue.seed).disc(at, .55 + .65 * progress, color, .95F * opacity);
+        int strands = Math.round((7 + 9 * progress) * new float[] {.4F, .7F, 1}[FxSettings.quality()]);
+        for (int i = 0; i < strands; i++) {
+            double beat = time * (.055 + .02 * (i % 3)) + i * .618, share = beat - Math.floor(beat); var random = new Random((long) Math.floor(beat) * 7919 + i * 131L + cue.seed);
+            var from = new Vec3(random.nextGaussian(), random.nextGaussian() * .7, random.nextGaussian()).normalize(); double far = 1.9 * (1 - share * share), near = Math.max(.12, far - .55 * (.4 + share)); var curl = from.cross(new Vec3(0, 1, 0)).scale(.55 * share * (1 - share) * 2);
+            float power = (float) Math.sin(Math.PI * share) * opacity;
+            brush.with(LightBrush.STREAK, i * 17 + cue.seed).streak(at.add(from.scale(far)).add(curl), at.add(from.scale(near)).add(curl.scale(.8)), .008, .05, mix(color, WHITE, share * .5), power * .2F, power, i * 3);
+        }
+    }
+
+    /** A swung blade: one torn crescent that whips across the cone and is eaten from its tail. */
+    private void slash() {
+        boolean boss = cue.boss(); crescent(0, boss ? 1.55 : 1.12, boss ? .95 : .62, 1, boss ? 12 : 8.5F, 1);
+        if (boss) { crescent(1.1F, .95, .55, .82, 10, .75F); }
+        if (age < 5) { brush.with(LightBrush.ORB, cue.seed).disc(point(0, extent * .62, boss ? 1.3 : 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * .8) * .8F); }
+        for (int i = 0; i < 3; i++) {
+            double angle = (i - 1) * zone.width() * .62; sparks(point(Math.sin(angle) * extent * .7, Math.cos(angle) * extent * .7, .5), effect.point(-Math.cos(angle), Math.sin(angle)).subtract(effect.origin()), boss ? 16 : 7, boss ? .62 : .42, .045, boss ? 15 : 11, colors.blast(), 40 + i, (2 - i) * .8F);
+        }
+    }
+    private void crescent(float late, double height, double rise, double reach, float life, float strength) {
+        float t = age - late; if (t <= 0 || t >= life) { return; }
+        double half = zone.width() * 1.06, head = ease(t / 2.6), tail = Math.pow(Mth.clamp((t - 1.4) / (life - 1.4), 0, 1), .8) * .92; if (head - tail < .02) { return; }
+        float power = (float) (strength * (1 - .85 * Math.pow(Mth.clamp((t - 2.2) / (life - 2.2), 0, 1), 1.5))); int steps = 34; double[] rows = {0, .06, .22, .55, 1};
+        double outer = extent * reach * (.93 + .05 * ease(t / 3)); int seed = cue.seed + (int) (late * 10);
+        for (int i = 0; i < steps; i++) {
+            double u0 = i / (double) steps, u1 = (i + 1) / (double) steps;
+            for (int row = 0; row + 1 < rows.length; row++) {
+                brush.with(LightBrush.BLADE, seed);
+                blade(u0, rows[row], tail, head, half, outer, height, rise, power); blade(u1, rows[row], tail, head, half, outer, height, rise, power);
+                blade(u1, rows[row + 1], tail, head, half, outer, height, rise, power); blade(u0, rows[row + 1], tail, head, half, outer, height, rise, power);
+            }
+            // The sheet is seen edge-on at eye level; its cutting edge has a body of its own there.
+            if (i % 2 == 0) {
+                double u2 = Math.min(1, u0 + 2D / steps); var a = blade(u0, 0, tail, head, half, outer, height, rise); var b = blade(u2, 0, tail, head, half, outer, height, rise);
+                brush.with(LightBrush.STREAK, seed).streak(a, b, .10 * thick(u0), .10 * thick(u2), mix(colors.blast(), PALE, .35), power * (float) (u0 * .95), power * (float) (u2 * .95), u0 * 9);
+            }
+        }
+    }
+    private static double thick(double u) { return Math.pow(u, .65) * (1 - Math.pow(u, 12)); }
+    private Vec3 blade(double u, double v, double tail, double head, double half, double outer, double height, double rise) {
+        double s = tail + (head - tail) * u, angle = half * (1 - 2 * s), depth = outer * .58 * thick(u), radius = outer - depth * v;
+        return point(Math.sin(angle) * radius, Math.cos(angle) * radius, height + rise * (.5 - s) - depth * v * .22);
+    }
+    private void blade(double u, double v, double tail, double head, double half, double outer, double height, double rise, float power) {
+        float plain = LightBrush.detailed() ? power : power * (float) ((1 - v) * (1 - v) * Math.min(1, u * 1.6)) * .8F;
+        brush.vertex(blade(u, v, tail, head, half, outer, height, rise), mix(mix(colors.hot(), PALE, .25), colors.tint(), v * 1.5), plain, u, v);
+    }
+
+    /** A lunge: a lance of light down the lane, air rings where it breaks through, strands torn along with it. */
+    private void thrust() {
+        float life = 9; if (age < life) {
+            double tip = extent * 1.02 * ease(age / 2.1), tail = extent * lazy((age - 1.2) / (life - 1.5)); float power = (float) (1 - Math.pow(age / life, 2.2)); double height = 1.15, wide = .34 * (1 - .5 * age / life), mid = tail + (tip - tail) * .72;
+            brush.with(LightBrush.STREAK, cue.seed); brush.streak(point(0, tail, height), point(0, mid, height), .02, wide, colors.blast(), power * .25F, power, 0); brush.streak(point(0, mid, height), point(0, tip, height), wide, .01, mix(colors.blast(), PALE, .4), power, power, mid - tail);
+            brush.streak(point(0, tail + (tip - tail) * .3, height), point(0, tip, height), .01, .09, PALE, 0, power, 4);
+            var random = random(3);
+            for (int i = 0; i < 9; i++) {
+                double side = (random.nextDouble() * 2 - 1) * zone.width() * .85, high = .25 + random.nextDouble() * 1.5, lag = random.nextDouble() * 1.6, from = extent * lazy((age - lag - 1.6) / 6), to = extent * (.75 + .25 * random.nextDouble()) * ease((age - lag * .6) / 2.4), pull = 1 - .55 * to / extent;
+                if (to > from) { brush.with(LightBrush.STREAK, cue.seed + i * 13).streak(point(side, from, high), point(side * pull, to, height + (high - height) * pull), .008, .045, mix(colors.blast(), PALE, random.nextDouble() * .6), 0, power * .8F, i); }
+            }
+        }
+        var right = effect.point(1, 0).subtract(effect.origin()); var up = new Vec3(0, 1, 0);
+        for (int i = 0; i < 3; i++) {
+            double along = extent * (.30 + .28 * i); float t = age - (.5F + .45F * i); if (t <= 0 || t > 7) { continue; } float left = 1 - t / 7;
+            brush.with(LightBrush.RING, cue.seed + i * 29).ring(point(0, along + .5 * ease(t / 7), 1.15), right, up, (.18 + .75 * ease(t / 5)) * (1 - .14 * i), .10 + .10 * t / 7, mix(PALE, colors.blast(), .45), left * left * .9F);
+        }
+        sparks(point(0, extent * .92, 1), effect.point(0, 1).subtract(effect.origin()), 12, .5, .04, 12, colors.blast(), 50, 1.6F);
+    }
+
+    /** A blow into the floor: a white core, jets of hot dirt, a wall of fire racing up the edge. */
+    private void slam() {
+        boolean boss = cue.boss();
+        if (age < 6) { brush.with(LightBrush.ORB, cue.seed).disc(origin.add(0, extent * .16, 0), extent * (.32 + .34 * ease(age / 2.5)), mix(colors.blast(), PALE, .3), (float) Math.exp(-age * .62) * (.25F + .75F * flash)); }
+        var random = random(9); int jets = Math.round((boss ? 20 : 10) * new float[] {.5F, .75F, 1}[FxSettings.quality()]);
+        for (int i = 0; i < jets; i++) {
+            double angle = (i + random.nextDouble() * .8) * Math.PI * 2 / jets, start = extent * (.10 + .42 * random.nextDouble()), lean = .35 + random.nextDouble() * .75, length = extent * (boss ? .42 : .36) * (.5 + random.nextDouble()); float life = 6 + random.nextFloat() * 7, t = age - random.nextFloat() * 1.2F; if (t <= 0 || t >= life) { continue; }
+            var way = new Vec3(Math.sin(angle) * lean, 1, Math.cos(angle) * lean).normalize(); double shot = ease(t / 3.2), drained = Math.pow(t / life, 1.6); float power = (float) Math.pow(1 - t / life, 1.3);
+            var root = point(Math.sin(angle) * start, Math.cos(angle) * start, 0); var turned = effect.point(way.x, way.z).subtract(effect.origin()).add(0, way.y, 0);
+            brush.with(LightBrush.STREAK, cue.seed + i * 7).streak(root.add(turned.scale(length * drained)), root.add(turned.scale(length * (.25 + .75 * shot))), (boss ? .20 : .12) * (1 - drained * .6), .01, mix(colors.blast(), PALE, .35 * power), power, power * .7F, i);
+        }
+        if (age < 11) { float left = 1 - age / 11; curtain((boss ? 2.6 : 1.3) * (.35 + .65 * ease(age / 3)), colors.blast(), left * left * (.35F + .55F * flash)); }
+        sparks(origin.add(0, .3, 0), null, boss ? 70 : 24, boss ? .78 : .5, .050, boss ? 24 : 15, colors.blast(), 60, 0);
+    }
+
+    /** A charge ploughs the air: two torn sheets thrown off the shoulders, strands dragged behind. */
+    private void dash() {
+        double front = progress * extent; boolean moving = age < cue.length() + 1; float power = moving ? 1 : Math.max(0, 1 - (age - cue.length()) / 6); if (power <= 0) { return; }
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 0; i < 7; i++) {
+                double near = i / 7D, far = (i + 1) / 7D; brush.with(LightBrush.FLAME, cue.seed + side);
+                var a = point(side * (.25 + zone.width() * 1.15 * Math.pow(near, .7)), Math.max(0, front + .7 - 3.2 * near), 0); var b = point(side * (.25 + zone.width() * 1.15 * Math.pow(far, .7)), Math.max(0, front + .7 - 3.2 * far), 0);
+                brush.sheet(a, b, 1.7 - .9 * near, near * 3.2 - time * .35, far * 3.2 - time * .35, colors.blast(), power * (float) (1 - near), power * (float) (1 - far));
+            }
+        }
+        var random = random(21);
+        for (int i = 0; i < 16; i++) {
+            double side = (random.nextDouble() * 2 - 1) * zone.width(), high = .15 + random.nextDouble() * 2.1, length = 1.4 + random.nextDouble() * 2.6, beat = time * .16 + random.nextDouble(), back = (beat - Math.floor(beat)) * 1.6, to = front + .4 - back, from = Math.max(0, to - length); if (to <= from) { continue; }
+            brush.with(LightBrush.STREAK, cue.seed + i * 11).streak(point(side, from, high), point(side, to, high), .006, .05, mix(colors.blast(), PALE, random.nextDouble() * .7), 0, power * .75F, i);
+        }
+    }
+
+    private void shatter() {
+        var at = CombatEffectsClient.chest(client.level, effect).subtract(camera);
+        if (age < 6) { brush.with(LightBrush.RAYS, cue.seed).disc(at, 2.1 * (.5 + .5 * ease(age / 2)), WHITE, (float) Math.exp(-age * .55) * (.25F + .75F * flash)); }
+        if (age < 8) { var side = LightBrush.level(at); brush.with(LightBrush.RING, cue.seed).ring(at, side, at.normalize().cross(side).normalize(), .3 + 1.7 * ease(age / 7), .16 + .12 * age / 8, colors.tint(), (float) Math.pow(1 - age / 8, 1.4)); }
+        shards(at, 22, 1.9, .36F, CombatPalette.INTERRUPTIBLE, 24); sparks(at, null, 22, .46, .035, 14, CombatPalette.INTERRUPTIBLE.tint(), 70, 0);
+    }
+
+    private void arrival() {
+        boolean boss = effect.style() == CombatEffect.Style.BOSS; float shut = 1 - (float) lazy((progress - .35) / .65); double grown = ease(progress * 4);
+        brush.with(LightBrush.BEAM, cue.seed).beam(origin, extent * (.95 - .55 * progress) * shut, (boss ? 9 : 3.6) * grown, colors.tint(), .85F * shut);
+        var random = random(5); int strands = boss ? 30 : 12;
+        for (int i = 0; i < strands; i++) {
+            double angle = random.nextDouble() * Math.PI * 2, radius = extent * (.25 + .7 * random.nextDouble()), late = random.nextDouble() * .45, t = (progress - late) / .5; if (t <= 0 || t >= 1) { continue; } double high = (boss ? 4.5 : 2.1) * t * (.6 + .7 * random.nextDouble()), turned = angle + t * 1.4, pull = 1 - .5 * t;
+            var from = point(Math.sin(turned - .22) * radius * pull, Math.cos(turned - .22) * radius * pull, Math.max(0, high - .55)); var to = point(Math.sin(turned) * radius * pull, Math.cos(turned) * radius * pull, high);
+            brush.with(LightBrush.STREAK, i * 7 + cue.seed).streak(from, to, .006, .045, mix(colors.tint(), WHITE, .25), 0, (float) Math.sin(Math.PI * t), i);
+        }
+    }
+
+    private void shockwave() {
+        boolean boss = cue.boss(); var chest = CombatEffectsClient.chest(client.level, effect).subtract(camera);
+        if (effect.kind() == CombatEffect.Kind.DEFEAT) {
+            // Narrow at first, thrown wide open, then pulled thin: a beam that only fades looks switched off.
+            float left = 1 - progress; double wide = (boss ? 1.7 : .6) * (.25 + ease(age / 4)) * Math.pow(left, 1.3);
+            brush.with(LightBrush.BEAM, cue.seed).beam(origin, wide, (boss ? 18 : 6) * ease(age / 3.5), colors.tint(), .95F * (float) Math.pow(left, .7));
+            brush.with(LightBrush.POOL, cue.seed).flatDisc(origin.add(0, .04, 0), (boss ? 3.6 : 1.3) * ease(age / 5), colors.tint(), .9F * (float) Math.pow(left, .8));
+            if (age < 10) { brush.with(LightBrush.RAYS, cue.seed).disc(origin.add(0, boss ? 1.6 : 1, 0), (boss ? 5 : 2) * (.5 + .5 * ease(age / 3)), colors.hot(), (float) Math.exp(-age * .32) * (.25F + .75F * flash)); }
+            shards(origin.add(0, boss ? 1.6 : 1, 0), boss ? 64 : 20, boss ? 4.6 : 2, boss ? .62F : .30F, boss ? CombatPalette.VICTORY : CombatPalette.STARRED, cue.length());
+            sparks(origin.add(0, boss ? 1.4 : .9, 0), null, boss ? 80 : 26, boss ? .55 : .36, .012, boss ? 38 : 22, colors.tint(), 80, 0); return;
+        }
+        boolean seal = effect.style() == CombatEffect.Style.SEAL, rage = effect.style() == CombatEffect.Style.ENRAGE;
+        if (age < 9) { brush.with(rage ? LightBrush.ORB : LightBrush.RAYS, cue.seed).disc(chest, (rage ? 2.6 : 3) * (.45 + .55 * ease(age / 3)), colors.hot(), (float) Math.exp(-age * .4) * (.25F + .75F * flash)); }
+        if (rage) {
+            // The fire that stays on it afterwards first erupts far over its head.
+            var feet = chest.subtract(0, chest.y - origin.y, 0); float left = (float) Math.pow(1 - progress, 1.2); double up = ease(age / 3.5);
+            brush.with(LightBrush.AURA, cue.seed).aura(feet, 2.1 + 1.1 * up, 7.5 * up * (.55 + .45 * left), .9, colors.tint(), left);
+            brush.with(LightBrush.AURA, cue.seed + 40).aura(feet, 1.3 + .8 * up, 4.6 * up * (.5 + .5 * left), -.7, mix(colors.tint(), colors.hot(), .5), left * .55F);
+        }
+        if (seal && progress < .8F) {
+            var random = random(31);
+            for (int i = 0; i < 34; i++) {
+                var way = new Vec3(random.nextGaussian(), random.nextGaussian() * .8, random.nextGaussian()).normalize(); double t = (progress - random.nextDouble() * .35) / .4; if (t <= 0 || t >= 1) { continue; } double far = 4.5 * (1 - t * t);
+                brush.with(LightBrush.STREAK, i * 5).streak(chest.add(way.scale(far + .9)), chest.add(way.scale(Math.max(1, far))), .008, .07, mix(colors.tint(), WHITE, t * .6), 0, (float) Math.sin(Math.PI * t), i);
+            }
+        } else if (!seal) { sparks(chest, null, 48, .6, rage ? .010 : .030, 24, colors.tint(), 90, 0); }
+    }
+
+    /** Fire that stays on a boss once it is enraged. */
+    static void aura(LightBrush brush, Entity boss, Vec3 camera, float time, float partial) {
+        var feet = boss.getPosition(partial).subtract(camera); double wide = boss.getBbWidth(), high = boss.getBbHeight(); var palette = CombatPalette.ENRAGE;
+        if (FxSettings.quality() > 0) {
+            double beat = 1 + .05 * Math.sin(time * .27) + .03 * Math.sin(time * .71);
+            brush.with(LightBrush.AURA, 11).aura(feet, wide * 1.75 * beat, high * 1.55 * beat, wide * .55, palette.tint(), .95F);
+            brush.with(LightBrush.AURA, 90).aura(feet, wide * 1.15, high * .62 * beat, -wide * .6, mix(palette.tint(), palette.hot(), .5), .42F);
+        }
+        int embers = Math.round(14 * FxSettings.density());
+        for (int i = 0; i < embers; i++) {
+            double beat = time * (.028 + .012 * (i % 4) / 3) + i * .381, t = beat - Math.floor(beat); var random = new Random((long) Math.floor(beat) * 6151 + i * 97L); double angle = random.nextDouble() * Math.PI * 2 + t * 1.6, radius = wide * (.45 + .55 * random.nextDouble()), y = high * (.1 + 1.25 * t);
+            var at = feet.add(Math.cos(angle) * radius, y, Math.sin(angle) * radius); brush.with(LightBrush.STREAK, i * 3).streak(at.add(0, -.16, 0), at, .004, .028, mix(palette.hot(), palette.tint(), t), 0, (float) Math.sin(Math.PI * t), i);
+        }
+    }
+
+    /** Torn light along the edge of the zone, over the real floor. */
+    private void curtain(double height, Vector3f color, float alpha) {
+        var points = cue.rim(); int size = points.size(); if (alpha <= .003F) { return; } double along = 0;
+        var base = new Vec3[size]; for (int i = 0; i < size; i++) { var flat = effect.point(points.get(i)[0], points.get(i)[1]).subtract(effect.origin()); base[i] = flat.add(0, cue.ground.height(flat.x, flat.z), 0); }
+        brush.with(LightBrush.FLAME, cue.seed);
+        for (int i = 0; i < size; i++) {
+            var from = base[i]; var to = base[(i + 1) % size]; double step = from.distanceTo(to);
+            // Skip the riser between two floor levels: a slanted strip there reads as a tear.
+            if (Math.abs(from.y - to.y) <= .6) { brush.sheet(origin.add(from), origin.add(to), height, along, along + step, color, alpha * level(base, i), alpha * level(base, (i + 1) % size)); }
+            along += step;
+        }
+    }
+    /** 0 where the floor steps up or down, 1 a few points away, so the light ends softly there instead of with a hard side. */
+    private static float level(Vec3[] base, int at) {
+        for (int step = 1; step <= 4; step++) {
+            if (Math.abs(base[(at + step) % base.length].y - base[at].y) > .6 || Math.abs(base[(at + base.length - step) % base.length].y - base[at].y) > .6) { return (step - 1) / 4F; }
+        }
+        return 1;
+    }
+
+    /**
+     * Hot splinters drawn as short lines along their own path. They leave together, slow in the air, fall, skip once off
+     * the floor and go out at different times. {@code way} aims them; null throws them up and out in all directions.
+     */
+    private void sparks(Vec3 at, Vec3 way, int full, double speed, double weight, float life, Vector3f color, int salt, float late) {
+        int count = Math.round(full * FxSettings.density()); if (age - late > life * 1.1F + 2 || count == 0) { return; } var random = random(salt); double floor = origin.y + .03;
+        for (int i = 0; i < count; i++) {
+            double yaw = random.nextDouble() * Math.PI * 2, lift = way == null ? .15 + random.nextDouble() * 1.2 : random.nextDouble() * .7, flat = .35 + random.nextDouble() * .65; var go = new Vec3(Math.cos(yaw) * flat, lift, Math.sin(yaw) * flat);
+            if (way != null) { go = way.scale(1.1).add(go.scale(.55)); }
+            go = go.normalize().scale(speed * (.35 + .65 * random.nextDouble())); float lasts = life * (.4F + .6F * random.nextFloat()), t = age - late - random.nextFloat() * 1.5F; double size = .018 + .030 * random.nextDouble(); if (t <= 0 || t >= lasts) { continue; }
+            float share = t / lasts, power = (1 - share * share) * (.65F + .35F * (float) Math.sin(t * 2.3 + i)); var tip = flight(at, go, weight, t, floor); var end = flight(at, go, weight, Math.max(0, t - 1.5 + share * .6), floor);
+            brush.with(LightBrush.STREAK, i).streak(end, tip, .003, size * (1 - share * .5), share < .3 ? mix(PALE, color, share / .3) : color, 0, power, i);
+        }
+    }
+    /** Where something thrown is after some ticks, with air drag, gravity and one low skip off the floor. */
+    public static Vec3 flight(Vec3 at, Vec3 speed, double weight, double t, double floor) {
+        double drag = .11, far = (1 - Math.exp(-drag * t)) / drag, y = at.y + speed.y * far - weight * t * t / 2; if (y < floor) { y = floor + (floor - y) * .22; }
+        return new Vec3(at.x + speed.x * far, y, at.z + speed.z * far);
+    }
+
+    /** Solid crystal splinters, lit from one side, that burst, hang, tumble and shrink out one after another. */
+    private void shards(Vec3 at, int full, double reach, float size, CombatPalette colors, float life) {
+        int count = Math.round(full * new float[] {0, .6F, 1}[FxSettings.quality()]); var random = random(2);
+        for (int i = 0; i < count; i++) {
+            double yaw = random.nextDouble() * Math.PI * 2, lift = random.nextDouble() * 1.6 - .5, flat = Math.sqrt(Math.max(0, 1 - Math.min(1, lift * lift))), far = reach * (.30 + random.nextDouble() * .70) * (1 - Math.exp(-age * .30)); float lasts = life * (.45F + .55F * random.nextFloat()), share = age / lasts;
+            double length = size * (.45 + random.nextDouble() * .75), wide = length * (.20 + .16 * random.nextDouble()), sink = .0035 * age * age * random.nextDouble(); double tiltX = random.nextDouble() * 6.28 + age * (random.nextDouble() - .5) * .42, tiltY = random.nextDouble() * 6.28 + age * (random.nextDouble() - .5) * .55; boolean pale = random.nextInt(4) == 0; if (share >= 1) { continue; }
+            double left = 1 - Math.pow(share, 3); length *= left; wide *= left; var center = at.add(Math.cos(yaw) * flat * far, lift * far * .75 - sink, Math.sin(yaw) * flat * far);
+            var axis = new Vec3(Math.cos(tiltY) * Math.sin(tiltX), Math.cos(tiltX), Math.sin(tiltY) * Math.sin(tiltX)); var side = axis.cross(new Vec3(.31, .22, .92)).normalize(); var other = axis.cross(side); Vec3 top = axis.scale(length), bottom = axis.scale(-length * .62); var belt = new Vec3[5];
+            for (int k = 0; k < 5; k++) { double a = k * Math.PI * 2 / 5; belt[k] = side.scale(Math.cos(a) * wide).add(other.scale(Math.sin(a) * wide)).add(axis.scale(length * .12 * (k % 2))); }
+            var tint = pale ? colors.hot() : colors.tint(); brush.with(LightBrush.FACET, i * 5);
+            for (int k = 0; k < 5; k++) { face(center, top, belt[k], belt[(k + 1) % 5], tint); face(center, bottom, belt[(k + 1) % 5], belt[k], tint); }
+        }
+    }
+    private void face(Vec3 center, Vec3 a, Vec3 b, Vec3 c, Vector3f tint) {
+        var normal = b.subtract(a).cross(c.subtract(a)).normalize(); if (normal.dot(a.add(b).add(c)) < 0) { normal = normal.scale(-1); }
+        var middle = center.add(a.add(b).add(c).scale(1 / 3D)); if (normal.dot(middle) > 0) { return; }
+        // Dark on the far side of the light, a hard glint where a face mirrors it towards the camera.
+        double lit = Math.max(0, normal.dot(SUN)), gleam = Math.pow(Math.max(0, normal.scale(2 * normal.dot(SUN)).subtract(SUN).dot(middle.normalize().scale(-1))), 9); float shade = (float) (.34 + .66 * lit);
+        brush.facet(center.add(a), center.add(b), center.add(c), new Vector3f(tint).mul(shade).lerp(WHITE, (float) Math.min(.85, gleam)), LightBrush.detailed() ? 1 : .8F);
+    }
+}
