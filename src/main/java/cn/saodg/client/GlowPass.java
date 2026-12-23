@@ -54,7 +54,8 @@ public final class GlowPass {
     private static Buffer light;
     /** The world as it was before the effects, colour and depth. */
     private static TextureTarget world;
-    private static boolean failed, open, used;
+    /** Allowed this frame; really collecting, decided when the first effect asks; something was drawn. */
+    private static boolean failed, ready, open, used;
     private static int idle;
 
     /** One source of light in view space. */
@@ -68,25 +69,30 @@ public final class GlowPass {
     /** Needs its own shader and the detailed surfaces, which a shader pack cannot draw; the lowest effect quality leaves it out. */
     static boolean usable(boolean loaded, boolean broken, boolean detailed, int quality) { return loaded && !broken && detailed && quality > 0; }
     /** Strength of the halo. Without flashes half of it stays, so light still looks like light. */
-    static float bloom(float flash) { return .30F * (.5F + .5F * flash); }
+    static float bloom(float flash) { return .45F * (.5F + .5F * flash); }
     /** Bent air is motion on the screen: whoever turned off flashes or shaking does not want it. */
     static float bend(float flash, float shake) { return flash <= 0 ? 0 : flash * Math.min(1, shake); }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST) public static void begin(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) { return; }
-        open = used = false; LAMPS.clear(); RINGS.clear();
+        ready = open = used = false; LAMPS.clear(); RINGS.clear();
         var matrix = WorldStage.begin(event); if (matrix == null) { return; }
         if (!usable(shader != null, failed, !CombatEffectsRenderer.plain(), FxSettings.quality())) { release(); return; }
-        // Portal and minimap mods draw the world a second time into buffers of their own; there the effects are drawn directly.
-        var main = Minecraft.getInstance().getMainRenderTarget();
-        open = main.useDepth && main.width > 0 && main.height > 0 && GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) == main.frameBufferId; VIEW.set(matrix);
+        ready = true; VIEW.set(matrix);
     }
     /** Whether this frame is being collected: glowing things go here, warnings wait for the finished picture. */
-    public static boolean collecting() { return open; }
+    public static boolean collecting() {
+        if (ready) {
+            // Portal and minimap mods draw the world a second time into buffers of their own; there the effects are drawn directly.
+            ready = false; var main = Minecraft.getInstance().getMainRenderTarget();
+            open = main.useDepth && main.width > 0 && main.height > 0 && GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) == main.frameBufferId;
+        }
+        return open;
+    }
 
     /** Draws into the light buffer while it is open, otherwise straight onto the picture. */
     public static void paint(Runnable shapes) {
-        if (!open) { shapes.run(); return; }
+        if (!collecting()) { shapes.run(); return; }
         var main = Minecraft.getInstance().getMainRenderTarget();
         try { if (!used) { prepare(main); } GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, light.frame); }
         catch (RuntimeException error) { fail(error); main.bindWrite(false); }
@@ -115,8 +121,8 @@ public final class GlowPass {
     }
 
     @SubscribeEvent(priority = EventPriority.LOW) public static void finish(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !open) { return; }
-        open = false; if (!used) { if (light != null && ++idle > IDLE_FRAMES) { release(); } return; } idle = 0;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) { return; }
+        boolean drawn = open && used; ready = open = false; if (!drawn) { if (light != null && ++idle > IDLE_FRAMES) { release(); } return; } idle = 0;
         var main = Minecraft.getInstance().getMainRenderTarget(); var previous = RenderSystem.getShader();
         boolean test = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), blend = GL11.glIsEnabled(GL11.GL_BLEND), cull = GL11.glIsEnabled(GL11.GL_CULL_FACE), mask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
         try {
@@ -183,10 +189,10 @@ public final class GlowPass {
 
     /** A driver that cannot do this keeps the direct look until resources are loaded again. */
     private static void fail(RuntimeException error) {
-        failed = true; open = false; com.mojang.logging.LogUtils.getLogger().warn("Combat glow is off, effects are drawn directly", error); release();
+        failed = true; ready = open = false; com.mojang.logging.LogUtils.getLogger().warn("Combat glow is off, effects are drawn directly", error); release();
     }
     /** The shared picture is only needed in a world: a client level that goes away takes the buffers with it. */
-    @SubscribeEvent public static void unload(LevelEvent.Unload event) { if (event.getLevel().isClientSide()) { open = false; release(); } }
+    @SubscribeEvent public static void unload(LevelEvent.Unload event) { if (event.getLevel().isClientSide()) { ready = open = false; release(); } }
     private static void release() {
         LightBrush.depth(0, 0); if (light != null) { light.free(); } light = null; idle = 0;
         for (int i = 0; i < LEVELS; i++) { if (SMALLER[i] != null) { SMALLER[i].free(); } if (WIDER[i] != null) { WIDER[i].free(); } SMALLER[i] = WIDER[i] = null; }

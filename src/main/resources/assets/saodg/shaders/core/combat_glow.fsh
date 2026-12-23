@@ -39,12 +39,17 @@ vec3 emitted(vec2 at) {
 }
 vec3 tap(vec2 at) { return Pass == 0 ? emitted(at) : texture(Source, at).rgb; }
 
-/** Overlapping light runs far past 1. Bring it back while keeping its colour; only the very hottest core turns white. */
+/**
+ * Overlapping light runs far past 1. Two ways to bring it back: scaling keeps the colour but turns hot parts into one flat
+ * tone, squeezing each channel by itself lets orange run through yellow to white. Mixed, there is a hot core and still a colour.
+ */
 vec3 tone(vec3 c) {
-    float high = peak(c), knee = 0.74;
+    const float knee = 0.70, room = 1.0 - knee;
+    float high = peak(c);
     if (high <= knee) { return c; }
-    float shown = knee + (1.0 - knee) * (1.0 - exp(-(high - knee) / (1.0 - knee) * 0.6));
-    return mix(c * (shown / high), vec3(shown), 0.65 * smoothstep(2.4, 8.0, high));
+    vec3 kept = c * (knee + room * (1.0 - exp(-(high - knee) / room * 0.60))) / high;
+    vec3 burnt = min(c, vec3(knee)) + room * (1.0 - exp(-max(c - knee, vec3(0.0)) / room * 0.60));
+    return mix(kept, burnt, 0.66 * smoothstep(1.0, 2.8, high));
 }
 
 vec3 place(ivec2 pixel, ivec2 size) {
@@ -58,7 +63,7 @@ vec3 slope(vec3 at, vec3 before, vec3 after) { return abs(before.z - at.z) < abs
 vec3 shine(vec3 at, vec3 normal, vec4 from, vec4 tint) {
     vec3 way = from.xyz - at;
     float far = length(way), share = far / max(from.w, 0.01), fall = max(0.0, 1.0 - share * share);
-    return tint.rgb * tint.w * fall * fall / (1.0 + 2.5 * share * share) * (0.26 + 0.74 * max(0.0, dot(normal, way / max(far, 0.001))));
+    return tint.rgb * tint.w * fall * fall / (1.0 + 1.6 * share * share) * (0.34 + 0.66 * max(0.0, dot(normal, way / max(far, 0.001))));
 }
 
 void main() {
@@ -99,9 +104,11 @@ void main() {
                 vec3 sum = vec3(0.0);
                 for (int i = 0; i < LightCount; i++) { sum += i < 4 ? shine(here, normal, PlacesA[i], ColorsA[i]) : shine(here, normal, PlacesB[i - 4], ColorsB[i - 4]); }
                 // At night the picture is almost black, so some of the material's own colour is added back or there would be
-                // nothing for the light to show. In daylight it mostly tints: seams and texture stay visible.
-                vec3 lit = sum * (world * 1.35 + world / (luma(world) + 0.16) * 0.17);
-                world += lit * max(vec3(0.0), 1.0 - world) / (1.0 + 0.9 * lit);
+                // nothing for the light to show. A sunlit white floor has no room to get brighter: there everything the light
+                // lacks steps back instead, the way an eye adapts, so fire turns snow orange and seams stay visible.
+                sum *= mix(1.70, 0.45, smoothstep(0.05, 0.90, luma(world)));
+                world += sum * (world * 1.5 + world / (luma(world) + 0.16) * 0.70);
+                world = mix(min(world, 1.0), world / max(1.0, peak(world)), 0.85);
             }
         }
     }

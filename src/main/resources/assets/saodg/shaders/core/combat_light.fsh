@@ -107,7 +107,7 @@ void main() {
         flame *= soft(0.35);
         color = burning(color, clamp((shape * 0.95 + (0.5 - at.y) * 0.15) * (0.30 + 1.15 * lick), 0.0, 1.0));
         light = glow * flame * (0.55 + 1.2 * heart);
-        cover = light * 0.80;
+        cover = light * (Far > 0.0 ? 0.95 : 0.80); // Thin fire in front of a blue sky turns pink.
     } else if (material == AURA) {
         // x across, -1 to 1, y from the feet (0) to the tips (1): fire that streams up around a body standing in front of it.
         float side = abs(at.x), pull = fbm(vec2(at.x * 1.4 + seed, at.y * 1.1 - time * 1.5));
@@ -118,7 +118,7 @@ void main() {
         flame *= soft(0.45); rim *= soft(0.45);
         color = burning(color, clamp((shape * 0.62 + (0.45 - at.y) * 0.20) * (0.25 + 1.25 * lick), 0.0, 1.0));
         light = glow * flame * (0.22 + 0.85 * smoothstep(0.35, 0.80, lick) * (0.55 + 0.65 * fine) + rim * 0.55);
-        cover = light * 0.70;
+        cover = light * (Far > 0.0 ? 0.95 : 0.70);
     } else if (material == RAYS) {
         // x and y inside a unit disc facing the camera: light escaping between solid things.
         float r = length(at); vec2 around = turn(at / max(r, 0.001), time * 0.35);

@@ -80,7 +80,7 @@ public final class BlastLight {
 
     /** A swung blade: one torn crescent that whips across the cone and is eaten from its tail. */
     private void slash() {
-        boolean boss = cue.boss(); double swept = zone.width() * (1 - 2 * ease(age / 2.6)); GlowPass.light(point(Math.sin(swept) * extent * .6, Math.cos(swept) * extent * .6, boss ? 1.5 : 1.1), extent * (boss ? 1.25 : 1.1) + 1, colors.blast(), (boss ? 1.5 : 1.1) * Math.exp(-age * .30));
+        boolean boss = cue.boss(); double swept = zone.width() * (1 - 2 * ease(age / 2.6)); GlowPass.light(point(Math.sin(swept) * extent * .6, Math.cos(swept) * extent * .6, boss ? 1.5 : 1.1), extent * (boss ? 1.25 : 1.1) + 1, colors.blast(), (boss ? 1.9 : 1.3) * Math.exp(-age * .22));
         crescent(0, boss ? 1.55 : 1.12, boss ? .95 : .62, 1, boss ? 12 : 8.5F, 1);
         if (boss) { crescent(1.1F, .95, .55, .82, 10, .75F); }
         if (age < 5) { brush.with(LightBrush.ORB, cue.seed).disc(point(0, extent * .62, boss ? 1.3 : 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * .8) * .8F); }
@@ -119,7 +119,7 @@ public final class BlastLight {
 
     /** A lunge: a lance of light down the lane, air rings where it breaks through, strands torn along with it. */
     private void thrust() {
-        float life = 9; GlowPass.light(point(0, extent * (.25 + .6 * ease(age / 2.1)), 1.2), extent * .75 + 1.5, colors.blast(), 1.2 * Math.exp(-age * .30)); if (age < life) {
+        float life = 9; GlowPass.light(point(0, extent * (.25 + .6 * ease(age / 2.1)), 1.2), extent * .75 + 1.5, colors.blast(), 1.3 * Math.exp(-age * .22)); if (age < life) {
             double tip = extent * 1.02 * ease(age / 2.1), tail = extent * lazy((age - 1.2) / (life - 1.5)); float power = (float) (1 - Math.pow(age / life, 2.2)); double height = 1.15, wide = .34 * (1 - .5 * age / life), mid = tail + (tip - tail) * .72;
             brush.with(LightBrush.STREAK, cue.seed); brush.streak(point(0, tail, height), point(0, mid, height), .02, wide, colors.blast(), power * .25F, power, 0); brush.streak(point(0, mid, height), point(0, tip, height), wide, .01, mix(colors.blast(), PALE, .4), power, power, mid - tail);
             brush.streak(point(0, tail + (tip - tail) * .3, height), point(0, tip, height), .01, .09, PALE, 0, power, 4);
@@ -141,7 +141,7 @@ public final class BlastLight {
     private void slam() {
         boolean boss = cue.boss();
         // A flash that lights the room, then the glow of hot stone for as long as the cracks hold it.
-        GlowPass.light(origin.add(0, extent * .22, 0), extent * (boss ? 2.3 : 1.7), colors.blast(), (boss ? 2.1 : 1.3) * Math.exp(-age * .24) + .50 * Math.exp(-age * .07));
+        GlowPass.light(origin.add(0, extent * .45, 0), extent * (boss ? 2.4 : 2), colors.blast(), (boss ? 2.1 : 1.3) * Math.exp(-age * .24) + .50 * Math.exp(-age * .07));
         if (age < 12) { GlowPass.warp(origin.add(0, .6, 0), extent * (.35 + 1.5 * ease(age / 11)), (boss ? 9 : 4) * Math.pow(1 - age / 12, 1.6)); }
         if (age < 6) { brush.with(LightBrush.ORB, cue.seed).disc(origin.add(0, extent * .16, 0), extent * (.32 + .34 * ease(age / 2.5)), mix(colors.blast(), PALE, .3), (float) Math.exp(-age * .62) * (.25F + .75F * flash)); }
         var random = random(9); int jets = Math.round((boss ? 20 : 10) * new float[] {.5F, .75F, 1}[FxSettings.quality()]);
@@ -196,7 +196,7 @@ public final class BlastLight {
         boolean boss = cue.boss(); var chest = CombatEffectsClient.chest(client.level, effect).subtract(camera);
         if (effect.kind() == CombatEffect.Kind.DEFEAT) {
             // Narrow at first, thrown wide open, then pulled thin: a beam that only fades looks switched off.
-            GlowPass.light(origin.add(0, boss ? 2.2 : 1.1, 0), boss ? 12 : 4.5, colors.tint(), (boss ? 1.3 : .8) * Math.sqrt(1 - progress) + 1.1 * Math.exp(-age * .25));
+            GlowPass.light(origin.add(0, boss ? 2.2 : 1.1, 0), boss ? 13 : 6.5, colors.tint(), (boss ? 1.5 : 1.2) * Math.sqrt(1 - progress) + 1.1 * Math.exp(-age * .25));
             if (boss && age < 14) { GlowPass.warp(origin.add(0, 1.6, 0), 1 + 8 * ease(age / 13), 7 * Math.pow(1 - age / 14, 1.6)); }
             float left = 1 - progress; double wide = (boss ? 1.7 : .6) * (.25 + ease(age / 4)) * Math.pow(left, 1.3);
             brush.with(LightBrush.BEAM, cue.seed).beam(origin, wide, (boss ? 18 : 6) * ease(age / 3.5), colors.tint(), .95F * (float) Math.pow(left, .7));
