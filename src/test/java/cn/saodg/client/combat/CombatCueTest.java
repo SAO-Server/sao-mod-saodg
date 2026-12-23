@@ -42,8 +42,13 @@ class CombatCueTest {
         var slam = new CombatCue(effect(0), null, 0); assertEquals(0, slam.scar(5, 0), "Nothing is broken before the blow");
         slam.apply(effect(0).as(CombatEffect.Kind.IMPACT, 0), 20);
         assertEquals(1, slam.scar(20, 0)); assertEquals(1, slam.progress(38, 0), 1.0E-6, "The burst itself is over"); assertTrue(slam.scar(38, 0) > .9F); assertFalse(slam.finished(38));
-        assertTrue(slam.scar(50, 0) < slam.scar(42, 0)); assertTrue(slam.finished(58)); assertEquals(0, slam.scar(58, 0));
+        assertTrue(slam.scar(50, 0) < slam.scar(42, 0)); assertTrue(slam.finished(64)); assertEquals(0, slam.scar(64, 0));
         var charge = new CombatCue(effect(0), null, 0); charge.apply(effect(0).as(CombatEffect.Kind.IMPACT, 12), 20); assertEquals(0, charge.scar(21, 0));
+    }
+    @Test void dustMayOutliveTheBlowThatRaisedIt() {
+        var slam = new CombatCue(effect(0), null, 0); slam.apply(effect(0).as(CombatEffect.Kind.IMPACT, 0), 20);
+        slam.dust.add(new BlastDust(Vec3.ZERO, new Vec3(.5, .02, 0), 0, 1, .9F, 20, 60, 3, new org.joml.Vector3f(1, 1, 1), 0));
+        assertFalse(slam.finished(70)); assertTrue(slam.finished(81)); assertTrue(slam.dust.isEmpty());
     }
     @Test void aDefeatedBossIsNotOneMoreAttack() {
         var zone = AttackZone.circle(14); var defeat = new CombatCue(new CombatEffect(CombatEffect.Kind.DEFEAT, CombatEffect.Style.BOSS, 4, 9, Vec3.ZERO, 0, 1, zone, 40, 0), null, 0);

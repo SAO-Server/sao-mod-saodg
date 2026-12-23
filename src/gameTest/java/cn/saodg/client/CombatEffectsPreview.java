@@ -160,7 +160,8 @@ public final class CombatEffectsPreview {
         shot(308, "13-cleave-windup"); at(320, () -> { attack(4); end("cleave", Kind.IMPACT, 0); }); shot(324, "14-cleave-impact");
         at(350, () -> { attack(1); windup("slam", "boss", Style.BOSS, AttackZone.circle(5), floor(0, 4), new Vec3(0, 0, 1), 30, 0); });
         shot(372, "15-slam-windup"); at(380, () -> { attack(4); end("slam", Kind.IMPACT, 0); }); for (int i = 0; i < 12; i++) { shot(382 + i * 3, "16-slam-impact-" + (char) ('a' + i)); }
-        at(420, () -> { attack(2); windup("charge", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.LANE, 9, 1.5), floor(0, 0), new Vec3(0, 0, 1), 30, 0); });
+        // Announced while the dust of the slam still hangs there: from impact-i on, the lane has to stay readable through it.
+        at(404, () -> { attack(2); windup("charge", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.LANE, 9, 1.5), floor(0, 0), new Vec3(0, 0, 1), 46, 0); });
         shot(440, "18-charge-windup"); at(450, () -> { attack(3); end("charge", Kind.IMPACT, 12); }); at(463, () -> attack(4)); for (int i = 1; i <= 12; i++) { int step = i; at(450 + i, () -> ACTORS.get("boss").setPos(0, FLOOR, 9 * step / 12D)); }
         shot(458, "19-charge-dash"); STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
         at(480, () -> { ACTORS.get("boss").setPos(0, FLOOR, 0); camera(0, 3.6, 9.5, 0, 1.3, 0); });
