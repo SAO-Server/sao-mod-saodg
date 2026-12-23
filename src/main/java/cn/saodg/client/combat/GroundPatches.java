@@ -28,10 +28,16 @@ final class GroundPatches {
 
     private final List<Patch> patches = new ArrayList<>();
     private final Map<Long, Float> heights = new HashMap<>();
+    private final Map<Long, List<Patch>> columns = new HashMap<>();
     private final Vec3 origin;
 
     private GroundPatches(Vec3 origin) { this.origin = origin; }
     List<Patch> patches() { return patches; }
+    /** Tops in one block column, counted in blocks from the column that holds the origin. */
+    List<Patch> column(int stepX, int stepZ) { return columns.getOrDefault(BlockPos.asLong((int) Math.floor(origin.x) + stepX, 0, (int) Math.floor(origin.z) + stepZ), List.of()); }
+    /** Offset of the origin inside its own block, to turn a relative coordinate into a {@link #column} step. */
+    double insideX() { return origin.x - Math.floor(origin.x); }
+    double insideZ() { return origin.z - Math.floor(origin.z); }
     /** Ground height below a relative point; zero (the attack's own floor) where nothing was sampled. */
     float height(double x, double z) {
         return heights.getOrDefault(BlockPos.asLong((int) Math.floor(origin.x + x), 0, (int) Math.floor(origin.z + z)), 0F);
@@ -67,10 +73,12 @@ final class GroundPatches {
         for (var box : boxes) { top = Math.max(top, box.maxY); }
         if (!reachable(level, viewer, eye, x, found + top, z)) { return; }
         heights.put(BlockPos.asLong(x, 0, z), (float) (found + top - origin.y));
+        var tops = new ArrayList<Patch>();
         for (var box : boxes) {
-            patches.add(new Patch((float) (x + box.minX - origin.x), (float) (z + box.minZ - origin.z),
+            tops.add(new Patch((float) (x + box.minX - origin.x), (float) (z + box.minZ - origin.z),
                     (float) (x + box.maxX - origin.x), (float) (z + box.maxZ - origin.z), (float) (found + box.maxY - origin.y + LIFT)));
         }
+        patches.addAll(tops); columns.put(BlockPos.asLong(x, 0, z), tops);
     }
     /** Attacks do not pass through walls. A column counts if any part of a player standing there could be reached. */
     private static boolean reachable(Level level, Entity viewer, Vec3 eye, int x, double y, int z) {

@@ -3,10 +3,12 @@
 // Ground decal for combat cues. "local" is the attack frame in blocks: x to the right of the facing, y forward.
 // zoneDistance must stay identical to AttackZone#distance: the drawn edge is the edge the server tests.
 // Output is premultiplied, so one pass can both tint dark floors and glow over bright ones.
+// ZonePainter draws the same cues from vanilla geometry for shader packs; keep the two in step.
 
 uniform vec4 ColorModulator;
 uniform vec4 Zone;    // shape (0 circle, 1 cone, 2 lane), extent, width, mode
-uniform vec4 Timing;  // progress 0..1, opacity, seconds, pattern (1 cells: can be interrupted, 0 bands: cannot)
+uniform vec4 Timing;  // progress 0..1, opacity, seconds, pattern (1 cells: can be interrupted, 0 bands: cannot, 2 thin rings: a boss is gone)
+uniform float Age;    // ticks since this mode began
 uniform vec4 Tint;
 uniform vec4 Hot;     // rgb, flash strength
 
@@ -58,33 +60,39 @@ void main() {
     vec3 color = Tint.rgb;
     float body = 0.0;   // covers the floor
     float light = 0.0;  // adds to it
+    float ink = 0.0;    // darkens it: light alone disappears on sand, snow and quartz
+
+    float outline = (1.0 - inside) * (1.0 - smoothstep(0.09, 0.13 + aa, d)) * 0.72 + (1.0 - inside) * exp(-max(d, 0.0) * 6.0) * 0.30;
 
     if (mode == WINDUP) {
-        float heat = progress * progress * progress;
-        color = mix(Tint.rgb, Hot.rgb, heat);
+        // Brightens steadily to the hit. A pulse would flicker, and says nothing the sweep does not.
+        float rise = progress * progress;
+        color = mix(Tint.rgb, Hot.rgb, rise);
         float filled = 1.0 - smoothstep(progress - 0.01, progress + 0.01, swept);
         float front = exp(-abs(swept - progress) * Zone.y * 5.5) * step(0.001, progress);
-        // The last fifth pulses faster than anything else on screen: move now.
-        float urgent = smoothstep(0.78, 0.86, progress) * (0.5 + 0.5 * cos((progress - 0.8) * 62.8));
         float bands;
-        if (Timing.w > 0.5) { bands = hexLine * 0.9; }
-        else if (Zone.x > 1.5) { bands = smoothstep(0.35, 0.0, abs(fract((local.y - abs(local.x) * 0.8) * 1.1 - seconds * 1.6) - 0.5)) * 0.32; }
+        if (Timing.w > 0.5) { bands = hexLine * 1.1; }
+        else if (Zone.x > 1.5) { bands = smoothstep(0.35, 0.0, abs(fract((local.y + abs(local.x) * 0.8) * 1.1 - seconds * 1.6) - 0.5)) * 0.32; }
         else { bands = smoothstep(0.30, 0.0, abs(fract(radius * 1.1 - seconds * 1.2) - 0.5)) * 0.22; }
-        body = inside * (0.13 + 0.25 * filled + 0.12 * urgent);
-        light = inside * (bands * (0.22 + 0.5 * filled) + 0.55 * front + exp(d * 3.2) * 0.32 + 0.22 * urgent)
+        body = inside * (0.17 + 0.22 * filled + 0.16 * rise);
+        light = inside * (bands * (0.26 + 0.5 * filled) + 0.55 * front + exp(d * 3.2) * (0.32 + 0.12 * rise) + 0.12 * rise)
                 + line(d + 0.05, 0.035, aa) * 0.95
-                + (1.0 - inside) * exp(-max(d, 0.0) * 6.0) * (0.22 + 0.2 * heat);
-        color = mix(color, vec3(1.0, 0.93, 0.80), clamp(front * 0.55 * inside + line(d + 0.05, 0.012, aa) * 0.4, 0.0, 0.8));
+                + (1.0 - inside) * exp(-max(d, 0.0) * 6.0) * (0.22 + 0.2 * rise);
+        color = mix(color, vec3(1.0, 0.93, 0.80), clamp(front * 0.55 * inside + line(d + 0.05, 0.022, aa) * (0.35 + 0.25 * rise), 0.0, 0.8));
+        ink = outline;
     } else if (mode == IMPACT) {
         float fade = 1.0 - progress, burst = fade * fade * fade;
+        // The filled zone is the warning; once the blow is dealt it has to be gone, or it hides what happens next.
+        float fill = 1.0 - smoothstep(1.0, 4.0, Age);
         float travel = 1.0 - fade * fade;
         // Small attacks push out a small wave, so neighbouring hits do not blur into one.
         float ring = exp(-abs(d - travel * min(1.35, Zone.y * 0.25)) * mix(7.0, 3.5, progress)) * fade;
         // Brightest where the blow lands and along the rim; a uniform white disc would hide the fight.
         float core = exp(-swept * 2.6);
         color = mix(Hot.rgb, vec3(1.0, 0.93, 0.80), clamp(burst * (0.25 + 0.55 * core) + ring * 0.25, 0.0, 0.85));
-        body = inside * fade * 0.40;
-        light = inside * burst * flash * (0.22 + 0.60 * core) + ring * 0.95 + inside * hexLine * fade * 0.38 + line(d + 0.05, 0.05, aa) * fade;
+        body = inside * fill * 0.45;
+        light = inside * fill * flash * (0.25 + 0.65 * core) + ring * 0.95 + inside * hexLine * fade * 0.5 * step(0.5, Timing.w) + line(d + 0.05, 0.05, aa) * fade;
+        ink = outline * fade * 0.8;
     } else if (mode == DASH) {
         float gap = progress - swept;
         float trail = gap >= 0.0 ? exp(-gap * 4.5) : 0.0;
@@ -93,6 +101,7 @@ void main() {
         color = mix(Hot.rgb, vec3(1.0, 0.93, 0.82), clamp(front * 0.7, 0.0, 1.0));
         body = inside * (0.10 + 0.40 * trail);
         light = inside * (0.35 * trail + front * 0.9 + streaks * 0.55) + line(d + 0.05, 0.035, aa) * (0.35 + 0.6 * trail);
+        ink = outline;
     } else if (mode == BREAK) {
         // The zone comes apart cell by cell from wherever the noise is lowest.
         float left = hash(hex.xy) * 0.75 + 0.25 - progress * 1.05;
@@ -100,6 +109,7 @@ void main() {
         color = mix(Hot.rgb, Tint.rgb, smoothstep(0.0, 0.22, progress));
         body = inside * alive * 0.30;
         light = inside * (alive * (hexLine * 1.1 + 0.12) + dying * 0.75) + line(d + 0.05, 0.035, aa) * (1.0 - progress);
+        ink = outline * (1.0 - progress) * 0.7;
     } else if (mode == ARRIVAL) {
         float open = 1.0 - pow(1.0 - min(progress * 2.4, 1.0), 3.0), fade = 1.0 - smoothstep(0.45, 1.0, progress);
         float r = radius / Zone.y, angle = atan(local.x, local.y) / 6.2831853;
@@ -110,13 +120,22 @@ void main() {
         float disc = 1.0 - smoothstep(0.88 * open, 0.95 * open + 0.001, r);
         body = disc * fade * 0.26;
         light = fade * (outer * 0.95 + inner * 0.6 + ticks * 0.75 + dashes * 0.6 + disc * exp(-r * 3.0) * 0.55 + exp(-abs(r - 0.92 * open) * 9.0) * 0.28);
+        ink = fade * smoothstep(0.94 * open, 0.96 * open + 0.001, r) * (1.0 - smoothstep(0.98 * open, 1.12 * open + 0.001, r)) * 0.5;
     } else if (mode == SHOCKWAVE) {
         float fade = 1.0 - progress, front = Zone.y * (1.0 - fade * fade * fade);
         float behind = front - radius;
         float wave = behind >= 0.0 ? exp(-behind * mix(1.6, 0.7, progress)) : exp(behind * 9.0);
         color = mix(Tint.rgb, vec3(1.0, 0.97, 0.92), clamp(exp(-abs(behind) * 5.0) * 0.7, 0.0, 1.0));
-        body = wave * fade * 0.34;
-        light = wave * fade * (0.55 + hexLine * 0.9) + exp(-abs(behind) * 7.0) * fade * 0.9;
+        if (Timing.w > 1.5) {
+            // The end of a boss: two thin rings with clear floor between them, so it can never be read as one more slam.
+            float second = exp(-abs(front * 0.72 - radius) * 9.0);
+            body = 0.0;
+            light = (exp(-abs(behind) * 6.0) + second * 0.6) * fade + step(0.0, behind) * exp(-behind * 2.4) * fade * 0.3;
+        } else {
+            body = wave * fade * 0.34;
+            light = wave * fade * (0.55 + hexLine * 0.9) + exp(-abs(behind) * 7.0) * fade * 0.9;
+        }
+        ink = smoothstep(0.02, 0.12, -behind) * exp(min(behind, 0.0) * 5.0) * fade * 0.4;
         light *= 1.0 - smoothstep(Zone.y - 0.2, Zone.y, radius);
     } else {
         // Shell around a boss: rim light comes from the vertex colour, cells drift slowly over it.
@@ -131,6 +150,9 @@ void main() {
     float opacity = Timing.y * ColorModulator.a * (mode == SHELL ? 1.0 : shade.a);
     body = clamp(body, 0.0, 1.0) * opacity;
     light = max(light, 0.0) * opacity;
-    if (body + light < 0.004) { discard; }
-    fragColor = vec4(color * ColorModulator.rgb * (body + light), clamp(body + light * 0.35, 0.0, 1.0));
+    ink = clamp(ink, 0.0, 1.0) * opacity;
+    if (body + light + ink < 0.004) { discard; }
+    // Mostly opaque light: purely additive colour turns white over a bright floor. The shell stays airy.
+    float cover = clamp(body + light * (mode == SHELL ? 0.60 : 0.85), 0.0, 1.0);
+    fragColor = vec4(color * ColorModulator.rgb * (body + light), cover + ink * (1.0 - cover));
 }

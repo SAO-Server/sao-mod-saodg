@@ -1,0 +1,28 @@
+package cn.saodg.client.combat;
+
+import cn.saodg.client.ClientOptions;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
+
+/**
+ * Comfort choices the SAO client mods share through the local player's own data, combined with the vanilla switches.
+ * They thin out decoration only: a warning keeps its shape, timing and edge whatever is set here.
+ */
+final class FxSettings {
+    private static CompoundTag shared() { var player = Minecraft.getInstance().player; return player == null ? new CompoundTag() : player.getPersistentData(); }
+    /** 0 essential cues only, 1 reduced, 2 everything. */
+    static int quality() { var tag = shared(); return tag.contains("sao_fx_quality") ? Mth.clamp(tag.getInt("sao_fx_quality"), 0, 2) : 2; }
+    /** Strength of bright bursts, 0 to 1. The vanilla accessibility switch for lightning covers them too. */
+    static float flash() { return shared().getBoolean("sao_fx_no_flash") ? 0 : Minecraft.getInstance().options.hideLightningFlash().get() ? .25F : 1; }
+    static float shake() {
+        return shared().getBoolean("sao_fx_no_shake") || quality() == 0 ? 0 : (float) (Minecraft.getInstance().options.screenEffectScale().get() * ClientOptions.CAMERA_SHAKE.get());
+    }
+    /** Share of decorative pieces to draw, 0 to 1. */
+    static float density() {
+        var status = Minecraft.getInstance().options.particles().get();
+        return status == ParticleStatus.MINIMAL ? 0 : new float[] {0, .6F, 1}[quality()] * (status == ParticleStatus.DECREASED ? .5F : 1);
+    }
+    private FxSettings() {}
+}

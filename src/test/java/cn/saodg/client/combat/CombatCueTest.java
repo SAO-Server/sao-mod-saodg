@@ -38,4 +38,16 @@ class CombatCueTest {
         assertEquals(CombatCue.Mode.DASH, cue.mode); assertEquals(.5F, cue.progress(26, 0), 1.0E-6);
         assertEquals(1, cue.opacity(32, 0), 1.0E-6); assertFalse(cue.finished(32)); assertTrue(cue.finished(45));
     }
+    @Test void theFloorStaysBrokenAfterASlamButTheWarningDoesNot() {
+        var slam = new CombatCue(effect(0), null, 0); assertEquals(0, slam.scar(5, 0), "Nothing is broken before the blow");
+        slam.apply(effect(0).as(CombatEffect.Kind.IMPACT, 0), 20);
+        assertEquals(1, slam.scar(20, 0)); assertEquals(1, slam.progress(38, 0), 1.0E-6, "The burst itself is over"); assertTrue(slam.scar(38, 0) > .9F); assertFalse(slam.finished(38));
+        assertTrue(slam.scar(50, 0) < slam.scar(42, 0)); assertTrue(slam.finished(58)); assertEquals(0, slam.scar(58, 0));
+        var charge = new CombatCue(effect(0), null, 0); charge.apply(effect(0).as(CombatEffect.Kind.IMPACT, 12), 20); assertEquals(0, charge.scar(21, 0));
+    }
+    @Test void aDefeatedBossIsNotOneMoreAttack() {
+        var zone = AttackZone.circle(14); var defeat = new CombatCue(new CombatEffect(CombatEffect.Kind.DEFEAT, CombatEffect.Style.BOSS, 4, 9, Vec3.ZERO, 0, 1, zone, 40, 0), null, 0);
+        assertTrue(defeat.victory()); assertFalse(new CombatCue(effect(0), null, 0).victory());
+        assertEquals(CombatPalette.VICTORY, CombatPalette.of(defeat)); assertNotEquals(CombatPalette.of(new CombatCue(effect(0), null, 0)), CombatPalette.of(defeat));
+    }
 }

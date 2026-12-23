@@ -1,0 +1,154 @@
+package cn.saodg.client.combat;
+
+import cn.saodg.domain.encounter.AttackZone;
+import net.minecraft.util.Mth;
+import org.joml.Vector3f;
+
+import java.util.List;
+
+/**
+ * The same cues as combat_zone.fsh, built from vertex-coloured quads. Used while a shader pack draws the world, where a
+ * mod's own shader has no output, and whenever that shader is missing. Edges come from {@link AttackZone}, so both
+ * variants end exactly where the hit does. Alpha is ordinary transparency here, not premultiplied light.
+ */
+final class ZonePainter {
+    static final double CELL = .62;
+    private static final Vector3f CREAM = new Vector3f(1, .93F, .80F), INK = new Vector3f(.03F, .02F, .03F);
+    private final Drape floor;
+    private final CombatCue cue;
+    private final AttackZone zone;
+    private final double extent, reach;
+    private final CombatPalette colors;
+    private final float progress, opacity, seconds, flash, age;
+
+    private ZonePainter(Drape floor, CombatCue cue, int clock, float partial, float seconds) {
+        this.floor = floor; this.cue = cue; this.seconds = seconds; zone = cue.effect.zone(); extent = zone.extent(); colors = CombatPalette.of(cue);
+        progress = cue.progress(clock, partial); opacity = cue.opacity(clock, partial); age = cue.age(clock, partial); flash = FxSettings.flash();
+        // How far edge light may fall inwards before it would cross the middle of a narrow zone.
+        reach = Math.min(.9, zone.shape() == AttackZone.Shape.LANE ? Math.min(zone.width(), extent / 2) * .8 : extent * .4);
+    }
+    static void paint(Drape floor, CombatCue cue, int clock, float partial, float seconds) {
+        var painter = new ZonePainter(floor, cue, clock, partial, seconds);
+        switch (cue.mode) {
+            case WINDUP, FADE -> painter.windup(); case IMPACT -> painter.impact(); case DASH -> painter.dash();
+            case BREAK -> painter.shatter(); case ARRIVAL -> painter.arrival(); case SHOCKWAVE -> painter.shockwave();
+        }
+    }
+    private static Vector3f mix(Vector3f from, Vector3f to, float amount) { return new Vector3f(from).lerp(to, Mth.clamp(amount, 0, 1)); }
+
+    private void windup() {
+        float rise = progress * progress; var color = mix(colors.tint(), colors.hot(), rise); boolean cells = cue.interruptible();
+        outline(1);
+        floor.tint(color, opacity); fill(0, 1, .17 + .16 * rise, .17 + .16 * rise); fill(0, progress, .22 + .08 * rise, .28 + .08 * rise);
+        if (cells) { lattice(color, progress); }
+        else if (zone.shape() == AttackZone.Shape.LANE) { chevrons(); }
+        else {
+            double gap = 1 / (1.1 * extent), shift = seconds * 1.2 % 1 * gap;
+            for (double at = shift - gap; at < 1; at += gap) { stripe(at, gap * .27, at < progress ? .28 : .13); }
+        }
+        edge(-reach, 0, 0, .34 + .1 * rise); edge(0, .36, .24 + .18 * rise, 0);
+        front(color, .55);
+        floor.tint(mix(color, CREAM, .48F + .25F * rise), opacity); edge(-.09, -.01, 1, 1);
+    }
+    private void front(Vector3f color, double strength) {
+        if (progress <= .01) { return; }
+        double soft = .24 / extent, core = .035 / extent;
+        floor.tint(color, opacity); fill(Math.max(0, progress - soft), progress, 0, strength); fill(progress, Math.min(1, progress + soft * .5), strength, 0);
+        floor.tint(mix(color, CREAM, .6F), opacity); fill(Math.max(0, progress - core), Math.min(1, progress + core), .85, .85);
+    }
+    private void impact() {
+        float left = 1 - progress, burst = left * left * left, full = 1 - Mth.clamp((age - 1) / 3, 0, 1); var color = colors.blast();
+        double travel = (1 - left * left) * Math.min(1.35, extent * .25);
+        outline(left * .8F);
+        floor.tint(color, 1); fill(0, 1, .5 * full, .5 * full);
+        floor.tint(mix(color, CREAM, .7F), full * flash); fill(0, .55, .75, .12); fill(.55, 1, .12, .1);
+        if (cue.interruptible()) { lattice(color, left * .5F); }
+        floor.tint(color, left); edge(travel - .34, travel, 0, .85); edge(travel, travel + .16, .85, 0);
+        floor.tint(mix(color, CREAM, .4F * burst + .25F), left); edge(-.1, 0, .9, .9);
+    }
+    private void dash() {
+        outline(opacity);
+        floor.tint(colors.blast(), opacity); fill(0, 1, .12, .12); fill(Math.max(0, progress - .5), Math.min(1, progress), .05, .7);
+        front(colors.blast(), .8);
+        floor.tint(mix(colors.blast(), CREAM, .3F), opacity); edge(-.09, -.01, .7, .7);
+    }
+    /** The zone comes apart cell by cell. */
+    private void shatter() {
+        outline((1 - progress) * .75F);
+        for (var cell : cue.cells()) {
+            float left = cell.noise() * .75F + .25F - progress * 1.05F; if (left <= 0) { continue; }
+            float dying = 1 - Mth.clamp(left / .22F, 0, 1); double size = CELL / 2 * (1 - .25 * dying);
+            floor.tint(mix(colors.hot(), colors.tint(), progress * 4), Math.min(1, left * 25)); hexagon(cell.side(), cell.along(), 0, size, .42 + .3 * dying, .42 + .3 * dying);
+            floor.tint(new Vector3f(1, 1, 1), Math.min(1, left * 25)); hexagon(cell.side(), cell.along(), size * .87, size, .95, .95);
+        }
+        floor.tint(colors.tint(), 1 - progress); edge(-.09, -.01, .9, .9);
+    }
+    private void arrival() {
+        double open = 1 - Math.pow(1 - Math.min(progress * 2.4, 1), 3), fade = 1 - Mth.smoothstep(Mth.clamp((progress - .45F) / .55F, 0, 1));
+        floor.tint(INK, (float) fade); fill(.94 * open, 1.06 * open, .45, 0);
+        floor.tint(colors.tint(), (float) fade); fill(0, .92 * open, .5, .2); fill(.70 * open, .92 * open, 0, .3);
+        floor.tint(mix(colors.tint(), new Vector3f(1, 1, 1), .25F), (float) fade); fill(.89 * open, .95 * open, .95, .95); fill(.645 * open, .675 * open, .7, .7);
+        dial(12, .38, .735 * open, .845 * open, seconds * .35, .8); dial(6, .5, .47 * open, .53 * open, -seconds * .5, .65);
+    }
+    /** A front that runs outward. A boss' defeat is thin and unfilled so it can never be read as another slam. */
+    private void shockwave() {
+        float left = 1 - progress, at = 1 - left * left * left; boolean victory = cue.victory(); double tail = (victory ? .8 : 2.2) / extent, tip = .22 / extent, end = 1 - Mth.clamp((at - .96F) / .04F, 0, 1);
+        floor.tint(colors.tint(), (float) (left * end)); fill(Math.max(0, at - tail), at, 0, victory ? .45 : .6); fill(at, Math.min(1, at + tip), .8, 0);
+        floor.tint(mix(colors.tint(), new Vector3f(1, 1, 1), .6F), (float) (left * end)); fill(Math.max(0, at - .09 / extent), at, .95, .95);
+        if (victory) { double second = at * .72; floor.tint(colors.hot(), left * .7F); fill(Math.max(0, second - .05 / extent), second + .05 / extent, .8, .8); }
+    }
+
+    /** Dark line and shade just outside the edge. Light alone disappears on sand, snow and quartz. */
+    private void outline(float strength) { floor.tint(INK, strength * opacity); edge(-.02, .11, .86, .86); edge(.11, .42, .38, 0); edge(-reach * .5, -.085, 0, .18); }
+
+    /** Fills between two distances of the sweep: 0 at the attacker or centre, 1 at the far edge. */
+    private void fill(double from, double to, double fromAlpha, double toAlpha) {
+        if (to <= from) { return; }
+        if (zone.shape() == AttackZone.Shape.LANE) { double w = zone.width(); floor.quad(-w, from * extent, fromAlpha, w, from * extent, fromAlpha, w, to * extent, toAlpha, -w, to * extent, toAlpha); return; }
+        double half = zone.shape() == AttackZone.Shape.CONE ? zone.width() : Math.PI; int steps = Math.max(8, (int) Math.ceil(2 * half * extent / .5));
+        for (int i = 0; i < steps; i++) { slice(half * (2.0 * i / steps - 1), half * (2.0 * (i + 1) / steps - 1), from * extent, to * extent, fromAlpha, toAlpha); }
+    }
+    private void slice(double a, double b, double near, double far, double nearAlpha, double farAlpha) {
+        double as = Math.sin(a), ac = Math.cos(a), bs = Math.sin(b), bc = Math.cos(b);
+        floor.quad(as * near, ac * near, nearAlpha, bs * near, bc * near, nearAlpha, bs * far, bc * far, farAlpha, as * far, ac * far, farAlpha);
+    }
+    private void stripe(double at, double half, double alpha) { fill(Mth.clamp(at - half, 0, 1), Mth.clamp(at, 0, 1), 0, alpha); fill(Mth.clamp(at, 0, 1), Mth.clamp(at + half, 0, 1), alpha, 0); }
+    private void dial(int count, double share, double near, double far, double turn, double alpha) {
+        double step = Math.PI * 2 / count; int pieces = Math.max(1, (int) Math.ceil(step * share * far * extent / .4));
+        for (int i = 0; i < count; i++) { for (int j = 0; j < pieces; j++) { double from = (i + turn) * step; slice(from + step * share * j / pieces, from + step * share * (j + 1) / pieces, near * extent, far * extent, alpha, alpha); } }
+    }
+    /** Arrows that point the way the attack travels. */
+    private void chevrons() {
+        double w = zone.width() * .72, bar = .26, gap = .95, drop = w * .7;
+        for (double tip = seconds * 1.45 % gap; tip < extent + drop; tip += gap) {
+            double alpha = tip / extent < progress ? .55 : .28;
+            for (int side = -1; side <= 1; side += 2) {
+                double near = Math.min(tip, extent), far = tip - drop; if (tip - bar >= extent || far <= 0) { continue; }
+                floor.quad(0, near, alpha, side * w, Math.max(0, far), alpha * .5, side * w, Math.max(0, far - bar), 0, 0, Math.max(0, tip - bar), 0);
+            }
+        }
+    }
+    /** Cell walls mark an attack that a hit can stop, so the pattern says so without its colour. */
+    private void lattice(Vector3f color, float lit) {
+        double half = .026; var bright = mix(color, new Vector3f(1, 1, 1), .38F);
+        for (var wall : cue.walls()) {
+            double alpha = wall.sweep() < lit ? .95 : .55, dx = wall.toSide() - wall.side(), dz = wall.toAlong() - wall.along(), length = Math.hypot(dx, dz), nx = -dz / length * half, nz = dx / length * half;
+            floor.tint(bright, opacity); floor.quad(wall.side() - nx, wall.along() - nz, alpha, wall.toSide() - nx, wall.toAlong() - nz, alpha, wall.toSide() + nx, wall.toAlong() + nz, alpha, wall.side() + nx, wall.along() + nz, alpha);
+        }
+    }
+    private void hexagon(double side, double along, double near, double far, double nearAlpha, double farAlpha) {
+        double scale = 1 / Math.cos(Math.PI / 6);
+        for (int i = 0; i < 6; i++) {
+            double a = (i + .5) * Math.PI / 3, b = a + Math.PI / 3, as = Math.cos(a) * scale, ac = Math.sin(a) * scale, bs = Math.cos(b) * scale, bc = Math.sin(b) * scale;
+            floor.quad(side + as * near, along + ac * near, nearAlpha, side + bs * near, along + bc * near, nearAlpha, side + bs * far, along + bc * far, farAlpha, side + as * far, along + ac * far, farAlpha);
+        }
+    }
+    /** A band that follows the edge, between two distances from it; negative is inside. */
+    private void edge(double from, double to, double fromAlpha, double toAlpha) {
+        List<double[]> points = cue.rim(); int size = points.size();
+        for (int i = 0; i < size; i++) {
+            var a = points.get(i); var b = points.get((i + 1) % size);
+            floor.quad(a[0] + a[2] * from, a[1] + a[3] * from, fromAlpha, b[0] + b[2] * from, b[1] + b[3] * from, fromAlpha, b[0] + b[2] * to, b[1] + b[3] * to, toAlpha, a[0] + a[2] * to, a[1] + a[3] * to, toAlpha);
+        }
+    }
+}

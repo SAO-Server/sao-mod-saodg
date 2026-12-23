@@ -1,6 +1,9 @@
 package cn.saodg.client.combat;
 
+import cn.saodg.domain.encounter.AttackZone;
 import cn.saodg.platform.forge.network.CombatEffect;
+
+import java.util.List;
 
 /** One cue on the client's own clock. All motion is a function of age, so nothing depends on frame rate. */
 final class CombatCue {
@@ -15,7 +18,13 @@ final class CombatCue {
     private int start;
     private int length;
     private float stoppedAt;
+    /** Ticks a struck floor stays broken, counted from the blow. */
+    private int scar;
     boolean seenEntity;
+    private List<double[]> rim;
+    private List<ZoneShapes.Cell> cells;
+    private List<ZoneShapes.Wall> walls;
+    private List<ZoneShapes.Crack> cracks;
 
     CombatCue(CombatEffect effect, GroundPatches ground, int clock) {
         this.effect = effect; this.ground = ground; seed = effect.id() * 0x9E3779B9;
@@ -32,20 +41,27 @@ final class CombatCue {
         effect = next; start = clock - next.elapsed();
         switch (next.kind()) {
             case WINDUP -> set(Mode.WINDUP, Math.max(1, next.duration()));
-            case IMPACT -> { if (next.duration() > 0) { set(Mode.DASH, next.duration()); } else { set(Mode.IMPACT, next.style() == CombatEffect.Style.BOSS ? 18 : 12); } }
+            case IMPACT -> { if (next.duration() > 0) { set(Mode.DASH, next.duration()); } else { set(Mode.IMPACT, boss() ? 18 : 12); scar = scarTicks(next.zone().shape()); } }
             case BREAK -> set(Mode.BREAK, 15);
             case SPAWN -> set(Mode.ARRIVAL, Math.max(1, next.duration()));
             default -> set(Mode.SHOCKWAVE, Math.max(1, next.duration()));
         }
     }
-    private void set(Mode next, int ticks) { mode = next; length = ticks; }
+    private void set(Mode next, int ticks) { mode = next; length = ticks; scar = 0; }
+    private int scarTicks(AttackZone.Shape shape) {
+        return switch (shape) { case CIRCLE -> boss() ? 38 : 18; case CONE -> boss() ? 26 : 0; case LANE -> 0; };
+    }
+    boolean boss() { return effect.style() == CombatEffect.Style.BOSS; }
+    boolean interruptible() { return effect.style() == CombatEffect.Style.INTERRUPTIBLE; }
+    /** The end of a boss, as opposed to one of its attacks. */
+    boolean victory() { return boss() && effect.kind() == CombatEffect.Kind.DEFEAT; }
     void stop(int clock) {
         if (mode == Mode.FADE || mode == Mode.IMPACT || mode == Mode.BREAK) { return; }
         stoppedAt = Math.min(1, (clock - start) / (float) length); start = clock; set(Mode.FADE, FADE_TICKS);
     }
     /** A windup whose outcome never arrives lets go shortly after it should have landed. */
     void expire(int clock) { if (mode == Mode.WINDUP && clock - start > length + OVERDUE_TICKS) { stop(clock); } }
-    boolean finished(int clock) { return mode != Mode.WINDUP && clock - start >= length + (mode == Mode.DASH ? DASH_TAIL_TICKS : 0); }
+    boolean finished(int clock) { return mode != Mode.WINDUP && clock - start >= Math.max(length, scar) + (mode == Mode.DASH ? DASH_TAIL_TICKS : 0); }
     float age(int clock, float partial) { return Math.max(0, clock - start + partial); }
 
     float progress(int clock, float partial) {
@@ -63,5 +79,12 @@ final class CombatCue {
             default -> 1;
         };
     }
+    /** How much of the broken floor is left, 1 to 0. It holds for the first half, then sinks back. */
+    float scar(int clock, float partial) { return scar == 0 ? 0 : Math.max(0, Math.min(1, 2 - 2 * age(clock, partial) / scar)); }
     int length() { return length; }
+
+    List<double[]> rim() { return rim == null ? rim = ZoneShapes.rim(effect.zone()) : rim; }
+    List<ZoneShapes.Cell> cells() { return cells == null ? cells = ZoneShapes.cells(effect.zone(), ZonePainter.CELL, seed) : cells; }
+    List<ZoneShapes.Wall> walls() { return walls == null ? walls = ZoneShapes.walls(effect.zone(), ZonePainter.CELL) : walls; }
+    List<ZoneShapes.Crack> cracks() { return cracks == null ? cracks = ZoneShapes.cracks(effect.zone(), seed) : cracks; }
 }
