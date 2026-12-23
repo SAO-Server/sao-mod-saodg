@@ -46,11 +46,11 @@ public final class RewardChestEffects {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) { return; }
+        var matrix = WorldStage.begin(event); if (matrix == null) { return; }
         var client = Minecraft.getInstance();
         if (client.level == null || client.level != observedLevel) { VISIBLE.clear(); observedLevel = client.level; return; }
         if (VISIBLE.isEmpty()) { return; }
-        var camera = event.getCamera().getPosition(); var matrix = event.getPoseStack().last().pose(); long now = client.level.getGameTime(); float partial = event.getPartialTick();
+        var camera = event.getCamera().getPosition(); long now = client.level.getGameTime(); float partial = event.getPartialTick();
         GlowShapes.draw(out -> {
             for (var iterator = VISIBLE.entrySet().iterator(); iterator.hasNext();) {
                 var entry = iterator.next(); var at = entry.getKey(); var seen = entry.getValue();

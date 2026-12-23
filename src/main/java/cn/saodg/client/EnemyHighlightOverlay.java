@@ -20,8 +20,10 @@ import java.util.List;
 /** Position-only fallback: no phantom entities, forced chunks, native AI or cross-instance tracking. */
 @Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
 public final class EnemyHighlightOverlay {
+    /** Farthest a locator is really placed. Kept short because shader packs apply their own fog by distance. */
+    private static final double RANGE = 48;
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) { return; }
+        var matrix = WorldStage.begin(event); if (matrix == null) { return; }
         var client = Minecraft.getInstance();
         if (client.player == null || client.level == null || client.options.hideGui
                 || !InstanceServiceDimension.isDungeon(client.level.dimension())
@@ -40,28 +42,30 @@ public final class EnemyHighlightOverlay {
                     && entity.shouldRenderAtSqrDistance(entity.distanceToSqr(client.player))) { continue; }
             var box = box(value); if (box != null) { boxes.add(box); }
         }
-        brackets(event.getPoseStack().last(), camera, boxes);
+        var pose = new PoseStack(); pose.mulPoseMatrix(matrix); brackets(pose.last(), camera, boxes);
     }
     static void brackets(PoseStack.Pose pose, Vec3 camera, List<AABB> boxes) {
         if (boxes.isEmpty()) { return; }
         // Lines become camera-facing quads of either winding, so culling would drop some of them.
         RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc(); RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableCull();
         RenderSystem.setShader(GameRenderer::getRendertypeLinesShader); RenderSystem.lineWidth(2.25F);
+        // The locator is drawn closer than it is, but still past a short view distance: without this the far ones take the fog's colour.
+        float fog = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd(); RenderSystem.setShaderFogStart(Float.MAX_VALUE); RenderSystem.setShaderFogEnd(Float.MAX_VALUE);
         try {
             var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
             for (var box : boxes) {
                 // Compress camera-relative geometry into the view frustum; direction and angular size stay the same.
                 // Keep the distant locator at least a few pixels wide so it does not disappear into subpixel lines.
                 Vec3 center = box.getCenter().subtract(camera); double distance = center.length();
-                double scale = Math.min(1, 96 / Math.max(1, distance));
+                double scale = Math.min(1, RANGE / Math.max(1, distance));
                 center = center.scale(scale);
-                double half = Math.max(box.getXsize() * scale / 2, .006 * Math.min(distance, 96));
+                double half = Math.max(box.getXsize() * scale / 2, .006 * Math.min(distance, RANGE));
                 double height = Math.max(box.getYsize() * scale / 2, half * 1.5);
                 draw(buffer, pose, new AABB(center.x - half, center.y - height, center.z - half,
                         center.x + half, center.y + height, center.z + half));
             }
             BufferUploader.drawWithShader(buffer.end());
-        } finally { RenderSystem.lineWidth(1); RenderSystem.enableCull(); RenderSystem.depthMask(true); RenderSystem.enableDepthTest(); RenderSystem.disableBlend(); }
+        } finally { RenderSystem.setShaderFogStart(fog); RenderSystem.setShaderFogEnd(fogEnd); RenderSystem.lineWidth(1); RenderSystem.enableCull(); RenderSystem.depthMask(true); RenderSystem.enableDepthTest(); RenderSystem.disableBlend(); }
     }
     private static AABB box(CompoundTag tag) {
         double x = tag.getDouble("x"), y = tag.getDouble("y"), z = tag.getDouble("z");

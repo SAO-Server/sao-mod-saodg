@@ -38,6 +38,7 @@ public final class ClientRegistration {
         event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), new net.minecraft.resources.ResourceLocation(Saodg.MOD_ID, "combat_zone"),
                 com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR), cn.saodg.client.combat.CombatEffectsRenderer::shader);
     }
+    @SubscribeEvent public static void models(net.minecraftforge.client.event.ModelEvent.ModifyBakingResult event) { PortalModel.install(event); }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.register(MENU); }
     @SubscribeEvent public static void overlays(RegisterGuiOverlaysEvent event) { event.registerAboveAll("dungeon", DungeonOverlay::render); }
     @SubscribeEvent

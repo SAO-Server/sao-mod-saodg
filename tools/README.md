@@ -9,6 +9,7 @@
 | `structures/` | NBT/超平坦双向转换、分层和人工标记、只读NBT解码、精选/精修/首领导入，以及[独立结构工作台](structures/workbench/README.md)；[说明](structures/README.md) |
 | `layout/` | 实际Java布局导出 `ExportLayoutSamples.java`、`render_layout_samples.py`；不另造一套布局规则 |
 | `structura-render/` | 已有渲染器编排、联系表和图册；本地下载的渲染环境与上游源码仍忽略、不挪动 |
+| `textures/` | 传送门漩涡与亮边贴图生成 `portal_swirl.py`（NumPy、Pillow，输出固定可复现） |
 | `audio/` | 原创事件声音生成 `generate_event_sounds.py`（NumPy、FFmpeg，支持 `--only`） |
 | `compat/` | 兼容补丁、隔离整合包准备、分阶段安装与回滚；操作目标由显式参数和原安全检查决定 |
 | `verification/` | 指标导出、独立进程恢复验证、只读生产内容引用审计 |
