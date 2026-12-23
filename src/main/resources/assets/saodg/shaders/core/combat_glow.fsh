@@ -107,6 +107,8 @@ void main() {
                 // nothing for the light to show. A sunlit white floor has no room to get brighter: there everything the light
                 // lacks steps back instead, the way an eye adapts, so fire turns snow orange and seams stay visible.
                 sum *= mix(1.70, 0.45, smoothstep(0.05, 0.90, luma(world)));
+                // Close to a strong source the floor would become one flat colour and look like a danger zone.
+                sum /= 1.0 + 0.60 * peak(sum);
                 world += sum * (world * 1.5 + world / (luma(world) + 0.16) * 0.70);
                 world = mix(min(world, 1.0), world / max(1.0, peak(world)), 0.85);
             }
