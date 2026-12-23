@@ -76,6 +76,7 @@ public final class RewardChestEffects {
         // Rarer chests take longer to arrive and stand under a taller, fuller light, so the tier reads before the colour does.
         int rank = tier.ordinal(); float intro = Math.min(1, age / (1 + rank * .25F)), left = 1 - intro, eased = 1 - left * left * left; double grown = size * (.35 + .65 * eased);
         var color = cn.saodg.platform.forge.RewardChestScene.color(tier).getColor(); var bright = new Vector3f(color).lerp(new Vector3f(1, 1, 1), .45F); float glow = fade * eased;
+        GlowPass.light(at.add(0, 1.1 * size, 0), (2.4 + .5 * rank) * size + .6, color, (.34 + .10 * rank) * glow * (.92 + .08 * Math.sin(time * .11 + seed)));
         // Light wells up out of the floor around the chest and drains back into the middle.
         brush.with(LightBrush.POOL, seed).flatDisc(at, (1.75 + .16 * rank) * grown, color, (.62F + .08F * rank) * glow);
         if (!LightBrush.detailed()) { brush.with(0, seed).flatRing(at, 1.5 * grown, .35 * size, color, .5F * glow); }
@@ -103,6 +104,7 @@ public final class RewardChestEffects {
     /** The lid flies up: shafts of light, a torn shock ring, and a fountain of sparks that falls back around the chest. */
     private static void open(LightBrush brush, Vec3 at, int rank, double size, float age, int seed, Vector3f color, Vector3f bright, float fade) {
         double burst = 1 - Math.pow(1 - Math.min(1, age / 4), 3); float ebb = (float) Math.exp(-age * .09), left = Math.max(0, 1 - age / OPEN_TICKS), flash = cn.saodg.client.combat.FxSettings.flash(); var mouth = at.add(0, .8 * size, 0);
+        GlowPass.light(mouth.add(0, .4 * size, 0), (3.4 + .8 * rank) * size + 1, color, (1 + .2 * rank) * ebb * Math.min(1, left * 3) * fade);
         brush.with(LightBrush.RAYS, seed).disc(mouth, (2 + .4 * rank) * size * (.4 + .6 * burst), bright, ebb * Math.min(1, left * 3) * fade * (.4F + .6F * flash));
         brush.with(LightBrush.BEAM, seed + 7).beam(mouth, (.95 + .12 * rank) * size * burst * Math.pow(left, .8), (3.2 + 1.5 * rank) * burst, color, .95F * (float) Math.pow(left, .6) * fade);
         if (age < 12) { float rest = 1 - age / 12; brush.with(LightBrush.RING, seed + 2).flatRing(at.add(0, .03, 0), (.6 + 3.4 * (1 - Math.pow(rest, 3))) * size, (.22 + .4 * age / 12) * size, color, (float) Math.pow(rest, 1.3) * fade); }

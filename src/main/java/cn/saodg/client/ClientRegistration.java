@@ -33,11 +33,16 @@ public final class ClientRegistration {
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.BLOOD_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.EXIT_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
     }); }
-    @SubscribeEvent public static void shaders(net.minecraftforge.client.event.RegisterShadersEvent event) throws java.io.IOException {
-        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), new net.minecraft.resources.ResourceLocation(Saodg.MOD_ID, "combat_zone"),
-                com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR), cn.saodg.client.combat.CombatEffectsRenderer::shader);
-        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), new net.minecraft.resources.ResourceLocation(Saodg.MOD_ID, "combat_light"),
-                com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP), LightBrush::shader);
+    @SubscribeEvent public static void shaders(net.minecraftforge.client.event.RegisterShadersEvent event) {
+        shader(event, "combat_zone", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR, cn.saodg.client.combat.CombatEffectsRenderer::shader);
+        shader(event, "combat_light", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP, LightBrush::shader);
+        shader(event, "combat_glow", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION, GlowPass::shader);
+    }
+    /** A shader the driver rejects must not stop the game from starting: its effects have a simpler look without it. */
+    private static void shader(net.minecraftforge.client.event.RegisterShadersEvent event, String name, com.mojang.blaze3d.vertex.VertexFormat format, java.util.function.Consumer<net.minecraft.client.renderer.ShaderInstance> use) {
+        use.accept(null);
+        try { event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), new net.minecraft.resources.ResourceLocation(Saodg.MOD_ID, name), format), use); }
+        catch (java.io.IOException | RuntimeException error) { com.mojang.logging.LogUtils.getLogger().warn("Shader {} could not be loaded, its effects are drawn more simply", name, error); }
     }
     @SubscribeEvent public static void models(net.minecraftforge.client.event.ModelEvent.ModifyBakingResult event) { PortalModel.install(event); }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.register(MENU); }

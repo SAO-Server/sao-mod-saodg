@@ -37,6 +37,7 @@ public final class LightBrush {
             AURA = 11;  // across, -1 to 1; feet 0 to tips 1
     private static final Vector3f WHITE = new Vector3f(1, 1, 1);
     private static ShaderInstance shader;
+    private static boolean soft;
     private final BufferBuilder out;
     private final Matrix4f matrix;
     private final boolean rich;
@@ -47,8 +48,12 @@ public final class LightBrush {
     /** Whether surfaces have their full detail. Callers use it to add simple shapes the detailed surface already contains. */
     public static boolean detailed() { return shader != null && !ShaderPacks.active(); }
 
-    /** One batch that blocks can hide but that never hides anything itself. */
-    public static void draw(Matrix4f matrix, Consumer<LightBrush> shapes) {
+    /** The world's depth while {@link GlowPass} collects, so dust and fire end softly where they meet it. 0 for the direct look. */
+    static void depth(int texture, float far) { soft = far > 0; if (shader != null) { shader.setSampler("SceneDepth", texture); shader.safeGetUniform("Far").set(far); } }
+
+    /** One batch that blocks can hide but that never hides anything itself. It becomes part of the glow while that is open. */
+    public static void draw(Matrix4f matrix, Consumer<LightBrush> shapes) { GlowPass.paint(() -> direct(matrix, shapes)); }
+    private static void direct(Matrix4f matrix, Consumer<LightBrush> shapes) {
         boolean rich = detailed();
         RenderSystem.enableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableCull(); RenderSystem.enableBlend();
         if (rich) { RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA); RenderSystem.setShader(() -> shader); }
@@ -165,7 +170,7 @@ public final class LightBrush {
             vertex(low.subtract(right), color, from, -1, rows[i]); vertex(low.add(right), color, from, 1, rows[i]); vertex(high.add(right), color, to, 1, rows[i + 1]); vertex(high.subtract(right), color, to, -1, rows[i + 1]);
         }
     }
-    private static float near(double height) { return (float) Mth.clamp(.12 + height * 2.6, .12, 1); }
+    private static float near(double height) { return (float) (soft ? Mth.clamp(.6 + height * 1.6, .6, 1) : Mth.clamp(.12 + height * 2.6, .12, 1)); }
     /** Level direction that runs across the view of a point. */
     public static Vec3 level(Vec3 at) { var side = new Vec3(-at.z, 0, at.x); return side.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : side.normalize(); }
 }

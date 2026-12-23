@@ -6,6 +6,9 @@
 
 uniform vec4 ColorModulator;
 uniform float GameTime;
+// Set while GlowPass collects: the world's depth and its far plane. Far is 0 when shapes are drawn straight onto the picture.
+uniform sampler2D SceneDepth;
+uniform float Far;
 
 in vec4 shade;
 in vec2 at;
@@ -31,6 +34,19 @@ float fbm(vec2 p) {
     float sum = 0.0, weight = 0.5;
     for (int i = 0; i < 4; i++) { sum += weight * noise(p); p = p * 2.03 + 17.3; weight *= 0.5; }
     return sum / 0.9375;
+}
+float eye(float depth) { return 0.05 * Far / (Far - depth * (Far - 0.05)); }
+/** 0 where a shape touches the world behind it, 1 from "reach" blocks in front of it, so nothing ends in a cut line. */
+float soft(float reach) {
+    if (Far <= 0.0) { return 1.0; }
+    return smoothstep(0.0, 1.0, (eye(texelFetch(SceneDepth, ivec2(gl_FragCoord.xy), 0).r) - eye(gl_FragCoord.z)) / reach);
+}
+/** Colour of a flame by its heat: dark and saturated at the rim, its own hue in between, nearly white inside. */
+vec3 burning(vec3 hue, float heat) {
+    if (Far <= 0.0) { return hue; }
+    float high = max(max(hue.r, hue.g), max(hue.b, 0.001)); hue /= high;
+    vec3 rim = pow(hue, vec3(1.7)) * 0.62, core = mix(hue, hue.b > hue.g ? vec3(1.0) : vec3(1.0, 0.94, 0.74), 0.75) * 1.45;
+    return high * (heat < 0.42 ? mix(rim, hue * 1.05, heat / 0.42) : mix(hue * 1.05, core, pow((heat - 0.42) / 0.58, 1.6)));
 }
 vec2 turn(vec2 p, float angle) { float s = sin(angle), c = cos(angle); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 
@@ -81,13 +97,15 @@ void main() {
         float torn = smoothstep(x * 0.95 - 0.05 + lost * 0.42, x * 0.95 + 0.24 + lost * 0.42, rise + 0.10) * (1.0 - side * side);
         light = glow * (torn * (0.30 + 1.0 * smoothstep(0.40, 0.85, strand)) + exp(-x * x * 30.0) * smoothstep(lost * 0.8 - 0.1, lost * 0.8 + 0.15, rise + 0.15) * (0.6 + 0.9 * rise));
         // It comes out of the floor instead of being cut off by it.
-        light *= smoothstep(-0.05, 0.10 + 0.45 * side, at.y);
+        light *= smoothstep(-0.05, 0.10 + 0.45 * side, at.y) * soft(0.30);
         cover = light * 0.75;
     } else if (material == FLAME) {
         // x along the base in blocks, y from the root (0) to the tip (1).
         float lick = fbm(vec2(at.x * 2.3 + seed, at.y * 1.6 - time * 2.4)), tongue = noise(vec2(at.x * 5.2 + seed + (lick - 0.5) * 0.8, time * 1.3));
         float shape = 0.30 + 0.75 * tongue + (lick - 0.5) * 0.9 - at.y * 1.15 - lost * 0.55;
         float flame = smoothstep(0.0, 0.32, shape) * smoothstep(1.0, 0.75, at.y) * smoothstep(-0.02, 0.10, at.y), heart = smoothstep(0.30, 0.85, shape);
+        flame *= soft(0.35);
+        color = burning(color, clamp((shape * 0.95 + (0.5 - at.y) * 0.15) * (0.30 + 1.15 * lick), 0.0, 1.0));
         light = glow * flame * (0.55 + 1.2 * heart);
         cover = light * 0.80;
     } else if (material == AURA) {
@@ -97,13 +115,15 @@ void main() {
         float wide = 0.86 * pow(max(1.0 - at.y, 0.0), 0.85) * (0.72 + 0.28 * smoothstep(0.0, 0.25, at.y));
         float shape = (wide - side) * 1.7 + (lick - 0.52) * 2.1 - lost * 0.45;
         float flame = smoothstep(0.0, 0.30, shape) * smoothstep(1.0, 0.86, side) * smoothstep(1.0, 0.90, at.y) * smoothstep(0.0, 0.10, at.y), rim = flame * (1.0 - smoothstep(0.10, 0.55, shape));
+        flame *= soft(0.45); rim *= soft(0.45);
+        color = burning(color, clamp((shape * 0.62 + (0.45 - at.y) * 0.20) * (0.25 + 1.25 * lick), 0.0, 1.0));
         light = glow * flame * (0.22 + 0.85 * smoothstep(0.35, 0.80, lick) * (0.55 + 0.65 * fine) + rim * 0.55);
         cover = light * 0.70;
     } else if (material == RAYS) {
         // x and y inside a unit disc facing the camera: light escaping between solid things.
         float r = length(at); vec2 around = turn(at / max(r, 0.001), time * 0.35);
         float shaft = noise(around * 7.0 + seed) * 0.65 + noise(turn(around, -time * 0.8) * 13.0 + seed) * 0.35;
-        light = power * (smoothstep(0.42 + r * 0.22, 0.86, shaft) * exp(-r * 1.9) * 1.7 + exp(-r * r * 22.0) * 1.3) * (1.0 - smoothstep(0.7, 1.0, r));
+        light = power * (smoothstep(0.42 + r * 0.22, 0.86, shaft) * exp(-r * 1.9) * 1.7 + exp(-r * r * 22.0) * 1.3) * (1.0 - smoothstep(0.7, 1.0, r)) * soft(0.60);
         cover = light * 0.65;
     } else if (material == FACET) {
         // One lit face of a solid shard; x and y are two of its three corner weights, so all three edges can catch light.
@@ -117,7 +137,7 @@ void main() {
         float r = length(at); vec2 around = at / max(r, 0.001);
         float boil = fbm(turn(at, time * 1.4) * 3.2 + seed), reach = 0.44 + (fbm(turn(around, -time * 1.1) * 2.4 + time * 0.8 + seed) - 0.5) * 0.65;
         reach -= lost * 0.18;
-        light = glow * (smoothstep(reach + 0.06, reach - 0.22, r) * (0.45 + 1.0 * boil) + exp(-r * r * 24.0) * 1.8 + smoothstep(0.55, 0.9, boil) * exp(-r * 3.5) * 0.8) * (1.0 - smoothstep(0.75, 1.0, r));
+        light = glow * (smoothstep(reach + 0.06, reach - 0.22, r) * (0.45 + 1.0 * boil) + exp(-r * r * 24.0) * 1.8 + smoothstep(0.55, 0.9, boil) * exp(-r * 3.5) * 0.8) * (1.0 - smoothstep(0.75, 1.0, r)) * soft(0.60);
         cover = light * 0.80;
     } else if (material == DUST) {
         // x and y inside a unit disc: a heap of round billows lit from above, eaten away from its edge as it thins.
@@ -132,7 +152,7 @@ void main() {
         }
         float fine = fbm(bent * 4.6 + seed * 1.7 - slow * 0.6), lit = max(dot(normalize(normal), vec3(0.34, 0.80, 0.50)), 0.0);
         float eaten = (1.0 - power) * (0.10 + 0.52 * fbm(at * 2.6 + seed + 31.0)) + (fine - 0.5) * 0.16;
-        float body = smoothstep(0.02, 0.36, high - eaten) * smoothstep(1.0, 0.72, r);
+        float body = smoothstep(0.02, 0.36, high - eaten) * smoothstep(1.0, 0.72, r) * soft(0.75);
         light = body * (0.46 + 0.52 * lit) * (0.84 + 0.32 * fine) * (0.86 + 0.14 * smoothstep(0.0, 0.5, high));
         cover = body * (0.30 + 0.62 * power);
         fragColor = vec4(color * light * (0.30 + 0.62 * power), cover) * ColorModulator;

@@ -70,6 +70,9 @@ public final class CombatEffectsPreview {
                         access -> access.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions());
             }
             if (stage == 1 && client.level != null && client.player != null && client.screen == null && ++waiting == 60) {
+                for (String choice : System.getProperty("saodg.combatEffectsSwitches", "").split(",")) {
+                    if (!choice.isBlank()) { client.player.getPersistentData().putInt(choice.split("=")[0], choice.contains("=") ? Integer.parseInt(choice.split("=")[1]) : 1); }
+                }
                 var server = client.getSingleplayerServer(); switch (SCENE) { case "loot" -> loot(); case "poses" -> poses(); default -> script(); } stage = 2;
                 server.execute(() -> { player = server.getPlayerList().getPlayers().get(0); build(player.serverLevel()); stage = 3; });
             }
@@ -164,6 +167,8 @@ public final class CombatEffectsPreview {
         at(404, () -> { attack(2); windup("charge", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.LANE, 9, 1.5), floor(0, 0), new Vec3(0, 0, 1), 46, 0); });
         shot(440, "18-charge-windup"); at(450, () -> { attack(3); end("charge", Kind.IMPACT, 12); }); at(463, () -> attack(4)); for (int i = 1; i <= 12; i++) { int step = i; at(450 + i, () -> ACTORS.get("boss").setPos(0, FLOOR, 9 * step / 12D)); }
         shot(458, "19-charge-dash"); STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
+        // A new interface scale throws the main picture away and builds one of the same size: everything after this must still be hidden by blocks.
+        at(478, () -> Minecraft.getInstance().execute(Minecraft.getInstance()::resizeDisplay));
         at(480, () -> { ACTORS.get("boss").setPos(0, FLOOR, 0); camera(0, 3.6, 9.5, 0, 1.3, 0); });
         at(490, () -> { ((DungeonEnemy) ACTORS.get("boss")).sentinelPresentation(1, -1); burst("boss", Kind.PHASE, Style.SEAL, 9, 26); }); shot(498, "20-seal-burst"); shot(530, "21-seal-shield");
         at(540, () -> { ((DungeonEnemy) ACTORS.get("boss")).sentinelPresentation(2, -1); burst("boss", Kind.PHASE, Style.RESUME, 10, 26); }); shot(545, "22-shield-breaks");

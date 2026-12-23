@@ -91,6 +91,8 @@ minecraft {
                 property 'saodg.combatEffectsScene', scene
                 property 'saodg.combatEffectsPlain', plain.toString()
                 property 'saodg.combatEffectsFabulous', providers.gradleProperty('combatEffectsFabulous').isPresent().toString()
+                // Shared comfort switches, for example -PcombatEffectsSwitches=sao_fx_no_flash,sao_fx_quality=0
+                property 'saodg.combatEffectsSwitches', providers.gradleProperty('combatEffectsSwitches').getOrElse('')
                 args '--width', '1280', '--height', '720'
                 mods { saodg { source sourceSets.gameTest } }
             }

@@ -31,11 +31,11 @@ class LightBrushTest {
     }
     /** The game does not load a shader whose declared uniforms are missing, and players would fall back to the plain look. */
     @Test void everyUniformIsDeclaredWithTheSizeTheShaderUses() throws Exception {
-        for (String name : new String[] {"combat_zone", "combat_light"}) {
+        for (String name : new String[] {"combat_zone", "combat_light", "combat_glow"}) {
             String source = Files.readString(SHADERS.resolve(name + ".vsh")) + Files.readString(SHADERS.resolve(name + ".fsh")); var declared = JsonParser.parseString(Files.readString(SHADERS.resolve(name + ".json"))).getAsJsonObject().getAsJsonArray("uniforms");
-            var used = Pattern.compile("uniform (float|vec2|vec3|vec4|mat4) (\\w+);").matcher(source); int count = 0;
+            var used = Pattern.compile("uniform (int|float|vec2|vec3|vec4|mat4) (\\w+);").matcher(source); int count = 0;
             while (used.find()) {
-                int size = switch (used.group(1)) { case "float" -> 1; case "vec2" -> 2; case "vec3" -> 3; case "vec4" -> 4; default -> 16; }; boolean match = false;
+                int size = switch (used.group(1)) { case "int", "float" -> 1; case "vec2" -> 2; case "vec3" -> 3; case "vec4" -> 4; default -> 16; }; boolean match = false;
                 for (var entry : declared) { var uniform = entry.getAsJsonObject(); if (uniform.get("name").getAsString().equals(used.group(2))) { assertEquals(size, uniform.get("count").getAsInt(), name + "." + used.group(2)); match = true; } }
                 assertTrue(match, name + "." + used.group(2)); count++;
             }

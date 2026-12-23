@@ -1,5 +1,6 @@
 package cn.saodg.client.combat;
 
+import cn.saodg.client.GlowPass;
 import cn.saodg.client.LightBrush;
 import cn.saodg.client.WorldStage;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
@@ -21,6 +22,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
@@ -40,16 +42,18 @@ public final class CombatEffectsRenderer {
     private static final double VIEW_RANGE = 80;
     private static final int SHELL_MODE = 6, SCAR_MODE = 7, SHELL_CELLS = 14;
     private static ShaderInstance shader;
+    /** Warnings of this frame that wait until the glow has been laid over the picture. */
+    private static Runnable warnings;
     private static final Vector3f WHITE = new Vector3f(1, 1, 1), PALE = new Vector3f(1, .96F, .86F), SOOT = new Vector3f(.035F, .025F, .025F), EMBER = new Vector3f(1, .42F, .10F);
 
     public static void shader(ShaderInstance loaded) { shader = loaded; }
     /** A shader pack is on or one of the two shaders failed to load: vanilla geometry and particles take over. */
-    static boolean plain() { return shader == null || !LightBrush.detailed(); }
+    public static boolean plain() { return shader == null || !LightBrush.detailed(); }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        var matrix = WorldStage.begin(event); if (matrix == null || CombatEffectsClient.CUES.isEmpty() && CombatEffectsClient.SHELLS.isEmpty() && !CombatEffectsClient.burning) { return; }
+        warnings = null; var matrix = WorldStage.begin(event); if (matrix == null || CombatEffectsClient.CUES.isEmpty() && CombatEffectsClient.SHELLS.isEmpty() && !CombatEffectsClient.burning) { return; }
         var client = Minecraft.getInstance(); if (client.level == null) { return; }
-        var camera = event.getCamera().getPosition(); float partial = event.getPartialTick(); int clock = CombatEffectsClient.clock; boolean plain = plain();
+        var camera = event.getCamera().getPosition(); float partial = event.getPartialTick(); int clock = CombatEffectsClient.clock; boolean plain = plain(), glow = GlowPass.collecting();
         List<CombatCue> cues = new ArrayList<>(); for (var cue : CombatEffectsClient.CUES.values()) { if (visible(event, cue, camera)) { cues.add(cue); } }
         if (plain) {
             // Warnings go on top of whatever earlier attacks left on the floor.
@@ -59,27 +63,41 @@ public final class CombatEffectsRenderer {
                 plain(out -> { for (var cue : cues) { if (shown(cue, clock, partial)) { ZonePainter.paint(new Drape(out, matrix, camera, cue), cue, clock, partial, seconds(clock, partial)); } } });
             });
         } else {
-            blended(true, () -> {
+            GlowPass.paint(() -> blended(true, () -> {
                 for (var cue : cues) { if (cue.scar(clock, partial) > 0) { decal(matrix, camera, cue, clock, partial, SCAR_MODE); } }
-                for (var cue : cues) { if (!warning(cue) && shown(cue, clock, partial)) { decal(matrix, camera, cue, clock, partial, cue.mode == CombatCue.Mode.FADE ? 0 : cue.mode.ordinal()); } }
-            });
+                for (var cue : cues) { if (!warning(cue) && !(glow && fading(cue)) && shown(cue, clock, partial)) { decal(matrix, camera, cue, clock, partial, cue.mode == CombatCue.Mode.FADE ? 0 : cue.mode.ordinal()); } }
+            }));
             LightBrush.draw(matrix, brush -> dust(brush, client, camera, cues, clock + partial, partial));
             // The next attack may already be announced while the dust of the last one still hangs there: it must stay readable.
-            blended(true, () -> { for (var cue : cues) { if (warning(cue)) { decal(matrix, camera, cue, clock, partial, 0); } } });
+            if (!glow) { blended(true, () -> { for (var cue : cues) { if (warning(cue)) { decal(matrix, camera, cue, clock, partial, 0); } } }); }
+            else {
+                // Glow must never wash a warning out, so all of it goes onto the finished picture, looking exactly as it does without glow.
+                warnings = () -> {
+                    blended(true, () -> { for (var cue : cues) { if (fading(cue)) { decal(matrix, camera, cue, clock, partial, 0); } } for (var cue : cues) { if (warning(cue)) { decal(matrix, camera, cue, clock, partial, 0); } } });
+                    LightBrush.draw(matrix, brush -> { for (var cue : cues) { if (warning(cue) || fading(cue)) { BlastLight.edge(brush, client, camera, cue, clock, partial); } } });
+                };
+            }
         }
-        blended(false, () -> {
+        GlowPass.paint(() -> blended(false, () -> {
             for (var entry : CombatEffectsClient.SHELLS.entrySet()) {
                 Entity boss = client.level.getEntity(entry.getKey());
                 float size = entry.getValue()[0] + (entry.getValue()[1] - entry.getValue()[0]) * partial; if (boss == null || size <= .001F) { continue; }
                 if (plain) { plain(out -> plainShell(out, matrix, camera, boss, size, clock + partial, partial)); } else { shell(matrix, camera, boss, size, clock + partial, partial); }
+                GlowPass.light(boss.getPosition(partial).add(0, boss.getBbHeight() * .5, 0).subtract(camera), 5, CombatPalette.SEAL.tint(), .55 * size);
             }
-        });
+        }));
         LightBrush.draw(matrix, brush -> {
             for (Entity entity : client.level.entitiesForRendering()) { if (entity instanceof DungeonEnemy boss && boss.isAlive() && boss.sentinelPhase() == 3) { BlastLight.aura(brush, boss, camera, clock % 24000 + partial, partial); } }
             for (var cue : cues) { BlastLight.paint(brush, client, camera, cue, clock, partial); }
         });
     }
+    /** After {@link GlowPass} has finished the picture. */
+    @SubscribeEvent(priority = EventPriority.LOWEST) public static void warnings(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || warnings == null) { return; }
+        var shapes = warnings; warnings = null; shapes.run();
+    }
     private static boolean warning(CombatCue cue) { return cue.mode == CombatCue.Mode.WINDUP; }
+    private static boolean fading(CombatCue cue) { return cue.mode == CombatCue.Mode.FADE; }
     /** After its burst an impact leaves only the scar and the dust. */
     private static boolean shown(CombatCue cue, int clock, float partial) { return cue.mode != CombatCue.Mode.IMPACT || cue.progress(clock, partial) < 1; }
     /** Transparent, hidden by blocks but hiding nothing. On the floor, offset toward the camera instead of lifting further: the decal keeps its place at any distance. */
@@ -99,7 +117,8 @@ public final class CombatEffectsRenderer {
         shapes.accept(buffer); BufferUploader.drawWithShader(buffer.end());
     }
     private static boolean visible(RenderLevelStageEvent event, CombatCue cue, Vec3 camera) {
-        var origin = cue.effect.origin(); double range = cue.effect.zone().extent() + GroundPatches.MARGIN + 1;
+        // Its light reaches farther than the blow itself and must not go out when only the middle leaves the view.
+        var origin = cue.effect.origin(); double range = cue.effect.zone().extent() * (GlowPass.collecting() ? 2.3 : 1) + GroundPatches.MARGIN + 1;
         return origin.distanceToSqr(camera) < (VIEW_RANGE + range) * (VIEW_RANGE + range)
                 && event.getFrustum().isVisible(new AABB(origin.x - range, origin.y - 3, origin.z - range, origin.x + range, origin.y + 7, origin.z + range));
     }
