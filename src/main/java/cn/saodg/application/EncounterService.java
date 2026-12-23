@@ -3,6 +3,7 @@ package cn.saodg.application;
 import cn.saodg.bootstrap.Saodg;
 import cn.saodg.domain.encounter.EncounterProgress;
 import cn.saodg.domain.encounter.EncounterBalance;
+import cn.saodg.platform.forge.CombatEffects;
 import cn.saodg.platform.forge.RoomSpawnPlacement;
 import cn.saodg.domain.encounter.SentinelStages;
 import cn.saodg.domain.encounter.BossDefinition;
@@ -21,6 +22,7 @@ import cn.saodg.platform.forge.StructurePlacer;
 import cn.saodg.platform.forge.DungeonSounds;
 import cn.saodg.platform.forge.DungeonSounds.Cue;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
+import cn.saodg.platform.forge.network.CombatEffect;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -391,9 +393,26 @@ public final class EncounterService {
             if (run.record.managed.get(enemy.getUUID()).required()) { enemy.setCustomName(Component.literal("★ ").append(enemy.getDisplayName().copy()).withStyle(net.minecraft.ChatFormatting.GOLD)); enemy.setCustomNameVisible(true); }
             else { enemy.setCustomNameVisible(false); }
         }
+        arrived(run, prepared, boss);
         if (placed.kind() == Layout.Kind.ELITE) { broadcast(run, "saodg.encounter.elite_round", roomId + 1, progress.wave() + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
         else if (placed.kind() == Layout.Kind.OUTPOST) { broadcast(run, "saodg.encounter.blood_round", roomId + 1, progress.wave() + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
         else if (!boss) { broadcast(run, "saodg.encounter.fixed", roomId + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
+    }
+
+    List<ServerPlayer> inRoom(InstanceService.RuntimeRun run, int room, List<ServerPlayer> players) {
+        return players.stream().filter(player -> { var at = roomAt(run, player.blockPosition()); return at != null && at.index() == room; }).toList();
+    }
+
+    /** Cosmetic arrival cue. One positioned sound per wave keeps a full room from stacking identical copies. */
+    private void arrived(InstanceService.RuntimeRun run, List<? extends Mob> enemies, boolean boss) {
+        if (enemies.isEmpty()) { return; }
+        for (Mob enemy : enemies) {
+            boolean starred = run.record.managed.get(enemy.getUUID()).required();
+            CombatEffects.burst(run, enemy, CombatEffect.Kind.SPAWN, boss ? CombatEffect.Style.BOSS : starred ? CombatEffect.Style.STARRED : CombatEffect.Style.NORMAL,
+                    Math.max(.8, enemy.getBbWidth() * (boss ? 2.4 : 1.4)), boss ? 40 : 24);
+        }
+        var center = enemies.stream().map(Entity::position).reduce(net.minecraft.world.phys.Vec3.ZERO, net.minecraft.world.phys.Vec3::add).scale(1D / enemies.size());
+        CombatEffects.sound(CombatEffects.audience(run, level(run), center), center, net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_CHARGE, boss ? 1.6F : 1, boss ? .5F : 1.3F);
     }
 
     void applyProfile(InstanceService.RuntimeRun run, Mob enemy, String role, int room) {
@@ -534,6 +553,8 @@ public final class EncounterService {
                 if (actor != null && run.record.members.contains(actor) && run.record.id.equals(death.sourceRun())) { run.record.recordAction(actor, "combat:" + entity.getUUID()); }
                 diagnose(run, registration.room()); instances.checkpoint();
                 if (nativeOperation != null) { nativeExperience.confirm(nativeOperation); }
+                if (registration.boss()) { CombatEffects.burst(run, entity, CombatEffect.Kind.DEFEAT, CombatEffect.Style.BOSS, 14, 40); }
+                else if (registration.required()) { CombatEffects.burst(run, entity, CombatEffect.Kind.DEFEAT, CombatEffect.Style.STARRED, 2.6, 18); }
                 if (registration.required() && progress.state() == EncounterProgress.State.COMPLETED && (room.boss == null || registration.boss())) {
                     completeRoom(run, registration.room(), entity.blockPosition());
                 } else if (registration.required() && progress.state() == EncounterProgress.State.BETWEEN_WAVES) {
@@ -1189,7 +1210,11 @@ public final class EncounterService {
                     level(run).setBlock(StructurePlacer.world(run.record.slot, placed, definition, definition.bossSeals().get(seal)), Blocks.AMETHYST_BLOCK.defaultBlockState(), 2);
                 }
                 broadcast(run, "saodg.boss.intermission");
-            } else { broadcast(run, "saodg.boss.final"); }
+                CombatEffects.burst(run, boss, CombatEffect.Kind.PHASE, CombatEffect.Style.SEAL, 9, 26);
+            } else {
+                broadcast(run, "saodg.boss.final");
+                CombatEffects.burst(run, boss, CombatEffect.Kind.PHASE, CombatEffect.Style.ENRAGE, 12, 30);
+            }
             diagnose(run, index); instances.checkpoint();
             DungeonSounds.party(server, run, Cue.BOSS_WARNING);
         }
@@ -1198,7 +1223,7 @@ public final class EncounterService {
             state.stages.releaseSeals(state.adds.state() == EncounterProgress.State.COMPLETED);
             if (state.stages.phase() == SentinelStages.Phase.SECOND) {
                 boss.setInvulnerable(false); boss.setNoAi(cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get()); state.phaseStarted = tick; state.combat.reset(tick, state.definition.secondInterval());
-                broadcast(run, "saodg.boss.resumed"); diagnose(run, index); instances.checkpoint();
+                broadcast(run, "saodg.boss.resumed"); CombatEffects.burst(run, boss, CombatEffect.Kind.PHASE, CombatEffect.Style.RESUME, 10, 26); diagnose(run, index); instances.checkpoint();
             } else if (tick - state.phaseStarted > state.definition.intermissionTicks()) { instances.abort(run.record.id, "boss_intermission_timeout"); }
             return;
         }
@@ -1232,6 +1257,7 @@ public final class EncounterService {
         }
         adds.beginWave(prepared.stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet())); instances.checkpoint();
         for (var enemy : prepared) { if (!instances.addRegisteredEnemy(run, enemy)) { throw new IOException("guard insertion rejected"); } }
+        arrived(run, prepared, false);
     }
 
     private void diagnose(InstanceService.RuntimeRun run, int roomId) {

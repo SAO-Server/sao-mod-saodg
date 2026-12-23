@@ -1,0 +1,184 @@
+package cn.saodg.client;
+
+import cn.saodg.domain.encounter.AttackZone;
+import cn.saodg.platform.forge.CombatEffects;
+import cn.saodg.platform.forge.SaodgRegistries;
+import cn.saodg.platform.forge.entity.DungeonEnemy;
+import cn.saodg.platform.forge.network.CombatEffect;
+import cn.saodg.platform.forge.network.CombatEffect.Kind;
+import cn.saodg.platform.forge.network.CombatEffect.Style;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Opt-in only: plays every combat cue (or, with the loot scene, chest, key and locator visuals) on a small stage, photographs it and exits. */
+@Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
+public final class CombatEffectsPreview {
+    private static final int FLOOR = -60;
+    private static final boolean LOOT = "loot".equals(System.getProperty("saodg.combatEffectsScene"));
+    private static boolean locators;
+    private record Step(int tick, Runnable server, String shot) {}
+    private static final List<Step> STEPS = new ArrayList<>();
+    private static final Map<String, Entity> ACTORS = new HashMap<>();
+    private static final Map<String, CombatEffect> CUES = new HashMap<>();
+    private static int stage, waiting, ticks, next;
+    private static ServerPlayer player;
+
+    @SubscribeEvent public static void client(TickEvent.ClientTickEvent event) {
+        String output = System.getProperty("saodg.combatEffectsPreview"); if (output == null || event.phase != TickEvent.Phase.END) { return; }
+        var client = Minecraft.getInstance();
+        try {
+            // A fresh run directory opens on the first-launch screen and would wait there forever.
+            if (stage == 0 && client.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen) { client.options.onboardAccessibility = false; client.setScreen(new TitleScreen()); return; }
+            if (stage == 0 && client.screen instanceof TitleScreen && client.getOverlay() == null) {
+                stage = 1; client.options.hideGui = true; client.options.gamma().set(.6); client.options.pauseOnLostFocus = false; client.options.bobView().set(false); client.options.fov().set(70);
+                client.options.renderDistance().set(5); client.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+                client.createWorldOpenFlows().createFreshLevel("combat-effects-" + System.currentTimeMillis(),
+                        new LevelSettings("combat effects", GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT), new WorldOptions(1, false, false),
+                        access -> access.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions());
+            }
+            if (stage == 1 && client.level != null && client.player != null && client.screen == null && ++waiting == 60) {
+                var server = client.getSingleplayerServer(); if (LOOT) { loot(); } else { script(); } stage = 2;
+                server.execute(() -> { player = server.getPlayerList().getPlayers().get(0); build(player.serverLevel()); stage = 3; });
+            }
+            if (stage != 3) { return; }
+            ticks++;
+            while (next < STEPS.size() && STEPS.get(next).tick() <= ticks) {
+                var step = STEPS.get(next++);
+                if (step.server() != null) { client.getSingleplayerServer().execute(step.server()); continue; }
+                var directory = Path.of(output); Files.createDirectories(directory);
+                try (var image = Screenshot.takeScreenshot(client.getMainRenderTarget())) { image.writeToFile(directory.resolve(step.shot() + ".png")); }
+            }
+            if (next >= STEPS.size()) { client.stop(); stage = 4; }
+        } catch (Exception error) { cn.saodg.bootstrap.Saodg.LOGGER.error("Combat effects preview failed", error); client.stop(); stage = 4; }
+    }
+
+    private static void build(ServerLevel level) {
+        level.setDayTime(18000); level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, level.getServer()); level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, level.getServer());
+        for (int x = -26; x <= 26; x++) { for (int z = -26; z <= 26; z++) {
+            int pick = Math.floorMod(x * 7 + z * 13 + x * z, 11);
+            level.setBlock(new BlockPos(x, FLOOR - 1, z), (pick == 0 ? Blocks.CRACKED_STONE_BRICKS : pick == 1 ? Blocks.MOSSY_STONE_BRICKS : pick < 5 ? Blocks.POLISHED_ANDESITE : Blocks.STONE_BRICKS).defaultBlockState(), 2);
+        } }
+        // Steps, a slab strip and a ledge inside the zones prove the decals follow real floors.
+        for (int z = 2; z <= 6; z++) { level.setBlock(new BlockPos(3, FLOOR, z), Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.EAST), 2);
+            for (int x = 4; x <= 6; x++) { level.setBlock(new BlockPos(x, FLOOR, z), Blocks.STONE_BRICKS.defaultBlockState(), 2); } }
+        for (int x = -6; x <= -4; x++) { level.setBlock(new BlockPos(x, FLOOR, 5), Blocks.SMOOTH_STONE_SLAB.defaultBlockState(), 2); }
+        for (int side = -1; side <= 1; side += 2) { for (int z = -12; z <= 12; z += 8) { for (int y = 0; y < 5; y++) { level.setBlock(new BlockPos(side * 11, FLOOR + y, z), Blocks.CHISELED_STONE_BRICKS.defaultBlockState(), 2); }
+            level.setBlock(new BlockPos(side * 11, FLOOR + 5, z), Blocks.SOUL_LANTERN.defaultBlockState(), 2); level.setBlock(new BlockPos(side * 9, FLOOR, z), Blocks.LANTERN.defaultBlockState(), 2); } }
+        player.setGameMode(GameType.SPECTATOR);
+    }
+    private static void actor(String name, EntityType<? extends DungeonEnemy> type, double x, double z, float yaw) {
+        var level = player.serverLevel(); var enemy = type.create(level); enemy.moveTo(x, FLOOR, z, yaw, 0); enemy.setYBodyRot(yaw); enemy.setYHeadRot(yaw); enemy.setNoAi(true); enemy.setSilent(true);
+        level.addFreshEntity(enemy); ACTORS.put(name, enemy);
+    }
+    private static void clear() { ACTORS.values().forEach(Entity::discard); ACTORS.clear(); }
+    private static void camera(double x, double y, double z, double lookX, double lookY, double lookZ) {
+        double dx = lookX - x, dy = lookY - y, dz = lookZ - z;
+        player.connection.teleport(x, FLOOR + y - player.getEyeHeight(), z, (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90), (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+    }
+    private static void windup(String name, String actor, Style style, AttackZone zone, Vec3 center, Vec3 facing, int duration, int elapsed) {
+        var unit = facing.normalize(); var cue = new CombatEffect(Kind.WINDUP, style, CombatEffects.nextId(), ACTORS.get(actor).getId(), center, (float) unit.x, (float) unit.z, zone, duration, elapsed);
+        CUES.put(name, cue); CombatEffects.send(List.of(player), cue);
+    }
+    private static void end(String name, Kind kind, int duration) { CombatEffects.send(List.of(player), CUES.get(name).as(kind, duration)); }
+    private static void burst(String actor, Kind kind, Style style, double radius, int duration) {
+        var entity = ACTORS.get(actor); CombatEffects.send(List.of(player), new CombatEffect(kind, style, CombatEffects.nextId(), entity.getId(), entity.position(), 0, 1, AttackZone.circle(radius), duration, 0));
+    }
+    private static void at(int tick, Runnable run) { STEPS.add(new Step(tick, run, null)); }
+    private static void shot(int tick, String name) { STEPS.add(new Step(tick, null, name)); }
+    private static Vec3 floor(double x, double z) { return new Vec3(x, FLOOR, z); }
+
+    private static void script() {
+        var cone = new AttackZone(AttackZone.Shape.CONE, 3.5, Math.toRadians(50)); var lane = new AttackZone(AttackZone.Shape.LANE, 5, .8); var circle = AttackZone.circle(2.75);
+        at(1, () -> camera(0, 7.5, 10.5, 0, 0, 2.2));
+        at(20, () -> { actor("vanguard", SaodgRegistries.ENEMY.get(), -5.5, 1, 0); actor("duelist", SaodgRegistries.DUELIST.get(), 0, 1, 0); actor("channeler", SaodgRegistries.CHANNELER.get(), 4.5, -1, 0);
+            burst("vanguard", Kind.SPAWN, Style.NORMAL, 1.1, 24); burst("duelist", Kind.SPAWN, Style.STARRED, 1.1, 24); burst("channeler", Kind.SPAWN, Style.NORMAL, 1.1, 24); });
+        shot(26, "01-arrival-early"); shot(33, "02-arrival-late");
+        at(60, () -> { windup("cone", "vanguard", Style.HEAVY, cone, floor(-5.5, 1), new Vec3(0, 0, 1), 40, 0); windup("lane", "duelist", Style.HEAVY, lane, floor(0, 1), new Vec3(0, 0, 1), 40, 0);
+            windup("circle", "channeler", Style.INTERRUPTIBLE, circle, floor(4.5, 4.5).add(0, 1, 0), new Vec3(0, 0, 1), 40, 0); });
+        shot(74, "03-windup-early"); shot(90, "04-windup-mid"); shot(99, "05-windup-late");
+        at(100, () -> { end("cone", Kind.IMPACT, 0); end("lane", Kind.IMPACT, 0); end("circle", Kind.BREAK, 0); });
+        // Several frames per outcome: a slow software renderer can run ahead of the integrated server.
+        for (int i = 0; i < 9; i++) { shot(102 + i * 3, "06-outcome-" + (char) ('a' + i)); }
+        at(130, () -> camera(0, 1.7, 8, 0, .9, 2));
+        at(140, () -> { windup("cone", "vanguard", Style.HEAVY, cone, floor(-5.5, 1), new Vec3(1, 0, 1), 40, 0); windup("lane", "duelist", Style.HEAVY, lane, floor(0, 1), new Vec3(0, 0, 1), 40, 0);
+            windup("circle", "channeler", Style.INTERRUPTIBLE, circle, floor(4.5, 4.5).add(0, 1, 0), new Vec3(0, 0, 1), 40, 0); });
+        shot(168, "09-eye-level"); at(180, () -> { end("cone", Kind.FADE, 0); end("lane", Kind.FADE, 0); end("circle", Kind.IMPACT, 0); }); shot(184, "10-eye-level-fade");
+        at(200, () -> { burst("duelist", Kind.DEFEAT, Style.STARRED, 2.6, 18); ACTORS.remove("duelist").discard(); }); shot(205, "11-starred-defeat");
+        at(225, () -> { clear(); camera(0, 8.5, 13, 0, .3, 2.2); });
+        at(235, () -> { actor("boss", SaodgRegistries.SENTINEL.get(), 0, 0, 0); burst("boss", Kind.SPAWN, Style.BOSS, 2, 40); }); shot(243, "12-boss-arrival");
+        at(290, () -> windup("cleave", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.CONE, 6, Math.acos(.35)), floor(0, 0), new Vec3(0, 0, 1), 30, 0));
+        shot(308, "13-cleave-windup"); at(320, () -> end("cleave", Kind.IMPACT, 0)); shot(324, "14-cleave-impact");
+        at(350, () -> windup("slam", "boss", Style.BOSS, AttackZone.circle(5), floor(0, 4), new Vec3(0, 0, 1), 30, 0));
+        shot(372, "15-slam-windup"); at(380, () -> end("slam", Kind.IMPACT, 0)); for (int i = 0; i < 9; i++) { shot(382 + i * 3, "16-slam-impact-" + (char) ('a' + i)); }
+        at(420, () -> windup("charge", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.LANE, 9, 1.5), floor(0, 0), new Vec3(0, 0, 1), 30, 0));
+        shot(440, "18-charge-windup"); at(450, () -> end("charge", Kind.IMPACT, 12)); for (int i = 1; i <= 12; i++) { int step = i; at(450 + i, () -> ACTORS.get("boss").setPos(0, FLOOR, 9 * step / 12D)); }
+        shot(458, "19-charge-dash"); STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
+        at(480, () -> { ACTORS.get("boss").setPos(0, FLOOR, 0); camera(0, 3.6, 9.5, 0, 1.3, 0); });
+        at(490, () -> { ((DungeonEnemy) ACTORS.get("boss")).sentinelPresentation(1, -1); burst("boss", Kind.PHASE, Style.SEAL, 9, 26); }); shot(498, "20-seal-burst"); shot(530, "21-seal-shield");
+        at(540, () -> { ((DungeonEnemy) ACTORS.get("boss")).sentinelPresentation(2, -1); burst("boss", Kind.PHASE, Style.RESUME, 10, 26); }); shot(545, "22-shield-breaks");
+        at(580, () -> { ((DungeonEnemy) ACTORS.get("boss")).sentinelPresentation(3, -1); burst("boss", Kind.PHASE, Style.ENRAGE, 12, 30); }); shot(587, "23-enrage"); shot(620, "24-enraged-embers");
+        at(640, () -> { burst("boss", Kind.DEFEAT, Style.BOSS, 14, 40); ACTORS.remove("boss").discard(); }); shot(646, "25-boss-defeat-early"); shot(658, "26-boss-defeat-late");
+        shot(700, "27-clean");
+    }
+    @SubscribeEvent public static void locators(net.minecraftforge.client.event.RenderLevelStageEvent event) {
+        if (!locators || event.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_PARTICLES) { return; }
+        var boxes = new ArrayList<net.minecraft.world.phys.AABB>();
+        for (double[] at : new double[][] {{-4, 2}, {0, -2}, {4, -8}, {9, -40}, {-30, -160}}) { boxes.add(new net.minecraft.world.phys.AABB(at[0] - .3, FLOOR, at[1] - .3, at[0] + .3, FLOOR + 1.95, at[1] + .3)); }
+        EnemyHighlightOverlay.brackets(event.getPoseStack().last(), event.getCamera().getPosition(), boxes);
+    }
+    private static <T extends Entity> T place(String name, EntityType<T> type, double x, double z) {
+        var level = player.serverLevel(); var entity = type.create(level); entity.moveTo(x, FLOOR, z, 0, 0); level.addFreshEntity(entity); ACTORS.put(name, entity); return entity;
+    }
+    private static void loot() {
+        var tiers = cn.saodg.platform.forge.block.RewardChestTier.values();
+        at(1, () -> camera(0, 6, 9.5, 0, .4, -1.5));
+        at(20, () -> { for (var tier : tiers) {
+            var chest = SaodgRegistries.REWARD_CHEST_ENTITY.get().create(player.serverLevel()); chest.bind(java.util.UUID.randomUUID(), tier); chest.moveTo((tier.ordinal() - 2) * 4, FLOOR, -2, 0, 0);
+            player.serverLevel().addFreshEntity(chest); ACTORS.put(tier.getSerializedName(), chest);
+            try {
+                var reveal = cn.saodg.platform.forge.RewardChestScene.class.getDeclaredMethod("reveal", ServerLevel.class, Vec3.class, cn.saodg.platform.forge.block.RewardChestTier.class);
+                reveal.setAccessible(true); reveal.invoke(null, player.serverLevel(), chest.position(), tier);
+            } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
+        } });
+        shot(25, "01-chests-arrive"); shot(32, "02-chests-settle"); shot(75, "03-chests-idle");
+        at(80, () -> { for (var tier : tiers) { ((cn.saodg.platform.forge.entity.DungeonRewardChest) ACTORS.get(tier.getSerializedName())).showOpen(); } });
+        for (int i = 0; i < 12; i++) { shot(82 + i * 3, "04-chests-open-" + (char) ('a' + i)); }
+        at(120, () -> camera(0, 1.7, 4.5, 0, .7, -2)); shot(138, "06-chests-eye-level");
+        at(142, () -> { clear(); camera(0, 2.4, 5, 0, .9, 0); });
+        at(185, () -> { place("key", SaodgRegistries.DUNGEON_KEY.get(), 0, 0); place("marker-a", SaodgRegistries.MARKER.get(), -2, 0); place("marker-b", SaodgRegistries.MARKER.get(), 2, 0); });
+        shot(193, "07-key-rise"); shot(200, "08-key-and-markers");
+        at(205, () -> { clear(); for (int x = 0; x < 4; x++) { for (int y = 0; y < 4; y++) { player.serverLevel().setBlock(new BlockPos(x - 5, FLOOR + y, -1), SaodgRegistries.BLOOD_PORTAL.get().defaultBlockState(), 2); player.serverLevel().setBlock(new BlockPos(x + 1, FLOOR + y, -1), SaodgRegistries.EXIT_PORTAL.get().defaultBlockState(), 2); } } });
+        shot(260, "09-portals");
+        at(265, () -> { for (int x = -5; x <= 4; x++) { for (int y = 0; y < 4; y++) { player.serverLevel().setBlock(new BlockPos(x, FLOOR + y, -1), Blocks.AIR.defaultBlockState(), 2); } } locators = true; camera(0, 3.5, 10, 0, 1, -4); });
+        shot(290, "10-locators");
+        STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
+    }
+    private CombatEffectsPreview() {}
+}

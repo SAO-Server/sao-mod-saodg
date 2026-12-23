@@ -1,0 +1,67 @@
+package cn.saodg.client.combat;
+
+import cn.saodg.platform.forge.network.CombatEffect;
+
+/** One cue on the client's own clock. All motion is a function of age, so nothing depends on frame rate. */
+final class CombatCue {
+    /** Order matches the mode constants in combat_zone.fsh; FADE redraws a stopped windup while it dims. */
+    enum Mode { WINDUP, IMPACT, DASH, BREAK, ARRIVAL, SHOCKWAVE, FADE }
+    private static final int FADE_TICKS = 7, FADE_IN_TICKS = 3, OVERDUE_TICKS = 10, DASH_TAIL_TICKS = 9;
+
+    final GroundPatches ground;
+    final int seed;
+    CombatEffect effect;
+    Mode mode;
+    private int start;
+    private int length;
+    private float stoppedAt;
+    boolean seenEntity;
+
+    CombatCue(CombatEffect effect, GroundPatches ground, int clock) {
+        this.effect = effect; this.ground = ground; seed = effect.id() * 0x9E3779B9;
+        apply(effect, clock);
+    }
+    /** Applies the first cue, a clock correction for the same windup, or its outcome. */
+    void apply(CombatEffect next, int clock) {
+        if (next.kind() == CombatEffect.Kind.WINDUP && mode == Mode.WINDUP) {
+            // Small network jitter is left alone; the sweep must not visibly jump every second.
+            if (Math.abs(clock - next.elapsed() - start) > 2) { start = clock - next.elapsed(); }
+            return;
+        }
+        if (next.kind() == CombatEffect.Kind.FADE) { stop(clock); return; }
+        effect = next; start = clock - next.elapsed();
+        switch (next.kind()) {
+            case WINDUP -> set(Mode.WINDUP, Math.max(1, next.duration()));
+            case IMPACT -> { if (next.duration() > 0) { set(Mode.DASH, next.duration()); } else { set(Mode.IMPACT, next.style() == CombatEffect.Style.BOSS ? 18 : 12); } }
+            case BREAK -> set(Mode.BREAK, 15);
+            case SPAWN -> set(Mode.ARRIVAL, Math.max(1, next.duration()));
+            default -> set(Mode.SHOCKWAVE, Math.max(1, next.duration()));
+        }
+    }
+    private void set(Mode next, int ticks) { mode = next; length = ticks; }
+    void stop(int clock) {
+        if (mode == Mode.FADE || mode == Mode.IMPACT || mode == Mode.BREAK) { return; }
+        stoppedAt = Math.min(1, (clock - start) / (float) length); start = clock; set(Mode.FADE, FADE_TICKS);
+    }
+    /** A windup whose outcome never arrives lets go shortly after it should have landed. */
+    void expire(int clock) { if (mode == Mode.WINDUP && clock - start > length + OVERDUE_TICKS) { stop(clock); } }
+    boolean finished(int clock) { return mode != Mode.WINDUP && clock - start >= length + (mode == Mode.DASH ? DASH_TAIL_TICKS : 0); }
+    float age(int clock, float partial) { return Math.max(0, clock - start + partial); }
+
+    float progress(int clock, float partial) {
+        if (mode == Mode.FADE) { return stoppedAt; }
+        float value = age(clock, partial) / length;
+        return mode == Mode.DASH ? value : Math.min(1, value);
+    }
+    float opacity(int clock, float partial) {
+        float age = age(clock, partial);
+        return switch (mode) {
+            // The first resent windup can start late; elapsed time then already covers the fade in.
+            case WINDUP -> Math.min(1, age / FADE_IN_TICKS);
+            case FADE -> Math.max(0, 1 - age / length);
+            case DASH -> Math.max(0, Math.min(1, (length + DASH_TAIL_TICKS - age) / DASH_TAIL_TICKS));
+            default -> 1;
+        };
+    }
+    int length() { return length; }
+}

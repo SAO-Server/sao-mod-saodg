@@ -30,9 +30,14 @@ public final class ClientRegistration {
         SaodgNetwork.clientReceiver(ClientState::accept);
         SaodgNetwork.noticeReceiver(DungeonNotifications::receiveScoped);
         SaodgNetwork.configReceiver(AdminConfigClient::accept);
+        SaodgNetwork.effectReceiver(cn.saodg.client.combat.CombatEffectsClient::receive);
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.BLOOD_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.EXIT_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
     }); }
+    @SubscribeEvent public static void shaders(net.minecraftforge.client.event.RegisterShadersEvent event) throws java.io.IOException {
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), new net.minecraft.resources.ResourceLocation(Saodg.MOD_ID, "combat_zone"),
+                com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR), cn.saodg.client.combat.CombatEffectsRenderer::shader);
+    }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.register(MENU); }
     @SubscribeEvent public static void overlays(RegisterGuiOverlaysEvent event) { event.registerAboveAll("dungeon", DungeonOverlay::render); }
     @SubscribeEvent

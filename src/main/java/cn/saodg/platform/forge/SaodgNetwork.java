@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 import cn.saodg.platform.forge.network.ClientAction;
+import cn.saodg.platform.forge.network.CombatEffect;
 import cn.saodg.platform.forge.network.StateUpdate;
 import cn.saodg.platform.forge.network.DungeonNotice;
 import net.minecraftforge.network.NetworkDirection;
@@ -15,10 +16,14 @@ import java.util.function.Consumer;
 /** Mandatory protocol with bounded intent packets and per-player snapshot/delta projections. */
 public final class SaodgNetwork {
     public static final String PROTOCOL_VERSION = "30";
+    /** Optional presentation only; versioned apart from the mandatory protocol so effects never block a login. */
+    public static final String EFFECTS_VERSION = "1";
     private static SimpleChannel channel;
+    private static SimpleChannel effects;
     private static Consumer<StateUpdate> clientReceiver = ignored -> {};
     private static Consumer<DungeonNotice> noticeReceiver = ignored -> {};
     private static Consumer<cn.saodg.platform.forge.network.AdminConfigView> configReceiver = ignored -> {};
+    private static Consumer<CombatEffect> effectReceiver = ignored -> {};
 
     public static synchronized void register() {
         if (channel == null) {
@@ -48,6 +53,10 @@ public final class SaodgNetwork {
             channel.messageBuilder(cn.saodg.platform.forge.network.AdminConfigView.class, 4, NetworkDirection.PLAY_TO_CLIENT)
                     .encoder(cn.saodg.platform.forge.network.AdminConfigView::encode).decoder(cn.saodg.platform.forge.network.AdminConfigView::decode)
                     .consumerMainThread((packet, context) -> configReceiver.accept(packet)).add();
+            var optional = NetworkRegistry.acceptMissingOr(EFFECTS_VERSION);
+            effects = NetworkRegistry.newSimpleChannel(new ResourceLocation(Saodg.MOD_ID, "combat_effects"), () -> EFFECTS_VERSION, optional, optional);
+            effects.messageBuilder(CombatEffect.class, 0, NetworkDirection.PLAY_TO_CLIENT).encoder(CombatEffect::encode).decoder(CombatEffect::decode)
+                    .consumerMainThread((packet, context) -> effectReceiver.accept(packet)).add();
         }
     }
 
@@ -57,9 +66,12 @@ public final class SaodgNetwork {
     public static void clientReceiver(Consumer<StateUpdate> receiver) { clientReceiver = receiver; }
     public static void noticeReceiver(Consumer<DungeonNotice> receiver) { noticeReceiver = receiver; }
     public static void configReceiver(Consumer<cn.saodg.platform.forge.network.AdminConfigView> receiver) { configReceiver = receiver; }
+    public static void effectReceiver(Consumer<CombatEffect> receiver) { effectReceiver = receiver; }
     public static void request(cn.saodg.platform.forge.network.AdminConfigRequest request) { channel.sendToServer(request); }
     public static void request(ClientAction action) { channel.sendToServer(action); }
     public static boolean remotePresent(ServerPlayer player) { return player.connection != null && channel.isRemotePresent(player.connection.connection); }
+    public static boolean showsCombatEffects(ServerPlayer player) { return player.connection != null && effects.isRemotePresent(player.connection.connection); }
+    public static void send(ServerPlayer player, CombatEffect effect) { effects.send(PacketDistributor.PLAYER.with(() -> player), effect); }
     public static void send(ServerPlayer player, StateUpdate update) { channel.send(PacketDistributor.PLAYER.with(() -> player), update); }
     public static void send(ServerPlayer player, DungeonNotice notice) { channel.send(PacketDistributor.PLAYER.with(() -> player), notice); }
     public static void send(ServerPlayer player, cn.saodg.platform.forge.network.AdminConfigView view) { channel.send(PacketDistributor.PLAYER.with(() -> player), view); }
