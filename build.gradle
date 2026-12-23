@@ -83,10 +83,14 @@ minecraft {
                 mods { saodg { source sourceSets.gameTest } }
             }
             if (providers.gradleProperty('combatEffectsPreview').isPresent()) {
-                def scene = providers.gradleProperty('combatEffectsPreview').get() == 'loot' ? 'loot' : 'combat'
+                def scene = providers.gradleProperty('combatEffectsPreview').get()
+                if (!(scene in ['combat', 'bright', 'poses', 'loot'])) { throw new GradleException("Unknown combatEffectsPreview scene: ${scene}") }
+                def plain = providers.gradleProperty('combatEffectsPlain').isPresent()
                 workingDirectory project.file("run/client-${scene}-effects-preview")
-                property 'saodg.combatEffectsPreview', project.file("build/previews/${scene}-effects").absolutePath
+                property 'saodg.combatEffectsPreview', project.file("build/previews/${scene}-effects${plain ? '-plain' : ''}").absolutePath
                 property 'saodg.combatEffectsScene', scene
+                property 'saodg.combatEffectsPlain', plain.toString()
+                property 'saodg.combatEffectsFabulous', providers.gradleProperty('combatEffectsFabulous').isPresent().toString()
                 args '--width', '1280', '--height', '720'
                 mods { saodg { source sourceSets.gameTest } }
             }
