@@ -122,13 +122,11 @@ public final class RewardChestScene {
     }
 
     private static void reveal(ServerLevel level, net.minecraft.world.phys.Vec3 at, RewardChestTier tier) {
-        for (int i = 0; i < 48; i++) {
-            double angle = i * Math.PI / 24;
-            level.sendParticles(color(tier), at.x + Math.cos(angle) * tier.scale(), at.y + .12,
-                    at.z + Math.sin(angle) * tier.scale(), 1, 0, .025, 0, 0);
-        }
-        level.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 1.2, at.z, 28, .45, .7, .45, .035);
-        level.playSound(null, BlockPos.containing(at), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1F, .7F);
+        // The client draws the ring itself; two packets are enough for the sparks, down from 49 per chest.
+        level.sendParticles(color(tier), at.x, at.y + .3, at.z, 18 + tier.ordinal() * 6, tier.scale() * .5, .15, tier.scale() * .5, 0);
+        level.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 1.1, at.z, 10 + tier.ordinal() * 6, .35, .5, .35, .04);
+        // Each tier has its own note of one pentatonic scale: a full reveal lands as a chord, and rarer chests ring higher.
+        level.playSound(null, BlockPos.containing(at), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1F, new float[] {.70F, .786F, .882F, 1.049F, 1.177F}[tier.ordinal()]);
     }
 
     /** Client-local decoration avoids permanent entities, shared inventories and continuous server particle packets. */

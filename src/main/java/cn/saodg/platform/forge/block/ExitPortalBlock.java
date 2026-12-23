@@ -27,6 +27,10 @@ public final class ExitPortalBlock extends Block {
     @Override public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
         return state.getValue(AXIS) == Direction.Axis.X ? Block.box(0, 0, 7, 16, 16, 9) : Block.box(7, 0, 0, 9, 16, 16);
     }
+    /** Neighbouring panes are one surface; drawing the sides between them shows up as seams through the translucency. */
+    @Override public boolean skipRendering(BlockState state, BlockState neighbour, Direction side) {
+        return neighbour.is(this) && neighbour.getValue(AXIS) == state.getValue(AXIS) || super.skipRendering(state, neighbour, side);
+    }
     @Override public void entityInside(BlockState state, Level world, BlockPos pos, Entity entity) {
         if (!(entity instanceof ServerPlayer player) || world.isClientSide) { return; }
         var runtime = InstanceService.find(player.server); if (runtime == null) { return; }

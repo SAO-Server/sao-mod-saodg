@@ -3,16 +3,17 @@ package cn.saodg.client;
 import cn.saodg.platform.forge.SaodgRegistries;
 import cn.saodg.platform.forge.block.RewardChestBlock;
 import cn.saodg.platform.forge.block.RewardChestTier;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -20,19 +21,24 @@ import java.util.Map;
 /** Client-only, bounded decoration: no entities, terrain changes, block entities or continuous packets. */
 @Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
 public final class RewardChestEffects {
-    private record Visible(long tick, int entityId) {}
+    private static final int INTRO_TICKS = 16, OPEN_TICKS = 18;
+    private static final double RANGE = 48, FADE_FROM = 38;
+    private static final class Visible {
+        final long since; long tick; int entityId = -1; Boolean open; long openedAt = Long.MIN_VALUE;
+        Visible(long now) { since = now; }
+    }
     private static final Map<BlockPos, Visible> VISIBLE = new LinkedHashMap<>();
     private static Level observedLevel;
 
     public static void track(Level level, BlockPos at) {
         if (observedLevel != level) { VISIBLE.clear(); observedLevel = level; }
-        VISIBLE.put(at.immutable(), new Visible(level.getGameTime(), -1));
+        VISIBLE.computeIfAbsent(at.immutable(), ignored -> new Visible(level.getGameTime())).tick = level.getGameTime();
         if (VISIBLE.size() > 32) { VISIBLE.remove(VISIBLE.keySet().iterator().next()); }
     }
 
     public static void track(cn.saodg.platform.forge.entity.DungeonRewardChest chest) {
         track(chest.level(), chest.blockPosition());
-        VISIBLE.put(chest.blockPosition(), new Visible(chest.level().getGameTime(), chest.getId()));
+        var seen = VISIBLE.get(chest.blockPosition()); if (seen != null) { seen.entityId = chest.getId(); }
     }
 
     @SubscribeEvent public static void unload(net.minecraftforge.event.level.LevelEvent.Unload event) {
@@ -43,76 +49,61 @@ public final class RewardChestEffects {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) { return; }
         var client = Minecraft.getInstance();
         if (client.level == null || client.level != observedLevel) { VISIBLE.clear(); observedLevel = client.level; return; }
-        var camera = event.getCamera().getPosition(); var pose = event.getPoseStack();
-        var buffers = client.renderBuffers().bufferSource(); var layer = RenderType.lightning();
-        var iterator = VISIBLE.entrySet().iterator();
-        while (iterator.hasNext()) {
-            var entry = iterator.next(); var at = entry.getKey();
-            if (client.level.getGameTime() - entry.getValue().tick() > 200 || !client.level.hasChunkAt(at)) { iterator.remove(); continue; }
-            RewardChestTier tier;
-            var position = net.minecraft.world.phys.Vec3.atBottomCenterOf(at);
-            boolean entityChest = entry.getValue().entityId() >= 0;
-            if (entityChest) {
-                if (!(client.level.getEntity(entry.getValue().entityId()) instanceof cn.saodg.platform.forge.entity.DungeonRewardChest chest) || chest.isRemoved()) { iterator.remove(); continue; }
-                tier = chest.tier();
-                position = chest.position();
-            } else {
-                if (!client.level.getBlockState(at).is(SaodgRegistries.REWARD_CHEST.get())) { iterator.remove(); continue; }
-                tier = client.level.getBlockState(at).getValue(RewardChestBlock.TIER);
+        if (VISIBLE.isEmpty()) { return; }
+        var camera = event.getCamera().getPosition(); var matrix = event.getPoseStack().last().pose(); long now = client.level.getGameTime(); float partial = event.getPartialTick();
+        GlowShapes.draw(out -> {
+            for (var iterator = VISIBLE.entrySet().iterator(); iterator.hasNext();) {
+                var entry = iterator.next(); var at = entry.getKey(); var seen = entry.getValue();
+                if (now - seen.tick > 200 || !client.level.hasChunkAt(at)) { iterator.remove(); continue; }
+                RewardChestTier tier; boolean open; double size = 1; var position = Vec3.atBottomCenterOf(at);
+                if (seen.entityId >= 0) {
+                    if (!(client.level.getEntity(seen.entityId) instanceof cn.saodg.platform.forge.entity.DungeonRewardChest chest) || chest.isRemoved()) { iterator.remove(); continue; }
+                    tier = chest.tier(); open = chest.open(); size = tier.scale() * .55; position = chest.position();
+                } else {
+                    var state = client.level.getBlockState(at); if (!state.is(SaodgRegistries.REWARD_CHEST.get())) { iterator.remove(); continue; }
+                    tier = state.getValue(RewardChestBlock.TIER); open = state.getValue(RewardChestBlock.OPEN);
+                }
+                // A chest that was already open when it came into view has nothing to announce.
+                if (open && Boolean.FALSE.equals(seen.open)) { seen.openedAt = now; }
+                seen.open = open;
+                double distance = position.distanceTo(camera); if (distance > RANGE) { continue; }
+                float fade = (float) Math.min(1, (RANGE - distance) / (RANGE - FADE_FROM));
+                float opening = seen.openedAt == Long.MIN_VALUE ? 1 : Math.min(1, (now - seen.openedAt + partial) / OPEN_TICKS);
+                halo(out, matrix, position.subtract(camera).add(0, .04, 0), tier, size, (now - seen.since + partial) / INTRO_TICKS, opening, (now % 24000 + partial) * .012, fade);
             }
-            if (at.distToCenterSqr(camera) > 48 * 48) { continue; }
-            var color = cn.saodg.platform.forge.RewardChestScene.color(tier).getColor();
-            double phase = (client.level.getGameTime() + event.getPartialTick()) * .012;
-            pose.pushPose(); pose.translate(position.x - camera.x, position.y + .04 - camera.y, position.z - camera.z);
-            if (entityChest) { float size = tier.scale() * .55F; pose.scale(size, size, size); }
-            var matrix = pose.last().pose(); var vertices = buffers.getBuffer(layer);
-            ring(vertices, matrix, 1.44, .04, phase, color, 200);
-            ring(vertices, matrix, 1.44, .13, phase, color, 35);
-            ring(vertices, matrix, 1.78, .025, -phase, color, 160);
-            ring(vertices, matrix, 1.78, .095, -phase, color, 25);
-            int count = 6 + tier.ordinal() * 2;
-            for (int i = 0; i < count; i++) {
-                double angle = phase + i * Math.PI * 2 / count;
-                double x = Math.cos(angle), z = Math.sin(angle);
-                // A segmented runic inner band, plus hovering diamonds on the outer halo.
-                quad(vertices, matrix, x * 1.48, 0, z * 1.48, x * 1.72, 0, z * 1.72,
-                        Math.cos(angle + .045) * 1.72, 0, Math.sin(angle + .045) * 1.72,
-                        Math.cos(angle + .045) * 1.48, 0, Math.sin(angle + .045) * 1.48, color, 200);
-                double y = .22 + Math.sin(phase * 2 + i) * .08;
-                diamond(vertices, matrix, x * 1.78, y, z * 1.78, .065, color);
+        });
+    }
+
+    private static void halo(BufferBuilder out, Matrix4f matrix, Vec3 at, RewardChestTier tier, double size, float age, float opening, double phase, float fade) {
+        // Rarer chests take longer to arrive and stand under a taller light, so the tier reads before the colour does.
+        float intro = Math.min(1, age / (1 + tier.ordinal() * .25F)), left = 1 - intro, eased = 1 - left * left * left; double grown = size * (.35 + .65 * eased);
+        var color = cn.saodg.platform.forge.RewardChestScene.color(tier).getColor(); float glow = fade * eased, pulse = 1 + .1F * (float) Math.sin(phase * 3.2);
+        GlowShapes.ring(out, matrix, at, 1.44 * grown, .11 * size, color, .72F * glow); GlowShapes.ring(out, matrix, at, 1.78 * grown, .06 * size, color, .62F * glow);
+        GlowShapes.ring(out, matrix, at, 1.60 * grown, .55 * size, color, .13F * glow * pulse);
+        GlowShapes.pillar(out, matrix, at, .95 * size, (1.6 + tier.ordinal() * 1.15) * eased, color, (.10F + .045F * tier.ordinal()) * glow * pulse);
+        if (left > 0) { GlowShapes.pillar(out, matrix, at, 1.3 * size * left, 4 + tier.ordinal() * 1.5, color, .55F * left * fade); GlowShapes.ring(out, matrix, at, (1.8 + 1.8 * eased) * size, .3 * size, color, .7F * left * fade); }
+        if (opening < 1) {
+            float rest = 1 - opening; double wave = 1 - rest * rest * rest;
+            GlowShapes.ring(out, matrix, at.add(0, .02, 0), (.6 + 3 * wave) * size, (.18 + .3 * opening) * size, color, .9F * rest * fade);
+            GlowShapes.glow(out, matrix, at.add(0, 1.1 * size, 0), (1 + .8 * wave) * size, color, .7F * rest * rest * fade);
+        }
+        int count = 6 + tier.ordinal() * 2;
+        for (int i = 0; i < count; i++) {
+            double angle = phase + i * Math.PI * 2 / count;
+            // Runic marks turn between the rings while their sparks drift the other way.
+            for (int step = 0; step < 3; step++) { mark(out, matrix, at, angle + step * .035, .030, 1.50 * grown, 1.72 * grown, color, .55F * glow * (1 - step * .28F)); }
+            double other = -phase * 1.4 + i * Math.PI * 2 / count;
+            GlowShapes.glow(out, matrix, at.add(Math.cos(other) * 1.78 * grown, (.24 + Math.sin(phase * 2 + i * 1.7) * .09) * size, Math.sin(other) * 1.78 * grown), .13 * size, color, .85F * glow);
+        }
+    }
+    private static void mark(BufferBuilder out, Matrix4f matrix, Vec3 at, double angle, double width, double inner, double outer, Vector3f color, float alpha) {
+        double middle = (inner + outer) / 2;
+        for (double edge : new double[] {inner, outer}) {
+            for (int turn = 0; turn < 2; turn++) {
+                double a = turn == 0 ? angle : angle + width, r = turn == 0 ? middle : edge; GlowShapes.vertex(out, matrix, at.x + Math.cos(a) * r, at.y, at.z + Math.sin(a) * r, color, turn == 0 ? alpha : 0);
+                double b = turn == 0 ? angle + width : angle; GlowShapes.vertex(out, matrix, at.x + Math.cos(b) * r, at.y, at.z + Math.sin(b) * r, color, turn == 0 ? alpha : 0);
             }
-            pose.popPose();
         }
-        buffers.endBatch(layer);
-    }
-
-    private static void ring(VertexConsumer out, Matrix4f matrix, double radius, double width, double phase, org.joml.Vector3f color, int alpha) {
-        for (int i = 0; i < 96; i++) {
-            double a = phase + i * Math.PI / 48, b = phase + (i + 1) * Math.PI / 48;
-            double inner = radius - width / 2, outer = radius + width / 2;
-            quad(out, matrix, Math.cos(a) * inner, 0, Math.sin(a) * inner, Math.cos(b) * inner, 0, Math.sin(b) * inner,
-                    Math.cos(b) * outer, 0, Math.sin(b) * outer, Math.cos(a) * outer, 0, Math.sin(a) * outer, color, alpha);
-        }
-    }
-
-    private static void diamond(VertexConsumer out, Matrix4f matrix, double x, double y, double z, double radius, org.joml.Vector3f color) {
-        for (int i = 0; i < 4; i++) {
-            double a = i * Math.PI / 2, b = (i + 1) * Math.PI / 2;
-            double ax = x + Math.cos(a) * radius, az = z + Math.sin(a) * radius;
-            double bx = x + Math.cos(b) * radius, bz = z + Math.sin(b) * radius;
-            quad(out, matrix, x, y + radius * 2, z, ax, y, az, bx, y, bz, x, y + radius * 2, z, color, 220);
-            quad(out, matrix, x, y - radius * 2, z, bx, y, bz, ax, y, az, x, y - radius * 2, z, color, 170);
-        }
-    }
-
-    private static void quad(VertexConsumer out, Matrix4f matrix, double ax, double ay, double az, double bx, double by, double bz,
-                             double cx, double cy, double cz, double dx, double dy, double dz, org.joml.Vector3f color, int alpha) {
-        vertex(out, matrix, ax, ay, az, color, alpha); vertex(out, matrix, bx, by, bz, color, alpha);
-        vertex(out, matrix, cx, cy, cz, color, alpha); vertex(out, matrix, dx, dy, dz, color, alpha);
-    }
-
-    private static void vertex(VertexConsumer out, Matrix4f matrix, double x, double y, double z, org.joml.Vector3f color, int alpha) {
-        out.vertex(matrix, (float) x, (float) y, (float) z).color((int) (color.x * 255), (int) (color.y * 255), (int) (color.z * 255), alpha).endVertex();
     }
     private RewardChestEffects() {}
 }
