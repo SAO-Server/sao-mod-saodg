@@ -55,12 +55,9 @@ public final class DungeonRewardChest extends Entity {
         if (level().isClientSide) { return; }
         entityData.set(OPEN, true); closeAt = level().getGameTime() + 40;
         level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.CHEST_OPEN, net.minecraft.sounds.SoundSource.BLOCKS, .8F, .85F);
-        ((net.minecraft.server.level.ServerLevel) level()).sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANT,
-                getX(), getY() + modelScale(), getZ(), 24, 1, .4, 1, .2);
     }
     @Override public void tick() {
         super.tick(); setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-        if (level().isClientSide && tickCount % 5 == 0) { cn.saodg.platform.forge.RewardChestScene.animate(level(), position(), tier(), modelScale()); }
         if (!level().isClientSide && open() && level().getGameTime() >= closeAt) {
             entityData.set(OPEN, false);
             level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.CHEST_CLOSE, net.minecraft.sounds.SoundSource.BLOCKS, .6F, .85F);
