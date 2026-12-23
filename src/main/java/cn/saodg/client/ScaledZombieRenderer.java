@@ -1,16 +1,22 @@
 package cn.saodg.client;
 
+import cn.saodg.platform.forge.entity.DungeonEnemy;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.model.ZombieModel;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.AbstractZombieRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.ZombieRenderer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.monster.Zombie;
 
-/** Keeps the vanilla fallback proportional to taller dungeon enemies. */
-final class ScaledZombieRenderer extends ZombieRenderer {
+/** The vanilla zombie body, proportional to taller dungeon enemies and posed by their attacks. */
+final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZombieRenderer.Model> {
     private final float modelScale;
 
     ScaledZombieRenderer(EntityRendererProvider.Context context, float modelScale, float shadowRadius) {
-        super(context);
+        super(context, new Model(context.bakeLayer(ModelLayers.ZOMBIE)), new Model(context.bakeLayer(ModelLayers.ZOMBIE_INNER_ARMOR)), new Model(context.bakeLayer(ModelLayers.ZOMBIE_OUTER_ARMOR)));
         this.modelScale = modelScale;
         this.shadowRadius = shadowRadius;
     }
@@ -18,5 +24,30 @@ final class ScaledZombieRenderer extends ZombieRenderer {
     @Override
     protected void scale(Zombie entity, PoseStack pose, float partialTick) {
         pose.scale(modelScale, modelScale, modelScale);
+    }
+    /** Leans the whole body from the feet; the model's own joints cannot do that without tearing at the hips. */
+    @Override
+    protected void setupRotations(Zombie entity, PoseStack pose, float age, float yaw, float partialTick) {
+        super.setupRotations(entity, pose, age, yaw, partialTick);
+        float lean = entity instanceof DungeonEnemy enemy && entity.deathTime == 0 ? AttackPoses.of(enemy, partialTick).lean() : 0;
+        if (lean != 0) { pose.mulPose(Axis.XP.rotation(-lean)); }
+    }
+
+    static final class Model extends ZombieModel<Zombie> {
+        Model(ModelPart root) { super(root); }
+        @Override public void setupAnim(Zombie entity, float walk, float walked, float age, float headYaw, float headPitch) {
+            super.setupAnim(entity, walk, walked, age, headYaw, headPitch);
+            if (!(entity instanceof DungeonEnemy enemy) || entity.deathTime > 0) { return; }
+            var pose = AttackPoses.of(enemy, Mth.clamp(age - entity.tickCount, 0, 1)); float part = pose.amount(); if (part <= 0) { return; }
+            // Shoulders travel around the turned chest, as they do in the vanilla swing.
+            body.yRot += pose.twist() * part; float sin = Mth.sin(pose.twist() * part), cos = Mth.cos(pose.twist() * part);
+            rightArm.z = sin * 5; rightArm.x = -cos * 5; leftArm.z = -sin * 5; leftArm.x = cos * 5;
+            head.xRot += (pose.nod() - pose.lean() * .6F) * part;
+            rightArm.xRot = Mth.lerp(part, rightArm.xRot, pose.rightX()); rightArm.yRot = Mth.lerp(part, rightArm.yRot, pose.rightY() + pose.twist() * .5F); rightArm.zRot = Mth.lerp(part, rightArm.zRot, pose.rightZ());
+            leftArm.xRot = Mth.lerp(part, leftArm.xRot, pose.leftX()); leftArm.yRot = Mth.lerp(part, leftArm.yRot, pose.leftY() + pose.twist() * .5F); leftArm.zRot = Mth.lerp(part, leftArm.zRot, pose.leftZ());
+            // Counter the lean at the hips so the feet stay under the body.
+            float still = 1 - Math.min(1, walked); rightLeg.xRot += (pose.stride() + pose.lean() * .35F) * part * still; leftLeg.xRot += (pose.lean() * .35F - pose.stride()) * part * still;
+            hat.copyFrom(head);
+        }
     }
 }

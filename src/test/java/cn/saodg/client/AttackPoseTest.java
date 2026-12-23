@@ -1,0 +1,27 @@
+package cn.saodg.client;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class AttackPoseTest {
+    @Test void everyAttackIsRaisedWithinHalfASecondAndThenKeepsBuilding() {
+        for (var kind : AttackPose.Kind.values()) {
+            var start = AttackPose.of(kind, AttackPose.Move.WINDUP, 0, 0, 0); var raised = AttackPose.of(kind, AttackPose.Move.WINDUP, 8, .3F, 0); var held = AttackPose.of(kind, AttackPose.Move.WINDUP, 28, 1, 0);
+            assertEquals(0, start.amount(), 1.0E-6, kind + " starts from the vanilla pose"); assertEquals(1, raised.amount(), 1.0E-6);
+            assertTrue(size(raised) > size(held) * .8, kind + " is readable early"); assertTrue(size(raised) < size(held), kind + " never stops drawing back");
+        }
+    }
+    @Test void theStrikeLeavesFromTheWindupAndEndsOpen() {
+        for (var kind : AttackPose.Kind.values()) {
+            var first = AttackPose.of(kind, AttackPose.Move.STRIKE, 0, 1, 0); var windup = AttackPose.of(kind, AttackPose.Move.WINDUP, 40, 1, 0); var hit = AttackPose.of(kind, AttackPose.Move.STRIKE, 3, 1, 0);
+            assertEquals(windup.twist(), first.twist(), .05, kind + " twist"); assertEquals(windup.rightX(), first.rightX(), .1, kind + " arm");
+            assertTrue(Math.abs(hit.rightX() - first.rightX()) + Math.abs(hit.twist() - first.twist()) + Math.abs(hit.lean() - first.lean()) > .6, kind + " visibly strikes within three ticks");
+            assertEquals(AttackPose.of(kind, AttackPose.Move.RECOVER, 0, 0, 0).nod(), AttackPose.of(kind, AttackPose.Move.STRIKE, 60, 0, 0).nod(), 1.0E-6);
+        }
+    }
+    @Test void beingBrokenThrowsTheHeadBackAndRestIsVanilla() {
+        assertTrue(AttackPose.of(AttackPose.Kind.CAST, AttackPose.Move.REEL, 3, 0, 0).nod() < -.4F); assertEquals(0, AttackPose.of(AttackPose.Kind.CAST, AttackPose.Move.REST, 9, 0, 0).amount());
+    }
+    private static double size(AttackPose pose) { return Math.abs(pose.twist()) + Math.abs(pose.rightX()) + Math.abs(pose.leftX()) + Math.abs(pose.lean()) + Math.abs(pose.stride()); }
+}

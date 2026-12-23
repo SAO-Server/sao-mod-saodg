@@ -1,0 +1,65 @@
+package cn.saodg.client;
+
+import cn.saodg.client.combat.CombatEffectsClient;
+import cn.saodg.platform.forge.entity.DungeonEnemy;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** Follows the combat state the server already syncs and times the moves between two states. Presentation only. */
+@Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
+final class AttackPoses {
+    private static final int BLEND_TICKS = 3;
+    private static final class Track {
+        AttackPose.Kind kind = AttackPose.Kind.SWEEP; AttackPose.Move move = AttackPose.Move.REST; int since; AttackPose from = AttackPose.NONE; float tension; boolean seen;
+    }
+    private static final Map<Integer, Track> TRACKS = new HashMap<>();
+    private static ClientLevel level;
+    private static int clock;
+
+    @SubscribeEvent static void tick(TickEvent.ClientTickEvent event) {
+        var client = Minecraft.getInstance(); if (event.phase != TickEvent.Phase.END || client.isPaused()) { return; }
+        if (level != client.level) { level = client.level; TRACKS.clear(); }
+        if (level == null) { return; }
+        clock++; TRACKS.values().forEach(track -> track.seen = false);
+        for (var entity : level.entitiesForRendering()) { if (entity instanceof DungeonEnemy enemy && enemy.isAlive()) { follow(enemy); } }
+        TRACKS.values().removeIf(track -> !track.seen);
+    }
+    private static void follow(DungeonEnemy enemy) {
+        int attack = enemy.sentinelAttack(), state = enemy.combatState(), role = enemy.combatRole(); boolean winding = attack >= 0 && attack <= 2 || state == 1;
+        var track = TRACKS.get(enemy.getId()); if (track == null) { if (attack < 0 && state == 0) { return; } TRACKS.put(enemy.getId(), track = new Track()); }
+        track.seen = true; var before = track.move; var next = before;
+        // The end of an attack is one state change; whether it landed, broke or was called off comes with its cue.
+        var ending = CombatEffectsClient.ending(enemy.getId());
+        // The swing leaves just before the hit, so the arm and the blow arrive together.
+        if (winding) { next = CombatEffectsClient.landing(enemy.getId(), AttackPose.STRIKE_TICKS) ? AttackPose.Move.STRIKE : AttackPose.Move.WINDUP; }
+        else if (attack == 3) { next = AttackPose.Move.STRIKE; }
+        else if (state == 3) { next = before == AttackPose.Move.WINDUP || before == AttackPose.Move.STRIKE ? ending == CombatEffectsClient.Ending.CALLED_OFF ? AttackPose.Move.RECOVER : AttackPose.Move.REEL : before == AttackPose.Move.REST ? AttackPose.Move.RECOVER : before; }
+        else if (attack == 4 || state == 2) { next = before == AttackPose.Move.WINDUP ? ending == CombatEffectsClient.Ending.CALLED_OFF ? AttackPose.Move.RECOVER : AttackPose.Move.STRIKE : before == AttackPose.Move.REST ? AttackPose.Move.RECOVER : before; }
+        else if (before == AttackPose.Move.WINDUP && ending == CombatEffectsClient.Ending.LANDED) { next = AttackPose.Move.STRIKE; }
+        else if (before != AttackPose.Move.STRIKE || clock - track.since > AttackPose.STRIKE_TICKS + AttackPose.HOLD_TICKS) { next = AttackPose.Move.REST; }
+        if (next == before && (next == AttackPose.Move.STRIKE && clock - track.since > AttackPose.STRIKE_TICKS + AttackPose.HOLD_TICKS + AttackPose.SETTLE_TICKS
+                || next == AttackPose.Move.REEL && clock - track.since > AttackPose.REEL_TICKS)) { next = AttackPose.Move.RECOVER; }
+        var kind = attack >= 0 && attack <= 3 ? new AttackPose.Kind[] {AttackPose.Kind.CLEAVE, AttackPose.Kind.SLAM, AttackPose.Kind.CHARGE, AttackPose.Kind.CHARGE}[attack]
+                : winding && role >= 0 ? AttackPose.Kind.values()[role] : track.kind;
+        if (next != before || winding && kind != track.kind) { track.from = pose(track, 0); track.since = clock; track.move = next; track.kind = kind; }
+        // A charge holds its lunge for as long as the body is still moving.
+        if (attack == 3 && clock - track.since > AttackPose.STRIKE_TICKS + 2) { track.since = clock - (int) AttackPose.STRIKE_TICKS - 2; }
+        float shown = CombatEffectsClient.windup(enemy.getId()); track.tension = shown >= 0 ? shown : Math.min(1, (clock - track.since) / 30F);
+    }
+    static AttackPose of(DungeonEnemy enemy, float partial) {
+        var track = TRACKS.get(enemy.getId()); return track == null ? AttackPose.NONE : pose(track, partial);
+    }
+    private static AttackPose pose(Track track, float partial) {
+        float age = clock - track.since + partial; var pose = AttackPose.of(track.kind, track.move, age, track.tension, clock % 24000 + partial);
+        // A blow has to snap; everything else eases out of whatever the body was doing.
+        return track.move == AttackPose.Move.STRIKE ? pose : track.from.to(pose, AttackPose.smooth(age / BLEND_TICKS));
+    }
+    private AttackPoses() {}
+}
