@@ -62,9 +62,13 @@ public final class CombatEffects {
         switch (effect.kind()) {
             case WINDUP -> {
                 // Dust this small dies within a second, so the warning cannot outlive the hit; END_ROD lingered for three.
+                // Same colours as the drawn zones: cyan can be stopped, orange is heavy, red has to be dodged.
                 float heat = effect.elapsed() / (float) Math.max(1, effect.duration());
-                boolean interruptible = effect.style() == CombatEffect.Style.INTERRUPTIBLE;
-                var dust = new DustParticleOptions(new Vector3f(1, (interruptible ? .75F : .4F) * (1 - heat * .8F), interruptible ? .15F : .08F), .55F);
+                var color = switch (effect.style()) {
+                    case INTERRUPTIBLE -> new Vector3f(.24F + .3F * heat, .80F + .1F * heat, 1);
+                    case BOSS -> new Vector3f(1, .17F + .2F * heat, .24F); default -> new Vector3f(1, .45F + .12F * heat, .12F);
+                };
+                var dust = new DustParticleOptions(color, .55F);
                 for (double[] point : effect.zone().outline(.75)) { one(player, dust, effect.point(point[0], point[1]).add(0, .12, 0)); }
             }
             case IMPACT -> {

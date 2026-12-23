@@ -23,9 +23,12 @@ import net.minecraft.world.phys.Vec3;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Bounded server-owned attacks for explicit wave behaviors, independent of native zombie melee. */
@@ -50,6 +53,9 @@ public final class EnemyCombatService {
     private final InstanceService instances;
     private final EncounterService encounters;
     private final Map<UUID, Controller> controllers = new LinkedHashMap<>();
+    private final WindupSounds sounds = new WindupSounds();
+    /** Which player has been told, once per run, how to answer which role. After that the zone and the pose say it. */
+    private final Map<UUID, Set<String>> explained = new HashMap<>();
     public EnemyCombatService(MinecraftServer server, InstanceService instances, EncounterService encounters) {
         this.server = server; this.instances = instances; this.encounters = encounters;
     }
@@ -87,6 +93,7 @@ public final class EnemyCombatService {
         if (entity instanceof DungeonEnemy custom) { custom.combatPresentation(behavior.role().ordinal(), state); }
     }
     public void close(UUID run) {
+        sounds.close(run); explained.remove(run);
         controllers.entrySet().removeIf(entry -> {
             if (!entry.getValue().run.equals(run)) { return false; }
             pause(entry.getValue()); entry.getValue().entity.setTarget(null); return true;
@@ -190,8 +197,17 @@ public final class EnemyCombatService {
         if (elapsed > 0) { CombatEffects.send(audience(run, c, attack), attack.cue().at(elapsed)); return true; }
         var targets = targets(run, c); if (targets.isEmpty()) { return false; }
         var audience = audience(run, c, attack); CombatEffects.send(audience, attack.cue());
-        CombatEffects.sound(audience, c.entity.getEyePosition(), SoundEvents.AMETHYST_BLOCK_CHIME, .9F, c.behavior.role() == EnemyBehavior.Role.CHANNELER ? .6F : 1.1F);
-        for (ServerPlayer target : targets) { InstanceMessages.chat(target, 20, "saodg.enemy.warning." + c.behavior.role().name().toLowerCase(java.util.Locale.ROOT)); }
+        var role = c.behavior.role();
+        if (sounds.allow(c.run, c.room, role.ordinal(), now)) {
+            float pitch = .94F + c.entity.getRandom().nextFloat() * .12F; var at = c.entity.getEyePosition();
+            switch (role) {
+                case VANGUARD -> CombatEffects.sound(audience, at, SoundEvents.ENDER_DRAGON_FLAP, .9F, 1.05F * pitch);
+                case DUELIST -> CombatEffects.sound(audience, at, SoundEvents.TRIDENT_RETURN, 1, 1.15F * pitch);
+                case CHANNELER -> CombatEffects.sound(audience, at, SoundEvents.EVOKER_PREPARE_ATTACK, 1, 1.2F * pitch);
+            }
+        }
+        var told = explained.computeIfAbsent(c.run, ignored -> new HashSet<>());
+        for (ServerPlayer target : targets) { if (told.add(role + "|" + target.getUUID())) { InstanceMessages.chat(target, "saodg.enemy.warning." + role.name().toLowerCase(java.util.Locale.ROOT)); } }
         return true;
     }
     /** Every windup that was shown is told how it ended, so no zone keeps filling after the attack is gone. */

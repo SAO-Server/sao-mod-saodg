@@ -92,7 +92,8 @@ public final class CombatEffectsGameTest {
 
             tick.invoke(tactics, run, controller, now); var opening = drain(actors.get(0));
             int outline = AttackZone.of(behavior).outline(.75).size();
-            helper.assertTrue(sounds(opening, SoundEvents.AMETHYST_BLOCK_CHIME) == 1, "Windup starts with one positioned chime");
+            helper.assertTrue(sounds(opening, SoundEvents.ENDER_DRAGON_FLAP) == 1, "Windup starts with one positioned sound of its role");
+            helper.assertTrue(chats(opening) == 1, "The first windup of a role explains the answer once");
             helper.assertTrue(particles(opening) == outline, "Fallback draws the hit area once, was " + particles(opening) + " of " + outline);
             for (int i = 1; i < 20; i++) { tick.invoke(tactics, run, controller, now + i); }
             var waiting = drain(actors.get(0));
@@ -103,7 +104,8 @@ public final class CombatEffectsGameTest {
             for (int i = 21; i < 50; i++) { tick.invoke(tactics, run, controller, now + i); }
             helper.assertTrue(effects(drain(actors.get(0))) == 0, "Nothing lingers through recovery");
 
-            tick.invoke(tactics, run, controller, now + 50); tick.invoke(tactics, run, controller, now + 51); drain(actors.get(0));
+            tick.invoke(tactics, run, controller, now + 50); tick.invoke(tactics, run, controller, now + 51); var again = drain(actors.get(0));
+            helper.assertTrue(sounds(again, SoundEvents.ENDER_DRAGON_FLAP) == 1 && chats(again) == 0, "Later windups are heard and seen, not written to chat");
             member.setHealth(member.getMaxHealth()); enemy.invulnerableTime = 0; enemy.setHealth(enemy.getHealth() - 1);
             tick.invoke(tactics, run, controller, now + 52); var broken = drain(actors.get(0));
             helper.assertTrue(sounds(broken, SoundEvents.SHIELD_BREAK) == 1 && sounds(broken, SoundEvents.PLAYER_ATTACK_SWEEP) == 0 && particles(broken) == 1, "Interrupt breaks once and never also lands");
@@ -134,6 +136,7 @@ public final class CombatEffectsGameTest {
     private static long sounds(List<Object> packets, SoundEvent sound) {
         return packets.stream().filter(packet -> packet instanceof ClientboundSoundPacket cue && cue.getSound().value() == sound).count();
     }
+    private static long chats(List<Object> packets) { return packets.stream().filter(net.minecraft.network.protocol.game.ClientboundSystemChatPacket.class::isInstance).count(); }
     private static long effects(List<Object> packets) { return packets.stream().filter(packet -> packet instanceof ClientboundLevelParticlesPacket || packet instanceof ClientboundSoundPacket).count(); }
     @SuppressWarnings("unchecked") private static <T> Map<UUID, T> map(Object object, String name) throws Exception {
         var field = object.getClass().getDeclaredField(name); field.setAccessible(true); return (Map<UUID, T>) field.get(object);
