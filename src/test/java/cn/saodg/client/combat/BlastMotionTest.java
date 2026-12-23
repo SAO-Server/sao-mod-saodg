@@ -28,6 +28,6 @@ class BlastMotionTest {
         for (int age = 0; age < 40; age++) {
             var at = BlastLight.flight(new Vec3(0, .5, 0), up, .05, age, .1); assertTrue(at.y >= .1); assertTrue(age == 0 || at.x > last.x); top = Math.max(top, at.y); last = at;
         }
-        assertTrue(top > 1.5); assertTrue(last.y < 5);
+        assertTrue(top > 1.5); assertTrue(last.y < .2, "A spark that has landed must not float back up");
     }
 }

@@ -262,7 +262,7 @@ public final class BlastLight {
     }
     /** Where something thrown is after some ticks, with air drag, gravity and one low skip off the floor. */
     public static Vec3 flight(Vec3 at, Vec3 speed, double weight, double t, double floor) {
-        double drag = .11, far = (1 - Math.exp(-drag * t)) / drag, y = at.y + speed.y * far - weight * t * t / 2; if (y < floor) { y = floor + (floor - y) * .22; }
+        double drag = .11, far = (1 - Math.exp(-drag * t)) / drag, y = at.y + speed.y * far - weight * t * t / 2; double under = floor - y; if (under > 0) { y = floor + under * .5 * Math.exp(-under * .7); }
         return new Vec3(at.x + speed.x * far, y, at.z + speed.z * far);
     }
 

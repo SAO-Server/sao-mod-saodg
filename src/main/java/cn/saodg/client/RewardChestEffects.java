@@ -93,7 +93,7 @@ public final class RewardChestEffects {
     private static void motes(LightBrush brush, Vec3 at, int rank, double size, float time, int seed, Vector3f color, Vector3f bright, float glow) {
         for (int i = 0, count = Math.round((7 + rank * 4) * cn.saodg.client.combat.FxSettings.density()); i < count; i++) {
             double beat = time * (.011 + .004 * (i % 3)) + i * .618, share = beat - Math.floor(beat); var random = new java.util.Random((long) Math.floor(beat) * 7919 + i * 131L + seed);
-            double angle = random.nextDouble() * Math.PI * 2, radius = (.55 + .95 * random.nextDouble()) * size, high = (1.1 + .45 * rank) * size * (.6 + .8 * random.nextDouble()), width = (.022 + .022 * random.nextDouble()) * size; float power = (float) (Math.sin(Math.PI * Math.sqrt(share)) * (.75 + .25 * Math.sin(time * .5 + i * 2))) * glow;
+            double angle = random.nextDouble() * Math.PI * 2, radius = (.55 + .95 * random.nextDouble()) * size, high = (1.1 + .45 * rank) * size * (.6 + .8 * random.nextDouble()), width = (.034 + .034 * random.nextDouble()) * size; float power = (float) (Math.sin(Math.PI * Math.sqrt(share)) * (.75 + .25 * Math.sin(time * .5 + i * 2))) * glow;
             brush.with(LightBrush.STREAK, i * 7).streak(path(at, angle, radius, high, Math.max(0, share - .05)), path(at, angle, radius, high, share), width * .2, width, share < .5 ? bright : color, power * .1F, power, i);
         }
     }
@@ -102,13 +102,13 @@ public final class RewardChestEffects {
     }
     /** The lid flies up: shafts of light, a torn shock ring, and a fountain of sparks that falls back around the chest. */
     private static void open(LightBrush brush, Vec3 at, int rank, double size, float age, int seed, Vector3f color, Vector3f bright, float fade) {
-        double burst = 1 - Math.pow(1 - Math.min(1, age / 4), 3); float ebb = (float) Math.exp(-age * .13), left = Math.max(0, 1 - age / OPEN_TICKS), flash = cn.saodg.client.combat.FxSettings.flash(); var mouth = at.add(0, .8 * size, 0);
+        double burst = 1 - Math.pow(1 - Math.min(1, age / 4), 3); float ebb = (float) Math.exp(-age * .09), left = Math.max(0, 1 - age / OPEN_TICKS), flash = cn.saodg.client.combat.FxSettings.flash(); var mouth = at.add(0, .8 * size, 0);
         brush.with(LightBrush.RAYS, seed).disc(mouth, (2 + .4 * rank) * size * (.4 + .6 * burst), bright, ebb * Math.min(1, left * 3) * fade * (.4F + .6F * flash));
-        brush.with(LightBrush.BEAM, seed + 7).beam(mouth, (.95 + .12 * rank) * size * burst * Math.pow(left, 1.2), (3.2 + 1.5 * rank) * burst, color, .95F * (float) Math.pow(left, .6) * fade);
+        brush.with(LightBrush.BEAM, seed + 7).beam(mouth, (.95 + .12 * rank) * size * burst * Math.pow(left, .8), (3.2 + 1.5 * rank) * burst, color, .95F * (float) Math.pow(left, .6) * fade);
         if (age < 12) { float rest = 1 - age / 12; brush.with(LightBrush.RING, seed + 2).flatRing(at.add(0, .03, 0), (.6 + 3.4 * (1 - Math.pow(rest, 3))) * size, (.22 + .4 * age / 12) * size, color, (float) Math.pow(rest, 1.3) * fade); }
         var random = new java.util.Random(seed * 31L);
         for (int i = 0, count = Math.round((22 + rank * 12) * cn.saodg.client.combat.FxSettings.density()); i < count; i++) {
-            double angle = random.nextDouble() * Math.PI * 2, out = .02 + random.nextDouble() * .10, up = .16 + random.nextDouble() * .24; float lasts = OPEN_TICKS * (.45F + .55F * random.nextFloat()), t = age - random.nextFloat() * 2.5F; double width = (.018 + .026 * random.nextDouble()) * size; if (t <= 0 || t >= lasts) { continue; }
+            double angle = random.nextDouble() * Math.PI * 2, out = .02 + random.nextDouble() * .10, up = .16 + random.nextDouble() * .24; float lasts = OPEN_TICKS * (.45F + .55F * random.nextFloat()), t = age - random.nextFloat() * 2.5F; double width = (.026 + .032 * random.nextDouble()) * size; if (t <= 0 || t >= lasts) { continue; }
             var speed = new Vec3(Math.cos(angle) * out, up, Math.sin(angle) * out).scale(size); float share = t / lasts, power = (1 - share * share) * fade;
             brush.with(LightBrush.STREAK, i).streak(cn.saodg.client.combat.BlastLight.flight(mouth, speed, .026 * size, Math.max(0, t - 1.4), at.y), cn.saodg.client.combat.BlastLight.flight(mouth, speed, .026 * size, t, at.y), width * .15, width * (1 - share * .5), share < .35 ? bright : color, 0, power, i);
         }
