@@ -5,9 +5,9 @@ import cn.saodg.domain.encounter.AttackZone;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
 import cn.saodg.platform.forge.network.CombatEffect;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -180,7 +180,11 @@ public final class CombatEffectsClient {
         var at = BlockPos.containing(flat.x, flat.y + height - .05, flat.z); var state = level.getBlockState(at);
         if (state.getRenderShape() == RenderShape.INVISIBLE) { return; }
         var velocity = cue.effect.point(push.x, push.z).subtract(cue.effect.origin());
-        add(level, new BlockParticleOption(ParticleTypes.BLOCK, state).setPos(at), flat.add(0, height + .1, 0), velocity.add(0, up, 0));
+        // Added directly to keep the custom lighting, so the particle setting and vanilla's range are applied here.
+        var client = Minecraft.getInstance(); var setting = client.options.particles().get(); var from = flat.add(0, height + .1, 0);
+        if (setting == ParticleStatus.MINIMAL || setting == ParticleStatus.DECREASED && RANDOM.nextInt(3) == 0
+                || client.gameRenderer.getMainCamera().getPosition().distanceToSqr(from) > 1024) { return; }
+        client.particleEngine.add(new BlastChip(level, from, velocity.add(0, up, 0), state, at));
     }
     private static void spray(ClientLevel level, ParticleOptions particle, Vec3 at, int count, double speed) {
         for (int i = 0; i < count; i++) {
