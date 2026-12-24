@@ -1258,5 +1258,16 @@
     "room.saodg.finalized.r059": "Chireiden · Artificial Sun Furnace",
     "room.saodg.finalized.r060": "Hakugyokurou · Ink-Sakura Soul Court",
     "room.saodg.finalized.r061": "Scarlet Devil Mansion · Stopped-Clock Crimson Hall",
-    "saodg.secret.loot_take_only": "Secret Chest (Take Only)"
+    "saodg.secret.loot_take_only": "Secret Chest (Take Only)",
+    "subtitles.saodg.combat_warn_slam": "Heavy blow gathering",
+    "subtitles.saodg.combat_warn_lunge": "Blade drawn back",
+    "subtitles.saodg.combat_warn_cast": "Spell gathering",
+    "subtitles.saodg.combat_swing_heavy": "Heavy weapon swings",
+    "subtitles.saodg.combat_lunge": "Enemy lunges",
+    "subtitles.saodg.combat_hit_heavy": "Heavy blow lands",
+    "subtitles.saodg.combat_blast_rock": "Ground cracks",
+    "subtitles.saodg.combat_blast_void": "Dark energy bursts",
+    "subtitles.saodg.combat_interrupt": "Attack interrupted",
+    "subtitles.saodg.combat_boss_roar": "Boss roars",
+    "subtitles.saodg.combat_arrive": "Powerful foe arrives"
 }

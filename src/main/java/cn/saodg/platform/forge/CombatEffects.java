@@ -50,6 +50,19 @@ public final class CombatEffects {
                 at.x, at.y, at.z, volume, pitch, audience.get(0).getRandom().nextLong());
         for (var player : audience) { player.connection.send(packet); }
     }
+    /**
+     * One of this mod's own combat sounds for clients that draw the effects. Everyone else keeps the vanilla sound, or
+     * hears nothing when {@code plain} is null. Sent by name, so a missing entry never blocks an older client from joining.
+     */
+    public static void sound(List<ServerPlayer> audience, Vec3 at, String cue, float volume, float pitch, SoundEvent plain, float plainVolume, float plainPitch) {
+        var own = SoundEvent.createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(cn.saodg.bootstrap.Saodg.MOD_ID, "combat_" + cue));
+        sound(audience.stream().filter(SaodgNetwork::showsCombatEffects).toList(), at, own, volume, pitch);
+        if (plain != null) { sound(audience.stream().filter(player -> !SaodgNetwork.showsCombatEffects(player)).toList(), at, plain, plainVolume, plainPitch); }
+    }
+    /** How long a heavy swing takes to reach its loudest point: started this early, it peaks as the blow lands. */
+    public static final int SWING_LEAD = 7;
+    /** Stretches a one-second warning over the windup, within what still sounds natural: slower attacks also sound heavier. */
+    public static float warningPitch(int windupTicks) { return Math.max(.7F, Math.min(1.2F, 20F / Math.max(1, windupTicks))); }
     /** A burst centred on an entity: arrival, boss phase change or a notable defeat. */
     public static void burst(InstanceService.RuntimeRun run, Entity entity, CombatEffect.Kind kind, CombatEffect.Style style, double radius, int ticks) {
         if (!(entity.level() instanceof ServerLevel level)) { return; }

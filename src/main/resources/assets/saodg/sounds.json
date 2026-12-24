@@ -91,5 +91,87 @@
                 "attenuation_distance": 48
             }
         ]
+    },
+    "combat_warn_slam": {
+        "subtitle": "subtitles.saodg.combat_warn_slam",
+        "sounds": [
+            "saodg:combat/warn_slam_1",
+            "saodg:combat/warn_slam_2"
+        ]
+    },
+    "combat_warn_lunge": {
+        "subtitle": "subtitles.saodg.combat_warn_lunge",
+        "sounds": [
+            "saodg:combat/warn_lunge_1",
+            "saodg:combat/warn_lunge_2"
+        ]
+    },
+    "combat_warn_cast": {
+        "subtitle": "subtitles.saodg.combat_warn_cast",
+        "sounds": [
+            "saodg:combat/warn_cast_1",
+            "saodg:combat/warn_cast_2"
+        ]
+    },
+    "combat_swing_heavy": {
+        "subtitle": "subtitles.saodg.combat_swing_heavy",
+        "sounds": [
+            "saodg:combat/swing_heavy_1",
+            "saodg:combat/swing_heavy_2",
+            "saodg:combat/swing_heavy_3"
+        ]
+    },
+    "combat_lunge": {
+        "subtitle": "subtitles.saodg.combat_lunge",
+        "sounds": [
+            "saodg:combat/lunge_1",
+            "saodg:combat/lunge_2",
+            "saodg:combat/lunge_3"
+        ]
+    },
+    "combat_hit_heavy": {
+        "subtitle": "subtitles.saodg.combat_hit_heavy",
+        "sounds": [
+            "saodg:combat/hit_heavy_1",
+            "saodg:combat/hit_heavy_2",
+            "saodg:combat/hit_heavy_3",
+            "saodg:combat/hit_heavy_4"
+        ]
+    },
+    "combat_blast_rock": {
+        "subtitle": "subtitles.saodg.combat_blast_rock",
+        "sounds": [
+            "saodg:combat/blast_rock_1",
+            "saodg:combat/blast_rock_2",
+            "saodg:combat/blast_rock_3"
+        ]
+    },
+    "combat_blast_void": {
+        "subtitle": "subtitles.saodg.combat_blast_void",
+        "sounds": [
+            "saodg:combat/blast_void_1",
+            "saodg:combat/blast_void_2",
+            "saodg:combat/blast_void_3"
+        ]
+    },
+    "combat_interrupt": {
+        "subtitle": "subtitles.saodg.combat_interrupt",
+        "sounds": [
+            "saodg:combat/interrupt_1",
+            "saodg:combat/interrupt_2"
+        ]
+    },
+    "combat_boss_roar": {
+        "subtitle": "subtitles.saodg.combat_boss_roar",
+        "sounds": [
+            "saodg:combat/boss_roar_1",
+            "saodg:combat/boss_roar_2"
+        ]
+    },
+    "combat_arrive": {
+        "subtitle": "subtitles.saodg.combat_arrive",
+        "sounds": [
+            "saodg:combat/arrive_1"
+        ]
     }
 }

@@ -40,9 +40,40 @@ class SoundAssetsTest {
             assertEquals(1, data[identification + 11], "Positional audio must be mono: " + id);
         }
         assertTrue(count >= 14, "The cue scan must discover the event catalog");
-        assertEquals(count, sounds.size(), "No orphan sound definitions");
+        assertEquals(count, sounds.keySet().stream().filter(id -> !id.startsWith("combat_")).count(), "No orphan sound definitions");
         try (var files = Files.list(root.resolve("sounds/events"))) {
             assertEquals(count, files.filter(path -> path.toString().endsWith(".ogg")).count(), "No orphan sound assets");
         }
+    }
+
+    /** Combat cues are sent by name, so nothing but this test notices a misspelled or missing one. */
+    @Test void everyCombatCueSentByNameHasSubtitlesAndMonoRecordings() throws Exception {
+        var root = Path.of("src/main/resources/assets/saodg");
+        var sounds = JsonParser.parseString(Files.readString(root.resolve("sounds.json"))).getAsJsonObject();
+        var sent = new java.util.TreeSet<String>();
+        try (var files = Files.walk(Path.of("src/main/java/cn/saodg/application"))) {
+            for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                for (var line : Files.readString(file).split("CombatEffects\\.sound\\(")) {
+                    var cue = Pattern.compile("^[^\"\\n]*\"([a-z_]+)\"").matcher(line); if (cue.find() && !line.startsWith("import")) { sent.add("combat_" + cue.group(1)); }
+                }
+            }
+        }
+        assertTrue(sent.size() >= 10, "The cue scan must discover the combat sounds, was " + sent);
+        assertEquals(sent, new java.util.TreeSet<>(sounds.keySet().stream().filter(id -> id.startsWith("combat_")).toList()), "Every sent cue is defined and every definition is used");
+        int recordings = 0;
+        for (var id : sent) {
+            var entry = sounds.getAsJsonObject(id);
+            for (var locale : new String[] {"zh_cn", "en_us"}) {
+                var language = JsonParser.parseString(Files.readString(root.resolve("lang/" + locale + ".json"))).getAsJsonObject();
+                assertFalse(language.get(entry.get("subtitle").getAsString()).getAsString().isBlank(), id + " " + locale);
+            }
+            for (var recording : entry.getAsJsonArray("sounds")) {
+                var data = Files.readAllBytes(root.resolve(recording.getAsString().replace("saodg:", "sounds/") + ".ogg")); recordings++;
+                int identification = new String(data, 0, 64, StandardCharsets.ISO_8859_1).indexOf("\u0001vorbis");
+                assertTrue(identification >= 0, "Missing Vorbis identification: " + recording);
+                assertEquals(1, data[identification + 11], "Positional audio must be mono: " + recording);
+            }
+        }
+        try (var files = Files.list(root.resolve("sounds/combat"))) { assertEquals(recordings, files.count(), "No orphan combat recordings"); }
     }
 }

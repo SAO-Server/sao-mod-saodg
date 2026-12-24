@@ -1258,5 +1258,16 @@
     "room.saodg.finalized.r059": "地灵殿·人工太阳炉",
     "room.saodg.finalized.r060": "白玉楼·墨樱返魂庭",
     "room.saodg.finalized.r061": "红魔馆·停钟绯月厅",
-    "saodg.secret.loot_take_only": "秘密宝箱（仅可领取）"
+    "saodg.secret.loot_take_only": "秘密宝箱（仅可领取）",
+    "subtitles.saodg.combat_warn_slam": "重击蓄势",
+    "subtitles.saodg.combat_warn_lunge": "利刃扬起",
+    "subtitles.saodg.combat_warn_cast": "法术凝聚",
+    "subtitles.saodg.combat_swing_heavy": "重武器挥下",
+    "subtitles.saodg.combat_lunge": "敌人猛冲",
+    "subtitles.saodg.combat_hit_heavy": "重击命中",
+    "subtitles.saodg.combat_blast_rock": "地面震裂",
+    "subtitles.saodg.combat_blast_void": "暗能炸开",
+    "subtitles.saodg.combat_interrupt": "攻击被打断",
+    "subtitles.saodg.combat_boss_roar": "首领咆哮",
+    "subtitles.saodg.combat_arrive": "强敌现身"
 }

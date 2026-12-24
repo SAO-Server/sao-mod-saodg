@@ -83,7 +83,11 @@ public final class SentinelCombatService {
             face(boss, attack.toward());
             if (state.charge != null) { moveCharge(run, room, boss, definition, phase, state, now); return; }
             if (now > attack.impact()) { finish(run, room, boss, definition, phase, state, now, true); return; }
-            if (now < attack.impact()) { CombatEffects.send(audience(run, boss, attack.center()), state.shown.at((int) (now - attack.startedAt()))); return; }
+            if (now < attack.impact()) {
+                var audience = audience(run, boss, attack.center()); CombatEffects.send(audience, state.shown.at((int) (now - attack.startedAt())));
+                if (attack.kind() == 0 && attack.impact() - now == CombatEffects.SWING_LEAD) { CombatEffects.sound(audience, boss.getEyePosition(), "swing_heavy", 1.8F, .9F, null, 0, 0); }
+                return;
+            }
             conclude(run, boss, state, CombatEffect.Kind.IMPACT, attack.kind() == 2 ? definition.cadence().chargeTicks() : 0);
             if (attack.kind() == 2) {
                 state.charge = new SentinelCharge(now, definition.cadence().chargeTicks(), attack.distance()); state.expected = boss.position();
@@ -96,7 +100,7 @@ public final class SentinelCombatService {
                             && segment(run, room, attack.from(), attack.center()) && segment(run, room, attack.center(), target.position())
                             && line(boss, attack.from().add(0, boss.getEyeHeight(), 0), attack.center().add(0, .5, 0))
                             && line(boss, attack.center().add(0, .5, 0), target.getEyePosition())) {
-                        target.hurt(boss.level().damageSources().mobAttack(boss), (float) boss.getAttributeValue(Attributes.ATTACK_DAMAGE));
+                        if (target.hurt(boss.level().damageSources().mobAttack(boss), (float) boss.getAttributeValue(Attributes.ATTACK_DAMAGE))) { struck(run, boss, target); }
                     }
                 }
                 finish(run, room, boss, definition, phase, state, now, true);
@@ -138,7 +142,7 @@ public final class SentinelCombatService {
                     && cn.saodg.domain.encounter.SentinelCadence.chargeContains(difference.x, difference.z, attack.toward().x, attack.toward().z, step.to() - step.from(), definition.chargeWidth())
                     && segment(run, room, from, target.position()) && line(boss, from.add(0, boss.getEyeHeight(), 0), target.getEyePosition())) {
                 state.struck.add(target.getUUID()); // One attempt per dash, including native cancellation/invulnerability.
-                target.hurt(boss.level().damageSources().mobAttack(boss), (float) boss.getAttributeValue(Attributes.ATTACK_DAMAGE));
+                if (target.hurt(boss.level().damageSources().mobAttack(boss), (float) boss.getAttributeValue(Attributes.ATTACK_DAMAGE))) { struck(run, boss, target); }
             }
         }
         if (step.outcome() == SentinelCharge.Outcome.FINISHED) { state.shown = null; finish(run, room, boss, definition, phase, state, now, true); }
@@ -171,11 +175,11 @@ public final class SentinelCombatService {
     private boolean warning(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, Attack attack, State state) {
         var targets = targets(run, room, boss); if (targets.isEmpty()) { return false; }
         var audience = audience(run, boss, attack.center()); CombatEffects.send(audience, state.shown);
-        float pitch = .95F + boss.getRandom().nextFloat() * .1F; var at = boss.getEyePosition();
+        float pitch = .95F + boss.getRandom().nextFloat() * .1F, slow = CombatEffects.warningPitch((int) (attack.impact() - attack.startedAt())) * pitch; var at = boss.getEyePosition();
         switch (attack.kind()) {
-            case 0 -> CombatEffects.sound(audience, at, SoundEvents.ENDER_DRAGON_FLAP, 1.8F, .72F * pitch);
-            case 1 -> CombatEffects.sound(audience, at, SoundEvents.IRON_GOLEM_ATTACK, 1.8F, .7F * pitch);
-            default -> CombatEffects.sound(audience, at, SoundEvents.RAVAGER_ROAR, 1.6F, .9F * pitch);
+            case 0 -> CombatEffects.sound(audience, at, "warn_lunge", 1.8F, slow, SoundEvents.ENDER_DRAGON_FLAP, 1.8F, .72F * pitch);
+            case 1 -> CombatEffects.sound(audience, at, "warn_slam", 1.8F, slow, SoundEvents.IRON_GOLEM_ATTACK, 1.8F, .7F * pitch);
+            default -> CombatEffects.sound(audience, at, "boss_roar", 1.8F, pitch, SoundEvents.RAVAGER_ROAR, 1.6F, .9F * pitch);
         }
         for (var viewer : targets) { explain(state, viewer, "saodg.boss.telegraph." + attack.kind()); }
         return true;
@@ -188,10 +192,13 @@ public final class SentinelCombatService {
         boolean dash = outcome == CombatEffect.Kind.IMPACT && ticks > 0; if (!dash) { state.shown = null; }
         if (outcome != CombatEffect.Kind.IMPACT) { return; }
         switch (shown.zone().shape()) {
-            case CONE -> CombatEffects.sound(audience, shown.origin(), SoundEvents.PLAYER_ATTACK_SWEEP, 1.8F, .55F);
-            case CIRCLE -> CombatEffects.sound(audience, shown.origin(), SoundEvents.GENERIC_EXPLODE, 1.4F, .7F);
-            case LANE -> CombatEffects.sound(audience, shown.origin(), SoundEvents.RAVAGER_ATTACK, 1.8F, .7F);
+            case CONE -> CombatEffects.sound(audience, shown.origin(), "blast_rock", .9F, 1.2F, SoundEvents.PLAYER_ATTACK_SWEEP, 1.8F, .55F);
+            case CIRCLE -> CombatEffects.sound(audience, shown.origin(), "blast_rock", 1.8F, .85F, SoundEvents.GENERIC_EXPLODE, 1.4F, .7F);
+            case LANE -> CombatEffects.sound(audience, shown.origin(), "lunge", 1.8F, .75F, SoundEvents.RAVAGER_ATTACK, 1.8F, .7F);
         }
+    }
+    private void struck(InstanceService.RuntimeRun run, DungeonEnemy boss, ServerPlayer target) {
+        CombatEffects.sound(audience(run, boss, target.position()), target.getEyePosition(), "hit_heavy", 1.4F, .9F, null, 0, 0);
     }
     private List<ServerPlayer> audience(InstanceService.RuntimeRun run, DungeonEnemy boss, Vec3 at) {
         var registration = run.record.managed.get(boss.getUUID());

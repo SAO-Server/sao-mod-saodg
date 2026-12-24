@@ -178,7 +178,9 @@ public final class EnemyCombatService {
                     || !segment(run, c.room, attack.source(), attack.center()) || !segment(run, c.room, attack.center(), target.position())
                     || !line(c.entity, attack.source().add(0, c.entity.getEyeHeight(), 0), attack.center().add(0, .5, 0))
                     || !line(c.entity, attack.center().add(0, .5, 0), target.getEyePosition()) || !encounters.canDamage(c.entity, target)) { continue; }
-            target.hurt(c.entity.level().damageSources().mobAttack(c.entity), (float) amount);
+            if (target.hurt(c.entity.level().damageSources().mobAttack(c.entity), (float) amount)) {
+                CombatEffects.sound(audience(run, c, attack), target.getEyePosition(), "hit_heavy", .9F, 1, null, 0, 0);
+            }
         }
     }
     private boolean segment(InstanceService.RuntimeRun run, int room, Vec3 start, Vec3 end) {
@@ -194,16 +196,22 @@ public final class EnemyCombatService {
     }
     private boolean warning(InstanceService.RuntimeRun run, Controller c, Attack attack, long now) {
         int elapsed = (int) (now - attack.startedAt());
-        if (elapsed > 0) { CombatEffects.send(audience(run, c, attack), attack.cue().at(elapsed)); return true; }
+        if (elapsed > 0) {
+            var audience = audience(run, c, attack); CombatEffects.send(audience, attack.cue().at(elapsed));
+            if (c.behavior.role() == EnemyBehavior.Role.VANGUARD && elapsed == c.behavior.windupTicks() - CombatEffects.SWING_LEAD) {
+                CombatEffects.sound(audience, c.entity.getEyePosition(), "swing_heavy", .9F, 1, null, 0, 0);
+            }
+            return true;
+        }
         var targets = targets(run, c); if (targets.isEmpty()) { return false; }
         var audience = audience(run, c, attack); CombatEffects.send(audience, attack.cue());
         var role = c.behavior.role();
         if (sounds.allow(c.run, c.room, role.ordinal(), now)) {
-            float pitch = .94F + c.entity.getRandom().nextFloat() * .12F; var at = c.entity.getEyePosition();
+            float pitch = .94F + c.entity.getRandom().nextFloat() * .12F, slow = CombatEffects.warningPitch(c.behavior.windupTicks()) * pitch; var at = c.entity.getEyePosition();
             switch (role) {
-                case VANGUARD -> CombatEffects.sound(audience, at, SoundEvents.ENDER_DRAGON_FLAP, .9F, 1.05F * pitch);
-                case DUELIST -> CombatEffects.sound(audience, at, SoundEvents.TRIDENT_RETURN, 1, 1.15F * pitch);
-                case CHANNELER -> CombatEffects.sound(audience, at, SoundEvents.EVOKER_PREPARE_ATTACK, 1, 1.2F * pitch);
+                case VANGUARD -> CombatEffects.sound(audience, at, "warn_slam", 1, slow, SoundEvents.ENDER_DRAGON_FLAP, .9F, 1.05F * pitch);
+                case DUELIST -> CombatEffects.sound(audience, at, "warn_lunge", 1, slow, SoundEvents.TRIDENT_RETURN, 1, 1.15F * pitch);
+                case CHANNELER -> CombatEffects.sound(audience, at, "warn_cast", 1, slow, SoundEvents.EVOKER_PREPARE_ATTACK, 1, 1.2F * pitch);
             }
         }
         var told = explained.computeIfAbsent(c.run, ignored -> new HashSet<>());
@@ -214,12 +222,12 @@ public final class EnemyCombatService {
     private void conclude(InstanceService.RuntimeRun run, Controller c, CombatEffect.Kind outcome) {
         Attack attack = c.attack; if (attack == null) { return; }
         var audience = audience(run, c, attack); CombatEffects.send(audience, attack.cue().as(outcome, 0));
-        if (outcome == CombatEffect.Kind.BREAK) { CombatEffects.sound(audience, c.entity.getEyePosition(), SoundEvents.SHIELD_BREAK, .7F, 1.35F); }
+        if (outcome == CombatEffect.Kind.BREAK) { CombatEffects.sound(audience, c.entity.getEyePosition(), "interrupt", 1, 1, SoundEvents.SHIELD_BREAK, .7F, 1.35F); }
         else if (outcome == CombatEffect.Kind.IMPACT) {
             switch (c.behavior.role()) {
-                case VANGUARD -> CombatEffects.sound(audience, attack.center(), SoundEvents.PLAYER_ATTACK_SWEEP, .9F, .75F);
-                case DUELIST -> CombatEffects.sound(audience, attack.center(), SoundEvents.PLAYER_ATTACK_STRONG, 1, .85F);
-                case CHANNELER -> CombatEffects.sound(audience, attack.center(), SoundEvents.EVOKER_FANGS_ATTACK, .9F, .8F);
+                case VANGUARD -> CombatEffects.sound(audience, attack.center(), "blast_rock", .45F, 1.35F, SoundEvents.PLAYER_ATTACK_SWEEP, .9F, .75F);
+                case DUELIST -> CombatEffects.sound(audience, attack.center(), "lunge", 1, 1, SoundEvents.PLAYER_ATTACK_STRONG, 1, .85F);
+                case CHANNELER -> CombatEffects.sound(audience, attack.center(), "blast_void", .9F, 1.1F, SoundEvents.EVOKER_FANGS_ATTACK, .9F, .8F);
             }
         }
     }

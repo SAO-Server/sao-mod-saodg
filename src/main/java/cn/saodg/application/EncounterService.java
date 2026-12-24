@@ -412,7 +412,8 @@ public final class EncounterService {
                     Math.max(.8, enemy.getBbWidth() * (boss ? 2.4 : 1.4)), boss ? 40 : 24);
         }
         var center = enemies.stream().map(Entity::position).reduce(net.minecraft.world.phys.Vec3.ZERO, net.minecraft.world.phys.Vec3::add).scale(1D / enemies.size());
-        CombatEffects.sound(CombatEffects.audience(run, level(run), center), center, net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_CHARGE, boss ? 1.6F : 1, boss ? .5F : 1.3F);
+        CombatEffects.sound(CombatEffects.audience(run, level(run), center), center, "arrive", boss ? 1.8F : .55F, boss ? 1 : 1.6F,
+                net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_CHARGE, boss ? 1.6F : 1, boss ? .5F : 1.3F);
     }
 
     void applyProfile(InstanceService.RuntimeRun run, Mob enemy, String role, int room) {
@@ -1214,6 +1215,7 @@ public final class EncounterService {
             } else {
                 broadcast(run, "saodg.boss.final");
                 CombatEffects.burst(run, boss, CombatEffect.Kind.PHASE, CombatEffect.Style.ENRAGE, 12, 30);
+                CombatEffects.sound(CombatEffects.audience(run, level(run), boss.position()), boss.getEyePosition(), "boss_roar", 2, .85F, null, 0, 0);
             }
             diagnose(run, index); instances.checkpoint();
             DungeonSounds.party(server, run, Cue.BOSS_WARNING);
