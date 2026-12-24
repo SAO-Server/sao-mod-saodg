@@ -206,20 +206,28 @@ void main() {
         color = mix(color, mix(Hot.rgb, vec3(1.0), 0.55), shown);
     } else if (mode == IMPACT) {
         float fade = 1.0 - progress, burst = exp(-Age.x * 0.75);
-        // The filled zone is the warning; once the blow is dealt it burns away within four ticks, or it hides what happens next.
-        float grain = fbm(local * 1.7 + seed), gone = Age.x / 4.0;
-        float fill = smoothstep(gone - 0.10, gone + 0.12, grain * 0.75 + 0.22) * step(Age.x, 4.6), rim = fill * (1.0 - smoothstep(0.0, 0.22, grain * 0.75 + 0.22 - gone));
+        // The filled zone is the warning. The blow breaks it: within two ticks its light has run off the plates into the seams
+        // between them, the same plates the scar underneath leaves standing. Kept filled, a landed blow looks like one still to come.
+        vec2 warp = local + (vec2(noise(local * 1.9 + seed), noise(local * 1.9 + seed + 31.0)) - 0.5) * 0.55;
+        vec3 plate = plates(warp * 1.15 + seed); float shrink = exp(-Age.x * 1.7), wide = 0.045 + 0.42 * shrink, worn = fbm(local * 1.7 + seed);
+        float seams = max(1.0 - smoothstep(wide * 0.45, wide, plate.x), (1.0 - smoothstep(0.02, 0.06 + 0.25 * shrink, plates(warp * 2.7 + seed + 4.0).x)) * burst * 0.8);
+        // Seams go out from the far side inwards, and not all of them at once.
+        float hold = smoothstep(Age.x * 0.13 - 0.12, Age.x * 0.13 + 0.10, 0.20 + 0.65 * worn * (1.15 - 0.55 * swept)) * exp(-Age.x * 0.16);
+        // What stays longest is a torn piece of the edge, still exactly where the zone ended.
+        float rag = smoothstep(Age.x * 0.055, Age.x * 0.055 + 0.24, noise(local * 2.3 + seed) * 0.62 + noise(local * 6.5 - seed) * 0.38 - 0.16) * exp(-Age.x * 0.20);
         float travel = (1.0 - fade * fade * fade) * min(1.5, Zone.y * 0.28);
         // A slam pushes air out all around; a swing or a thrust only ahead of the weapon.
         vec2 ring = wave(travel - d, Zone.x > 1.5 ? normalize(vec2(local.x / Zone.z * 0.6, 1.0)) : outward, radius, fade, seed) * fade * (Zone.x > 0.5 ? smoothstep(0.80, 1.02, swept) : 1.0);
         float drawn = noise(vec2(Zone.x > 1.5 ? local.x * 9.0 : atan(local.x, local.y) * 17.0, swept * 2.2 - Age.x * 0.35 + seed));
-        float torn = Zone.x > 0.5 ? inside * smoothstep(min(0.52 + Age.x * 0.025, 0.78), 0.88, drawn) * exp(-Age.x * 0.24) * smoothstep(0.0, 0.25, swept) : 0.0;
+        float torn = Zone.x > 0.5 ? inside * smoothstep(min(0.60 + Age.x * 0.04, 0.80), 0.92, drawn) * exp(-Age.x * 0.30) * smoothstep(0.0, 0.25, swept) : 0.0;
         float core = exp(-swept * 2.4), rays = pow(noise(direction * 11.0 + seed), 2.0);
         color = Hot.rgb;
-        body = inside * fill * 0.40 + ring.y * 0.22;
-        light = inside * (fill * flash * (0.20 + 0.36 * core) + rim * 0.9 + burst * flash * core * (0.25 + 1.8 * rays))
-                + ring.x * 1.05 + ring.y * 0.42 + inside * hexLine * fade * fade * 0.5 * step(0.5, Timing.w) + line(d + 0.05, 0.05, aa) * exp(-Age.x * 0.9) + torn * 0.8;
-        ink = max(outline * exp(-Age.x * 0.8), (ring.x * 0.5 + ring.y * 0.3) * 0.7);
+        body = inside * seams * hold * 0.30 + ring.y * 0.22;
+        light = inside * (seams * hold * (0.35 + 0.65 * flash) * (0.55 + 0.75 * core) + burst * flash * core * (0.12 + 2.0 * rays))
+                + ring.x * 1.05 + ring.y * 0.42 + inside * hexLine * exp(-Age.x * 0.7) * 0.5 * step(0.5, Timing.w)
+                + (line(d + 0.06, 0.055, aa) + inside * exp(d * 4.0) * 0.45) * rag + torn * 0.8;
+        // The plates themselves go dark at once, each at its own angle: this is what makes the blow heavy on a bright floor.
+        ink = max(max(outline * exp(-Age.x * 0.8), (ring.x * 0.5 + ring.y * 0.3) * 0.7), inside * (1.0 - seams) * (0.20 + 0.30 * hash(plate.yz + seed)) * exp(-Age.x * 0.30));
     } else if (mode == SCAR) {
         // Broken stone: a burnt patch with ragged edges, cracks that glow while hot, plates left standing at angles.
         float open = progress, heat = exp(-Age.x * 0.16), reach = Zone.y * (Zone.x > 0.5 ? 0.92 : 0.96);

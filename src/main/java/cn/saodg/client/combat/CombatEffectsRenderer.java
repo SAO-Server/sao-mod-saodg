@@ -190,7 +190,7 @@ public final class CombatEffectsRenderer {
             if (heat > 0) { strip(floor.tint(EMBER, heat * .85F * (1 - (float) crack.from() * .5F)), crack, .62); strip(floor.tint(PALE, heat * heat * .8F * (1 - (float) crack.from())), crack, .26); }
         }
     }
-    private static void strip(Drape floor, ZoneShapes.Crack crack, double wide) {
+    static void strip(Drape floor, ZoneShapes.Crack crack, double wide) {
         double dx = crack.toSide() - crack.side(), dz = crack.toAlong() - crack.along(), length = Math.max(1.0E-6, Math.hypot(dx, dz)), nx = -dz / length * wide / 2, nz = dx / length * wide / 2, a = crack.width(), b = crack.toWidth();
         floor.quad(crack.side() - nx * a, crack.along() - nz * a, 1, crack.toSide() - nx * b, crack.toAlong() - nz * b, 1, crack.toSide() + nx * b, crack.toAlong() + nz * b, 1, crack.side() + nx * a, crack.along() + nz * a, 1);
     }

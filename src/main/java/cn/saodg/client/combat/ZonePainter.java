@@ -41,7 +41,7 @@ final class ZonePainter {
         float rise = progress * progress; var color = mix(colors.tint(), colors.hot(), rise); boolean cells = cue.interruptible();
         outline(1);
         floor.tint(color, opacity); fill(0, 1, .17 + .16 * rise, .17 + .16 * rise); fill(0, progress, .22 + .08 * rise, .28 + .08 * rise);
-        if (cells) { lattice(color, progress); }
+        if (cells) { lattice(color, progress, opacity); }
         else if (zone.shape() == AttackZone.Shape.LANE) { chevrons(); }
         else {
             double gap = 1 / (1.1 * extent), shift = seconds * 1.2 % 1 * gap;
@@ -80,15 +80,19 @@ final class ZonePainter {
         floor.tint(color, opacity); fill(Math.max(0, progress - soft), progress, 0, strength); fill(progress, Math.min(1, progress + soft * .5), strength, 0);
         floor.tint(mix(color, CREAM, .6F), opacity); fill(Math.max(0, progress - core), Math.min(1, progress + core), .85, .85);
     }
+    /** The zone breaks at once: its light runs into the cracks the scar leaves, and only a torn edge stays. A zone that stayed filled would look like the next blow. */
     private void impact() {
-        float left = 1 - progress, burst = left * left * left, full = 1 - Mth.clamp((age - 1) / 3, 0, 1); var color = colors.blast();
+        float left = 1 - progress, burst = left * left * left, full = 1 - Mth.clamp(age / 1.6F, 0, 1), seams = Math.max(0, 1 - age / 8); var color = colors.blast();
         double travel = (1 - left * left) * Math.min(1.35, extent * .25);
-        outline(left * .8F);
-        floor.tint(color, 1); fill(0, 1, .5 * full, .5 * full);
-        floor.tint(mix(color, CREAM, .7F), full * flash); fill(0, .55, .75, .12); fill(.55, 1, .12, .1);
-        if (cue.interruptible()) { lattice(color, left * .5F); }
-        floor.tint(color, left); edge(travel - .34, travel, 0, .85); edge(travel, travel + .16, .85, 0);
-        floor.tint(mix(color, CREAM, .4F * burst + .25F), left); edge(-.1, 0, .9, .9);
+        outline(burst * .8F);
+        floor.tint(color, 1); fill(0, 1, .45 * full, .30 * full);
+        floor.tint(mix(color, CREAM, .7F), burst * flash); fill(0, .30, .75, 0);
+        if (seams > 0) {
+            double wide = 1 + 6 * Math.exp(-age * 1.1); floor.tint(color, seams * .85F); for (var crack : cue.cracks()) { CombatEffectsRenderer.strip(floor, crack, wide); }
+        }
+        if (cue.interruptible()) { lattice(color, 0, full); }
+        floor.tint(color, left); edge(travel - .34, travel, 0, .7); edge(travel, travel + .16, .7, 0);
+        floor.tint(mix(color, CREAM, .4F * burst + .25F), left); ragged(-.1, 0, .9, age * .05);
     }
     private void dash() {
         outline(opacity);
@@ -157,11 +161,11 @@ final class ZonePainter {
         }
     }
     /** Cell walls mark an attack that a hit can stop, so the pattern says so without its colour. */
-    private void lattice(Vector3f color, float lit) {
+    private void lattice(Vector3f color, float lit, float strength) {
         double half = .026; var bright = mix(color, new Vector3f(1, 1, 1), .38F);
         for (var wall : cue.walls()) {
             double alpha = wall.sweep() < lit ? .95 : .55, dx = wall.toSide() - wall.side(), dz = wall.toAlong() - wall.along(), length = Math.hypot(dx, dz), nx = -dz / length * half, nz = dx / length * half;
-            floor.tint(bright, opacity); floor.quad(wall.side() - nx, wall.along() - nz, alpha, wall.toSide() - nx, wall.toAlong() - nz, alpha, wall.toSide() + nx, wall.toAlong() + nz, alpha, wall.side() + nx, wall.along() + nz, alpha);
+            floor.tint(bright, strength); floor.quad(wall.side() - nx, wall.along() - nz, alpha, wall.toSide() - nx, wall.toAlong() - nz, alpha, wall.toSide() + nx, wall.toAlong() + nz, alpha, wall.side() + nx, wall.along() + nz, alpha);
         }
     }
     private void hexagon(double side, double along, double near, double far, double nearAlpha, double farAlpha) {
@@ -179,4 +183,13 @@ final class ZonePainter {
             floor.quad(a[0] + a[2] * from, a[1] + a[3] * from, fromAlpha, b[0] + b[2] * from, b[1] + b[3] * from, fromAlpha, b[0] + b[2] * to, b[1] + b[3] * to, toAlpha, a[0] + a[2] * to, a[1] + a[3] * to, toAlpha);
         }
     }
+    /** The same band with pieces missing, more of them the more it is worn. It never leaves its place. */
+    private void ragged(double from, double to, double alpha, double worn) {
+        List<double[]> points = cue.rim(); int size = points.size();
+        for (int i = 0; i < size; i++) {
+            var a = points.get(i); var b = points.get((i + 1) % size); double near = alpha * whole(i, worn), far = alpha * whole((i + 1) % size, worn); if (near + far <= 0) { continue; }
+            floor.quad(a[0] + a[2] * from, a[1] + a[3] * from, near, b[0] + b[2] * from, b[1] + b[3] * from, far, b[0] + b[2] * to, b[1] + b[3] * to, far, a[0] + a[2] * to, a[1] + a[3] * to, near);
+        }
+    }
+    private double whole(int point, double worn) { return Mth.clamp((Math.floorMod(Mth.murmurHash3Mixer(cue.seed * 31 + point), 1000) / 1000.0 - worn) * 4, 0, 1); }
 }
