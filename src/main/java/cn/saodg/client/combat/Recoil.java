@@ -36,5 +36,13 @@ record Recoil(float pitch, float yaw, float roll, int start) {
         // Struck from the front the body folds over the blow and the view drops; struck in the back the head is left behind.
         return new Recoil((float) -ahead * power, (float) right * power * .55F, (float) -right * power * .9F, clock);
     }
+    /**
+     * The jolt behind a guard that held. It has no injury to add to, so it goes the other way than a hit: the view is pushed back
+     * and up, less than half as far, and rolls towards the shield arm.
+     * @param arm -1 for a shield in the left hand, 1 for the right
+     */
+    static Recoil guarded(CombatEffect effect, int arm, float strength, int clock) {
+        float power = DEGREES * (effect.style() == CombatEffect.Style.BOSS ? .62F : .40F) * strength; return new Recoil(-power, arm * power * .45F, arm * power * .8F, clock);
+    }
     float size() { return Math.abs(pitch) + Math.abs(yaw) + Math.abs(roll); }
 }

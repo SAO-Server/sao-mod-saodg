@@ -15,12 +15,16 @@ public record CombatEffect(Kind kind, Style style, int id, int entity, Vec3 orig
         /** The windup landed; a lane with a duration is a dash travelling along it. */ IMPACT,
         /** The windup was interrupted by a hit. */ BREAK,
         /** The windup ended without an attack. */ FADE,
-        SPAWN, PHASE, DEFEAT
+        SPAWN, PHASE, DEFEAT,
+        /** A guard stopped the hit of {@code entity}: {@code origin} is the shield and the facing points at the attacker. */ BLOCK
     }
     public enum Style { HEAVY, INTERRUPTIBLE, BOSS, NORMAL, STARRED, SEAL, RESUME, ENRAGE }
     /** What a player can do about an attack. */
     public enum Answer { BLOCK, DODGE, INTERRUPT }
     public static final int MAX_TICKS = 400;
+    /** Height of a raised shield over the feet of its owner. */
+    public static final double GUARD_HEIGHT = 1.15;
+    private static final Kind[] KINDS = Kind.values();
 
     public CombatEffect {
         double length = Math.hypot(facingX, facingZ);
@@ -36,8 +40,10 @@ public record CombatEffect(Kind kind, Style style, int id, int entity, Vec3 orig
         buffer.writeEnum(zone.shape()); buffer.writeFloat((float) zone.extent()); buffer.writeFloat((float) zone.width());
         buffer.writeVarInt(duration); buffer.writeVarInt(elapsed);
     }
+    /** Null for a kind that only a newer server knows: the channel then drops the message instead of the connection. */
     public static CombatEffect decode(FriendlyByteBuf buffer) {
-        return new CombatEffect(buffer.readEnum(Kind.class), buffer.readEnum(Style.class), buffer.readVarInt(), buffer.readVarInt(),
+        int kind = buffer.readVarInt(); if (kind < 0 || kind >= KINDS.length) { return null; }
+        return new CombatEffect(KINDS[kind], buffer.readEnum(Style.class), buffer.readVarInt(), buffer.readVarInt(),
                 new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()), buffer.readFloat(), buffer.readFloat(),
                 new AttackZone(buffer.readEnum(AttackZone.Shape.class), buffer.readFloat(), buffer.readFloat()), buffer.readVarInt(), buffer.readVarInt());
     }

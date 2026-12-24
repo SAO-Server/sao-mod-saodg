@@ -24,6 +24,10 @@ class RecoilTest {
         var swept = Recoil.of(blow(Style.HEAVY, SWEEP), 0, 2, 180, 1, 0); assertTrue(swept.yaw() > .5F); assertTrue(swept.roll() < 0);
         var left = Recoil.of(blow(Style.BOSS, AttackZone.circle(5)), 3, 0, 180, 1, 0); var right = Recoil.of(blow(Style.BOSS, AttackZone.circle(5)), -3, 0, 180, 1, 0); assertEquals(-left.yaw(), right.yaw(), .01); assertTrue(left.yaw() != 0);
     }
+    @Test void aGuardThatHeldPushesLessAndTheOtherWay() {
+        var hit = Recoil.of(blow(Style.HEAVY, SWEEP), 0, 2, 180, 1, 0); var held = Recoil.guarded(blow(Style.HEAVY, SWEEP), -1, 1, 0); assertTrue(hit.pitch() > 0 && held.pitch() < 0); assertTrue(held.size() < hit.size());
+        assertTrue(Recoil.guarded(blow(Style.BOSS, SWEEP), 1, 1, 0).size() > held.size()); assertEquals(0, Recoil.guarded(blow(Style.BOSS, SWEEP), 1, 0, 0).size());
+    }
     @Test void heavierBlowsThrowFurtherAndTheSwitchStopsThem() {
         assertTrue(Recoil.weight(blow(Style.BOSS, LANE)) > Recoil.weight(blow(Style.BOSS, AttackZone.circle(5)))); assertTrue(Recoil.weight(blow(Style.BOSS, SWEEP)) > Recoil.weight(blow(Style.HEAVY, SWEEP)));
         assertEquals(0, Recoil.of(blow(Style.BOSS, LANE), 0, 4, 180, 0, 0).size());

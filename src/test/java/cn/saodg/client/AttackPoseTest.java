@@ -20,6 +20,11 @@ class AttackPoseTest {
             assertEquals(AttackPose.of(kind, AttackPose.Move.RECOVER, 0, 0, 0).nod(), AttackPose.of(kind, AttackPose.Move.STRIKE, 60, 0, 0).nod(), 1.0E-6);
         }
     }
+    @Test void aGuardThrowsTheWeaponBackAndABossGivesWayLess() {
+        var swung = AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.STRIKE, 4, 1, 0); var thrown = AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.RECOIL, 2.5F, 0, 0); assertTrue(thrown.lean() < 0 && swung.lean() > 0); assertTrue(thrown.rightX() < swung.rightX() - .5F);
+        assertTrue(AttackPose.of(AttackPose.Kind.CLEAVE, AttackPose.Move.RECOIL, 2.5F, 0, 0).lean() > thrown.lean());
+        assertEquals(AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.RECOVER, 0, 0, 0).nod(), AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.RECOIL, AttackPose.RECOIL_TICKS, 0, 0).nod(), 1.0E-6);
+    }
     @Test void beingBrokenThrowsTheHeadBackAndRestIsVanilla() {
         assertTrue(AttackPose.of(AttackPose.Kind.CAST, AttackPose.Move.REEL, 3, 0, 0).nod() < -.4F); assertEquals(0, AttackPose.of(AttackPose.Kind.CAST, AttackPose.Move.REST, 9, 0, 0).amount());
     }

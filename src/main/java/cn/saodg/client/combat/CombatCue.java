@@ -9,7 +9,7 @@ import java.util.List;
 /** One cue on the client's own clock. All motion is a function of age, so nothing depends on frame rate. */
 final class CombatCue {
     /** Order matches the mode constants in combat_zone.fsh; FADE redraws a stopped windup while it dims. */
-    enum Mode { WINDUP, IMPACT, DASH, BREAK, ARRIVAL, SHOCKWAVE, FADE }
+    enum Mode { WINDUP, IMPACT, DASH, BREAK, ARRIVAL, SHOCKWAVE, FADE, /** Stands at a shield and leaves the floor alone. */ BLOCK }
     private static final int FADE_TICKS = 7, FADE_IN_TICKS = 3, OVERDUE_TICKS = 10, DASH_TAIL_TICKS = 9;
 
     final GroundPatches ground;
@@ -30,6 +30,8 @@ final class CombatCue {
     double[] sign;
     /** Where its swing crosses the player's own view, see {@link BlastLight#passing}; negative until the blow lands. */
     double passing = -1;
+    /** Where the guard of a stopped blow was seen when it was first drawn. */
+    net.minecraft.world.phys.Vec3 guard;
     private List<double[]> rim;
     private List<ZoneShapes.Cell> cells;
     private List<ZoneShapes.Wall> walls;
@@ -52,6 +54,7 @@ final class CombatCue {
             case WINDUP -> set(Mode.WINDUP, Math.max(1, next.duration()));
             case IMPACT -> { if (next.duration() > 0) { set(Mode.DASH, next.duration()); } else { set(Mode.IMPACT, boss() ? 18 : 12); scar = scarTicks(next.zone().shape()); } }
             case BREAK -> set(Mode.BREAK, 15);
+            case BLOCK -> set(Mode.BLOCK, boss() ? 22 : 17);
             case SPAWN -> set(Mode.ARRIVAL, Math.max(1, next.duration()));
             default -> set(Mode.SHOCKWAVE, Math.max(1, next.duration()));
         }
@@ -67,7 +70,7 @@ final class CombatCue {
     /** Something that is only announced: its ring on the floor is a hairline nobody can take for an attack. */
     boolean calm() { return mode == Mode.ARRIVAL && effect.style() != CombatEffect.Style.NORMAL || mode == Mode.SHOCKWAVE && !victory(); }
     void stop(int clock) {
-        if (mode == Mode.FADE || mode == Mode.IMPACT || mode == Mode.BREAK) { return; }
+        if (mode == Mode.FADE || mode == Mode.IMPACT || mode == Mode.BREAK || mode == Mode.BLOCK) { return; }
         stoppedAt = Math.min(1, (clock - start) / (float) length); start = clock; set(Mode.FADE, FADE_TICKS);
     }
     /** A windup whose outcome never arrives lets go shortly after it should have landed. */

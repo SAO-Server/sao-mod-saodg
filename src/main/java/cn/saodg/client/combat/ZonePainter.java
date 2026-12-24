@@ -32,7 +32,7 @@ final class ZonePainter {
         var painter = new ZonePainter(floor, cue, clock, partial, seconds);
         switch (cue.mode) {
             case WINDUP, FADE -> painter.windup(); case IMPACT -> painter.impact(); case DASH -> painter.dash();
-            case BREAK -> painter.shatter(); case ARRIVAL -> painter.arrival(); case SHOCKWAVE -> painter.shockwave();
+            case BREAK -> painter.shatter(); case ARRIVAL -> painter.arrival(); case SHOCKWAVE -> painter.shockwave(); case BLOCK -> {}
         }
     }
     private static Vector3f mix(Vector3f from, Vector3f to, float amount) { return new Vector3f(from).lerp(to, Mth.clamp(amount, 0, 1)); }

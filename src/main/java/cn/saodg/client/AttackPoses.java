@@ -44,7 +44,11 @@ final class AttackPoses {
         else if (attack == 4 || state == 2) { next = before == AttackPose.Move.WINDUP ? ending == CombatEffectsClient.Ending.CALLED_OFF ? AttackPose.Move.RECOVER : AttackPose.Move.STRIKE : before == AttackPose.Move.REST ? AttackPose.Move.RECOVER : before; }
         else if (before == AttackPose.Move.WINDUP && ending == CombatEffectsClient.Ending.LANDED) { next = AttackPose.Move.STRIKE; }
         else if (before != AttackPose.Move.STRIKE || clock - track.since > AttackPose.STRIKE_TICKS + AttackPose.HOLD_TICKS) { next = AttackPose.Move.REST; }
+        // Only a body that is not already drawing back again or still charging is thrown off its swing.
+        if (!winding && attack != 3 && before != AttackPose.Move.RECOIL && CombatEffectsClient.thrownBack(enemy.getId())) { next = AttackPose.Move.RECOIL; }
+        else if (before == AttackPose.Move.RECOIL && !winding && state == 0 && attack < 0 && clock - track.since <= AttackPose.RECOIL_TICKS) { next = before; }
         if (next == before && (next == AttackPose.Move.STRIKE && clock - track.since > AttackPose.STRIKE_TICKS + AttackPose.HOLD_TICKS + AttackPose.SETTLE_TICKS
+                || next == AttackPose.Move.RECOIL && clock - track.since > AttackPose.RECOIL_TICKS
                 || next == AttackPose.Move.REEL && clock - track.since > AttackPose.REEL_TICKS)) { next = AttackPose.Move.RECOVER; }
         var kind = attack >= 0 && attack <= 3 ? new AttackPose.Kind[] {AttackPose.Kind.CLEAVE, AttackPose.Kind.SLAM, AttackPose.Kind.CHARGE, AttackPose.Kind.CHARGE}[attack]
                 : winding && role >= 0 ? AttackPose.Kind.values()[role] : track.kind;

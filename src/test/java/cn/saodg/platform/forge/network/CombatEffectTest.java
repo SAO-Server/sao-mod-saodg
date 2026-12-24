@@ -18,6 +18,11 @@ class CombatEffectTest {
         assertTrue(buffer.readableBytes() <= 56, "One cue should cost less than two particle packets, was " + buffer.readableBytes());
         assertEquals(windup(), CombatEffect.decode(buffer)); assertEquals(0, buffer.readableBytes());
     }
+    @Test void aKindFromANewerServerIsDroppedAndNothingBreaks() {
+        var buffer = new FriendlyByteBuf(Unpooled.buffer()); buffer.writeVarInt(CombatEffect.Kind.values().length); buffer.writeVarInt(0); assertNull(CombatEffect.decode(buffer));
+        // The previous version reads only these, in this order. Anything after them has to travel on a channel of its own.
+        assertEquals(java.util.List.of("WINDUP", "IMPACT", "BREAK", "FADE", "SPAWN", "PHASE", "DEFEAT", "BLOCK"), java.util.Arrays.stream(CombatEffect.Kind.values()).map(Enum::name).toList());
+    }
     @Test void outcomeKeepsIdentityAndPlacement() {
         var impact = windup().as(CombatEffect.Kind.IMPACT, 0);
         assertEquals(7, impact.id()); assertEquals(windup().origin(), impact.origin()); assertEquals(windup().zone(), impact.zone());

@@ -178,8 +178,10 @@ public final class EnemyCombatService {
                     || !segment(run, c.room, attack.source(), attack.center()) || !segment(run, c.room, attack.center(), target.position())
                     || !line(c.entity, attack.source().add(0, c.entity.getEyeHeight(), 0), attack.center().add(0, .5, 0))
                     || !line(c.entity, attack.center().add(0, .5, 0), target.getEyePosition()) || !encounters.canDamage(c.entity, target)) { continue; }
-            if (target.hurt(c.entity.level().damageSources().mobAttack(c.entity), (float) amount)) {
-                CombatEffects.sound(audience(run, c, attack), target.getEyePosition(), "hit_heavy", .9F, 1, null, 0, 0);
+            switch (GuardedBlow.strike(c.entity, target, (float) amount)) {
+                case HURT -> CombatEffects.sound(audience(run, c, attack), target.getEyePosition(), "hit_heavy", .9F, 1, null, 0, 0);
+                case BLOCKED -> GuardedBlow.show(audience(run, c, attack), c.entity, target, attack.cue().style());
+                case NOTHING -> {}
             }
         }
     }

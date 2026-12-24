@@ -12,6 +12,8 @@ record CombatPalette(Vector3f tint, Vector3f hot, Vector3f blast) {
     static final CombatPalette BLOCK = of(0xFFBA2C, 0xFFD467, 0xFFB44A), DODGE = of(0xFF2438, 0xFF4A3C, 0xFF4030), INTERRUPT = of(0x2FC4FF, 0x62DBFF, 0x7FE4FF);
     /** A stopped attack loses its colour: pale means it can no longer hurt. */
     static final CombatPalette BROKEN = of(0x8FA9B8, 0xBEDDEA, 0xBEDDEA);
+    /** Struck steel: a guard that held is white with a breath of gold, never the full gold of a warning. */
+    static final CombatPalette GUARD = of(0xFFDFA6, 0xFFFFFF, 0xFFF3DA);
     static final CombatPalette STARRED = of(0xFFC94A, 0xFFF0B8, 0xFFF0B8), VICTORY = of(0xFFD36A, 0xFFFFFF, 0xFFFFFF);
     static final CombatPalette SEAL = of(0xA873FF, 0xE4D2FF, 0xE4D2FF), ENRAGE = of(0xFF4A1C, 0xFFB04A, 0xFFB04A);
     private static final CombatPalette NORMAL = of(0x9A5CFF, 0x9A5CFF, 0x9A5CFF), RESUME = of(0xEDE8FF, 0xFFFFFF, 0xFFFFFF), HERALD = of(0xB79BFF, 0xF1EAFF, 0xF1EAFF);
@@ -19,7 +21,7 @@ record CombatPalette(Vector3f tint, Vector3f hot, Vector3f blast) {
     private static final CombatPalette CALM = of(0xD9CCFF, 0xFFFFFF, 0xFFFFFF);
 
     static CombatPalette of(CombatCue cue) {
-        if (cue.mode == CombatCue.Mode.BREAK) { return BROKEN; }
+        if (cue.mode == CombatCue.Mode.BREAK) { return BROKEN; } if (cue.mode == CombatCue.Mode.BLOCK) { return GUARD; }
         boolean spawn = cue.effect.kind() == CombatEffect.Kind.SPAWN, defeat = cue.effect.kind() == CombatEffect.Kind.DEFEAT;
         return switch (cue.effect.style()) {
             case NORMAL -> NORMAL; case SEAL -> SEAL; case RESUME -> RESUME; case ENRAGE -> ENRAGE;

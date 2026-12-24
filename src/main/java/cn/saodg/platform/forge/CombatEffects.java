@@ -38,7 +38,7 @@ public final class CombatEffects {
     public static void send(List<ServerPlayer> audience, CombatEffect effect) {
         boolean windup = effect.kind() == CombatEffect.Kind.WINDUP;
         for (var player : audience) {
-            if (SaodgNetwork.showsCombatEffects(player)) {
+            if (SaodgNetwork.shows(player, effect.kind())) {
                 if (!windup || effect.elapsed() % RESYNC_INTERVAL == 0) { SaodgNetwork.send(player, effect); }
             } else if (!windup || effect.elapsed() % PARTICLE_INTERVAL == 0) { particles(player, effect); }
         }
@@ -94,6 +94,7 @@ public final class CombatEffects {
             }
             case BREAK -> many(player, ParticleTypes.ENCHANTED_HIT, at.add(0, 1.2, 0), 16, .35, .5, .4);
             case FADE -> {}
+            case BLOCK -> many(player, ParticleTypes.CRIT, effect.point(0, .15), 12, .12, .2, .45);
             case SPAWN -> many(player, ParticleTypes.WITCH, at.add(0, .6, 0), 10, .3, .5, .05);
             case PHASE -> { one(player, ParticleTypes.FLASH, at.add(0, 1.2, 0)); many(player, effect.style() == CombatEffect.Style.ENRAGE ? ParticleTypes.FLAME : ParticleTypes.ENCHANTED_HIT, at.add(0, 1, 0), 40, .4, .6, .35); }
             case DEFEAT -> { one(player, ParticleTypes.FLASH, at.add(0, 1, 0)); many(player, ParticleTypes.CRIT, at.add(0, 1, 0), effect.style() == CombatEffect.Style.BOSS ? 60 : 20, .3, .6, .4); }

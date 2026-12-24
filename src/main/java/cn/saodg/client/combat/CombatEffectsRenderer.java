@@ -99,8 +99,8 @@ public final class CombatEffectsRenderer {
     }
     private static boolean warning(CombatCue cue) { return cue.mode == CombatCue.Mode.WINDUP; }
     private static boolean fading(CombatCue cue) { return cue.mode == CombatCue.Mode.FADE; }
-    /** After its burst an impact leaves only the scar and the dust. */
-    private static boolean shown(CombatCue cue, int clock, float partial) { return cue.mode != CombatCue.Mode.IMPACT || cue.progress(clock, partial) < 1; }
+    /** After its burst an impact leaves only the scar and the dust; a stopped blow never touched the floor. */
+    private static boolean shown(CombatCue cue, int clock, float partial) { return cue.mode != CombatCue.Mode.BLOCK && (cue.mode != CombatCue.Mode.IMPACT || cue.progress(clock, partial) < 1); }
     /** Transparent, hidden by blocks but hiding nothing. On the floor, offset toward the camera instead of lifting further: the decal keeps its place at any distance. */
     private static void blended(boolean floor, Runnable shapes) {
         RenderSystem.enableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableCull(); RenderSystem.enableBlend(); RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);

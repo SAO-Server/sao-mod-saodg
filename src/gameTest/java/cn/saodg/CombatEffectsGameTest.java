@@ -14,6 +14,7 @@ import cn.saodg.platform.forge.SaodgNetwork;
 import cn.saodg.platform.forge.SaodgRegistries;
 import cn.saodg.platform.forge.network.CombatEffect;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
@@ -21,6 +22,9 @@ import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -111,6 +115,17 @@ public final class CombatEffectsGameTest {
             helper.assertTrue(sounds(broken, SoundEvents.SHIELD_BREAK) == 1 && sounds(broken, SoundEvents.PLAYER_ATTACK_SWEEP) == 0 && particles(broken) == 1, "Interrupt breaks once and never also lands");
             helper.assertTrue(member.getHealth() == member.getMaxHealth(), "An interrupted attack deals no damage");
 
+            // The same attack again, this time into a raised shield.
+            member.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD)); member.setYRot(180); member.setYHeadRot(180); member.startUsingItem(InteractionHand.OFF_HAND);
+            var held = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("useItemRemaining"); held.setAccessible(true); held.setInt(member, held.getInt(member) - 10); member.invulnerableTime = 0;
+            helper.assertTrue(member.isBlocking() && !SaodgNetwork.shows(member, CombatEffect.Kind.BLOCK), "The shield must be up and the peer without the block channel");
+            long guarded = now + 53; drain(actors.get(0)); while (guarded < now + 200 && sounds(drain(actors.get(0)), SoundEvents.ENDER_DRAGON_FLAP) == 0) { tick.invoke(tactics, run, controller, guarded++); }
+            for (int i = 0; i < 19; i++) { tick.invoke(tactics, run, controller, guarded++); } helper.assertTrue(crits(drain(actors.get(0))).isEmpty(), "Nothing is blocked before the blow lands");
+            tick.invoke(tactics, run, controller, guarded++); var stopped = drain(actors.get(0)); var shield = crits(stopped);
+            helper.assertTrue(member.getHealth() == member.getMaxHealth() && sounds(stopped, SoundEvents.PLAYER_ATTACK_SWEEP) == 1, "The shield takes the whole blow, health was " + member.getHealth());
+            helper.assertTrue(shield.size() == 1 && Math.abs(shield.get(0).getY() - member.getY() - CombatEffect.GUARD_HEIGHT) < .01 && shield.get(0).getZ() < member.getZ(), "One burst at the shield, on the attacker's side, was " + shield.size());
+            member.stopUsingItem(); enemy.invulnerableTime = 0;
+
             CombatEffects.burst(run, enemy, CombatEffect.Kind.PHASE, CombatEffect.Style.ENRAGE, 8, 20);
             helper.assertTrue(particles(drain(actors.get(0))) == 2, "Bursts stay within two packets");
             // Vanilla itself broadcasts the struck player's grunt; nothing else may reach someone outside the run.
@@ -133,6 +148,9 @@ public final class CombatEffectsGameTest {
         return result;
     }
     private static long particles(List<Object> packets) { return packets.stream().filter(ClientboundLevelParticlesPacket.class::isInstance).count(); }
+    private static List<ClientboundLevelParticlesPacket> crits(List<Object> packets) {
+        return packets.stream().filter(ClientboundLevelParticlesPacket.class::isInstance).map(ClientboundLevelParticlesPacket.class::cast).filter(packet -> packet.getParticle() == ParticleTypes.CRIT).toList();
+    }
     private static long sounds(List<Object> packets, SoundEvent sound) {
         return packets.stream().filter(packet -> packet instanceof ClientboundSoundPacket cue && cue.getSound().value() == sound).count();
     }

@@ -40,14 +40,15 @@ import java.util.Map;
 /**
  * Opt-in only: plays effects on a small stage, photographs them and exits. Scenes: combat (night, stone), bright (noon on
  * quartz, sand and snow, with clouds), poses (close-ups of attacking enemies), loot (chests, key, portals, locators) and
- * first or first-bright (what a player sees who stands in the middle of it and is struck).
+ * first or first-bright (what a player sees who stands in the middle of it and is struck), block or block-bright (the same behind
+ * a raised shield, from inside and outside).
  * With {@code saodg.combatEffectsPlain} everything is drawn the way it is under a shader pack.
  */
 @Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
 public final class CombatEffectsPreview {
     private static final int FLOOR = -60;
     private static final String SCENE = System.getProperty("saodg.combatEffectsScene", "combat");
-    private static final boolean BRIGHT = SCENE.endsWith("bright"), FIRST = SCENE.startsWith("first");
+    private static final boolean BRIGHT = SCENE.endsWith("bright"), FIRST = SCENE.startsWith("first") || SCENE.startsWith("block");
     private static boolean locators;
     private record Step(int tick, Runnable server, String shot) {}
     private static final List<Step> STEPS = new ArrayList<>();
@@ -74,7 +75,7 @@ public final class CombatEffectsPreview {
                 for (String choice : System.getProperty("saodg.combatEffectsSwitches", "").split(",")) {
                     if (!choice.isBlank()) { client.player.getPersistentData().putInt(choice.split("=")[0], choice.contains("=") ? Integer.parseInt(choice.split("=")[1]) : 1); }
                 }
-                var server = client.getSingleplayerServer(); switch (SCENE) { case "loot" -> loot(); case "poses" -> poses(); case "first", "first-bright" -> first(); default -> script(); } stage = 2;
+                var server = client.getSingleplayerServer(); switch (SCENE) { case "loot" -> loot(); case "poses" -> poses(); case "first", "first-bright" -> first(); case "block", "block-bright" -> block(); default -> script(); } stage = 2;
                 server.execute(() -> { player = server.getPlayerList().getPlayers().get(0); build(player.serverLevel()); stage = 3; });
             }
             if (stage != 3) { return; }
@@ -224,6 +225,32 @@ public final class CombatEffectsPreview {
         at(300, () -> { state("vanguard", 0, 1); windup("sweep", "vanguard", Style.HEAVY, new AttackZone(AttackZone.Shape.CONE, 3.5, Math.toRadians(50)), floor(0, 0), new Vec3(0, 0, 1), 30, 0); }); shot(324, "08-sweep-windup");
         at(330, () -> { state("vanguard", 0, 2); end("sweep", Kind.IMPACT, 0); strike("vanguard"); }); for (int i = 0; i < 7; i++) { shot(331 + i * 2, "09-sweep-" + (char) ('a' + i)); }
         STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
+    }
+    /** Two blows into a raised shield: an ordinary sweep and a boss slam, each once from inside and once from outside. */
+    private static void block() {
+        var client = Minecraft.getInstance(); var sweep = new AttackZone(AttackZone.Shape.CONE, 3.5, Math.toRadians(50));
+        at(1, () -> { player.setGameMode(GameType.SURVIVAL); player.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD)); player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD)); camera(0, 1.62, 2.3, 0, 1.35, 0); });
+        for (int turn = 0; turn < 4; turn++) {
+            int from = 20 + turn * 80; boolean outside = turn % 2 == 1, boss = turn > 1; String name = (turn + 1) + (boss ? "-slam-" : "-sweep-") + (outside ? "outside-" : "inside-");
+            at(from, () -> { clear(); player.setHealth(player.getMaxHealth()); com.google.common.collect.Lists.newArrayList(player.serverLevel().getAllEntities()).forEach(stray -> { if (stray instanceof net.minecraft.world.entity.Mob) { stray.discard(); } }); client.options.setCameraType(outside ? net.minecraft.client.CameraType.THIRD_PERSON_BACK : net.minecraft.client.CameraType.FIRST_PERSON); client.options.keyUse.setDown(true);
+                double z = boss ? 3 : 2.3; if (outside) { camera(0, 1.62, z, -z * 1.35, 1.0, 0); } else { camera(0, 1.62, z, 0, boss ? 1.7 : 1.35, 0); }
+                actor("attacker", boss ? SaodgRegistries.SENTINEL.get() : SaodgRegistries.ENEMY.get(), 0, 0, 0); });
+            at(from + 20, () -> { if (boss) { ((DungeonEnemy) ACTORS.get("attacker")).sentinelPresentation(2, 1); windup("blow", "attacker", Style.BOSS, AttackZone.circle(5), floor(0, 0), new Vec3(0, 0, 1), 20, 0); }
+                else { state("attacker", 0, 1); windup("blow", "attacker", Style.HEAVY, sweep, floor(0, 0), new Vec3(0, 0, 1), 20, 0); } });
+            shot(from + 38, name + "0");
+            at(from + 40, () -> { if (boss) { ((DungeonEnemy) ACTORS.get("attacker")).sentinelPresentation(2, 4); } else { state("attacker", 0, 2); } end("blow", Kind.IMPACT, 0); guarded("attacker", boss ? Style.BOSS : Style.HEAVY); });
+            for (int i = 1; i <= 12; i++) { shot(from + 40 + (i < 8 ? i : i * 2 - 7), name + (char) ('a' + i - 1)); }
+        }
+        STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
+    }
+    /** The same calls the attacks themselves make, so the picture also proves that the shield really stopped the blow. */
+    private static void guarded(String attacker, Style style) {
+        try {
+            var type = Class.forName("cn.saodg.application.GuardedBlow"); var body = (net.minecraft.world.entity.LivingEntity) ACTORS.get(attacker); player.invulnerableTime = 0;
+            var strike = type.getDeclaredMethod("strike", net.minecraft.world.entity.LivingEntity.class, ServerPlayer.class, float.class); strike.setAccessible(true); var outcome = String.valueOf(strike.invoke(null, body, player, 6F));
+            if (!outcome.equals("BLOCKED")) { cn.saodg.bootstrap.Saodg.LOGGER.error("Combat effects preview failed: the raised shield returned {}", outcome); return; }
+            var show = type.getDeclaredMethod("show", List.class, net.minecraft.world.entity.LivingEntity.class, ServerPlayer.class, Style.class); show.setAccessible(true); show.invoke(null, List.of(player), body, player, style);
+        } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
     }
     @SubscribeEvent public static void locators(net.minecraftforge.client.event.RenderLevelStageEvent event) {
         if (!locators) { return; } var matrix = WorldStage.begin(event); if (matrix == null) { return; }

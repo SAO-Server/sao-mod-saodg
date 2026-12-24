@@ -67,6 +67,10 @@ class CombatCueTest {
         slam.dust.add(new BlastDust(Vec3.ZERO, new Vec3(.5, .02, 0), 0, 1, .9F, 20, 60, 3, new org.joml.Vector3f(1, 1, 1), 0));
         assertFalse(slam.finished(70)); assertTrue(slam.finished(81)); assertTrue(slam.dust.isEmpty());
     }
+    @Test void aGuardThatHeldFlashesBrieflyAndCannotBeCalledOff() {
+        var at = new CombatEffect(CombatEffect.Kind.BLOCK, CombatEffect.Style.HEAVY, 8, 9, Vec3.ZERO, 0, 1, AttackZone.circle(.9), 0, 0); var guard = new CombatCue(at, null, 10); guard.stop(11);
+        assertEquals(CombatCue.Mode.BLOCK, guard.mode); assertEquals(CombatPalette.GUARD, CombatPalette.of(guard)); assertEquals(0, guard.scar(12, 0)); assertFalse(guard.finished(20)); assertTrue(guard.finished(30));
+    }
     @Test void aDefeatedBossIsNotOneMoreAttack() {
         var zone = AttackZone.circle(14); var defeat = new CombatCue(new CombatEffect(CombatEffect.Kind.DEFEAT, CombatEffect.Style.BOSS, 4, 9, Vec3.ZERO, 0, 1, zone, 40, 0), null, 0);
         assertTrue(defeat.victory()); assertFalse(new CombatCue(effect(0), null, 0).victory());

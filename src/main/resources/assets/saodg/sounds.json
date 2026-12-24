@@ -161,6 +161,14 @@
             "saodg:combat/interrupt_2"
         ]
     },
+    "combat_block": {
+        "subtitle": "subtitles.saodg.combat_block",
+        "sounds": [
+            "saodg:combat/block_1",
+            "saodg:combat/block_2",
+            "saodg:combat/block_3"
+        ]
+    },
     "combat_boss_roar": {
         "subtitle": "subtitles.saodg.combat_boss_roar",
         "sounds": [

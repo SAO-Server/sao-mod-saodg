@@ -34,6 +34,8 @@ public final class CombatEffectsClient {
     /** How each enemy's latest windup ended, for its body to follow. */
     public enum Ending { LANDED, BROKEN, CALLED_OFF }
     private static final Map<Integer, Ending> ENDINGS = new HashMap<>();
+    /** When a guard last threw back the weapon of each enemy. */
+    private static final Map<Integer, Integer> THROWN_BACK = new HashMap<>();
     private static ClientLevel level;
     static int clock;
     /** Whether an enraged boss is in sight, which burns without any cue. */
@@ -48,6 +50,8 @@ public final class CombatEffectsClient {
     public static int clock() { return clock; }
     /** Null until an attack of this enemy has ended. */
     public static Ending ending(int entity) { return ENDINGS.get(entity); }
+    /** Whether a guard has stopped this enemy within the last two ticks. */
+    public static boolean thrownBack(int entity) { var at = THROWN_BACK.get(entity); return at != null && clock - at <= 2; }
     /** Progress of this enemy's current windup, or -1 when none is shown. */
     public static float windup(int entity) {
         for (var cue : CUES.values()) { if (cue.mode == CombatCue.Mode.WINDUP && cue.effect.entity() == entity) { return cue.progress(clock, 0); } }
@@ -63,7 +67,8 @@ public final class CombatEffectsClient {
         observe(client.level);
         switch (effect.kind()) {
             case WINDUP -> ENDINGS.remove(effect.entity()); case IMPACT -> ENDINGS.put(effect.entity(), Ending.LANDED);
-            case BREAK -> ENDINGS.put(effect.entity(), Ending.BROKEN); case FADE -> ENDINGS.put(effect.entity(), Ending.CALLED_OFF); default -> {}
+            case BREAK -> ENDINGS.put(effect.entity(), Ending.BROKEN); case FADE -> ENDINGS.put(effect.entity(), Ending.CALLED_OFF);
+            case BLOCK -> THROWN_BACK.put(effect.entity(), clock); default -> {}
         }
         var cue = CUES.get(effect.id()); boolean fresh = cue == null || cue.effect.kind() != effect.kind();
         if (cue != null) { cue.apply(effect, clock); }
@@ -78,9 +83,27 @@ public final class CombatEffectsClient {
             for (var other : CUES.values()) { if (other != cue && other.effect.entity() == effect.entity() && other.mode != CombatCue.Mode.ARRIVAL) { other.stop(clock); } }
         }
         burst(client.level, cue); shakeFor(client, effect);
+        if (effect.kind() == CombatEffect.Kind.BLOCK && own(client, effect)) {
+            cue.guard = held(client); var jolt = Recoil.guarded(effect, arm(client.player), FxSettings.shake(), clock); if (jolt.size() >= recoil.size() * Math.abs(Recoil.swing(clock - recoil.start()))) { recoil = jolt; }
+        }
+    }
+    /** Whether the player's own guard stopped this blow: the message names a place, and nobody else stands closer to it. */
+    private static boolean own(Minecraft client, CombatEffect effect) {
+        var feet = effect.origin().subtract(0, CombatEffect.GUARD_HEIGHT, 0); double mine = client.player.position().distanceTo(feet);
+        return mine < 1.6 && client.level.players().stream().allMatch(other -> other == client.player || other.position().distanceTo(feet) >= mine);
+    }
+    /** Which side of the view the raised shield is on, -1 left. */
+    private static int arm(net.minecraft.world.entity.player.Player player) {
+        boolean right = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT, main = player.isUsingItem() && player.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND; return right == main ? 1 : -1;
+    }
+    /** From inside, the shield is where the hand is drawn and not in front of the chest. Null when the player sees themself from outside. */
+    private static Vec3 held(Minecraft client) {
+        if (!client.options.getCameraType().isFirstPerson() || client.getCameraEntity() != client.player) { return null; }
+        var eyes = client.gameRenderer.getMainCamera(); var look = eyes.getLookVector(); var up = eyes.getUpVector(); var left = eyes.getLeftVector(); double side = -arm(client.player) * .26;
+        return eyes.getPosition().add(look.x * 1.15 + left.x * side - up.x * .10, look.y * 1.15 + left.y * side - up.y * .10, look.z * 1.15 + left.z * side - up.z * .10);
     }
     private static void observe(ClientLevel current) {
-        if (level != current) { level = current; CUES.clear(); SHELLS.clear(); ENDINGS.clear(); shake = 0; recoil = Recoil.NONE; hurt = 0; }
+        if (level != current) { level = current; CUES.clear(); SHELLS.clear(); ENDINGS.clear(); THROWN_BACK.clear(); shake = 0; recoil = Recoil.NONE; hurt = 0; }
     }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
@@ -139,6 +162,8 @@ public final class CombatEffectsClient {
         boolean boss = effect.style() != CombatEffect.Style.HEAVY && effect.style() != CombatEffect.Style.INTERRUPTIBLE && effect.style() != CombatEffect.Style.STARRED;
         float base = switch (effect.kind()) {
             case IMPACT -> boss ? effect.zone().shape() == AttackZone.Shape.CIRCLE ? 1 : .5F : .24F;
+            // Steel on steel is felt next to it, not across the room.
+            case BLOCK -> client.player.position().distanceTo(effect.origin()) < 3 ? boss ? .42F : .22F : 0;
             case PHASE -> .8F; case DEFEAT -> boss ? 1 : .3F; default -> 0;
         };
         double distance = client.player.position().distanceTo(effect.origin());

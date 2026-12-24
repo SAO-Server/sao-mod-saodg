@@ -5,13 +5,14 @@ package cn.saodg.client;
  * reel when broken. Angles are radians in the humanoid model's own axes; {@link #amount} blends over the vanilla pose.
  */
 record AttackPose(float amount, float lean, float twist, float nod, float rightX, float rightY, float rightZ, float leftX, float leftY, float leftZ, float stride) {
-    enum Move { REST, WINDUP, STRIKE, RECOVER, REEL }
+    enum Move { REST, WINDUP, STRIKE, RECOVER, REEL, /** The weapon bounced off a guard. */ RECOIL }
     /** Attacks a pose exists for. The first three match the roles of ordinary enemies, the rest the boss' attack kinds. */
     enum Kind { SWEEP, THRUST, CAST, CLEAVE, SLAM, CHARGE }
     static final AttackPose NONE = new AttackPose(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     /** Arms down, open to a counter attack. */
-    private static final AttackPose OPEN = new AttackPose(1, .16F, 0, .38F, -.12F, 0, .10F, -.05F, 0, -.10F, .10F), REELING = new AttackPose(1, -.34F, .18F, -.55F, -.75F, .25F, 1.05F, -.55F, -.2F, -1.15F, -.35F);
-    static final float RAISE_TICKS = 7, STRIKE_TICKS = 2.2F, HOLD_TICKS = 6, SETTLE_TICKS = 9, REEL_TICKS = 13;
+    private static final AttackPose OPEN = new AttackPose(1, .16F, 0, .38F, -.12F, 0, .10F, -.05F, 0, -.10F, .10F), REELING = new AttackPose(1, -.34F, .18F, -.55F, -.75F, .25F, 1.05F, -.55F, -.2F, -1.15F, -.35F),
+            BOUNCED = new AttackPose(1, -.24F, .42F, -.22F, -2.25F, .30F, .62F, -.35F, -.1F, -.62F, -.40F);
+    static final float RAISE_TICKS = 7, STRIKE_TICKS = 2.2F, HOLD_TICKS = 6, SETTLE_TICKS = 9, REEL_TICKS = 13, RECOIL_TICKS = 11;
 
     /** @param age ticks in this move  @param tension how close the windup is to landing, 0 to 1 */
     static AttackPose of(Kind kind, Move move, float age, float tension, float time) {
@@ -24,9 +25,12 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
             }
             case STRIKE -> age < STRIKE_TICKS ? windup(kind).to(strike(kind), snap(age / STRIKE_TICKS)) : age < STRIKE_TICKS + HOLD_TICKS ? strike(kind) : strike(kind).to(OPEN, smooth((age - STRIKE_TICKS - HOLD_TICKS) / SETTLE_TICKS));
             case RECOVER -> OPEN.scaled(1, .03F * (float) Math.sin(time * .22F));
+            case RECOIL -> { float t = age / RECOIL_TICKS; var thrown = strike(kind).to(BOUNCED, heavy(kind) ? .55F : 1); yield t < .2F ? strike(kind).to(thrown, out(t / .2F)) : thrown.to(OPEN, smooth((t - .2F) / .8F)); }
             case REEL -> { float t = age / REEL_TICKS; yield t < .22F ? NONE.to(REELING, out(t / .22F)) : REELING.to(OPEN, smooth((t - .22F) / .78F)); }
         };
     }
+    /** A boss gives way less. */
+    private static boolean heavy(Kind kind) { return kind == Kind.CLEAVE || kind == Kind.SLAM || kind == Kind.CHARGE; }
     private static AttackPose windup(Kind kind) {
         return switch (kind) {
             case SWEEP -> new AttackPose(1, -.10F, .75F, -.08F, -2.30F, .35F, -.45F, -.95F, -.35F, -.10F, .28F);

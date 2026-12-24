@@ -100,7 +100,7 @@ public final class SentinelCombatService {
                             && segment(run, room, attack.from(), attack.center()) && segment(run, room, attack.center(), target.position())
                             && line(boss, attack.from().add(0, boss.getEyeHeight(), 0), attack.center().add(0, .5, 0))
                             && line(boss, attack.center().add(0, .5, 0), target.getEyePosition())) {
-                        if (target.hurt(boss.level().damageSources().mobAttack(boss), (float) boss.getAttributeValue(Attributes.ATTACK_DAMAGE))) { struck(run, boss, target); }
+                        strike(run, boss, target);
                     }
                 }
                 finish(run, room, boss, definition, phase, state, now, true);
@@ -142,7 +142,7 @@ public final class SentinelCombatService {
                     && cn.saodg.domain.encounter.SentinelCadence.chargeContains(difference.x, difference.z, attack.toward().x, attack.toward().z, step.to() - step.from(), definition.chargeWidth())
                     && segment(run, room, from, target.position()) && line(boss, from.add(0, boss.getEyeHeight(), 0), target.getEyePosition())) {
                 state.struck.add(target.getUUID()); // One attempt per dash, including native cancellation/invulnerability.
-                if (target.hurt(boss.level().damageSources().mobAttack(boss), (float) boss.getAttributeValue(Attributes.ATTACK_DAMAGE))) { struck(run, boss, target); }
+                strike(run, boss, target);
             }
         }
         if (step.outcome() == SentinelCharge.Outcome.FINISHED) { state.shown = null; finish(run, room, boss, definition, phase, state, now, true); }
@@ -197,8 +197,12 @@ public final class SentinelCombatService {
             case LANE -> CombatEffects.sound(audience, shown.origin(), "lunge", 1.8F, .75F, SoundEvents.RAVAGER_ATTACK, 1.8F, .7F);
         }
     }
-    private void struck(InstanceService.RuntimeRun run, DungeonEnemy boss, ServerPlayer target) {
-        CombatEffects.sound(audience(run, boss, target.position()), target.getEyePosition(), "hit_heavy", 1.4F, .9F, null, 0, 0);
+    private void strike(InstanceService.RuntimeRun run, DungeonEnemy boss, ServerPlayer target) {
+        switch (GuardedBlow.strike(boss, target, (float) boss.getAttributeValue(Attributes.ATTACK_DAMAGE))) {
+            case HURT -> CombatEffects.sound(audience(run, boss, target.position()), target.getEyePosition(), "hit_heavy", 1.4F, .9F, null, 0, 0);
+            case BLOCKED -> GuardedBlow.show(audience(run, boss, target.position()), boss, target, CombatEffect.Style.BOSS);
+            case NOTHING -> {}
+        }
     }
     private List<ServerPlayer> audience(InstanceService.RuntimeRun run, DungeonEnemy boss, Vec3 at) {
         var registration = run.record.managed.get(boss.getUUID());

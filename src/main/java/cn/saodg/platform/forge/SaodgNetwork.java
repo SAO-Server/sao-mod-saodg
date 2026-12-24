@@ -18,8 +18,14 @@ public final class SaodgNetwork {
     public static final String PROTOCOL_VERSION = "30";
     /** Optional presentation only; versioned apart from the mandatory protocol so effects never block a login. */
     public static final String EFFECTS_VERSION = "1";
+    /**
+     * {@link CombatEffect.Kind#BLOCK} travels apart from the other effects. Clients of the previous version share the effects
+     * channel but fail on a kind they do not know, and raising its version would refuse them the login.
+     */
+    public static final String BLOCKS_VERSION = "1";
     private static SimpleChannel channel;
     private static SimpleChannel effects;
+    private static SimpleChannel blocks;
     private static Consumer<StateUpdate> clientReceiver = ignored -> {};
     private static Consumer<DungeonNotice> noticeReceiver = ignored -> {};
     private static Consumer<cn.saodg.platform.forge.network.AdminConfigView> configReceiver = ignored -> {};
@@ -57,6 +63,10 @@ public final class SaodgNetwork {
             effects = NetworkRegistry.newSimpleChannel(new ResourceLocation(Saodg.MOD_ID, "combat_effects"), () -> EFFECTS_VERSION, optional, optional);
             effects.messageBuilder(CombatEffect.class, 0, NetworkDirection.PLAY_TO_CLIENT).encoder(CombatEffect::encode).decoder(CombatEffect::decode)
                     .consumerMainThread((packet, context) -> effectReceiver.accept(packet)).add();
+            var blocksOptional = NetworkRegistry.acceptMissingOr(BLOCKS_VERSION);
+            blocks = NetworkRegistry.newSimpleChannel(new ResourceLocation(Saodg.MOD_ID, "combat_blocks"), () -> BLOCKS_VERSION, blocksOptional, blocksOptional);
+            blocks.messageBuilder(CombatEffect.class, 0, NetworkDirection.PLAY_TO_CLIENT).encoder(CombatEffect::encode).decoder(CombatEffect::decode)
+                    .consumerMainThread((packet, context) -> effectReceiver.accept(packet)).add();
         }
     }
 
@@ -71,7 +81,10 @@ public final class SaodgNetwork {
     public static void request(ClientAction action) { channel.sendToServer(action); }
     public static boolean remotePresent(ServerPlayer player) { return player.connection != null && channel.isRemotePresent(player.connection.connection); }
     public static boolean showsCombatEffects(ServerPlayer player) { return player.connection != null && effects.isRemotePresent(player.connection.connection); }
-    public static void send(ServerPlayer player, CombatEffect effect) { effects.send(PacketDistributor.PLAYER.with(() -> player), effect); }
+    /** Whether this client draws this kind of effect itself. */
+    public static boolean shows(ServerPlayer player, CombatEffect.Kind kind) { return player.connection != null && channel(kind).isRemotePresent(player.connection.connection); }
+    private static SimpleChannel channel(CombatEffect.Kind kind) { return kind == CombatEffect.Kind.BLOCK ? blocks : effects; }
+    public static void send(ServerPlayer player, CombatEffect effect) { channel(effect.kind()).send(PacketDistributor.PLAYER.with(() -> player), effect); }
     public static void send(ServerPlayer player, StateUpdate update) { channel.send(PacketDistributor.PLAYER.with(() -> player), update); }
     public static void send(ServerPlayer player, DungeonNotice notice) { channel.send(PacketDistributor.PLAYER.with(() -> player), notice); }
     public static void send(ServerPlayer player, cn.saodg.platform.forge.network.AdminConfigView view) { channel.send(PacketDistributor.PLAYER.with(() -> player), view); }
