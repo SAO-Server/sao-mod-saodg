@@ -92,7 +92,7 @@ public final class RewardChestEffects {
     }
     /** Small lights that leave the floor one after another, curl around the chest and burn out above it. */
     private static void motes(LightBrush brush, Vec3 at, int rank, double size, float time, int seed, Vector3f color, Vector3f bright, float glow) {
-        for (int i = 0, count = Math.round((7 + rank * 4) * cn.saodg.client.combat.FxSettings.density()); i < count; i++) {
+        for (int i = 0, count = cn.saodg.client.combat.FxSettings.pieces(7 + rank * 4); i < count; i++) {
             double beat = time * (.011 + .004 * (i % 3)) + i * .618, share = beat - Math.floor(beat); var random = new java.util.Random((long) Math.floor(beat) * 7919 + i * 131L + seed);
             double angle = random.nextDouble() * Math.PI * 2, radius = (.55 + .95 * random.nextDouble()) * size, high = (1.1 + .45 * rank) * size * (.6 + .8 * random.nextDouble()), width = (.034 + .034 * random.nextDouble()) * size; float power = (float) (Math.sin(Math.PI * Math.sqrt(share)) * (.75 + .25 * Math.sin(time * .5 + i * 2))) * glow;
             brush.with(LightBrush.STREAK, i * 7).streak(path(at, angle, radius, high, Math.max(0, share - .05)), path(at, angle, radius, high, share), width * .2, width, share < .5 ? bright : color, power * .1F, power, i);
@@ -125,7 +125,7 @@ public final class RewardChestEffects {
         for (int ring = 0; ring < (rank >= 3 ? 2 : 1); ring++) {
             float t = age - ring * 2.5F; if (t <= 0 || t >= 11) { continue; } double out = 1 - Math.pow(1 - t / 11, 3); brush.with(LightBrush.RING, seed + 2 + ring).flatRing(at.add(0, .03, 0), (.6 + (2.8 + .75 * rank) * out) * size, (.20 + .5 * out) * size, ring == 0 ? color : bright, (float) Math.pow(1 - t / 11, 1.2) * fade);
         }
-        for (int i = 0, count = Math.round((16 + rank * 20) * cn.saodg.client.combat.FxSettings.density()); i < count; i++) {
+        for (int i = 0, count = cn.saodg.client.combat.FxSettings.pieces(16 + rank * 20); i < count; i++) {
             double angle = random.nextDouble() * Math.PI * 2, out = .03 + random.nextDouble() * (.10 + .02 * rank), up = .18 + random.nextDouble() * (.22 + .04 * rank); float lasts = OPEN_TICKS * (.45F + .55F * random.nextFloat()), t = age - random.nextFloat() * 1.5F; double width = (.026 + .034 * random.nextDouble()) * size; if (t <= 0 || t >= lasts) { continue; }
             var speed = new Vec3(Math.cos(angle) * out, up, Math.sin(angle) * out).scale(size); float share = t / lasts, power = (1 - share * share) * fade;
             brush.with(LightBrush.STREAK, i).streak(cn.saodg.client.combat.BlastLight.flight(mouth, speed, .026 * size, Math.max(0, t - 1.6), at.y), cn.saodg.client.combat.BlastLight.flight(mouth, speed, .026 * size, t, at.y), width * .15, width * (1 - share * .5), share < .35 ? bright : color, 0, power, i);

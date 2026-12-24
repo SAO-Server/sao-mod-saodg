@@ -153,10 +153,10 @@ public final class CombatEffectsRenderer {
         // Broken floor opens within three ticks; its second value is how much of it is left.
         shader.safeGetUniform("Timing").set(mode == SCAR_MODE ? Math.min(1, cue.age(clock, partial) / 3) : progress(cue, clock, partial), mode == SCAR_MODE ? cue.scar(clock, partial) : cue.opacity(clock, partial), seconds(clock, partial), pattern(cue));
         shader.safeGetUniform("Mark").set((float) mark.side(), (float) mark.along(), (float) mark.size(), mark.answer().ordinal() + 1F);
-        shader.safeGetUniform("Age").set(cue.age(clock, partial), (cue.seed & 1023) * .173F, (float) mark.upSide(), (float) mark.upAlong()); shader.safeGetUniform("Hot").set(hot.x, hot.y, hot.z, FxSettings.flash());
+        shader.safeGetUniform("Age").set(cue.age(clock, partial) / (mode == SCAR_MODE ? cue.lasting : 1), (cue.seed & 1023) * .173F, (float) mark.upSide(), (float) mark.upAlong()); shader.safeGetUniform("Hot").set(hot.x, hot.y, hot.z, FxSettings.flash());
         shader.safeGetUniform("Tint").set(colors.tint().x, colors.tint().y, colors.tint().z, 1F);
         RenderSystem.setShader(() -> shader);
-        var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR); LightBrush.count(cue.ground.patches().size());
         float x = (float) (effect.origin().x - camera.x), y = (float) (effect.origin().y - camera.y), z = (float) (effect.origin().z - camera.z);
         for (var patch : cue.ground.patches()) {
             ground(buffer, matrix, effect, x, y, z, patch.minX(), patch.y(), patch.minZ()); ground(buffer, matrix, effect, x, y, z, patch.minX(), patch.y(), patch.maxZ());
@@ -183,7 +183,7 @@ public final class CombatEffectsRenderer {
 
     /** Cracks open outwards within three ticks, glow while the stone is hot and stay as dark scars. */
     private static void scar(Drape floor, CombatCue cue, int clock, float partial) {
-        float age = cue.age(clock, partial), left = cue.scar(clock, partial), open = Math.min(1, age / 3), heat = Math.max(0, 1 - age / 15) * (.35F + .65F * FxSettings.flash());
+        float age = cue.age(clock, partial), left = cue.scar(clock, partial), open = Math.min(1, age / 3), heat = Math.max(0, 1 - age / (15 * cue.lasting)) * (.35F + .65F * FxSettings.flash());
         for (var crack : cue.cracks()) {
             if (crack.from() > open) { continue; }
             strip(floor.tint(SOOT, .40F * left), crack, 2.6); strip(floor.tint(SOOT, .90F * left), crack, 1);
@@ -197,7 +197,7 @@ public final class CombatEffectsRenderer {
 
     private static void shell(Matrix4f matrix, Vec3 camera, Entity boss, float size, float time, float partial) {
         var center = boss.getPosition(partial).add(0, boss.getBbHeight() * .5, 0).subtract(camera); double radius = Math.max(boss.getBbWidth(), boss.getBbHeight()) * .5 + .75;
-        double grown = radius * (.75 + .25 * size) ; int rows = 20, columns = 40;
+        double grown = radius * (.75 + .25 * size); boolean light = FxSettings.quality() == FxSettings.LIGHT; int rows = light ? 14 : 20, columns = light ? 28 : 40; LightBrush.count(rows * columns);
         shader.safeGetUniform("Zone").set(0F, 1F, 0F, (float) SHELL_MODE); shader.safeGetUniform("Timing").set(size, size, (time % 24000) / 20F, 0F);
         var tint = CombatPalette.SEAL.tint(); shader.safeGetUniform("Tint").set(tint.x, tint.y, tint.z, 1F);
         RenderSystem.setShader(() -> shader);

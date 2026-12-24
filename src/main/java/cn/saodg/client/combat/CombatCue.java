@@ -23,6 +23,10 @@ final class CombatCue {
     private WindupClock sweep;
     /** Whether this windup was let go only because nothing more was heard of it. */
     private boolean unheard;
+    /** Whether this blow was stopped by this player's own guard. */
+    boolean mine;
+    /** How much longer than usual the struck floor holds its heat. */
+    float lasting = 1;
     /** How far along the lane the charging enemy has been seen. */
     private double front;
     /** Ticks a struck floor stays broken, counted from the blow. */
@@ -56,7 +60,7 @@ final class CombatCue {
         effect = next; start = clock - next.elapsed();
         switch (next.kind()) {
             case WINDUP -> { set(Mode.WINDUP, Math.max(1, next.duration())); sweep = new WindupClock(clock, next.elapsed(), length); unheard = false; }
-            case IMPACT -> { if (next.duration() > 0) { set(Mode.DASH, next.duration()); } else { set(Mode.IMPACT, boss() ? 18 : 12); scar = scarTicks(next.zone().shape()); } }
+            case IMPACT -> { if (next.duration() > 0) { set(Mode.DASH, next.duration()); } else { set(Mode.IMPACT, boss() ? 18 : 12); scar = Math.round(scarTicks(next.zone().shape()) * lasting); } }
             case BREAK -> set(Mode.BREAK, 15);
             case BLOCK -> set(Mode.BLOCK, boss() ? 22 : 17);
             case SPAWN -> set(Mode.ARRIVAL, Math.max(1, next.duration()));

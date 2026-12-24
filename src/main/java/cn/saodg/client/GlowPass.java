@@ -62,6 +62,9 @@ public final class GlowPass {
     /** Everything of this frame goes into the pass of another mod. */
     private static boolean shared;
     private static int idle;
+    /** How many sizes the halo uses now, and whether it starts at a quarter of the picture instead of half. */
+    private static int levels = LEVELS;
+    private static boolean coarse;
 
     /** One source of light in view space. */
     static final class Lamp {
@@ -80,7 +83,7 @@ public final class GlowPass {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST) public static void begin(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) { return; }
-        ready = open = used = shared = false; LAMPS.clear(); RINGS.clear();
+        ready = open = used = shared = false; LAMPS.clear(); RINGS.clear(); LightBrush.frame();
         var matrix = WorldStage.begin(event); if (matrix == null) { return; }
         // Whose pass it will be is decided at the first effect: the other one opens at this same moment, in no fixed order.
         if (!usable(true, false, !CombatEffectsRenderer.plain(), FxSettings.quality())) { release(); return; }
@@ -148,8 +151,8 @@ public final class GlowPass {
             RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableBlend(); RenderSystem.disableCull(); RenderSystem.setShader(() -> shader);
             LightBrush.depth(0, 0); copy(main, GL11.GL_COLOR_BUFFER_BIT); shader.setSampler("Scene", world.getColorTextureId()); shader.setSampler("Depth", world.getDepthTextureId());
             var from = light;
-            for (int i = 0; i < LEVELS; i++) { into(SMALLER[i], i == 0 ? 0 : 1, from, from); from = SMALLER[i]; }
-            for (int i = LEVELS - 2; i >= 0; i--) { into(WIDER[i], 2, from, SMALLER[i]); from = WIDER[i]; }
+            for (int i = 0; i < levels; i++) { into(SMALLER[i], i == 0 ? 0 : 1, from, from); from = SMALLER[i]; }
+            for (int i = levels - 2; i >= 0; i--) { into(WIDER[i], 2, from, SMALLER[i]); from = WIDER[i]; }
             main.bindWrite(true); uniforms(main); quad(3, light, from);
         } catch (RuntimeException error) { fail(error); }
         finally {
@@ -175,17 +178,19 @@ public final class GlowPass {
     }
 
     private static void prepare(RenderTarget main) {
-        boolean fresh = light == null || light.width != main.width || light.height != main.height || world.isStencilEnabled() != main.isStencilEnabled();
+        boolean low = FxSettings.quality() < FxSettings.MAXIMUM;
+        boolean fresh = light == null || low != coarse || light.width != main.width || light.height != main.height || world.isStencilEnabled() != main.isStencilEnabled();
         if (fresh) { release(); light = new Buffer(main.width, main.height); }
         // Attached anew every time: a change of the interface scale replaces the main picture's depth by one of the same size and number.
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, light.frame);
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, main.isStencilEnabled() ? GL30.GL_DEPTH_STENCIL_ATTACHMENT : GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, main.getDepthTextureId(), 0);
         if (fresh) {
             light.check();
-            int width = main.width, height = main.height;
-            for (int i = 0; i < LEVELS; i++) {
+            // Without its largest size the halo costs a quarter and still reaches as far.
+            coarse = low; levels = low ? LEVELS - 1 : LEVELS; int width = main.width, height = main.height; if (low) { width /= 2; height /= 2; }
+            for (int i = 0; i < levels; i++) {
                 width = Math.max(1, width / 2); height = Math.max(1, height / 2); SMALLER[i] = new Buffer(width, height); SMALLER[i].check();
-                if (i < LEVELS - 1) { WIDER[i] = new Buffer(width, height); WIDER[i].check(); }
+                if (i < levels - 1) { WIDER[i] = new Buffer(width, height); WIDER[i].check(); }
             }
             world = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX); if (main.isStencilEnabled()) { world.enableStencil(); }
             world.setFilterMode(GL11.GL_LINEAR); // Bent air stretches the picture; nearest pixels would show as steps.
@@ -218,6 +223,11 @@ public final class GlowPass {
         if (world != null) { world.destroyBuffers(); } world = null;
     }
 
+    /** How many pixels the offscreen pictures hold right now, 0 when there are none. */
+    static long pixels() {
+        long sum = light == null ? 0 : (long) light.width * light.height + (long) world.width * world.height;
+        for (int i = 0; i < LEVELS; i++) { for (var picture : new Buffer[] {SMALLER[i], WIDER[i]}) { if (picture != null) { sum += (long) picture.width * picture.height; } } } return sum;
+    }
     /** One picture with 16 bit floating point colour. */
     private static final class Buffer {
         final int frame, texture, width, height;

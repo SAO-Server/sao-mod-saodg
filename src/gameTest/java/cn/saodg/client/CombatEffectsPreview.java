@@ -41,7 +41,7 @@ import java.util.Map;
  * Opt-in only: plays effects on a small stage, photographs them and exits. Scenes: combat (night, stone), bright (noon on
  * quartz, sand and snow, with clouds), poses (close-ups of attacking enemies), loot (chests, key, portals, locators) and
  * first or first-bright (what a player sees who stands in the middle of it and is struck), block or block-bright (the same behind
- * a raised shield, from inside and outside).
+ * a raised shield, from inside and outside), levels or levels-bright (one crowded fight at each effect quality, with what it costs).
  * With {@code saodg.combatEffectsPlain} everything is drawn the way it is under a shader pack.
  */
 @Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
@@ -75,7 +75,7 @@ public final class CombatEffectsPreview {
                 for (String choice : System.getProperty("saodg.combatEffectsSwitches", "").split(",")) {
                     if (!choice.isBlank()) { client.player.getPersistentData().putInt(choice.split("=")[0], choice.contains("=") ? Integer.parseInt(choice.split("=")[1]) : 1); }
                 }
-                var server = client.getSingleplayerServer(); switch (SCENE) { case "loot" -> loot(); case "poses" -> poses(); case "first", "first-bright" -> first(); case "block", "block-bright" -> block(); default -> script(); } stage = 2;
+                var server = client.getSingleplayerServer(); switch (SCENE) { case "loot" -> loot(); case "poses" -> poses(); case "first", "first-bright" -> first(); case "block", "block-bright" -> block(); case "levels", "levels-bright" -> levels(); default -> script(); } stage = 2;
                 server.execute(() -> { player = server.getPlayerList().getPlayers().get(0); build(player.serverLevel()); stage = 3; });
             }
             if (stage != 3) { return; }
@@ -251,6 +251,52 @@ public final class CombatEffectsPreview {
             if (!outcome.equals("BLOCKED")) { cn.saodg.bootstrap.Saodg.LOGGER.error("Combat effects preview failed: the raised shield returned {}", outcome); return; }
             var show = type.getDeclaredMethod("show", List.class, net.minecraft.world.entity.LivingEntity.class, ServerPlayer.class, Style.class); show.setAccessible(true); show.invoke(null, List.of(player), body, player, style);
         } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
+    }
+    /** The most crowded moment there is, once at each effect quality: a boss and three others strike together and the next attack is already announced. */
+    private static void levels() {
+        var cone = new AttackZone(AttackZone.Shape.CONE, 3.5, Math.toRadians(50)); var lane = new AttackZone(AttackZone.Shape.LANE, 5, .8); String[] names = {"0-light", "1-good", "2-maximum"};
+        at(1, () -> camera(0, 5.2, 12, 0, .6, 2)); double z = BRIGHT ? 0 : 1;
+        for (int turn = 0; turn < 3; turn++) {
+            int level = 2 - turn, from = 20 + turn * 180; String name = names[level];
+            at(from, () -> { clear(); Minecraft.getInstance().execute(() -> Minecraft.getInstance().player.getPersistentData().putInt("sao_fx_quality", level));
+                actor("boss", SaodgRegistries.SENTINEL.get(), 0, 0, 0); actor("vanguard", SaodgRegistries.ENEMY.get(), -6.5, z, 0); actor("duelist", SaodgRegistries.DUELIST.get(), 7, z, 0); actor("channeler", SaodgRegistries.CHANNELER.get(), 3.6, -3, 0); });
+            at(from + 20, () -> { ((DungeonEnemy) ACTORS.get("boss")).sentinelPresentation(3, 1); state("vanguard", 0, 1); state("duelist", 1, 1); state("channeler", 2, 1); windup("slam", "boss", Style.BOSS, AttackZone.circle(5), floor(0, 4), new Vec3(0, 0, 1), 30, 0);
+                windup("cone", "vanguard", Style.HEAVY, cone, floor(-6.5, z), new Vec3(0, 0, 1), 30, 0); windup("lane", "duelist", Style.HEAVY, lane, floor(7, z), new Vec3(0, 0, 1), 30, 0); windup("cast", "channeler", Style.INTERRUPTIBLE, AttackZone.circle(2.4), floor(3.6, -5), new Vec3(0, 0, 1), 60, 0); });
+            shot(from + 46, name + "-a-warning");
+            at(from + 50, () -> { ((DungeonEnemy) ACTORS.get("boss")).sentinelPresentation(3, 4); state("vanguard", 0, 2); state("duelist", 1, 2); for (String cue : new String[] {"slam", "cone", "lane"}) { end(cue, Kind.IMPACT, 0); }
+                CombatEffects.send(List.of(player), new CombatEffect(Kind.BLOCK, Style.BOSS, CombatEffects.nextId(), ACTORS.get("boss").getId(), floor(2.2, 5.5).add(0, CombatEffect.GUARD_HEIGHT, 0), 0, 1, AttackZone.circle(1), 0, 0)); });
+            for (int i = 0; i < 4; i++) { shot(from + 52 + i * 2, name + "-b-hit-" + (char) ('a' + i)); }
+            at(from + 60, () -> windup("charge", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.LANE, 9, 1.5), floor(0, 0), new Vec3(0, 0, 1), 46, 0));
+            shot(from + 66, name + "-c-next"); shot(from + 80, name + "-d-settled"); shot(from + 98, name + "-e-cooled");
+            at(from + 51, () -> measured = name); at(from + 78, () -> report());
+            at(from + 106, () -> end("charge", Kind.FADE, 0)); at(from + 110, () -> ((DungeonEnemy) ACTORS.get("boss")).sentinelPresentation(1, -1)); shot(from + 140, name + "-f-shield");
+        }
+        STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
+    }
+    private static volatile String measured;
+    private static final List<double[]> COSTS = new ArrayList<>();
+    private static long began;
+    /** Averages over the crowded second. Drawing time is what the render thread needs to build and hand over the effects; the second value waits until everything is on the picture. */
+    private static synchronized void report() {
+        double[] sum = new double[6], most = new double[6]; for (var cost : COSTS) { for (int i = 0; i < 6; i++) { sum[i] += cost[i]; most[i] = Math.max(most[i], cost[i]); } } int frames = Math.max(1, COSTS.size());
+        cn.saodg.bootstrap.Saodg.LOGGER.info("LEVEL {} frames {} | quads {} most {} | clouds {} most {} | debris {} most {} | drawing {} ms most {} | with rasterizing {} ms most {} | offscreen megapixels {}", measured, COSTS.size(), Math.round(sum[0] / frames), Math.round(most[0]), Math.round(sum[1] / frames), Math.round(most[1]), Math.round(sum[2] / frames), Math.round(most[2]),
+                String.format("%.2f", sum[3] / frames), String.format("%.2f", most[3]), String.format("%.1f", sum[4] / frames), String.format("%.1f", most[4]), String.format("%.2f", sum[5] / frames));
+        measured = null; COSTS.clear();
+    }
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST) public static void before(net.minecraftforge.client.event.RenderLevelStageEvent event) {
+        if (measured != null && event.getStage() == net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL) { org.lwjgl.opengl.GL11.glFinish(); began = System.nanoTime(); }
+    }
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST) public static void after(net.minecraftforge.client.event.RenderLevelStageEvent event) {
+        if (measured == null || began == 0 || event.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL) { return; }
+        // Warnings are drawn by a listener of the same priority, so they count only when it ran first; that is the case because it was loaded first.
+        long drawn = System.nanoTime(); org.lwjgl.opengl.GL11.glFinish(); long done = System.nanoTime();
+        try {
+            var cues = Class.forName("cn.saodg.client.combat.CombatEffectsClient").getDeclaredField("CUES"); cues.setAccessible(true); int clouds = 0;
+            for (var cue : ((Map<?, ?>) cues.get(null)).values()) { var dust = cue.getClass().getDeclaredField("dust"); dust.setAccessible(true); clouds += ((List<?>) dust.get(cue)).size(); }
+            var debris = Class.forName("cn.saodg.client.combat.BlastChip").getDeclaredField("ALIVE"); debris.setAccessible(true);
+            synchronized (CombatEffectsPreview.class) { COSTS.add(new double[] {LightBrush.quads(), clouds, ((List<?>) debris.get(null)).size(), (drawn - began) / 1.0E6, (done - began) / 1.0E6, GlowPass.pixels() / 1.0E6}); }
+        } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
+        began = 0;
     }
     @SubscribeEvent public static void locators(net.minecraftforge.client.event.RenderLevelStageEvent event) {
         if (!locators) { return; } var matrix = WorldStage.begin(event); if (matrix == null) { return; }

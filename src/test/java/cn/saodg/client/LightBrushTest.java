@@ -43,4 +43,8 @@ class LightBrushTest {
             assertTrue(count >= 3);
         }
     }
+    @Test void theLightVersionStopsDecoratingAtItsLimit() {
+        assertTrue(LightBrush.room(0, LightBrush.LIGHT_QUADS - 1)); assertFalse(LightBrush.room(0, LightBrush.LIGHT_QUADS));
+        assertTrue(LightBrush.room(1, 50_000)); assertTrue(LightBrush.room(2, 50_000));
+    }
 }

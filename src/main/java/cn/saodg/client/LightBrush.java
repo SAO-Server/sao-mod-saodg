@@ -1,5 +1,6 @@
 package cn.saodg.client;
 
+import cn.saodg.client.combat.FxSettings;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -40,8 +41,12 @@ public final class LightBrush {
             VOID = 12,  // place in a portal, -1 to 1 along its longer side, moved with the view as if it lay far behind
             SWIRL = 13; // the same, less far behind
     private static final Vector3f WHITE = new Vector3f(1, 1, 1);
+    /** Quads the light version may spend on decoration in one frame. Warnings are drawn whatever it says. */
+    static final int LIGHT_QUADS = 900;
     private static ShaderInstance shader;
     private static boolean soft;
+    /** Corners drawn this frame. */
+    private static int corners;
     private final BufferBuilder out;
     private final Matrix4f matrix;
     private final boolean rich;
@@ -66,6 +71,14 @@ public final class LightBrush {
         shader.safeGetUniform("TallA").set(tall[0], tall[1], tall[2], tall[3]); shader.safeGetUniform("TallB").set(tall[4], tall[5], tall[6], tall[7]); shader.safeGetUniform("Up").set(up.x, up.y, up.z);
     }
 
+    static void frame() { corners = 0; }
+    /** Quads drawn this frame, including those of other batches that were {@link #count}ed. */
+    public static int quads() { return corners / 4; }
+    public static void count(int quads) { corners += quads * 4; }
+    /** Whether another decorative piece may be drawn in this frame. */
+    public boolean room() { return room(FxSettings.quality(), quads()); }
+    static boolean room(int quality, int quads) { return quality != FxSettings.LIGHT || quads < LIGHT_QUADS; }
+
     /** One batch that blocks can hide but that never hides anything itself. It becomes part of the glow while that is open. */
     public static void draw(Matrix4f matrix, Consumer<LightBrush> shapes) { GlowPass.paint(() -> direct(matrix, shapes)); }
     private static void direct(Matrix4f matrix, Consumer<LightBrush> shapes) {
@@ -87,6 +100,7 @@ public final class LightBrush {
 
     public void vertex(Vec3 at, Vector3f color, float alpha, double u, double v) { vertex(at.x, at.y, at.z, color, alpha, u, v); }
     public void vertex(double x, double y, double z, Vector3f color, float alpha, double u, double v) {
+        corners++;
         if (rich) {
             out.vertex(matrix, (float) x, (float) y, (float) z).color(Mth.clamp(color.x, 0, 1), Mth.clamp(color.y, 0, 1), Mth.clamp(color.z, 0, 1), Mth.clamp(alpha, 0, 1)).uv((float) u, (float) v).uv2(material, seed).endVertex();
         } else {

@@ -71,7 +71,7 @@ public final class CombatEffectsClient {
             case BLOCK -> THROWN_BACK.put(effect.entity(), clock); default -> {}
         }
         var cue = CUES.get(effect.id()); boolean fresh = cue == null || cue.effect.kind() != effect.kind();
-        if (cue != null) { cue.apply(effect, clock); }
+        if (cue != null) { cue.lasting = FxSettings.quality() == FxSettings.MAXIMUM ? 1.5F : 1; cue.apply(effect, clock); }
         else if (effect.kind() != CombatEffect.Kind.FADE) {
             // Decoration makes room first; a warning is only dropped when nothing else is left.
             if (CUES.size() >= MAX_CUES) { CUES.remove(CUES.values().stream().filter(old -> old.mode != CombatCue.Mode.WINDUP).findFirst().map(old -> old.effect.id()).orElse(CUES.keySet().iterator().next())); }
@@ -84,7 +84,7 @@ public final class CombatEffectsClient {
         }
         burst(client.level, cue); shakeFor(client, effect);
         if (effect.kind() == CombatEffect.Kind.BLOCK && own(client, effect)) {
-            cue.guard = held(client); var jolt = Recoil.guarded(effect, arm(client.player), FxSettings.shake(), clock); if (jolt.size() >= recoil.size() * Math.abs(Recoil.swing(clock - recoil.start()))) { recoil = jolt; }
+            cue.mine = true; cue.guard = held(client); var jolt = Recoil.guarded(effect, arm(client.player), FxSettings.shake(), clock); if (jolt.size() >= recoil.size() * Math.abs(Recoil.swing(clock - recoil.start()))) { recoil = jolt; }
         }
     }
     /** Whether the player's own guard stopped this blow: the message names a place, and nobody else stands closer to it. */
@@ -103,14 +103,14 @@ public final class CombatEffectsClient {
         return eyes.getPosition().add(look.x * 1.15 + left.x * side - up.x * .10, look.y * 1.15 + left.y * side - up.y * .10, look.z * 1.15 + left.z * side - up.z * .10);
     }
     private static void observe(ClientLevel current) {
-        if (level != current) { level = current; CUES.clear(); SHELLS.clear(); ENDINGS.clear(); THROWN_BACK.clear(); SwingSounds.clear(); shake = 0; recoil = Recoil.NONE; hurt = 0; }
+        if (level != current) { level = current; CUES.clear(); SHELLS.clear(); ENDINGS.clear(); THROWN_BACK.clear(); SwingSounds.clear(); BlastChip.clear(); shake = 0; recoil = Recoil.NONE; hurt = 0; }
     }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) { return; }
         var client = Minecraft.getInstance(); observe(client.level);
         if (client.level == null || client.isPaused()) { return; }
-        clock++; struck(client);
+        clock++; struck(client); BlastChip.tidy();
         for (var iterator = CUES.values().iterator(); iterator.hasNext();) {
             var cue = iterator.next(); cue.expire(clock);
             if (cue.finished(clock)) { iterator.remove(); continue; }
@@ -177,7 +177,9 @@ public final class CombatEffectsClient {
         if (cue.effect.kind() == CombatEffect.Kind.IMPACT && cue.mode != CombatCue.Mode.DASH) { rubble(level, cue); wall(level, cue); }
         else if (cue.effect.kind() == CombatEffect.Kind.SPAWN || cue.effect.kind() == CombatEffect.Kind.PHASE) { ringOfDust(level, cue); }
     }
-    private static int count(int full) { return Math.round(full * FxSettings.density()); }
+    /** Clouds the light version keeps in the air at once. */
+    private static final int LIGHT_CLOUDS = 60;
+    private static int count(int full) { return FxSettings.pieces(full); }
     /** Pieces of the struck floor: fine chips everywhere, jagged rocks thrown to head height, and slabs that stand up around a crater. */
     private static void rubble(ClientLevel level, CombatCue cue) {
         var zone = cue.effect.zone(); boolean boss = cue.boss(), circle = zone.shape() == AttackZone.Shape.CIRCLE;
@@ -193,7 +195,7 @@ public final class CombatEffectsClient {
         }
         for (int i = 0, slabs = circle ? count(boss ? 17 : 8) : 0; i < slabs; i++) {
             double angle = (i + RANDOM.nextDouble() * .7) * Math.PI * 2 / slabs, reach = zone.extent() * (.66 + .24 * RANDOM.nextDouble()), side = Math.sin(angle) * reach, along = Math.cos(angle) * reach; var at = struck(cue, side, along); var block = BlockPos.containing(at.x, at.y - .05, at.z);
-            if (level.getBlockState(block).getRenderShape() == RenderShape.INVISIBLE || tooFar(at) || Math.abs(at.y - cue.effect.origin().y) > .6) { continue; }
+            if (level.getBlockState(block).getRenderShape() == RenderShape.INVISIBLE || tooFar(at) || BlastChip.full() || Math.abs(at.y - cue.effect.origin().y) > .6) { continue; }
             var out = cue.effect.point(Math.sin(angle), Math.cos(angle)).subtract(cue.effect.origin()); Minecraft.getInstance().particleEngine.add(new RaisedSlab(level, at, out, level.getBlockState(block), block, (boss ? .62F : .38F) + RANDOM.nextFloat() * (boss ? .5F : .25F)));
         }
     }
@@ -238,7 +240,7 @@ public final class CombatEffectsClient {
     /** A piece of the actual floor. {@code push} is in the zone's frame; a {@code lump} of zero size is a flat chip. */
     private static void debris(ClientLevel level, CombatCue cue, double side, double along, Vec3 push, double up, float lump) {
         var at = struck(cue, side, along); var block = BlockPos.containing(at.x, at.y - .05, at.z); var state = level.getBlockState(block);
-        if (state.getRenderShape() == RenderShape.INVISIBLE || tooFar(at)) { return; }
+        if (state.getRenderShape() == RenderShape.INVISIBLE || tooFar(at) || BlastChip.full()) { return; }
         var velocity = cue.effect.point(push.x, push.z).subtract(cue.effect.origin()).add(0, up, 0);
         Minecraft.getInstance().particleEngine.add(new BlastChunk(level, at.add(0, .05, 0), velocity, state, block, lump));
     }
@@ -246,6 +248,7 @@ public final class CombatEffectsClient {
     private static void dust(ClientLevel level, CombatCue cue, double side, double along, Vec3 push, double up, float size, float alpha, int ticks, float warm) {
         var at = struck(cue, side, along); var block = BlockPos.containing(at.x, at.y - .05, at.z); if (tooFar(at)) { return; }
         int stone = level.getBlockState(block).getMapColor(level, block).col; var velocity = cue.effect.point(push.x, push.z).subtract(cue.effect.origin()).add(0, up, 0); var from = at.add(0, size * .28, 0);
+        if (FxSettings.quality() == FxSettings.LIGHT && CUES.values().stream().mapToInt(other -> other.dust.size()).sum() >= LIGHT_CLOUDS) { return; }
         if (!CombatEffectsRenderer.plain()) { cue.dust.add(new BlastDust(from, velocity, at.y, size, alpha, clock + RANDOM.nextFloat() * 1.4F, ticks, RANDOM.nextInt(256), BlastDust.tint(stone, .86F + RANDOM.nextFloat() * .14F), warm)); }
         else { Minecraft.getInstance().particleEngine.add(new DustPuff(level, from, velocity.multiply(.8, 1.6, .8), stone, size * .8F, alpha * .8F, Math.min(28, ticks))); }
     }
