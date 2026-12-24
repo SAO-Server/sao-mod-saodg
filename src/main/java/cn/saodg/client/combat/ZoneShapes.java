@@ -58,7 +58,7 @@ final class ZoneShapes {
         double x = inside[0] + (outside[0] - inside[0]) * low, y = inside[1] + (outside[1] - inside[1]) * low; outside[0] = x; outside[1] = y;
     }
 
-    /** Broken floor left by a heavy blow: jagged forks from where it landed, or gouges along the arc of a cleave. */
+    /** Broken floor left by a heavy blow: jagged forks from where it landed, gouges along the arc of a cleave, or furrows down a lane. */
     static List<Crack> cracks(AttackZone zone, int seed) {
         var result = new ArrayList<Crack>(); var random = new Random(seed * 31L + 7);
         if (zone.shape() == AttackZone.Shape.CIRCLE) {
@@ -74,6 +74,15 @@ final class ZoneShapes {
                 for (int i = 0; i <= steps; i++) {
                     double t = i / (double) steps, angle = from + (to - from) * t, r = radius + (random.nextDouble() - .5) * .14; double[] at = {Math.sin(angle) * r, Math.cos(angle) * r};
                     if (last != null) { result.add(new Crack(last[0], last[1], at[0], at[1], .11 * Math.sin(Math.PI * (i - 1D) / steps), .11 * Math.sin(Math.PI * t), t * .8)); }
+                    last = at;
+                }
+            }
+        } else {
+            for (int line = -1; line <= 1; line++) {
+                double from = zone.extent() * (.06 + .16 * random.nextDouble()), to = zone.extent() * (.98 - .2 * random.nextDouble()); int steps = (int) Math.ceil((to - from) / .4); double[] last = null;
+                for (int i = 0; i <= steps; i++) {
+                    double t = i / (double) steps; double[] at = {line * zone.width() * .52 + (random.nextDouble() - .5) * zone.width() * .22, from + (to - from) * t};
+                    if (last != null) { result.add(new Crack(last[0], last[1], at[0], at[1], .10 * Math.sin(Math.PI * (i - 1D) / steps), .10 * Math.sin(Math.PI * t), t * .8)); }
                     last = at;
                 }
             }

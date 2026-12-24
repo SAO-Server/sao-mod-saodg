@@ -13,7 +13,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -34,7 +36,9 @@ public final class LightBrush {
             FACET = 8,  // two corner weights of a triangle
             ORB = 9,    // unit disc facing the camera
             DUST = 10,  // unit disc facing the camera, ordinary cover instead of light
-            AURA = 11;  // across, -1 to 1; feet 0 to tips 1
+            AURA = 11,  // across, -1 to 1; feet 0 to tips 1
+            VOID = 12,  // place in a portal, -1 to 1 along its longer side, moved with the view as if it lay far behind
+            SWIRL = 13; // the same, less far behind
     private static final Vector3f WHITE = new Vector3f(1, 1, 1);
     private static ShaderInstance shader;
     private static boolean soft;
@@ -50,6 +54,17 @@ public final class LightBrush {
 
     /** The world's depth while {@link GlowPass} collects, so dust and fire end softly where they meet it. 0 for the direct look. */
     static void depth(int texture, float far) { soft = far > 0; if (shader != null) { shader.setSampler("SceneDepth", texture); shader.safeGetUniform("Far").set(far); } }
+
+    /** Someone alive whom clouds and fire must not hide: middle relative to the camera, half width, half height. */
+    public record Body(Vec3 middle, double wide, double tall) {}
+    public static final int BODIES = 8;
+    /** Clouds and flames drawn from now on thin out in front of these, see "sight" in combat_light.fsh. */
+    public static void spare(Matrix4f matrix, List<Body> bodies) {
+        if (shader == null) { return; } int count = Math.min(BODIES, bodies.size()); Matrix4f[] places = {new Matrix4f().zero(), new Matrix4f().zero()}; float[] tall = new float[BODIES];
+        for (int i = 0; i < count; i++) { var body = bodies.get(i); places[i / 4].setColumn(i % 4, new Vector4f(matrix.transformPosition(body.middle().toVector3f()), (float) body.wide())); tall[i] = (float) body.tall(); }
+        var up = matrix.transformDirection(new Vector3f(0, 1, 0)); shader.safeGetUniform("BodyCount").set(count); shader.safeGetUniform("BodiesA").set(places[0]); shader.safeGetUniform("BodiesB").set(places[1]);
+        shader.safeGetUniform("TallA").set(tall[0], tall[1], tall[2], tall[3]); shader.safeGetUniform("TallB").set(tall[4], tall[5], tall[6], tall[7]); shader.safeGetUniform("Up").set(up.x, up.y, up.z);
+    }
 
     /** One batch that blocks can hide but that never hides anything itself. It becomes part of the glow while that is open. */
     public static void draw(Matrix4f matrix, Consumer<LightBrush> shapes) { GlowPass.paint(() -> direct(matrix, shapes)); }

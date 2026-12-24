@@ -22,6 +22,6 @@ abstract class BlastChip extends TerrainParticle {
     private void shade() { float heat = heat(); setColor(red * (.85F + .15F * heat), green * (.85F + .07F * heat), blue * (.85F - .07F * heat)); }
     @Override public void tick() { super.tick(); shade(); }
     @Override public int getLightColor(float partial) { return lit(super.getLightColor(partial), age); }
-    /** World light, or the flash of the blow for as long as that is brighter. */
-    static int lit(int light, int age) { return LightTexture.pack(Math.max(LightTexture.block(light), Math.round(15 * Math.max(0, 1 - age / COOL_TICKS))), LightTexture.sky(light)); }
+    /** World light, or the flash of the blow for as long as that is brighter. It fades fast: lamplight turns grey stone to sand. */
+    static int lit(int light, int age) { float heat = Math.max(0, 1 - age / COOL_TICKS); return LightTexture.pack(Math.max(LightTexture.block(light), Math.round(14 * heat * heat * heat)), LightTexture.sky(light)); }
 }

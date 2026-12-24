@@ -30,7 +30,7 @@ public final class ClientOptions {
         builder.pop(); builder.push("reward");
         QUICK_OPENING = builder.comment("跳过动画: play the quick chest opening").define("quickChestOpening", false);
         builder.pop(); builder.push("combat");
-        CAMERA_SHAKE = builder.comment("镜头震动: camera shake on boss impacts, 0 disables it").defineInRange("cameraShake", 1.0, 0, 1);
+        CAMERA_SHAKE = builder.comment("镜头震动: how far impacts nearby and hits you take move the camera, 0 disables it").defineInRange("cameraShake", 1.0, 0, 1);
         builder.pop(); SPEC = builder.build();
     }
     private ClientOptions() {}

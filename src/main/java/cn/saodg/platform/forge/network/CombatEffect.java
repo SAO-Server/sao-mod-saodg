@@ -18,6 +18,8 @@ public record CombatEffect(Kind kind, Style style, int id, int entity, Vec3 orig
         SPAWN, PHASE, DEFEAT
     }
     public enum Style { HEAVY, INTERRUPTIBLE, BOSS, NORMAL, STARRED, SEAL, RESUME, ENRAGE }
+    /** What a player can do about an attack. */
+    public enum Answer { BLOCK, DODGE, INTERRUPT }
     public static final int MAX_TICKS = 400;
 
     public CombatEffect {
@@ -38,6 +40,17 @@ public record CombatEffect(Kind kind, Style style, int id, int entity, Vec3 orig
         return new CombatEffect(buffer.readEnum(Kind.class), buffer.readEnum(Style.class), buffer.readVarInt(), buffer.readVarInt(),
                 new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()), buffer.readFloat(), buffer.readFloat(),
                 new AttackZone(buffer.readEnum(AttackZone.Shape.class), buffer.readFloat(), buffer.readFloat()), buffer.readVarInt(), buffer.readVarInt());
+    }
+    /**
+     * How this attack can be answered. Warnings take colour and mark from here, in the language of the SAO duel HUD: gold can be
+     * blocked, orange would cost more guard, red cannot be blocked, cyan can be interrupted. Every hit here is an ordinary
+     * mob hit from the attacker's place, so whoever faces it blocks it at the usual price and nothing is orange. A charging
+     * boss is the exception: when its hit is tested it already stands level with its victim or past it, so a guard raised
+     * towards it points the wrong way.
+     */
+    public Answer answer() {
+        if (style == Style.INTERRUPTIBLE) { return Answer.INTERRUPT; }
+        return style == Style.BOSS && zone.shape() == AttackZone.Shape.LANE ? Answer.DODGE : Answer.BLOCK;
     }
     public CombatEffect as(Kind next, int ticks) { return new CombatEffect(next, style, id, entity, origin, facingX, facingZ, zone, ticks, 0); }
     public CombatEffect at(int ticks) { return new CombatEffect(kind, style, id, entity, origin, facingX, facingZ, zone, duration, Math.max(0, Math.min(duration, ticks))); }

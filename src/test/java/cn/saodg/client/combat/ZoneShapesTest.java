@@ -30,7 +30,10 @@ class ZoneShapesTest {
     }
     @Test void aBossSlamLeavesALargerScarThanASmallHit() {
         double boss = reach(AttackZone.circle(5)), small = reach(AttackZone.circle(2.75)); assertTrue(boss > 2.75, "Boss cracks reach most of the zone: " + boss); assertTrue(small < boss);
-        assertTrue(ZoneShapes.cracks(ZONES.get(4), 1).isEmpty(), "A thrust breaks nothing");
+    }
+    @Test void aThrustPloughsFurrowsDownItsLane() {
+        var cracks = ZoneShapes.cracks(ZONES.get(4), 1); assertFalse(cracks.isEmpty()); assertTrue(reach(ZONES.get(4)) > 3.5);
+        for (var crack : cracks) { assertTrue(crack.toAlong() > crack.along(), "They run the way the blade went"); }
     }
     private static double reach(AttackZone zone) { return ZoneShapes.cracks(zone, 4).stream().mapToDouble(crack -> Math.hypot(crack.toSide(), crack.toAlong())).max().orElse(0); }
 }

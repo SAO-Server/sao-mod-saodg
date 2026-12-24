@@ -9,15 +9,23 @@ uniform float GameTime;
 // Set while GlowPass collects: the world's depth and its far plane. Far is 0 when shapes are drawn straight onto the picture.
 uniform sampler2D SceneDepth;
 uniform float Far;
+// Living enemies in view space, half width in w; half heights apart. Clouds and fire thin out in front of them.
+uniform int BodyCount;
+uniform mat4 BodiesA;
+uniform mat4 BodiesB;
+uniform vec4 TallA;
+uniform vec4 TallB;
+uniform vec3 Up;
 
 in vec4 shade;
 in vec2 at;
+in vec3 place; // in view space
 flat in int material;
 flat in float seed;
 
 out vec4 fragColor;
 
-const int BLADE = 1, STREAK = 2, RING = 3, POOL = 4, BEAM = 5, FLAME = 6, RAYS = 7, FACET = 8, ORB = 9, DUST = 10, AURA = 11;
+const int BLADE = 1, STREAK = 2, RING = 3, POOL = 4, BEAM = 5, FLAME = 6, RAYS = 7, FACET = 8, ORB = 9, DUST = 10, AURA = 11, VOID = 12, SWIRL = 13;
 const vec3 WHITE_HOT = vec3(1.0, 0.96, 0.88);
 
 float hash(vec2 p) {
@@ -40,6 +48,19 @@ float eye(float depth) { return 0.05 * Far / (Far - depth * (Far - 0.05)); }
 float soft(float reach) {
     if (Far <= 0.0) { return 1.0; }
     return smoothstep(0.0, 1.0, (eye(texelFetch(SceneDepth, ivec2(gl_FragCoord.xy), 0).r) - eye(gl_FragCoord.z)) / reach);
+}
+/** What is left of a cloud or flame here: all of it, or a sixth in front of someone alive, which leaves about two fifths of a wall of clouds. SightLines#left is the same. */
+float sight() {
+    float far = length(place), hidden = 0.0;
+    vec3 way = place / max(far, 0.01);
+    for (int i = 0; i < BodyCount; i++) {
+        vec4 body = i < 4 ? BodiesA[i] : BodiesB[i - 4];
+        float tall = i < 4 ? TallA[i] : TallB[i - 4], along = dot(body.xyz, way);
+        vec3 off = body.xyz - way * along;
+        float rise = dot(off, Up), size = length(vec2(length(off - Up * rise) / body.w, rise / tall));
+        hidden = max(hidden, (1.0 - smoothstep(0.85, 1.55, size)) * smoothstep(0.0, 0.7, along - far + body.w * 0.3));
+    }
+    return 1.0 - 0.84 * hidden;
 }
 /** Colour of a flame by its heat: dark and saturated at the rim, its own hue in between, nearly white inside. */
 vec3 burning(vec3 hue, float heat) {
@@ -155,12 +176,29 @@ void main() {
         float body = smoothstep(0.02, 0.36, high - eaten) * smoothstep(1.0, 0.72, r) * soft(0.75);
         light = body * (0.46 + 0.52 * lit) * (0.84 + 0.32 * fine) * (0.86 + 0.14 * smoothstep(0.0, 0.5, high));
         cover = body * (0.30 + 0.62 * power);
-        fragColor = vec4(color * light * (0.30 + 0.62 * power), cover) * ColorModulator;
+        fragColor = vec4(color * light * (0.30 + 0.62 * power), cover) * ColorModulator * sight();
         if (cover < 0.004) { discard; }
         return;
+    } else if (material == VOID) {
+        // The far side of a portal: slow clouds, stars, and a light at the end of it.
+        float r = length(at), slow = time * 0.05;
+        vec2 q = turn(at, slow) * 1.25 + seed, grid = turn(at, slow * 0.6) * 9.0;
+        float cloud = fbm(q + fbm(q * 1.5 + slow) * 1.2), pick = hash(floor(grid) + seed);
+        float star = step(0.93, pick) * exp(-dot(fract(grid) - 0.5, fract(grid) - 0.5) * 60.0) * (0.55 + 0.45 * sin(time * 2.2 + pick * 90.0));
+        light = 0.035 + smoothstep(0.42, 0.86, cloud) * 0.34 + exp(-r * r * 5.0) * (0.55 + 0.5 * cloud) + star * 1.5;
+        light *= power; cover = 0.97 * power;
+    } else if (material == SWIRL) {
+        // One sheet of the current that runs into it. The nearer the middle, the tighter it is wound.
+        float r = length(at);
+        vec2 q = turn(at, 1.5 / (r + 0.30) + time * 0.42) * 1.7 + seed;
+        float bent = fbm(q * 1.3 + seed), flow = fbm(q * 1.6 + bent * 1.5), thread = 1.0 - abs(noise(q * 2.6 + bent * 2.2) * 2.0 - 1.0);
+        float body = smoothstep(0.46, 0.80, flow) * smoothstep(0.03, 0.42, r);
+        light = power * body * (0.30 + 1.15 * pow(thread, 5.0) + 0.35 * smoothstep(0.70, 0.90, flow));
+        cover = light * 0.55;
     } else {
         light = power; cover = power * 0.4;
     }
+    if (material == FLAME || material == ORB || material == RAYS || material == POOL) { float left = sight(); light *= left; cover *= left; }
     cover = clamp(cover, 0.0, 1.0);
     if (light + cover < 0.004) { discard; }
     fragColor = vec4(color * min(light, 1.0) + mix(color, WHITE_HOT, 0.85) * max(light - 0.8, 0.0), max(cover, 0.004)) * ColorModulator;

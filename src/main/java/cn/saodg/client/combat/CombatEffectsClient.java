@@ -40,7 +40,12 @@ public final class CombatEffectsClient {
     static boolean burning;
     private static int shakeStart;
     private static float shake;
+    private static Recoil recoil = Recoil.NONE;
+    /** The player's hurt time one tick ago; it only ever goes up when something hit. */
+    private static int hurt;
 
+    /** This client's own ticks. The world's time is corrected by the server now and then and would make a short effect jump. */
+    public static int clock() { return clock; }
     /** Null until an attack of this enemy has ended. */
     public static Ending ending(int entity) { return ENDINGS.get(entity); }
     /** Progress of this enemy's current windup, or -1 when none is shown. */
@@ -75,14 +80,14 @@ public final class CombatEffectsClient {
         burst(client.level, cue); shakeFor(client, effect);
     }
     private static void observe(ClientLevel current) {
-        if (level != current) { level = current; CUES.clear(); SHELLS.clear(); ENDINGS.clear(); shake = 0; }
+        if (level != current) { level = current; CUES.clear(); SHELLS.clear(); ENDINGS.clear(); shake = 0; recoil = Recoil.NONE; hurt = 0; }
     }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) { return; }
         var client = Minecraft.getInstance(); observe(client.level);
         if (client.level == null || client.isPaused()) { return; }
-        clock++;
+        clock++; struck(client);
         for (var iterator = CUES.values().iterator(); iterator.hasNext();) {
             var cue = iterator.next(); cue.expire(clock);
             if (cue.finished(clock)) { iterator.remove(); continue; }
@@ -106,18 +111,35 @@ public final class CombatEffectsClient {
     }
 
     @SubscribeEvent public static void camera(ViewportEvent.ComputeCameraAngles event) {
+        float thrown = Recoil.swing(clock - recoil.start() + (float) event.getPartialTick());
+        if (thrown != 0) { event.setPitch(event.getPitch() + recoil.pitch() * thrown); event.setYaw(event.getYaw() + recoil.yaw() * thrown); event.setRoll(event.getRoll() + recoil.roll() * thrown); }
         float age = clock - shakeStart + (float) event.getPartialTick(); if (shake <= 0 || age >= SHAKE_TICKS) { return; }
         float left = 1 - age / SHAKE_TICKS, strength = shake * left * left;
         event.setYaw(event.getYaw() + net.minecraft.util.Mth.sin(age * 2.1F) * .45F * strength);
         event.setPitch(event.getPitch() + net.minecraft.util.Mth.sin(age * 2.7F + 1) * .75F * strength);
         event.setRoll(event.getRoll() + net.minecraft.util.Mth.sin(age * 1.9F + 2) * .85F * strength);
     }
-    /** Boss moments only. Scales with distance, the vanilla distortion slider and this mod's own option. */
+    /** Damage has no message of its own here: a hit is a blow that lands on the player's place while their hurt time jumps up. */
+    private static void struck(Minecraft client) {
+        var player = client.player; int before = hurt; hurt = player == null ? 0 : player.hurtTime; if (player == null || hurt <= before) { return; }
+        CombatCue blow = null;
+        for (var cue : CUES.values()) {
+            boolean landing = cue.mode == CombatCue.Mode.IMPACT && cue.age(clock, 0) <= 4 || cue.mode == CombatCue.Mode.DASH; double[] at = local(cue.effect, player.position());
+            if (landing && cue.effect.zone().distance(at[0], at[1]) < .7 && (blow == null || Recoil.weight(cue.effect) > Recoil.weight(blow.effect))) { blow = cue; }
+        }
+        if (blow == null) { return; } double[] at = local(blow.effect, player.position()); var next = Recoil.of(blow.effect, at[0], at[1], player.getYRot(), FxSettings.shake(), clock);
+        if (next.size() >= recoil.size() * Math.abs(Recoil.swing(clock - recoil.start()))) { recoil = next; }
+    }
+    /** A place in an attack's own frame: to the right of its facing, and ahead. */
+    static double[] local(CombatEffect effect, Vec3 at) {
+        double x = at.x - effect.origin().x, z = at.z - effect.origin().z; return new double[] {z * effect.facingX() - x * effect.facingZ(), x * effect.facingX() + z * effect.facingZ()};
+    }
+    /** What bystanders feel through the floor: a boss clearly, anyone else faintly. Scales with distance, the vanilla distortion slider and this mod's own option. */
     private static void shakeFor(Minecraft client, CombatEffect effect) {
-        if (effect.style() == CombatEffect.Style.HEAVY || effect.style() == CombatEffect.Style.INTERRUPTIBLE || effect.style() == CombatEffect.Style.STARRED) { return; }
+        boolean boss = effect.style() != CombatEffect.Style.HEAVY && effect.style() != CombatEffect.Style.INTERRUPTIBLE && effect.style() != CombatEffect.Style.STARRED;
         float base = switch (effect.kind()) {
-            case IMPACT -> effect.zone().shape() == AttackZone.Shape.CIRCLE ? 1 : .5F;
-            case PHASE -> .8F; case DEFEAT -> 1; default -> 0;
+            case IMPACT -> boss ? effect.zone().shape() == AttackZone.Shape.CIRCLE ? 1 : .5F : .24F;
+            case PHASE -> .8F; case DEFEAT -> boss ? 1 : .3F; default -> 0;
         };
         double distance = client.player.position().distanceTo(effect.origin());
         float strength = (float) (base * Math.max(0, 1 - distance / SHAKE_RANGE) * FxSettings.shake());
@@ -151,14 +173,14 @@ public final class CombatEffectsClient {
     }
     /** Dust thrown up by a blow. It rolls outwards along the floor ahead of the light, so the blow has size from any angle. */
     private static void wall(ClientLevel level, CombatCue cue) {
-        var zone = cue.effect.zone(); boolean boss = cue.boss(), circle = zone.shape() == AttackZone.Shape.CIRCLE; int count = count(boss ? circle ? 64 : 26 : circle ? 22 : 10);
+        var zone = cue.effect.zone(); boolean boss = cue.boss(), circle = zone.shape() == AttackZone.Shape.CIRCLE; int count = count(boss ? circle ? 64 : 26 : circle ? 26 : 18);
         for (int i = 0; i < count; i++) {
             double share = (i + RANDOM.nextDouble()) / count, reach = zone.extent() * (.40 + .46 * RANDOM.nextDouble()), side, along;
             if (zone.shape() == AttackZone.Shape.LANE) { side = (i % 2 * 2 - 1) * zone.width() * .6; along = share * zone.extent(); }
             else { double angle = circle ? share * Math.PI * 2 : (share * 2 - 1) * zone.width(); side = Math.sin(angle) * reach; along = Math.cos(angle) * reach; }
             double strength = .4 + RANDOM.nextDouble() * .6, away = strength * (boss && circle ? .52 : boss ? .34 : circle ? .28 : .16), up = (boss ? .09 : .05) * RANDOM.nextDouble() + .02, length = Math.max(.01, Math.hypot(side, along));
             var push = zone.shape() == AttackZone.Shape.LANE ? new Vec3(Math.signum(side) * away, 0, away * .4) : new Vec3(side / length * away, 0, along / length * away);
-            dust(level, cue, side, along, push, up, (boss ? .85F : .55F) + RANDOM.nextFloat() * (boss ? .75F : .45F), boss ? .92F : .62F, (boss ? 26 : 16) + RANDOM.nextInt(boss ? 22 : 12), .55F);
+            dust(level, cue, side, along, push, up, (boss ? .85F : .55F) + RANDOM.nextFloat() * (boss ? .75F : .45F), boss ? .92F : .74F, (boss ? 26 : 22) + RANDOM.nextInt(boss ? 22 : 14), .55F);
         }
         // The column in the middle climbs while the rest rolls away.
         for (int i = 0; i < (circle ? count(boss ? 18 : 6) : 0); i++) {
@@ -173,7 +195,7 @@ public final class CombatEffectsClient {
     static Vec3 orb(Entity source, float partial) { return source.getPosition(partial).add(0, source.getBbHeight() + .45, 0); }
 
     private static void dashDust(ClientLevel level, CombatCue cue) {
-        double front = cue.progress(clock, 0) * cue.effect.zone().extent(); if (front > cue.effect.zone().extent()) { return; }
+        double front = CombatEffectsRenderer.progress(cue, clock, 1) * cue.effect.zone().extent(); if (front >= cue.effect.zone().extent() - .05) { return; }
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 0; i < count(3); i++) { debris(level, cue, side * cue.effect.zone().width() * (.4 + RANDOM.nextDouble() * .4), front, new Vec3(side * .12, 0, -.04), .16 + RANDOM.nextDouble() * .16, i == 0 ? .12F + RANDOM.nextFloat() * .12F : .05F + RANDOM.nextFloat() * .05F); }
             for (int i = 0; i < count(3); i++) { dust(level, cue, side * (.35 + RANDOM.nextDouble() * .5), front, new Vec3(side * (.10 + RANDOM.nextDouble() * .16), 0, -.05), .02 + RANDOM.nextDouble() * .08, .42F + RANDOM.nextFloat() * .42F, .85F, 16 + RANDOM.nextInt(16), .35F); }

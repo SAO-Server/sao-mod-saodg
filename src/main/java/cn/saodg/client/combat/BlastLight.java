@@ -32,7 +32,7 @@ public final class BlastLight {
 
     private BlastLight(LightBrush brush, Minecraft client, Vec3 camera, CombatCue cue, int clock, float partial) {
         this.brush = brush; this.client = client; this.camera = camera; this.cue = cue; this.partial = partial; effect = cue.effect; zone = effect.zone(); extent = zone.extent(); colors = CombatPalette.of(cue);
-        time = clock % 24000 + partial; age = cue.age(clock, partial); progress = Math.min(1, cue.progress(clock, partial)); opacity = cue.opacity(clock, partial); flash = FxSettings.flash(); origin = effect.origin().subtract(camera);
+        time = clock % 24000 + partial; age = cue.age(clock, partial); progress = Math.min(1, CombatEffectsRenderer.progress(cue, clock, partial)); opacity = cue.opacity(clock, partial); flash = FxSettings.flash(); origin = effect.origin().subtract(camera);
     }
     /** Only the light along the edge of a warning, for when it is drawn apart from everything that glows. */
     static void edge(LightBrush brush, Minecraft client, Vec3 camera, CombatCue cue, int clock, float partial) { new BlastLight(brush, client, camera, cue, clock, partial).edge(); }
@@ -83,10 +83,17 @@ public final class BlastLight {
         boolean boss = cue.boss(); double swept = zone.width() * (1 - 2 * ease(age / 2.6)); GlowPass.light(point(Math.sin(swept) * extent * .6, Math.cos(swept) * extent * .6, boss ? 1.5 : 1.1), extent * (boss ? 1.25 : 1.1) + 1, colors.blast(), (boss ? 1.9 : 1.3) * Math.exp(-age * .22));
         crescent(0, boss ? 1.55 : 1.12, boss ? .95 : .62, 1, boss ? 12 : 8.5F, 1);
         if (boss) { crescent(1.1F, .95, .55, .82, 10, .75F); }
+        // The arc lies at the edge of the zone, behind whoever is hit. They see the weapon pass in front of them as well.
+        if (cue.passing < 0) { double[] eyes = CombatEffectsClient.local(effect, camera); cue.passing = passing(zone, eyes[0], eyes[1]); }
+        if (cue.passing > 0) { crescent(.2F, boss ? 1.42 : 1.22, boss ? 1.1 : .8, cue.passing / extent, boss ? 8 : 6.5F, .9F); }
         if (age < 5) { brush.with(LightBrush.ORB, cue.seed).disc(point(0, extent * .62, boss ? 1.3 : 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * .8) * .8F); }
         for (int i = 0; i < 3; i++) {
             double angle = (i - 1) * zone.width() * .62; sparks(point(Math.sin(angle) * extent * .7, Math.cos(angle) * extent * .7, .5), effect.point(-Math.cos(angle), Math.sin(angle)).subtract(effect.origin()), boss ? 16 : 7, boss ? .62 : .42, .045, boss ? 15 : 11, colors.blast(), 40 + i, (2 - i) * .8F);
         }
+    }
+    /** How far from the attacker a swing crosses the view of someone at this place of its frame; 0 for everyone it does not reach. */
+    static double passing(AttackZone zone, double side, double along) {
+        double far = Math.hypot(side, along); return far < 1.3 || zone.distance(side, along) > .4 ? 0 : Mth.clamp(far - .95, .75, zone.extent() * .7);
     }
     private void crescent(float late, double height, double rise, double reach, float life, float strength) {
         float t = age - late; if (t <= 0 || t >= life) { return; }
@@ -157,7 +164,8 @@ public final class BlastLight {
 
     /** A charge ploughs the air: two torn sheets thrown off the shoulders, strands dragged behind. */
     private void dash() {
-        double front = progress * extent; boolean moving = age < cue.length() + 1; float power = moving ? 1 : Math.max(0, 1 - (age - cue.length()) / 6); if (power <= 0) { return; }
+        // The body arrives a few ticks after the server's clock; the fire stays on its shoulders until then.
+        double front = progress * extent; float over = age - cue.length() - 3, power = progress < .985F && over < 0 ? 1 : Math.max(0, 1 - Math.max(over + 3, 0) / 6); if (power <= 0) { return; }
         GlowPass.light(point(0, Math.max(.3, front - .4), 1), 4.5, colors.blast(), 1.1 * power);
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 0; i < 7; i++) {
@@ -174,19 +182,21 @@ public final class BlastLight {
     }
 
     private void shatter() {
-        var at = CombatEffectsClient.chest(client.level, effect).subtract(camera); GlowPass.light(at, 4, colors.tint(), 1.2 * Math.exp(-age * .22));
-        if (age < 6) { brush.with(LightBrush.RAYS, cue.seed).disc(at, 2.1 * (.5 + .5 * ease(age / 2)), WHITE, (float) Math.exp(-age * .55) * (.25F + .75F * flash)); }
-        if (age < 8) { var side = LightBrush.level(at); brush.with(LightBrush.RING, cue.seed).ring(at, side, at.normalize().cross(side).normalize(), .3 + 1.7 * ease(age / 7), .16 + .12 * age / 8, colors.tint(), (float) Math.pow(1 - age / 8, 1.4)); }
-        shards(at, 22, 1.9, .36F, CombatPalette.INTERRUPTIBLE, 24); sparks(at, null, 22, .46, .035, 14, CombatPalette.INTERRUPTIBLE.tint(), 70, 0);
+        var at = CombatEffectsClient.chest(client.level, effect).subtract(camera); GlowPass.light(at, 3, CombatPalette.INTERRUPT.tint(), .6 * Math.exp(-age * .22));
+        if (age < 6) { brush.with(LightBrush.RAYS, cue.seed).disc(at, 1.7 * (.5 + .5 * ease(age / 2)), colors.hot(), .75F * (float) Math.exp(-age * .55) * (.25F + .75F * flash)); }
+        if (age < 8) { var side = LightBrush.level(at); brush.with(LightBrush.RING, cue.seed).ring(at, side, at.normalize().cross(side).normalize(), .3 + 1.7 * ease(age / 7), .16 + .12 * age / 8, colors.tint(), .7F * (float) Math.pow(1 - age / 8, 1.4)); }
+        shards(at, 22, 1.9, .36F, CombatPalette.INTERRUPT, 24); sparks(at, null, 22, .46, .035, 14, CombatPalette.INTERRUPT.tint(), 70, 0);
     }
 
     private void arrival() {
-        boolean boss = effect.style() == CombatEffect.Style.BOSS; float shut = 1 - (float) lazy((progress - .35) / .65); double grown = ease(progress * 4);
-        GlowPass.light(origin.add(0, boss ? 1.6 : 1, 0), extent * (boss ? 3 : 2.4) + 1, colors.tint(), (boss ? 1.2 : .8) * shut * grown);
-        brush.with(LightBrush.BEAM, cue.seed).beam(origin, extent * (.95 - .55 * progress) * shut, (boss ? 9 : 3.6) * grown, colors.tint(), .85F * shut);
-        var random = random(5); int strands = boss ? 30 : 12;
+        // Rank shows in height. On the floor even a boss leaves no more than two threads of light.
+        boolean boss = effect.style() == CombatEffect.Style.BOSS, starred = effect.style() == CombatEffect.Style.STARRED; float shut = 1 - (float) lazy((progress - .35) / .65); double grown = ease(progress * 4);
+        GlowPass.light(origin.add(0, boss ? 2.4 : 1.2, 0), boss ? 5.5 : 3.4, colors.tint(), (boss ? .8 : .7) * shut * grown);
+        brush.with(LightBrush.BEAM, cue.seed).beam(origin, extent * (boss ? .62 : .95 - .55 * progress) * shut, (boss ? 11 : starred ? 6.5 : 3.6) * grown, colors.tint(), .85F * shut);
+        if (boss || starred) { brush.with(LightBrush.BEAM, cue.seed + 5).beam(origin, extent * .20 * shut, (boss ? 14 : 8.5) * grown, colors.hot(), .9F * shut); }
+        var random = random(5); int strands = boss ? 34 : starred ? 20 : 12;
         for (int i = 0; i < strands; i++) {
-            double angle = random.nextDouble() * Math.PI * 2, radius = extent * (.25 + .7 * random.nextDouble()), late = random.nextDouble() * .45, t = (progress - late) / .5; if (t <= 0 || t >= 1) { continue; } double high = (boss ? 4.5 : 2.1) * t * (.6 + .7 * random.nextDouble()), turned = angle + t * 1.4, pull = 1 - .5 * t;
+            double angle = random.nextDouble() * Math.PI * 2, radius = extent * (.25 + .7 * random.nextDouble()), late = random.nextDouble() * .45, t = (progress - late) / .5; if (t <= 0 || t >= 1) { continue; } double high = (boss ? 5.4 : starred ? 3.4 : 2.1) * t * (.6 + .7 * random.nextDouble()), turned = angle + t * 1.4, pull = 1 - .5 * t;
             var from = point(Math.sin(turned - .22) * radius * pull, Math.cos(turned - .22) * radius * pull, Math.max(0, high - .55)); var to = point(Math.sin(turned) * radius * pull, Math.cos(turned) * radius * pull, high);
             brush.with(LightBrush.STREAK, i * 7 + cue.seed).streak(from, to, .006, .045, mix(colors.tint(), WHITE, .25), 0, (float) Math.sin(Math.PI * t), i);
         }
@@ -196,17 +206,18 @@ public final class BlastLight {
         boolean boss = cue.boss(); var chest = CombatEffectsClient.chest(client.level, effect).subtract(camera);
         if (effect.kind() == CombatEffect.Kind.DEFEAT) {
             // Narrow at first, thrown wide open, then pulled thin: a beam that only fades looks switched off.
-            GlowPass.light(origin.add(0, boss ? 2.2 : 1.1, 0), boss ? 13 : 6.5, colors.tint(), (boss ? 1.5 : 1.2) * Math.sqrt(1 - progress) + 1.1 * Math.exp(-age * .25));
+            GlowPass.light(origin.add(0, boss ? 2.2 : 1.1, 0), boss ? 13 : 6.5, mix(colors.tint(), WHITE, boss ? .35 : .5), (boss ? 1.3 : .55) * Math.sqrt(1 - progress) + (boss ? 1.1 : .6) * Math.exp(-age * .25));
             if (boss && age < 14) { GlowPass.warp(origin.add(0, 1.6, 0), 1 + 8 * ease(age / 13), 7 * Math.pow(1 - age / 14, 1.6)); }
             float left = 1 - progress; double wide = (boss ? 1.7 : .6) * (.25 + ease(age / 4)) * Math.pow(left, 1.3);
             brush.with(LightBrush.BEAM, cue.seed).beam(origin, wide, (boss ? 18 : 6) * ease(age / 3.5), colors.tint(), .95F * (float) Math.pow(left, .7));
-            brush.with(LightBrush.POOL, cue.seed).flatDisc(origin.add(0, .04, 0), (boss ? 3.6 : 1.3) * ease(age / 5), colors.tint(), .9F * (float) Math.pow(left, .8));
+            brush.with(LightBrush.POOL, cue.seed).flatDisc(origin.add(0, .04, 0), (boss ? 3.6 : .8) * ease(age / 5), CombatPalette.floor(cue).tint(), (boss ? .7F : .5F) * (float) Math.pow(left, .8));
             if (age < 10) { brush.with(LightBrush.RAYS, cue.seed).disc(origin.add(0, boss ? 1.6 : 1, 0), (boss ? 5 : 2) * (.5 + .5 * ease(age / 3)), colors.hot(), (float) Math.exp(-age * .32) * (.25F + .75F * flash)); }
             shards(origin.add(0, boss ? 1.6 : 1, 0), boss ? 64 : 20, boss ? 4.6 : 2, boss ? .62F : .30F, boss ? CombatPalette.VICTORY : CombatPalette.STARRED, cue.length());
             sparks(origin.add(0, boss ? 1.4 : .9, 0), null, boss ? 80 : 26, boss ? .55 : .36, .012, boss ? 38 : 22, colors.tint(), 80, 0); return;
         }
         boolean seal = effect.style() == CombatEffect.Style.SEAL, rage = effect.style() == CombatEffect.Style.ENRAGE;
-        GlowPass.light(chest.add(0, rage ? .8 : 0, 0), rage ? 11 : 8, colors.tint(), (rage ? 1.7 : 1.1) * Math.pow(1 - progress, .8));
+        // Light on the floor stays close to the body: a glowing floor would read as the next attack.
+        GlowPass.light(chest.add(0, rage ? 1.4 : .4, 0), rage ? 6 : 5.5, colors.tint(), (rage ? 1.2 : .9) * Math.pow(1 - progress, .8));
         if (rage && age < 14) { GlowPass.warp(chest, 1 + 8 * ease(age / 13), 8 * Math.pow(1 - age / 14, 1.6)); }
         if (age < 9) { brush.with(rage ? LightBrush.ORB : LightBrush.RAYS, cue.seed).disc(chest, (rage ? 2.6 : 3) * (.45 + .55 * ease(age / 3)), colors.hot(), (float) Math.exp(-age * .4) * (.25F + .75F * flash)); }
         if (rage) {
@@ -214,6 +225,7 @@ public final class BlastLight {
             var feet = chest.subtract(0, chest.y - origin.y, 0); float left = (float) Math.pow(1 - progress, 1.2); double up = ease(age / 3.5);
             brush.with(LightBrush.AURA, cue.seed).aura(feet, 2.1 + 1.1 * up, 7.5 * up * (.55 + .45 * left), .9, colors.tint(), left);
             brush.with(LightBrush.AURA, cue.seed + 40).aura(feet, 1.3 + .8 * up, 4.6 * up * (.5 + .5 * left), -.7, mix(colors.tint(), colors.hot(), .5), left * .55F);
+            brush.with(LightBrush.BEAM, cue.seed + 9).beam(feet, .55 * left, 13 * ease(age / 3), colors.hot(), .8F * left);
         }
         if (seal && progress < .8F) {
             var random = random(31);

@@ -19,9 +19,20 @@ class BlastMotionTest {
         for (float age = 2; age < 40; age += .5F) { assertTrue(puff.left(age + .5F) < puff.left(age)); assertTrue(puff.left(age) - puff.left(age + .5F) < .05F); }
         assertEquals(0, puff.left(40)); assertFalse(puff.over(139)); assertTrue(puff.over(140));
     }
+    @Test void aSwingPassesInFrontOfWhoeverItHits() {
+        var sweep = new cn.saodg.domain.encounter.AttackZone(cn.saodg.domain.encounter.AttackZone.Shape.CONE, 3.5, .87);
+        for (double far = 1.4; far < 3.5; far += .1) { double at = BlastLight.passing(sweep, 0, far); assertTrue(at > 0 && at < far - .3, "Between the attacker and the eyes at " + far); }
+        assertEquals(0, BlastLight.passing(sweep, 0, 6)); assertEquals(0, BlastLight.passing(sweep, 0, -3), "Behind the attacker"); assertEquals(0, BlastLight.passing(sweep, 3, .5), "Beside it");
+    }
     @Test void dustNeverCoversTheEyes() { assertEquals(0, BlastDust.veil(.5)); assertTrue(BlastDust.veil(2) < .35F); assertEquals(1, BlastDust.veil(6)); }
     @Test void dustIsDarkInTheDarkAndNeverBlack() {
-        assertEquals(.18F, BlastDust.brightness(0, 0, 1), 1.0E-6); assertEquals(1, BlastDust.brightness(0, 15, 1), 1.0E-6); assertTrue(BlastDust.brightness(0, 15, .2F) < .4F); assertEquals(1, BlastDust.brightness(15, 0, 0), 1.0E-6);
+        assertEquals(.04F, BlastDust.brightness(0, 0, 1, 0), 1.0E-6); assertEquals(1, BlastDust.brightness(0, 15, 1, 0), 1.0E-6); assertTrue(BlastDust.brightness(0, 15, .2F, 0) < .3F); assertEquals(1, BlastDust.brightness(15, 0, 0, 0), 1.0E-6);
+        float last = 0; for (int level = 0; level < 16; level++) { float lit = BlastDust.brightness(level, 0, 0, 0); assertTrue(lit >= last && BlastDust.brightness(level, 0, 0, 1) >= lit, "The brightness setting lifts dust as it lifts the floor"); last = lit; }
+    }
+    @Test void dustReflectsTheFlashButNeverGlows() {
+        var grey = new Vector3f(.8F, .75F, .7F);
+        for (float light = 0; light <= 1; light += .1F) { for (float glow = 0; glow <= 1; glow += .1F) { var shown = BlastDust.shade(grey, light, glow); assertTrue(shown.x <= grey.x && shown.y <= grey.y && shown.z <= grey.z); if (light < .5F) { assertTrue(shown.x <= .5F * grey.x + 1.0E-6F, "Below what the glow picks up"); } } }
+        assertTrue(BlastDust.shade(grey, .2F, 1).x > BlastDust.shade(grey, .2F, 0).x);
     }
     @Test void sparksRiseFallAndStayAboveTheFloor() {
         var up = new Vec3(.1, .6, 0); double top = 0; Vec3 last = Vec3.ZERO;

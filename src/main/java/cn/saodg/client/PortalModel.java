@@ -57,18 +57,28 @@ final class PortalModel extends BakedModelWrapper<BakedModel> {
     }
     /** Where one pane sits in its opening. */
     static Pane pane(BlockGetter level, BlockPos pos, BlockState state) {
-        boolean alongX = state.getValue(BlockStateProperties.HORIZONTAL_AXIS) == Direction.Axis.X; Set<BlockPos> seen = new HashSet<>(); var open = new ArrayDeque<BlockPos>(); seen.add(pos.immutable()); open.add(pos.immutable());
-        int low = 0, high = 0, bottom = 0, top = 0; var low1 = alongX ? Direction.WEST : Direction.NORTH; var sides = new Direction[] {low1, low1.getOpposite(), Direction.DOWN, Direction.UP}; int edges = 0;
+        boolean alongX = alongX(state); int low = 0, high = 0, bottom = 0, top = 0, edges = 0; var sides = sides(state);
         for (int i = 0; i < 4; i++) { if (level.getBlockState(pos.relative(sides[i])) != state) { edges |= 1 << i; } }
-        while (!open.isEmpty()) {
-            var at = open.poll(); int across = alongX ? at.getX() - pos.getX() : at.getZ() - pos.getZ(), up = at.getY() - pos.getY();
+        for (var at : cells(level, pos, state)) {
+            int across = alongX ? at.getX() - pos.getX() : at.getZ() - pos.getZ(), up = at.getY() - pos.getY();
             low = Math.min(low, across); high = Math.max(high, across); bottom = Math.min(bottom, up); top = Math.max(top, up);
+        }
+        return new Pane(-low, -bottom, high - low + 1, top - bottom + 1, edges);
+    }
+    static boolean alongX(BlockState state) { return state.getValue(BlockStateProperties.HORIZONTAL_AXIS) == Direction.Axis.X; }
+    /** Towards the low and the high end, down and up, in the order of {@link Pane#open}. */
+    static Direction[] sides(BlockState state) { var low = alongX(state) ? Direction.WEST : Direction.NORTH; return new Direction[] {low, low.getOpposite(), Direction.DOWN, Direction.UP}; }
+    /** All panes of the opening a pane belongs to. */
+    static Set<BlockPos> cells(BlockGetter level, BlockPos pos, BlockState state) {
+        Set<BlockPos> seen = new HashSet<>(); var open = new ArrayDeque<BlockPos>(); seen.add(pos.immutable()); open.add(pos.immutable()); var sides = sides(state);
+        while (!open.isEmpty()) {
+            var at = open.poll();
             for (var side : sides) {
                 var next = at.relative(side);
                 if (Math.abs(next.getY() - pos.getY()) <= LIMIT && Math.abs(next.getX() - pos.getX()) + Math.abs(next.getZ() - pos.getZ()) <= LIMIT && !seen.contains(next) && level.getBlockState(next) == state) { seen.add(next); open.add(next); }
             }
         }
-        return new Pane(-low, -bottom, high - low + 1, top - bottom + 1, edges);
+        return seen;
     }
     @Override public ModelData getModelData(BlockAndTintGetter region, BlockPos pos, BlockState state, ModelData data) {
         // The region handed to chunk builders ends just past the section; an opening may cross that line.

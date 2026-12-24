@@ -11,7 +11,6 @@ import org.joml.Vector3f;
  */
 record BlastDust(Vec3 at, Vec3 thrown, double floor, float size, float peak, float born, int life, int seed, Vector3f color, float warm) {
     private static final double DRAG = .17;
-    private static final Vector3f FIRE = new Vector3f(1, .52F, .20F);
 
     boolean over(float clock) { return clock - born >= life; }
     /** Distance covered after some ticks per block-per-tick of initial speed. */
@@ -23,16 +22,24 @@ record BlastDust(Vec3 at, Vec3 thrown, double floor, float size, float peak, flo
 
     void paint(LightBrush brush, Vec3 camera, float clock, float brightness, float flash) {
         double age = clock - born; float left = left(age); if (left <= .01F) { return; }
-        float lit = brightness, glow = warm * flash * (float) Math.exp(-age * .32);
+        float glow = warm * flash * (float) Math.exp(-age * .32);
         // Nobody should fight blind: clouds thin out right in front of the eyes.
         left *= veil(position(age).distanceTo(camera)); if (left <= .01F) { return; }
-        var shown = new Vector3f(color.x * lit + FIRE.x * glow, color.y * lit + FIRE.y * glow, color.z * lit + FIRE.z * glow);
+        var shown = shade(color, brightness, glow);
         brush.with(LightBrush.DUST, seed).puff(position(age).subtract(camera), floor - camera.y, radius(age), shown, left);
+    }
+    /** Dust only reflects: the flash of the blow lifts a dark place to twilight and warms it, but adds no light of its own. */
+    static Vector3f shade(Vector3f color, float brightness, float glow) {
+        float lit = Math.max(brightness, .50F * glow); return new Vector3f(color.x * lit, color.y * lit * (1 - .22F * glow), color.z * lit * (1 - .45F * glow));
     }
     static float veil(double distance) { return (float) Mth.clamp((distance - .8) / 4, 0, 1); }
     /** Halfway from the floor's map colour to a warm grey: the pure colour looks like paint, plain grey like steam. */
     static Vector3f tint(int stone, float shade) {
         return new Vector3f(shade * (.44F + .46F * (stone >> 16 & 255) / 255F), shade * (.41F + .46F * (stone >> 8 & 255) / 255F), shade * (.37F + .46F * (stone & 255) / 255F));
     }
-    static float brightness(int block, int sky, float day) { return Mth.clamp(.18F + .82F * Math.max((float) Math.pow(block / 15F, 1.2), sky / 15F * day), 0, 1); }
+    /** The brightness of the floor the dust comes from, worked out the way the game lights blocks. {@code gamma} is the player's own setting. */
+    static float brightness(int block, int sky, float day, float gamma) {
+        float lit = Math.min(1, .04F + .96F * Math.max(Math.min(1, 1.4F * curve(block)), curve(sky) * (day * .95F + .05F))), rest = 1 - lit; return Mth.lerp(gamma, lit, 1 - rest * rest * rest * rest);
+    }
+    private static float curve(int level) { float share = level / 15F; return share / (4 - 3 * share); }
 }

@@ -10,6 +10,7 @@ import com.mojang.blaze3d.shaders.BlendMode;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
@@ -40,6 +41,8 @@ import java.util.List;
  *
  * <p>Attack warnings are not part of this: they are drawn afterwards, straight onto the finished picture, so no glow can
  * wash them out. A frame without effects costs nothing. Where this cannot run, everything is drawn directly as before.
+ *
+ * <p>When the sword skill mod is installed its pass is used instead, see {@link CoreGlow}: one composite per frame for all.
  */
 @Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
 public final class GlowPass {
@@ -56,6 +59,8 @@ public final class GlowPass {
     private static TextureTarget world;
     /** Allowed this frame; really collecting, decided when the first effect asks; something was drawn. */
     private static boolean failed, ready, open, used;
+    /** Everything of this frame goes into the pass of another mod. */
+    private static boolean shared;
     private static int idle;
 
     /** One source of light in view space. */
@@ -75,17 +80,18 @@ public final class GlowPass {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST) public static void begin(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) { return; }
-        ready = open = used = false; LAMPS.clear(); RINGS.clear();
+        ready = open = used = shared = false; LAMPS.clear(); RINGS.clear();
         var matrix = WorldStage.begin(event); if (matrix == null) { return; }
-        if (!usable(shader != null, failed, !CombatEffectsRenderer.plain(), FxSettings.quality())) { release(); return; }
+        // Whose pass it will be is decided at the first effect: the other one opens at this same moment, in no fixed order.
+        if (!usable(true, false, !CombatEffectsRenderer.plain(), FxSettings.quality())) { release(); return; }
         ready = true; VIEW.set(matrix);
     }
     /** Whether this frame is being collected: glowing things go here, warnings wait for the finished picture. */
     public static boolean collecting() {
         if (ready) {
             // Portal and minimap mods draw the world a second time into buffers of their own; there the effects are drawn directly.
-            ready = false; var main = Minecraft.getInstance().getMainRenderTarget();
-            open = main.useDepth && main.width > 0 && main.height > 0 && GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) == main.frameBufferId;
+            ready = false; shared = CoreGlow.installed().active(); if (shared) { release(); return open = true; } var main = Minecraft.getInstance().getMainRenderTarget();
+            open = usable(shader != null, failed, true, FxSettings.quality()) && main.useDepth && main.width > 0 && main.height > 0 && GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) == main.frameBufferId;
         }
         return open;
     }
@@ -93,17 +99,28 @@ public final class GlowPass {
     /** Draws into the light buffer while it is open, otherwise straight onto the picture. */
     public static void paint(Runnable shapes) {
         if (!collecting()) { shapes.run(); return; }
+        if (shared) { share(CoreGlow.installed(), shapes); return; }
         var main = Minecraft.getInstance().getMainRenderTarget();
         try { if (!used) { prepare(main); } GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, light.frame); }
         catch (RuntimeException error) { fail(error); main.bindWrite(false); }
         try { shapes.run(); } finally { main.bindWrite(false); }
     }
 
+    private static void share(CoreGlow pass, Runnable shapes) {
+        pass.bind(); int depth = pass.depth(); LightBrush.depth(depth, depth == 0 ? 0 : Minecraft.getInstance().gameRenderer.getDepthFar());
+        try { shapes.run(); } finally { pass.unbind(); }
+    }
+    /** The view with its origin moved to a place relative to the camera. */
+    private static PoseStack at(Vec3 place) { var pose = new PoseStack(); pose.mulPoseMatrix(VIEW); pose.translate(place.x, place.y, place.z); return pose; }
+
     /** A source at a place relative to the camera that lights everything within {@code reach} blocks. */
     public static void light(Vec3 at, double reach, Vector3f color, double power) {
         if (!open || power <= .03 || reach <= .2 || at.lengthSqr() > 64 * 64) { return; }
+        if (shared) { CoreGlow.installed().light(at(at), color(color), (float) power, (float) reach); return; }
         add(LAMPS, new Lamp(VIEW.transformPosition(at.toVector3f()), new Vector3f(color), (float) reach, (float) power));
     }
+    static int color(Vector3f color) { return channel(color.x) << 16 | channel(color.y) << 8 | channel(color.z); }
+    private static int channel(float value) { return Math.round(Math.max(0, Math.min(1, value)) * 255); }
     /** Sources close together count as one, or every spark of a burst would take a place of its own. */
     static void add(List<Lamp> lamps, Lamp more) {
         for (var lamp : lamps) {
@@ -116,12 +133,14 @@ public final class GlowPass {
     /** A ring of bent air around a place relative to the camera. Strength is in thousandths of the screen's height. */
     public static void warp(Vec3 at, double radius, double strength) {
         double allowed = strength * bend(FxSettings.flash(), FxSettings.shake()); if (!open || RINGS.size() >= WARPS || allowed <= .05) { return; }
+        if (shared) { CoreGlow.installed().warp(at(at), (float) radius, (float) allowed); return; }
         var projection = RenderSystem.getProjectionMatrix(); var on = projection.transform(new Vector4f(VIEW.transformPosition(at.toVector3f()), 1)); if (on.w < .6F) { return; }
         RINGS.add(new Vector4f(on.x / on.w * .5F + .5F, on.y / on.w * .5F + .5F, (float) (radius * projection.m11() / on.w * .5), (float) (allowed * .001)));
     }
 
     @SubscribeEvent(priority = EventPriority.LOW) public static void finish(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) { return; }
+        if (shared) { ready = open = shared = false; LightBrush.depth(0, 0); return; }
         boolean drawn = open && used; ready = open = false; if (!drawn) { if (light != null && ++idle > IDLE_FRAMES) { release(); } return; } idle = 0;
         var main = Minecraft.getInstance().getMainRenderTarget(); var previous = RenderSystem.getShader();
         boolean test = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), blend = GL11.glIsEnabled(GL11.GL_BLEND), cull = GL11.glIsEnabled(GL11.GL_CULL_FACE), mask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);

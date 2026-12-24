@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-/** Dust knocked out of the floor and tinted like it. Rises fast, swells, then hangs and thins within a second. */
+/** Dust knocked out of the floor and tinted like it, as bright as the place it is in. Rises fast, swells, then hangs and thins within a second. */
 final class DustPuff extends TextureSheetParticle {
     private final float size, peak;
 
@@ -25,11 +25,10 @@ final class DustPuff extends TextureSheetParticle {
         setSprite(((TextureAtlas) Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES)).getSprite(new ResourceLocation("big_smoke_" + (1 + random.nextInt(8)))));
     }
     @Override public ParticleRenderType getRenderType() { return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT; }
-    @Override public int getLightColor(float partial) { return BlastChip.lit(super.getLightColor(partial), age); }
     @Override public void tick() { super.tick(); oRoll = roll; roll += .01F; }
     @Override public float getQuadSize(float partial) { float left = 1 - Math.min(1, (age + partial) / lifetime); return size * (1 - .65F * left * left * left); }
     @Override public void render(com.mojang.blaze3d.vertex.VertexConsumer out, Camera camera, float partial) {
-        float t = Math.min(1, (age + partial) / lifetime); alpha = peak * Math.min(1, t * 9) * (1 - t) * (1 - t * .3F);
+        float t = Math.min(1, (age + partial) / lifetime); alpha = peak * Math.min(1, t * 9) * (1 - t) * (1 - t * .3F) * SightLines.left(new Vec3(Mth.lerp(partial, xo, x), Mth.lerp(partial, yo, y), Mth.lerp(partial, zo, z)).subtract(camera.getPosition()), SightLines.bodies());
         super.render(out, camera, partial);
     }
 }

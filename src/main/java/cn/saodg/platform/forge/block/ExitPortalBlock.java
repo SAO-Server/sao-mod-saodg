@@ -41,7 +41,6 @@ public final class ExitPortalBlock extends Block {
         }
     }
     @Override public void animateTick(BlockState state, Level world, BlockPos pos, net.minecraft.util.RandomSource random) {
-        if (random.nextInt(6) != 0) { return; }
-        world.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD, pos.getX() + random.nextDouble(), pos.getY() + random.nextDouble(), pos.getZ() + random.nextDouble(), 0, .025, 0);
+        cn.saodg.client.PortalEffects.track(world, pos, state);
     }
 }

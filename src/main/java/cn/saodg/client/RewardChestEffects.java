@@ -19,10 +19,10 @@ import java.util.Map;
 /** Client-only, bounded decoration: no entities, terrain changes, block entities or continuous packets. */
 @Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
 public final class RewardChestEffects {
-    private static final int INTRO_TICKS = 16, OPEN_TICKS = 26;
+    private static final int INTRO_TICKS = 16, OPEN_TICKS = 30;
     private static final double RANGE = 48, FADE_FROM = 38;
     private static final class Visible {
-        final long since; long tick; int entityId = -1; Boolean open; long openedAt = Long.MIN_VALUE;
+        final long since; long tick; int entityId = -1; Boolean open; int openedAt = -OPEN_TICKS;
         Visible(long now) { since = now; }
     }
     private static final Map<BlockPos, Visible> VISIBLE = new LinkedHashMap<>();
@@ -48,7 +48,7 @@ public final class RewardChestEffects {
         var client = Minecraft.getInstance();
         if (client.level == null || client.level != observedLevel) { VISIBLE.clear(); observedLevel = client.level; return; }
         if (VISIBLE.isEmpty()) { return; }
-        var camera = event.getCamera().getPosition(); long now = client.level.getGameTime(); float partial = event.getPartialTick();
+        var camera = event.getCamera().getPosition(); long now = client.level.getGameTime(); float partial = event.getPartialTick(); int clock = cn.saodg.client.combat.CombatEffectsClient.clock();
         LightBrush.draw(matrix, brush -> {
             for (var iterator = VISIBLE.entrySet().iterator(); iterator.hasNext();) {
                 var entry = iterator.next(); var at = entry.getKey(); var seen = entry.getValue();
@@ -62,11 +62,11 @@ public final class RewardChestEffects {
                     tier = state.getValue(RewardChestBlock.TIER); open = state.getValue(RewardChestBlock.OPEN);
                 }
                 // A chest that was already open when it came into view has nothing to announce.
-                if (open && Boolean.FALSE.equals(seen.open)) { seen.openedAt = now; }
+                if (open && Boolean.FALSE.equals(seen.open)) { seen.openedAt = clock; }
                 seen.open = open;
                 double distance = position.distanceTo(camera); if (distance > RANGE) { continue; }
                 float fade = (float) Math.min(1, (RANGE - distance) / (RANGE - FADE_FROM));
-                float opening = seen.openedAt == Long.MIN_VALUE ? 1 : Math.min(1, (now - seen.openedAt + partial) / OPEN_TICKS);
+                float opening = Math.min(1, (clock - seen.openedAt + partial) / OPEN_TICKS);
                 halo(brush, position.subtract(camera).add(0, .04, 0), tier, size, (now - seen.since + partial) / INTRO_TICKS, opening, now % 24000 + partial, at.hashCode(), fade);
             }
         });
@@ -101,18 +101,34 @@ public final class RewardChestEffects {
     private static Vec3 path(Vec3 at, double angle, double radius, double high, double share) {
         double turned = angle + share * 2.4, near = radius * (1 - .45 * share); return at.add(Math.cos(turned) * near, high * share * (.35 + .65 * share), Math.sin(turned) * near);
     }
-    /** The lid flies up: shafts of light, a torn shock ring, and a fountain of sparks that falls back around the chest. */
+    /**
+     * The lid flies up. Everything that counts happens in the first five ticks: a white-hot core, blades of light through the
+     * gap, a ring torn across the floor. Then sparks fall and the light drains. A common chest gives a pop, the rarest one
+     * lights the room and pushes the air away.
+     */
     private static void open(LightBrush brush, Vec3 at, int rank, double size, float age, int seed, Vector3f color, Vector3f bright, float fade) {
-        double burst = 1 - Math.pow(1 - Math.min(1, age / 4), 3); float ebb = (float) Math.exp(-age * .09), left = Math.max(0, 1 - age / OPEN_TICKS), flash = cn.saodg.client.combat.FxSettings.flash(); var mouth = at.add(0, .8 * size, 0);
-        GlowPass.light(mouth.add(0, .4 * size, 0), (3.4 + .8 * rank) * size + 1, color, (1 + .2 * rank) * ebb * Math.min(1, left * 3) * fade);
-        brush.with(LightBrush.RAYS, seed).disc(mouth, (2 + .4 * rank) * size * (.4 + .6 * burst), bright, ebb * Math.min(1, left * 3) * fade * (.4F + .6F * flash));
-        brush.with(LightBrush.BEAM, seed + 7).beam(mouth, (.95 + .12 * rank) * size * burst * Math.pow(left, .8), (3.2 + 1.5 * rank) * burst, color, .95F * (float) Math.pow(left, .6) * fade);
-        if (age < 12) { float rest = 1 - age / 12; brush.with(LightBrush.RING, seed + 2).flatRing(at.add(0, .03, 0), (.6 + 3.4 * (1 - Math.pow(rest, 3))) * size, (.22 + .4 * age / 12) * size, color, (float) Math.pow(rest, 1.3) * fade); }
+        double burst = 1 - Math.pow(1 - Math.min(1, age / 2.5), 3); float ebb = (float) Math.exp(-age * .13), hit = (float) Math.exp(-age * .42), left = Math.max(0, 1 - age / OPEN_TICKS), end = Math.min(1, left * 3) * fade, flash = .35F + .65F * cn.saodg.client.combat.FxSettings.flash(); var mouth = at.add(0, .8 * size, 0);
+        GlowPass.light(mouth.add(0, .5 * size, 0), (3.6 + 1.25 * rank) * size + 1.4, color, ((1.7 + .32 * rank) * hit + (.55 + .16 * rank) * ebb) * end);
+        if (rank >= 2 && age < 9) { GlowPass.warp(mouth, (.5 + (1.6 + .7 * rank) * (1 - Math.pow(1 - age / 9, 2.2))) * size, (2.4 * rank - 1.6) * Math.pow(1 - age / 9, 1.5)); }
+        if (age < 9) {
+            brush.with(LightBrush.ORB, seed).disc(mouth, (.95 + .38 * rank) * size * (.45 + .55 * burst), new Vector3f(color).lerp(new Vector3f(1, 1, 1), .30F), hit * end * flash);
+            brush.with(LightBrush.RAYS, seed + 4).disc(mouth, (2.1 + .85 * rank) * size * (.4 + .6 * burst), bright, (float) Math.pow(hit, .7) * end * flash);
+        }
+        // Needles of light shoot out through the open lid. They widen towards the middle, run ahead of their own tail and are gone within half a second.
         var random = new java.util.Random(seed * 31L);
-        for (int i = 0, count = Math.round((22 + rank * 12) * cn.saodg.client.combat.FxSettings.density()); i < count; i++) {
-            double angle = random.nextDouble() * Math.PI * 2, out = .02 + random.nextDouble() * .10, up = .16 + random.nextDouble() * .24; float lasts = OPEN_TICKS * (.45F + .55F * random.nextFloat()), t = age - random.nextFloat() * 2.5F; double width = (.026 + .032 * random.nextDouble()) * size; if (t <= 0 || t >= lasts) { continue; }
+        for (int i = 0, blades = 6 + rank * 5; i < blades; i++) {
+            double angle = (i + random.nextDouble() * .9) * Math.PI * 2 / blades, lean = .10 + .95 * random.nextDouble() * random.nextDouble(), length = (1.3 + 1.05 * rank) * size * (.35 + 1.05 * Math.pow(random.nextDouble(), 1.6)); float lasts = 4.5F + rank + 3 * random.nextFloat(), t = age - random.nextFloat() * 1.6F; if (t <= 0 || t >= lasts) { continue; }
+            var way = new Vec3(Math.cos(angle) * lean, 1, Math.sin(angle) * lean).normalize(); double share = t / lasts, tip = length * (1 - Math.pow(1 - Math.min(1, t / (lasts * .8)), 3)), root = tip * Math.pow(share, .8), middle = root + (tip - root) * .38, wide = (.055 + .026 * rank) * size * (.6 + .8 * random.nextDouble()) * (1 - .7 * share); float power = (float) Math.pow(1 - share, .7) * end;
+            brush.with(LightBrush.STREAK, seed + i * 7).streak(mouth.add(way.scale(root)), mouth.add(way.scale(middle)), .008, wide, i % 3 == 0 ? color : bright, power * .5F, power, i); brush.streak(mouth.add(way.scale(middle)), mouth.add(way.scale(tip)), wide, .004, color, power, power * .55F, i + .6);
+        }
+        brush.with(LightBrush.BEAM, seed + 7).beam(mouth, (.70 + .20 * rank) * size * burst * Math.pow(left, 1.3), (3.4 + 1.9 * rank) * burst, color, .95F * (float) Math.pow(left, .8) * fade);
+        for (int ring = 0; ring < (rank >= 3 ? 2 : 1); ring++) {
+            float t = age - ring * 2.5F; if (t <= 0 || t >= 11) { continue; } double out = 1 - Math.pow(1 - t / 11, 3); brush.with(LightBrush.RING, seed + 2 + ring).flatRing(at.add(0, .03, 0), (.6 + (2.8 + .75 * rank) * out) * size, (.20 + .5 * out) * size, ring == 0 ? color : bright, (float) Math.pow(1 - t / 11, 1.2) * fade);
+        }
+        for (int i = 0, count = Math.round((16 + rank * 20) * cn.saodg.client.combat.FxSettings.density()); i < count; i++) {
+            double angle = random.nextDouble() * Math.PI * 2, out = .03 + random.nextDouble() * (.10 + .02 * rank), up = .18 + random.nextDouble() * (.22 + .04 * rank); float lasts = OPEN_TICKS * (.45F + .55F * random.nextFloat()), t = age - random.nextFloat() * 1.5F; double width = (.026 + .034 * random.nextDouble()) * size; if (t <= 0 || t >= lasts) { continue; }
             var speed = new Vec3(Math.cos(angle) * out, up, Math.sin(angle) * out).scale(size); float share = t / lasts, power = (1 - share * share) * fade;
-            brush.with(LightBrush.STREAK, i).streak(cn.saodg.client.combat.BlastLight.flight(mouth, speed, .026 * size, Math.max(0, t - 1.4), at.y), cn.saodg.client.combat.BlastLight.flight(mouth, speed, .026 * size, t, at.y), width * .15, width * (1 - share * .5), share < .35 ? bright : color, 0, power, i);
+            brush.with(LightBrush.STREAK, i).streak(cn.saodg.client.combat.BlastLight.flight(mouth, speed, .026 * size, Math.max(0, t - 1.6), at.y), cn.saodg.client.combat.BlastLight.flight(mouth, speed, .026 * size, t, at.y), width * .15, width * (1 - share * .5), share < .35 ? bright : color, 0, power, i);
         }
     }
     private RewardChestEffects() {}

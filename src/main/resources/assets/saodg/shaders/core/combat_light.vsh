@@ -10,11 +10,14 @@ uniform mat4 ProjMat;
 
 out vec4 shade;
 out vec2 at;
+out vec3 place;
 flat out int material;
 flat out float seed;
 
 void main() {
-    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+    vec4 view = ModelViewMat * vec4(Position, 1.0);
+    gl_Position = ProjMat * view;
+    place = view.xyz;
     shade = Color;
     at = UV0;
     material = UV2.x;

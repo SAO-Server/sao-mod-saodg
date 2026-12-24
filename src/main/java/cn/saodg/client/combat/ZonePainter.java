@@ -1,6 +1,7 @@
 package cn.saodg.client.combat;
 
 import cn.saodg.domain.encounter.AttackZone;
+import cn.saodg.platform.forge.network.CombatEffect;
 import net.minecraft.util.Mth;
 import org.joml.Vector3f;
 
@@ -22,8 +23,8 @@ final class ZonePainter {
     private final float progress, opacity, seconds, flash, age;
 
     private ZonePainter(Drape floor, CombatCue cue, int clock, float partial, float seconds) {
-        this.floor = floor; this.cue = cue; this.seconds = seconds; zone = cue.effect.zone(); extent = zone.extent(); colors = CombatPalette.of(cue);
-        progress = cue.progress(clock, partial); opacity = cue.opacity(clock, partial); age = cue.age(clock, partial); flash = FxSettings.flash();
+        this.floor = floor; this.cue = cue; this.seconds = seconds; zone = cue.effect.zone(); extent = zone.extent(); colors = CombatPalette.floor(cue);
+        progress = CombatEffectsRenderer.progress(cue, clock, partial); opacity = cue.opacity(clock, partial); age = cue.age(clock, partial); flash = FxSettings.flash();
         // How far edge light may fall inwards before it would cross the middle of a narrow zone.
         reach = Math.min(.9, zone.shape() == AttackZone.Shape.LANE ? Math.min(zone.width(), extent / 2) * .8 : extent * .4);
     }
@@ -49,6 +50,29 @@ final class ZonePainter {
         edge(-reach, 0, 0, .34 + .1 * rise); edge(0, .36, .24 + .18 * rise, 0);
         front(color, .55);
         floor.tint(mix(color, CREAM, .48F + .25F * rise), opacity); edge(-.09, -.01, 1, 1);
+        if (cue.effect.answer() == CombatEffect.Answer.DODGE) { tape(color); }
+        sign(color, rise);
+    }
+    /** Stripes along the inside of the edge: this one has to be left. */
+    private void tape(Vector3f color) {
+        var points = zone.outline(.34); int size = points.size();
+        for (int i = 0; i < size; i++) {
+            var a = points.get(i); var b = points.get((i + 1) % size); double ax = -a[0], ay = extent / 2 - a[1], far = Math.max(.01, Math.hypot(ax, ay)), bx = -b[0], by = extent / 2 - b[1], next = Math.max(.01, Math.hypot(bx, by));
+            floor.tint(i % 2 == 0 ? mix(color, CREAM, .35F) : INK, opacity); double alpha = i % 2 == 0 ? .85 : .55, depth = Math.min(.5, zone.width() * .4);
+            floor.quad(a[0], a[1], alpha, b[0], b[1], alpha, b[0] + bx / next * depth, b[1] + by / next * depth, alpha, a[0] + ax / far * depth, a[1] + ay / far * depth, alpha);
+        }
+    }
+    /** The same signs as in the shader, dark underneath so they stand out on any floor. */
+    private void sign(Vector3f color, float rise) {
+        var mark = CombatEffectsRenderer.mark(cue); double[] glyph = mark.glyph();
+        boolean leave = mark.answer() == CombatEffect.Answer.DODGE; double gap = mark.size() * WarningMark.GAP; int rows = leave ? (int) Math.max(1, Math.floor(extent / gap)) : 1; double start = leave ? (extent - rows * gap) / 2 + gap / 2 : 0;
+        for (int layer = 0; layer < 2; layer++) {
+            if (layer == 0) { floor.tint(INK, opacity); } else { floor.tint(mix(color, new Vector3f(1, 1, 1), .55F + .2F * rise), opacity); } double grow = layer == 0 ? 1.16 : 1, alpha = layer == 0 ? .55 : .95;
+            for (int row = 0; row < rows; row++) { for (int side = leave ? -1 : 1; side <= 1; side += 2) { for (int i = 0; i < glyph.length; i += 8) {
+                double[][] at = new double[4][]; for (int k = 0; k < 4; k++) { at[k] = mark.place(glyph[i + k * 2] * grow, glyph[i + k * 2 + 1] * grow); }
+                double move = start + row * gap; floor.quad(at[0][0] * side, at[0][1] + move, alpha, at[1][0] * side, at[1][1] + move, alpha, at[2][0] * side, at[2][1] + move, alpha, at[3][0] * side, at[3][1] + move, alpha);
+            } } }
+        }
     }
     private void front(Vector3f color, double strength) {
         if (progress <= .01) { return; }
@@ -78,13 +102,14 @@ final class ZonePainter {
         for (var cell : cue.cells()) {
             float left = cell.noise() * .75F + .25F - progress * 1.05F; if (left <= 0) { continue; }
             float dying = 1 - Mth.clamp(left / .22F, 0, 1); double size = CELL / 2 * (1 - .25 * dying);
-            floor.tint(mix(colors.hot(), colors.tint(), progress * 4), Math.min(1, left * 25)); hexagon(cell.side(), cell.along(), 0, size, .42 + .3 * dying, .42 + .3 * dying);
-            floor.tint(new Vector3f(1, 1, 1), Math.min(1, left * 25)); hexagon(cell.side(), cell.along(), size * .87, size, .95, .95);
+            floor.tint(mix(colors.hot(), colors.tint(), progress * 4), Math.min(1, left * 25)); hexagon(cell.side(), cell.along(), 0, size, .20 + .15 * dying, .20 + .15 * dying);
+            floor.tint(colors.hot(), Math.min(1, left * 25)); hexagon(cell.side(), cell.along(), size * .87, size, .48, .48);
         }
-        floor.tint(colors.tint(), 1 - progress); edge(-.09, -.01, .9, .9);
+        floor.tint(colors.tint(), 1 - progress); edge(-.09, -.01, .5, .5);
     }
     private void arrival() {
         double open = 1 - Math.pow(1 - Math.min(progress * 2.4, 1), 3), fade = 1 - Mth.smoothstep(Mth.clamp((progress - .45F) / .55F, 0, 1));
+        if (cue.calm()) { floor.tint(colors.tint(), (float) fade); hairline(.94 * open); dial(6, .6, .60 * open, .60 * open + .05 / extent, -seconds * .5, .6); return; }
         floor.tint(INK, (float) fade); fill(.94 * open, 1.06 * open, .45, 0);
         floor.tint(colors.tint(), (float) fade); fill(0, .92 * open, .5, .2); fill(.70 * open, .92 * open, 0, .3);
         floor.tint(mix(colors.tint(), new Vector3f(1, 1, 1), .25F), (float) fade); fill(.89 * open, .95 * open, .95, .95); fill(.645 * open, .675 * open, .7, .7);
@@ -92,12 +117,15 @@ final class ZonePainter {
     }
     /** A front that runs outward. A boss' defeat is thin and unfilled so it can never be read as another slam. */
     private void shockwave() {
+        if (cue.calm()) { float rest = 1 - progress; double out = 1 - rest * rest * rest; floor.tint(colors.tint(), (float) Math.sqrt(rest)); hairline(out); floor.tint(colors.tint(), rest * .6F); hairline(out * .8); return; }
         float left = 1 - progress, at = 1 - left * left * left; boolean victory = cue.victory(); double tail = (victory ? .8 : 2.2) / extent, tip = .22 / extent, end = 1 - Mth.clamp((at - .96F) / .04F, 0, 1);
         floor.tint(colors.tint(), (float) (left * end)); fill(Math.max(0, at - tail), at, 0, victory ? .45 : .6); fill(at, Math.min(1, at + tip), .8, 0);
         floor.tint(mix(colors.tint(), new Vector3f(1, 1, 1), .6F), (float) (left * end)); fill(Math.max(0, at - .09 / extent), at, .95, .95);
         if (victory) { double second = at * .72; floor.tint(colors.hot(), left * .7F); fill(Math.max(0, second - .05 / extent), second + .05 / extent, .8, .8); }
     }
 
+    /** Thread of light at one distance. Whatever hurts nobody is drawn with it, so it never looks like a zone. */
+    private void hairline(double at) { double half = .035 / extent; fill(Math.max(0, at - half), at, 0, .8); fill(at, Math.min(1, at + half), .8, 0); }
     /** Dark line and shade just outside the edge. Light alone disappears on sand, snow and quartz. */
     private void outline(float strength) { floor.tint(INK, strength * opacity); edge(-.02, .11, .86, .86); edge(.11, .42, .38, 0); edge(-reach * .5, -.085, 0, .18); }
 

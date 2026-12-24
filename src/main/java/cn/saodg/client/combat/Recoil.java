@@ -1,0 +1,40 @@
+package cn.saodg.client.combat;
+
+import cn.saodg.platform.forge.network.CombatEffect;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * How a struck player's view is thrown: along the blow, within a tick and a half, then back past the middle once. It says from
+ * where and how hard, which a shaking picture does not. The game tilts the view for any damage by the same amount; this goes the
+ * same way, so the two add up instead of cancelling out, and it carries the weight.
+ */
+record Recoil(float pitch, float yaw, float roll, int start) {
+    static final int TICKS = 11;
+    static final Recoil NONE = new Recoil(0, 0, 0, Integer.MIN_VALUE / 2);
+    private static final float DEGREES = 2.6F;
+
+    static float swing(float age) {
+        if (age <= 0 || age >= TICKS) { return 0; } if (age < 1.5F) { return Mth.sin(age / 1.5F * Mth.HALF_PI); }
+        float t = age - 1.5F, rest = 1 - t / (TICKS - 1.5F); return (float) Math.exp(-t * .30) * Mth.cos(t * .58F) * Math.min(1, rest * 3);
+    }
+    /** 1 for the sweep of an ordinary guard, 2 for a charging boss. */
+    static float weight(CombatEffect effect) {
+        boolean boss = effect.style() == CombatEffect.Style.BOSS;
+        return switch (effect.zone().shape()) { case CONE -> boss ? 1.5F : 1; case CIRCLE -> boss ? 1.75F : .8F; case LANE -> boss ? 2 : .9F; };
+    }
+    /** Level direction in which a blow throws whoever stands at this place of its frame, in the world. */
+    static Vec3 way(CombatEffect effect, double side, double along) {
+        double length = Math.hypot(side, along), outSide = length < .4 ? 0 : side / length, outAlong = length < .4 ? 1 : along / length;
+        double x = switch (effect.zone().shape()) { case CIRCLE -> outSide; case CONE -> outSide * .6 - outAlong * .8; case LANE -> Math.signum(side) * Math.min(.5, Math.abs(side)); };
+        double y = switch (effect.zone().shape()) { case CIRCLE -> outAlong; case CONE -> outAlong * .6 + outSide * .8; case LANE -> 1; };
+        return effect.point(x, y).subtract(effect.origin()).normalize();
+    }
+    /** @param yaw where the player looks, in degrees */
+    static Recoil of(CombatEffect effect, double side, double along, float yaw, float strength, int clock) {
+        var way = way(effect, side, along); double lookX = -Math.sin(Math.toRadians(yaw)), lookZ = Math.cos(Math.toRadians(yaw)), ahead = way.x * lookX + way.z * lookZ, right = way.z * lookX - way.x * lookZ; float power = DEGREES * weight(effect) * strength;
+        // Struck from the front the body folds over the blow and the view drops; struck in the back the head is left behind.
+        return new Recoil((float) -ahead * power, (float) right * power * .55F, (float) -right * power * .9F, clock);
+    }
+    float size() { return Math.abs(pitch) + Math.abs(yaw) + Math.abs(roll); }
+}

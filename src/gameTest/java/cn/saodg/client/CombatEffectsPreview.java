@@ -39,14 +39,15 @@ import java.util.Map;
 
 /**
  * Opt-in only: plays effects on a small stage, photographs them and exits. Scenes: combat (night, stone), bright (noon on
- * quartz, sand and snow, with clouds), poses (close-ups of attacking enemies) and loot (chests, key, portals, locators).
+ * quartz, sand and snow, with clouds), poses (close-ups of attacking enemies), loot (chests, key, portals, locators) and
+ * first or first-bright (what a player sees who stands in the middle of it and is struck).
  * With {@code saodg.combatEffectsPlain} everything is drawn the way it is under a shader pack.
  */
 @Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
 public final class CombatEffectsPreview {
     private static final int FLOOR = -60;
     private static final String SCENE = System.getProperty("saodg.combatEffectsScene", "combat");
-    private static final boolean BRIGHT = SCENE.equals("bright");
+    private static final boolean BRIGHT = SCENE.endsWith("bright"), FIRST = SCENE.startsWith("first");
     private static boolean locators;
     private record Step(int tick, Runnable server, String shot) {}
     private static final List<Step> STEPS = new ArrayList<>();
@@ -62,7 +63,7 @@ public final class CombatEffectsPreview {
             // A fresh run directory opens on the first-launch screen and would wait there forever.
             if (stage == 0 && client.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen) { client.options.onboardAccessibility = false; client.setScreen(new TitleScreen()); return; }
             if (stage == 0 && client.screen instanceof TitleScreen && client.getOverlay() == null) {
-                stage = 1; client.options.hideGui = true; client.options.gamma().set(.6); client.options.pauseOnLostFocus = false; client.options.bobView().set(false); client.options.fov().set(70);
+                stage = 1; client.options.hideGui = !FIRST; client.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE); client.options.gamma().set(.6); client.options.pauseOnLostFocus = false; client.options.bobView().set(false); client.options.fov().set(70);
                 client.options.renderDistance().set(5); client.options.cloudStatus().set(BRIGHT ? net.minecraft.client.CloudStatus.FANCY : net.minecraft.client.CloudStatus.OFF);
                 ShaderPacks.forced = Boolean.getBoolean("saodg.combatEffectsPlain"); if (Boolean.getBoolean("saodg.combatEffectsFabulous")) { client.options.graphicsMode().set(net.minecraft.client.GraphicsStatus.FABULOUS); client.levelRenderer.allChanged(); }
                 client.createWorldOpenFlows().createFreshLevel("combat-effects-" + System.currentTimeMillis(),
@@ -73,7 +74,7 @@ public final class CombatEffectsPreview {
                 for (String choice : System.getProperty("saodg.combatEffectsSwitches", "").split(",")) {
                     if (!choice.isBlank()) { client.player.getPersistentData().putInt(choice.split("=")[0], choice.contains("=") ? Integer.parseInt(choice.split("=")[1]) : 1); }
                 }
-                var server = client.getSingleplayerServer(); switch (SCENE) { case "loot" -> loot(); case "poses" -> poses(); default -> script(); } stage = 2;
+                var server = client.getSingleplayerServer(); switch (SCENE) { case "loot" -> loot(); case "poses" -> poses(); case "first", "first-bright" -> first(); default -> script(); } stage = 2;
                 server.execute(() -> { player = server.getPlayerList().getPlayers().get(0); build(player.serverLevel()); stage = 3; });
             }
             if (stage != 3) { return; }
@@ -205,6 +206,25 @@ public final class CombatEffectsPreview {
         }
         STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
     }
+    private static void closing(cn.saodg.platform.forge.entity.DungeonRewardChest chest, long at) {
+        try { var field = chest.getClass().getDeclaredField("closeAt"); field.setAccessible(true); field.setLong(chest, at); } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
+    }
+    private static void strike(String actor) { player.hurt(player.serverLevel().damageSources().mobAttack((net.minecraft.world.entity.LivingEntity) ACTORS.get(actor)), 1); }
+    /** Through the eyes of whoever is hit: slam, cleave, charge and an ordinary sweep, each with real damage so the camera answers it. */
+    private static void first() {
+        at(1, () -> { player.setGameMode(GameType.SURVIVAL); player.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD)); camera(0, 1.62, 4, 0, 1.45, 0); });
+        at(20, () -> actor("boss", SaodgRegistries.SENTINEL.get(), 0, 0, 0));
+        at(30, () -> { attack(1); windup("slam", "boss", Style.BOSS, AttackZone.circle(5), floor(0, 4), new Vec3(0, 0, 1), 30, 0); }); shot(46, "01-slam-windup"); shot(58, "02-slam-due");
+        at(60, () -> { attack(4); end("slam", Kind.IMPACT, 0); strike("boss"); }); for (int i = 0; i < 8; i++) { shot(61 + i, "03-slam-" + (char) ('a' + i)); } for (int i = 0; i < 6; i++) { shot(70 + i * 3, "03-slam-" + (char) ('i' + i)); }
+        at(120, () -> { camera(0, 1.62, 4, 0, 1.45, 0); attack(0); windup("cleave", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.CONE, 6, Math.acos(.35)), floor(0, 0), new Vec3(0, 0, 1), 30, 0); }); shot(146, "04-cleave-windup");
+        at(150, () -> { attack(4); end("cleave", Kind.IMPACT, 0); strike("boss"); }); for (int i = 0; i < 6; i++) { shot(151 + i * 2, "05-cleave-" + (char) ('a' + i)); }
+        at(200, () -> { camera(0, 1.62, 6, 0, 1.45, 0); attack(2); windup("charge", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.LANE, 9, 1.5), floor(0, 0), new Vec3(0, 0, 1), 46, 0); }); shot(240, "06-charge-windup");
+        at(246, () -> { attack(3); end("charge", Kind.IMPACT, 12); }); for (int i = 1; i <= 12; i++) { int step = i; at(246 + i, () -> { ACTORS.get("boss").setPos(0, FLOOR, 9 * step / 12D); if (step == 8) { strike("boss"); } }); } for (int i = 0; i < 9; i++) { shot(249 + i * 2, "07-charge-" + (char) ('a' + i)); } at(259, () -> attack(4));
+        at(290, () -> { clear(); camera(0, 1.62, 2.4, 0, 1.3, 0); actor("vanguard", SaodgRegistries.ENEMY.get(), 0, 0, 0); });
+        at(300, () -> { state("vanguard", 0, 1); windup("sweep", "vanguard", Style.HEAVY, new AttackZone(AttackZone.Shape.CONE, 3.5, Math.toRadians(50)), floor(0, 0), new Vec3(0, 0, 1), 30, 0); }); shot(324, "08-sweep-windup");
+        at(330, () -> { state("vanguard", 0, 2); end("sweep", Kind.IMPACT, 0); strike("vanguard"); }); for (int i = 0; i < 7; i++) { shot(331 + i * 2, "09-sweep-" + (char) ('a' + i)); }
+        STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
+    }
     @SubscribeEvent public static void locators(net.minecraftforge.client.event.RenderLevelStageEvent event) {
         if (!locators) { return; } var matrix = WorldStage.begin(event); if (matrix == null) { return; }
         var boxes = new ArrayList<net.minecraft.world.phys.AABB>();
@@ -226,9 +246,14 @@ public final class CombatEffectsPreview {
             } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
         } });
         shot(25, "01-chests-arrive"); shot(32, "02-chests-settle"); shot(75, "03-chests-idle");
-        at(80, () -> { for (var tier : tiers) { ((cn.saodg.platform.forge.entity.DungeonRewardChest) ACTORS.get(tier.getSerializedName())).showOpen(); } });
-        for (int i = 0; i < 12; i++) { shot(82 + i * 3, "04-chests-open-" + (char) ('a' + i)); }
-        at(120, () -> camera(0, 1.7, 4.5, 0, .7, -2)); shot(138, "06-chests-eye-level");
+        // The film runs slower than the server, which would close the lids after a few frames.
+        at(80, () -> { for (var tier : tiers) { var chest = (cn.saodg.platform.forge.entity.DungeonRewardChest) ACTORS.get(tier.getSerializedName()); chest.showOpen(); closing(chest, Long.MAX_VALUE); } });
+        at(112, () -> { for (var tier : tiers) { closing((cn.saodg.platform.forge.entity.DungeonRewardChest) ACTORS.get(tier.getSerializedName()), 0); } });
+        int[] moments = {81, 82, 83, 84, 85, 86, 88, 90, 93, 97, 102, 110}; for (int i = 0; i < moments.length; i++) { shot(moments[i], "04-chests-open-" + (char) ('a' + i)); }
+        // From where a player stands who opens one.
+        at(116, () -> camera(8, 1.62, 1.6, 8, .9, -2)); at(123, () -> { var chest = (cn.saodg.platform.forge.entity.DungeonRewardChest) ACTORS.get(tiers[tiers.length - 1].getSerializedName()); chest.showOpen(); closing(chest, Long.MAX_VALUE); });
+        int[] near = {124, 125, 127, 130}; for (int i = 0; i < near.length; i++) { shot(near[i], "05-chest-near-" + (char) ('a' + i)); }
+        at(132, () -> camera(0, 1.7, 4.5, 0, .7, -2)); shot(141, "06-chests-eye-level");
         at(142, () -> { clear(); camera(0, 2.4, 5, 0, .9, 0); });
         at(185, () -> { place("key", SaodgRegistries.DUNGEON_KEY.get(), 0, 0); place("marker-a", SaodgRegistries.MARKER.get(), -2, 0); place("marker-b", SaodgRegistries.MARKER.get(), 2, 0); });
         shot(193, "07-key-rise"); shot(200, "08-key-and-markers");
@@ -241,8 +266,10 @@ public final class CombatEffectsPreview {
             for (int x = -5; x <= -2; x++) { for (int y = 0; y < 4; y++) { boolean gap = (x == -4 || x == -3) && y < 3; level.setBlock(new BlockPos(x, FLOOR + y, -1), gap ? SaodgRegistries.BLOOD_PORTAL.get().defaultBlockState() : Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 2); } }
             for (int x = -2; x <= 2; x++) { for (int y = 0; y < 8 - Math.abs(x); y++) { level.setBlock(new BlockPos(x + 3, FLOOR + y, -2), SaodgRegistries.EXIT_PORTAL.get().defaultBlockState(), 2); } } });
         shot(320, "09-portals-real");
-        at(325, () -> { for (int x = -5; x <= 5; x++) { for (int y = 0; y < 8; y++) { for (int z = -2; z < 0; z++) { player.serverLevel().setBlock(new BlockPos(x, FLOOR + y, z), Blocks.AIR.defaultBlockState(), 2); } } } locators = true; camera(0, 3.5, 10, 0, 1, -4); });
-        shot(350, "10-locators");
+        // Walking past and up to it: the sheets behind the frame have to slide against each other.
+        at(322, () -> camera(-6.4, 1.7, 2.6, -3, 1.5, -.5)); shot(334, "09-portals-walk-a"); at(335, () -> camera(-4.6, 1.7, 2.6, -3, 1.5, -.5)); shot(345, "09-portals-walk-b"); at(346, () -> camera(-3.3, 1.62, 1.1, -3, 1.5, -.5)); shot(356, "09-portals-close");
+        at(360, () -> { for (int x = -5; x <= 5; x++) { for (int y = 0; y < 8; y++) { for (int z = -2; z < 0; z++) { player.serverLevel().setBlock(new BlockPos(x, FLOOR + y, z), Blocks.AIR.defaultBlockState(), 2); } } } locators = true; camera(0, 3.5, 10, 0, 1, -4); });
+        shot(385, "10-locators");
         STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
     }
     private CombatEffectsPreview() {}

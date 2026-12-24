@@ -51,10 +51,11 @@ public final class CombatEffectsRenderer {
     public static boolean plain() { return shader == null || !LightBrush.detailed(); }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        warnings = null; var matrix = WorldStage.begin(event); if (matrix == null || CombatEffectsClient.CUES.isEmpty() && CombatEffectsClient.SHELLS.isEmpty() && !CombatEffectsClient.burning) { return; }
+        warnings = null; var matrix = WorldStage.begin(event); if (matrix == null || CombatEffectsClient.CUES.isEmpty() && CombatEffectsClient.SHELLS.isEmpty() && !CombatEffectsClient.burning) { if (matrix != null) { SightLines.clear(); LightBrush.spare(matrix, List.of()); } return; }
         var client = Minecraft.getInstance(); if (client.level == null) { return; }
         var camera = event.getCamera().getPosition(); float partial = event.getPartialTick(); int clock = CombatEffectsClient.clock; boolean plain = plain(), glow = GlowPass.collecting();
         List<CombatCue> cues = new ArrayList<>(); for (var cue : CombatEffectsClient.CUES.values()) { if (visible(event, cue, camera)) { cues.add(cue); } }
+        SightLines.update(client, camera, CombatEffectsClient.CUES.values(), clock, partial); LightBrush.spare(matrix, SightLines.bodies());
         if (plain) {
             // Warnings go on top of whatever earlier attacks left on the floor.
             cues.sort(Comparator.comparing(CombatEffectsRenderer::warning));
@@ -123,13 +124,36 @@ public final class CombatEffectsRenderer {
                 && event.getFrustum().isVisible(new AABB(origin.x - range, origin.y - 3, origin.z - range, origin.x + range, origin.y + 7, origin.z + range));
     }
 
+    /** Share of the windup, burst or lane that is over. A charge is where its body is seen, not where the clock says. */
+    static float progress(CombatCue cue, int clock, float partial) {
+        if (cue.mode != CombatCue.Mode.DASH) { return cue.progress(clock, partial); }
+        var level = Minecraft.getInstance().level; Entity body = level == null ? null : level.getEntity(cue.effect.entity()); if (body == null) { return cue.travelled(Double.NaN, clock, partial); }
+        var way = body.getPosition(partial).subtract(cue.effect.origin()); return cue.travelled(way.x * cue.effect.facingX() + way.z * cue.effect.facingZ(), clock, partial);
+    }
+    static WarningMark mark(CombatCue cue) {
+        var effect = cue.effect;
+        // Looking straight down has no level direction, but the top of the screen still points somewhere.
+        var eyes = Minecraft.getInstance().gameRenderer.getMainCamera(); var look = eyes.getLookVector(); var up = eyes.getUpVector(); float down = Math.max(0, -look.y);
+        double aheadX = look.x + up.x * down, aheadZ = look.z + up.z * down, level = Math.max(1.0E-4, Math.hypot(aheadX, aheadZ)); aheadX /= level; aheadZ /= level;
+        // Off to the side of the picture upright means away from the eyes, not straight ahead.
+        var mark = WarningMark.of(effect, aheadX, aheadZ);
+        // Chosen once: a sign that slid along with the player would not look like part of the floor.
+        if (cue.sign == null) { double[] at = CombatEffectsClient.local(effect, eyes.getPosition()); cue.sign = mark.stand(effect.zone(), at[0], at[1]); }
+        mark = mark.at(cue.sign); var away = effect.point(mark.side(), mark.along()).subtract(eyes.getPosition()); double far = Math.hypot(away.x, away.z), share = Math.max(0, Math.min(.8, (far - 1.5) / 4)); if (share == 0) { return mark; }
+        return WarningMark.of(effect, aheadX * (1 - share) + away.x / far * share, aheadZ * (1 - share) + away.z / far * share).at(cue.sign);
+    }
+    /** Which kind of surface the shader draws, see Timing in combat_zone.fsh. */
+    private static float pattern(CombatCue cue) { return cue.interruptible() ? 1 : cue.victory() ? 2 : cue.calm() ? 3 : 0; }
+
     private static void decal(Matrix4f matrix, Vec3 camera, CombatCue cue, int clock, float partial, int mode) {
-        var effect = cue.effect; var zone = effect.zone(); var colors = CombatPalette.of(cue); if (cue.ground.patches().isEmpty()) { return; }
+        var effect = cue.effect; var zone = effect.zone(); var colors = CombatPalette.floor(cue); if (cue.ground.patches().isEmpty()) { return; }
+        var mark = mark(cue);
         shader.safeGetUniform("Zone").set((float) zone.shape().ordinal(), (float) zone.extent(), (float) zone.width(), (float) mode);
         var hot = cue.mode == CombatCue.Mode.IMPACT || cue.mode == CombatCue.Mode.DASH ? colors.blast() : colors.hot();
         // Broken floor opens within three ticks; its second value is how much of it is left.
-        shader.safeGetUniform("Timing").set(mode == SCAR_MODE ? Math.min(1, cue.age(clock, partial) / 3) : cue.progress(clock, partial), mode == SCAR_MODE ? cue.scar(clock, partial) : cue.opacity(clock, partial), seconds(clock, partial), cue.interruptible() ? 1F : cue.victory() ? 2F : 0F);
-        shader.safeGetUniform("Age").set(cue.age(clock, partial), (cue.seed & 1023) * .173F); shader.safeGetUniform("Hot").set(hot.x, hot.y, hot.z, FxSettings.flash());
+        shader.safeGetUniform("Timing").set(mode == SCAR_MODE ? Math.min(1, cue.age(clock, partial) / 3) : progress(cue, clock, partial), mode == SCAR_MODE ? cue.scar(clock, partial) : cue.opacity(clock, partial), seconds(clock, partial), pattern(cue));
+        shader.safeGetUniform("Mark").set((float) mark.side(), (float) mark.along(), (float) mark.size(), mark.answer().ordinal() + 1F);
+        shader.safeGetUniform("Age").set(cue.age(clock, partial), (cue.seed & 1023) * .173F, (float) mark.upSide(), (float) mark.upAlong()); shader.safeGetUniform("Hot").set(hot.x, hot.y, hot.z, FxSettings.flash());
         shader.safeGetUniform("Tint").set(colors.tint().x, colors.tint().y, colors.tint().z, 1F);
         RenderSystem.setShader(() -> shader);
         var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
@@ -147,12 +171,12 @@ public final class CombatEffectsRenderer {
     private static void dust(LightBrush brush, Minecraft client, Vec3 camera, List<CombatCue> cues, float time, float partial) {
         List<BlastDust> puffs = new ArrayList<>(); for (var cue : cues) { puffs.addAll(cue.dust); } if (puffs.isEmpty()) { return; }
         puffs.sort(Comparator.comparingDouble(puff -> -puff.position(time - puff.born()).distanceToSqr(camera)));
-        float day = client.level.getSkyDarken(partial), flash = FxSettings.flash(); var at = new BlockPos.MutableBlockPos();
+        float day = client.level.getSkyDarken(partial), gamma = client.options.gamma().get().floatValue(), flash = FxSettings.flash(); var at = new BlockPos.MutableBlockPos();
         for (var puff : puffs) {
             // Rolling against a step it is inside the block for a moment, where there is no light: the air above counts too.
             var place = puff.position(time - puff.born()); int block = 0, sky = 0;
             for (int up = 0; up < 2; up++) { at.set(place.x, place.y + .3 + up, place.z); block = Math.max(block, client.level.getBrightness(LightLayer.BLOCK, at)); sky = Math.max(sky, client.level.getBrightness(LightLayer.SKY, at)); }
-            puff.paint(brush, camera, time, BlastDust.brightness(block, sky, day), flash);
+            puff.paint(brush, camera, time, BlastDust.brightness(block, sky, day, gamma), flash);
         }
     }
     private static float seconds(int clock, float partial) { return ((clock % 24000) + partial) / 20F; }

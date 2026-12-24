@@ -32,14 +32,7 @@ public final class BloodPortalBlock extends Block {
         return neighbour.is(this) && neighbour.getValue(AXIS) == state.getValue(AXIS) || super.skipRendering(state, neighbour, side);
     }
     @Override public void animateTick(BlockState state, Level world, BlockPos pos, net.minecraft.util.RandomSource random) {
-        // Portal motes start away from their position and fly to it, so these are drawn into the opening from both sides.
-        boolean alongX = state.getValue(AXIS) == Direction.Axis.X; double pull = (random.nextBoolean() ? 1 : -1) * (.7 + random.nextDouble() * .9), drift = random.nextDouble() - .5;
-        double x = pos.getX() + (alongX ? random.nextDouble() : .5), y = pos.getY() + random.nextDouble(), z = pos.getZ() + (alongX ? .5 : random.nextDouble());
-        world.addParticle(net.minecraft.core.particles.ParticleTypes.PORTAL, x, y, z, alongX ? drift : pull, drift * .5, alongX ? pull : drift);
-        if (random.nextBoolean()) {
-            world.addParticle(new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(1, .55F, 1), 1),
-                    x + (alongX ? 0 : pull * .4), y, z + (alongX ? pull * .4 : 0), 0, 0, 0);
-        }
+        cn.saodg.client.PortalEffects.track(world, pos, state);
     }
     @Override public void entityInside(BlockState state, Level world, BlockPos pos, Entity entity) {
         if (!(entity instanceof ServerPlayer player) || world.isClientSide) { return; }

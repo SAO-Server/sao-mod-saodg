@@ -24,10 +24,11 @@ class LightBrushTest {
     @Test void surfacesHaveTheSameNumbersInJavaAndInTheShader() throws Exception {
         String source = Files.readString(SHADERS.resolve("combat_light.fsh")); int seen = 0;
         for (var field : LightBrush.class.getFields()) {
-            if (field.getType() != int.class) { continue; }
+            if (field.getType() != int.class || field.getName().equals("BODIES")) { continue; }
             var found = Pattern.compile("\\b" + field.getName() + " = (\\d+)").matcher(source); assertTrue(found.find(), field.getName()); assertEquals(field.getInt(null), Integer.parseInt(found.group(1)), field.getName()); seen++;
         }
-        assertEquals(11, seen);
+        assertEquals(13, seen);
+        assertEquals(8, LightBrush.BODIES, "The shader takes two matrices of four bodies");
     }
     /** The game does not load a shader whose declared uniforms are missing, and players would fall back to the plain look. */
     @Test void everyUniformIsDeclaredWithTheSizeTheShaderUses() throws Exception {

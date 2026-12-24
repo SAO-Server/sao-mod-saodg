@@ -19,11 +19,17 @@ final class CombatCue {
     private int start;
     private int length;
     private float stoppedAt;
+    /** How far along the lane the charging enemy has been seen. */
+    private double front;
     /** Ticks a struck floor stays broken, counted from the blow. */
     private int scar;
     /** Dust this cue has thrown up so far; it may outlast everything else. */
     final List<BlastDust> dust = new ArrayList<>();
     boolean seenEntity;
+    /** Where the sign of this warning lies in the attack's frame, chosen when it is first drawn. */
+    double[] sign;
+    /** Where its swing crosses the player's own view, see {@link BlastLight#passing}; negative until the blow lands. */
+    double passing = -1;
     private List<double[]> rim;
     private List<ZoneShapes.Cell> cells;
     private List<ZoneShapes.Wall> walls;
@@ -52,12 +58,14 @@ final class CombatCue {
     }
     private void set(Mode next, int ticks) { mode = next; length = ticks; scar = 0; }
     private int scarTicks(AttackZone.Shape shape) {
-        return switch (shape) { case CIRCLE -> boss() ? 44 : 24; case CONE -> boss() ? 32 : 0; case LANE -> 0; };
+        return switch (shape) { case CIRCLE -> boss() ? 44 : 26; case CONE -> boss() ? 32 : 22; case LANE -> boss() ? 28 : 20; };
     }
     boolean boss() { return effect.style() == CombatEffect.Style.BOSS; }
     boolean interruptible() { return effect.style() == CombatEffect.Style.INTERRUPTIBLE; }
     /** The end of a boss, as opposed to one of its attacks. */
     boolean victory() { return boss() && effect.kind() == CombatEffect.Kind.DEFEAT; }
+    /** Something that is only announced: its ring on the floor is a hairline nobody can take for an attack. */
+    boolean calm() { return mode == Mode.ARRIVAL && effect.style() != CombatEffect.Style.NORMAL || mode == Mode.SHOCKWAVE && !victory(); }
     void stop(int clock) {
         if (mode == Mode.FADE || mode == Mode.IMPACT || mode == Mode.BREAK) { return; }
         stoppedAt = Math.min(1, (clock - start) / (float) length); start = clock; set(Mode.FADE, FADE_TICKS);
@@ -88,6 +96,14 @@ final class CombatCue {
     /** How much of the broken floor is left, 1 to 0. It holds for the first half, then sinks back. */
     float scar(int clock, float partial) { return scar == 0 ? 0 : Math.max(0, Math.min(1, 2 - 2 * age(clock, partial) / scar)); }
     int length() { return length; }
+    /**
+     * Share of the lane a charge has covered. It follows the body as it is drawn, which trails the server's clock by the time
+     * a client needs to move it, and never turns back. Without a body in sight the clock has to do.
+     */
+    float travelled(double along, int clock, float partial) {
+        if (Double.isNaN(along)) { return Math.min(1, Math.max((float) (front / effect.zone().extent()), progress(clock, partial))); }
+        front = Math.max(front, Math.min(effect.zone().extent(), along)); return (float) (front / effect.zone().extent());
+    }
 
     List<double[]> rim() { return rim == null ? rim = ZoneShapes.rim(effect.zone()) : rim; }
     List<ZoneShapes.Cell> cells() { return cells == null ? cells = ZoneShapes.cells(effect.zone(), ZonePainter.CELL, seed) : cells; }
