@@ -77,6 +77,8 @@ final class CombatCue {
         if (mode == Mode.FADE || mode == Mode.IMPACT || mode == Mode.BREAK || mode == Mode.BLOCK) { return; }
         stoppedAt = progress(clock, 0); start = clock; set(Mode.FADE, FADE_TICKS);
     }
+    /** Whether this windup lands within the given ticks of this client. */
+    boolean due(int clock, int ticks) { return mode == Mode.WINDUP && sweep.due(clock, ticks); }
     /** A windup stays full until its outcome arrives. It only lets go when the server has fallen silent, so nothing stays forever. */
     void expire(int clock) { if (mode == Mode.WINDUP && sweep.silent(clock)) { stop(clock); unheard = true; } }
     boolean finished(int clock) {

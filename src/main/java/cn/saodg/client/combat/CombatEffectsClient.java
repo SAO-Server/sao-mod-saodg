@@ -103,7 +103,7 @@ public final class CombatEffectsClient {
         return eyes.getPosition().add(look.x * 1.15 + left.x * side - up.x * .10, look.y * 1.15 + left.y * side - up.y * .10, look.z * 1.15 + left.z * side - up.z * .10);
     }
     private static void observe(ClientLevel current) {
-        if (level != current) { level = current; CUES.clear(); SHELLS.clear(); ENDINGS.clear(); THROWN_BACK.clear(); shake = 0; recoil = Recoil.NONE; hurt = 0; }
+        if (level != current) { level = current; CUES.clear(); SHELLS.clear(); ENDINGS.clear(); THROWN_BACK.clear(); SwingSounds.clear(); shake = 0; recoil = Recoil.NONE; hurt = 0; }
     }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
@@ -120,6 +120,7 @@ public final class CombatEffectsClient {
                 else if (cue.seenEntity) { cue.stop(clock); }
             } else if (cue.mode == CombatCue.Mode.DASH) { dashDust(client.level, cue); }
         }
+        SwingSounds.tick(client.level, clock);
         List<Integer> shielded = new ArrayList<>(); burning = false;
         for (Entity entity : client.level.entitiesForRendering()) {
             if (!(entity instanceof DungeonEnemy boss) || !boss.isAlive()) { continue; }

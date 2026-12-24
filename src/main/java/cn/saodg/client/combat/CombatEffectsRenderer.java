@@ -211,11 +211,11 @@ public final class CombatEffectsRenderer {
     private static void shellVertex(BufferBuilder out, Matrix4f matrix, Vec3 center, double radius, int row, int column, int rows, int columns, float time) {
         double latitude = (row / (double) rows - .5) * Math.PI, longitude = column / (double) columns * Math.PI * 2;
         var normal = new Vec3(Math.cos(latitude) * Math.cos(longitude), Math.sin(latitude), Math.cos(latitude) * Math.sin(longitude)); var at = center.add(normal.scale(radius));
-        double rim = 1 - Math.abs(normal.dot(at.normalize())), poles = Math.cos(latitude);
-        // Cells narrow toward the poles, so their lines fade there; the rim light still closes the sphere.
+        double facing = normal.dot(at.normalize()), rim = 1 - Math.abs(facing), poles = Math.cos(latitude);
+        // Red tells the near side from the far one. Cells narrow toward the poles, so their lines fade there; the rim light still closes the sphere.
         out.vertex(matrix, (float) at.x, (float) at.y, (float) at.z)
                 .uv((float) (column / (double) columns * SHELL_CELLS), (float) (latitude / (Math.PI * 2) * SHELL_CELLS + time * .004))
-                .color(255, (int) (255 * Math.min(1, poles * 1.4)), 255, (int) (255 * Math.min(1, rim * rim * .95 + .03))).endVertex();
+                .color(facing < 0 ? 255 : 0, (int) (255 * Math.min(1, poles * 1.4)), 255, (int) (255 * rim * rim)).endVertex();
     }
     /** The same shield from plain quads: rim light on a sphere, and the cell walls as thin strips across it. */
     private static void plainShell(BufferBuilder out, Matrix4f matrix, Vec3 camera, Entity boss, float size, float time, float partial) {
@@ -224,7 +224,7 @@ public final class CombatEffectsRenderer {
         for (int row = 0; row < rows; row++) { for (int column = 0; column < columns; column++) {
             for (int corner = 0; corner < 4; corner++) {
                 var normal = sphere((column + (corner >= 2 ? 1 : 0)) / (double) columns * Math.PI * 2, ((row + (corner == 1 || corner == 2 ? 1 : 0)) / (double) rows - .5) * Math.PI); var at = center.add(normal.scale(radius));
-                double rim = 1 - Math.abs(normal.dot(at.normalize())); quad(out, matrix, at.x, at.y, at.z, tint, (float) (rim * rim * .75 + .05) * size);
+                double rim = 1 - Math.abs(normal.dot(at.normalize())); quad(out, matrix, at.x, at.y, at.z, tint, (float) (rim * rim * .75 + .03) * size);
             }
         } }
         double turn = Math.PI * 2 / SHELL_CELLS, corner = 1 / Math.sqrt(3), step = Math.sqrt(3) / 2, drift = time * .004 % (step * 2);

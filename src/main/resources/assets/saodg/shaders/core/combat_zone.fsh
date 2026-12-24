@@ -349,9 +349,12 @@ void main() {
         // Grown plate by plate, from the floor up.
         float built = smoothstep(0.0, 0.12, Timing.x * 1.35 - (local.y * 0.10 + 0.45) - hash(shell.xy) * 0.25);
         built = max(built, step(0.999, Timing.x));
-        body = (shade.a * (0.16 + 0.34 * flow) + (0.02 + 0.10 * tilt + 0.10 * run) * shade.g) * built;
-        light = built * (shade.a * (0.18 + 0.95 * run + wall * 0.7 + arc * 0.6) + (wall * (0.05 + 0.95 * run) + bevel * 0.30 * tilt * run + arc * 0.34 + sheen * tilt * 0.28 + flick * 0.22 * (0.4 + bevel)) * shade.g);
-        ink = built * (1.0 - tilt) * 0.20 * shade.g;
+        // The body inside has to stay readable: in the middle only thin walls and passing gleams, the far side barely there.
+        // The strength sits at the rim, where nobody stands.
+        float rim = smoothstep(0.02, 0.85, shade.a), face = shade.g * mix(0.18, 1.0, shade.r) * (1.0 - rim) * 0.42;
+        body = (rim * (0.20 + 0.40 * flow) + (0.03 + 0.08 * tilt + 0.05 * run) * face) * built;
+        light = built * (rim * (0.35 + 1.05 * run + wall * 0.8 + arc * 0.6) + (wall * (0.22 + 0.95 * run) + bevel * 0.22 * tilt * run + arc * 0.30 + sheen * tilt * 0.24 + flick * 0.22 * (0.4 + bevel)) * face);
+        ink = built * (1.0 - tilt) * 0.12 * face;
     }
 
     float opacity = (mode == SCAR ? 1.0 : Timing.y) * ColorModulator.a * (mode == SHELL ? 1.0 : shade.a);

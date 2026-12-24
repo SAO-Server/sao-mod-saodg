@@ -60,8 +60,13 @@ public final class CombatEffects {
         sound(audience.stream().filter(SaodgNetwork::showsCombatEffects).toList(), at, own, volume, pitch);
         if (plain != null) { sound(audience.stream().filter(player -> !SaodgNetwork.showsCombatEffects(player)).toList(), at, plain, plainVolume, plainPitch); }
     }
-    /** How long a heavy swing takes to reach its loudest point: started this early, it peaks as the blow lands. */
+    /**
+     * How long a heavy swing takes to reach its loudest point: started this early, it peaks as the blow lands. A server that
+     * has fallen behind sends it too early, so clients hold it back until their own warning is this close to full.
+     */
     public static final int SWING_LEAD = 7;
+    /** Name of that swing, see {@link #sound(List, Vec3, String, float, float, SoundEvent, float, float)}. */
+    public static final String SWING = "swing_heavy";
     /** Stretches a one-second warning over the windup, within what still sounds natural: slower attacks also sound heavier. */
     public static float warningPitch(int windupTicks) { return Math.max(.7F, Math.min(1.2F, 20F / Math.max(1, windupTicks))); }
     /** A burst centred on an entity: arrival, boss phase change or a notable defeat. */

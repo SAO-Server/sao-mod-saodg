@@ -28,5 +28,7 @@ final class WindupClock {
     }
     /** Ticks since the windup began, counted by the server. */
     float elapsed(int clock, float partial) { return Math.min(heard + LEAD_TICKS, shown + pace * (clock - from + partial)); }
+    /** Whether the blow is no more than this many of the client's own ticks away, at the pace the sweep runs now. */
+    boolean due(int clock, int ticks) { return length - elapsed(clock, 0) <= ticks * pace; }
     boolean silent(int clock) { return clock - heardAt >= PATIENCE_TICKS; }
 }

@@ -47,6 +47,21 @@ class CombatCueTest {
             if (slow <= 2) { assertTrue(shown.get(end - 1 - end / 5) < .9F, where + " must not be full long before the blow"); }
         } }
     }
+    /** The server starts the swing its own seven ticks early; it has to peak with the blow at any speed. */
+    @Test void theSwingStartsAsLongBeforeTheBlowOnASlowServer() {
+        int lead = CombatEffects.SWING_LEAD;
+        for (int duration : new int[] {18, 24, 40}) { for (int slow = 1; slow <= 4; slow++) {
+            var cue = new CombatCue(new CombatEffect(CombatEffect.Kind.WINDUP, CombatEffect.Style.HEAVY, 4, 9, Vec3.ZERO, 0, 1, AttackZone.circle(3), duration, 0), null, 0); int blow = duration * slow, sent = (duration - lead) * slow, start = -1;
+            for (int clock = 0; clock < blow; clock++) {
+                if (clock > 0 && clock % slow == 0 && clock / slow % CombatEffects.RESYNC_INTERVAL == 0) { cue.apply(cue.effect.at(clock / slow), clock); }
+                if (start < 0 && clock >= sent && cue.due(clock, lead)) { start = clock; }
+            }
+            String where = duration + " ticks at 1/" + slow; assertTrue(start >= 0, where + " must be heard");
+            if (slow == 1) { assertEquals(lead, blow - start, where + " is not held back"); }
+            assertTrue(Math.abs(blow - start - lead) <= 2, where + " starts " + (blow - start) + " ticks before the blow");
+        } }
+        var stopped = new CombatCue(effect(0), null, 0); stopped.stop(15); assertFalse(stopped.due(19, lead), "A windup that was called off swings at nobody");
+    }
     @Test void aWindupNobodyMentionsAgainLetsGo() {
         var cue = new CombatCue(effect(0), null, 0); int clock = 0;
         while (!cue.finished(clock) && clock < 200) { cue.expire(++clock); }
