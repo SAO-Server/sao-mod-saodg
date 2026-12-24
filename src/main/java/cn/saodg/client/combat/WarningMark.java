@@ -15,7 +15,7 @@ import cn.saodg.platform.forge.network.CombatEffect;
 record WarningMark(CombatEffect.Answer answer, double side, double along, double size, double upSide, double upAlong) {
     static final double STRETCH = 1.55, GAP = 3.3;
     /** Closer than this a sign lies under the player's own feet, where nobody looks in a fight. */
-    private static final double UNDERFOOT = 2.2, AHEAD = 3.4;
+    private static final double UNDERFOOT = 2.2, AHEAD = 3.6, SMALLER = .62;
     /** Quads as x and y of four corners, y up. The arrows point to the right. */
     private static final double[] SHIELD = {-.82, .78, -.09, .98, -.09, 0, -.82, 0, -.82, 0, -.09, 0, -.09, -1, -.54, -.56, .09, .98, .82, .78, .82, 0, .09, 0, .09, 0, .82, 0, .54, -.56, .09, -1};
     private static final double[] ARROWS = {-.95, .86, -.48, .86, .07, 0, -.40, 0, -.40, 0, .07, 0, -.48, -.86, -.95, -.86, -.07, .86, .40, .86, .95, 0, .48, 0, .48, 0, .95, 0, .40, -.86, -.07, -.86};
@@ -32,12 +32,12 @@ record WarningMark(CombatEffect.Answer answer, double side, double along, double
             case LANE -> new WarningMark(answer, 0, zone.extent() * .5, Math.min(1, zone.width() * .58), side, along);
         };
     }
-    WarningMark at(double[] place) { return new WarningMark(answer, place[0], place[1], size, upSide, upAlong); }
-    /** Where the sign should lie for someone at this place of the frame: its own middle, or in front of whoever stands on that. */
+    WarningMark at(double[] place) { return new WarningMark(answer, place[0], place[1], place[2], upSide, upAlong); }
+    /** Middle and size of the sign for someone at this place of the frame: its own, or in front of whoever stands on it and small enough to be seen whole from there. */
     double[] stand(AttackZone zone, double fromSide, double fromAlong) {
-        double[] own = {side, along}; if (answer == CombatEffect.Answer.DODGE || Math.hypot(side - fromSide, along - fromAlong) >= UNDERFOOT) { return own; }
+        double[] own = {side, along, size}; if (answer == CombatEffect.Answer.DODGE || Math.hypot(side - fromSide, along - fromAlong) >= UNDERFOOT) { return own; }
         for (double share = 1; share > .05; share -= .1) {
-            double[] place = {side + (fromSide + upSide * AHEAD - side) * share, along + (fromAlong + upAlong * AHEAD - along) * share}; var moved = at(place); double[] glyph = glyph(); boolean inside = true;
+            double[] place = {side + (fromSide + upSide * AHEAD - side) * share, along + (fromAlong + upAlong * AHEAD - along) * share, size * SMALLER}; var moved = at(place); double[] glyph = glyph(); boolean inside = true;
             for (int i = 0; i < glyph.length && inside; i += 2) { double[] corner = moved.place(glyph[i], glyph[i + 1]); inside = zone.distance(corner[0], corner[1]) < -.05; }
             if (inside) { return place; }
         }
