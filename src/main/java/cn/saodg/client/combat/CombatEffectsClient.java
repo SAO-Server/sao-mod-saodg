@@ -157,7 +157,7 @@ public final class CombatEffectsClient {
     static double[] local(CombatEffect effect, Vec3 at) {
         double x = at.x - effect.origin().x, z = at.z - effect.origin().z; return new double[] {z * effect.facingX() - x * effect.facingZ(), x * effect.facingX() + z * effect.facingZ()};
     }
-    /** What bystanders feel through the floor: a boss clearly, anyone else faintly. Scales with distance, the vanilla distortion slider and this mod's own option. */
+    /** What bystanders feel through the floor: a boss clearly, anyone else faintly. Scales with distance and {@link FxSettings#shake}. */
     private static void shakeFor(Minecraft client, CombatEffect effect) {
         boolean boss = effect.style() != CombatEffect.Style.HEAVY && effect.style() != CombatEffect.Style.INTERRUPTIBLE && effect.style() != CombatEffect.Style.STARRED;
         float base = switch (effect.kind()) {
