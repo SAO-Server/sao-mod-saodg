@@ -1,9 +1,13 @@
 package cn.saodg.client.combat;
 
 import cn.saodg.domain.encounter.AttackZone;
+import cn.saodg.platform.forge.CombatEffects;
 import cn.saodg.platform.forge.network.CombatEffect;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -13,18 +17,42 @@ class CombatCueTest {
     }
     @Test void windupFillsExactlyWhenTheHitLands() {
         var cue = new CombatCue(effect(0), null, 100);
-        assertEquals(0, cue.progress(100, 0)); assertEquals(.5F, cue.progress(110, 0), 1.0E-6); assertEquals(1, cue.progress(120, 0), 1.0E-6);
+        for (int elapsed = 0; elapsed <= 20; elapsed++) {
+            if (elapsed % CombatEffects.RESYNC_INTERVAL == 0 && elapsed < 20) { cue.apply(effect(elapsed), 100 + elapsed); } assertEquals(elapsed / 20F, cue.progress(100 + elapsed, 0), 1.0E-6);
+        }
         assertEquals(1, cue.progress(125, 0), "An overdue windup stays full instead of overflowing");
     }
-    @Test void latePlayersJoinMidSweepAndJitterDoesNotJumpIt() {
-        var late = new CombatCue(effect(15), null, 200); assertEquals(.75F, late.progress(200, 0), 1.0E-6); assertEquals(1, late.opacity(200, 0));
-        late.apply(effect(18), 204); assertEquals(.95F, late.progress(204, 0), 1.0E-6, "One tick of jitter is ignored");
-        late.apply(effect(10), 204); assertEquals(.5F, late.progress(204, 0), 1.0E-6, "A real drift is corrected");
+    @Test void latePlayersJoinMidSweepAndADriftIsMadeUpWithoutAJump() {
+        var late = new CombatCue(effect(10), null, 200); assertEquals(.5F, late.progress(200, 0), 1.0E-6); assertEquals(1, late.opacity(200, 0));
+        late.apply(effect(15), 207); assertEquals(.85F, late.progress(207, 0), 1.0E-6, "The sweep never turns back");
+        assertEquals(1, late.progress(214, 0), 1.0E-6, "Five server ticks are left, which took seven here"); assertTrue(late.progress(212, 0) < .97F);
+        var held = new CombatCue(effect(0), null, 50); held.apply(effect(5), 50); held.apply(effect(10), 50); assertEquals(.5F, held.progress(50, 0), 1.0E-6, "Messages that arrive together start from the last one");
+        late.apply(effect(10), 208); assertTrue(late.progress(208, 0) > .85F, "An older message says nothing new");
     }
-    @Test void everyWindupEndsEvenWithoutAnOutcome() {
+    /** What the server sends for one attack, at a given number of client ticks per server tick. */
+    private static List<Float> windup(int duration, int slow) {
+        var cue = new CombatCue(new CombatEffect(CombatEffect.Kind.WINDUP, CombatEffect.Style.HEAVY, 4, 9, Vec3.ZERO, 0, 1, AttackZone.circle(3), duration, 0), null, 0); var shown = new ArrayList<Float>(); float before = 0;
+        for (int clock = 0; clock < duration * slow; clock++) {
+            if (clock > 0 && clock % slow == 0 && clock / slow % CombatEffects.RESYNC_INTERVAL == 0) { cue.apply(cue.effect.at(clock / slow), clock); }
+            cue.expire(clock); assertEquals(CombatCue.Mode.WINDUP, cue.mode, duration + " ticks at 1/" + slow + " gone at " + clock);
+            if (clock >= 3) { assertEquals(1, cue.opacity(clock, 0), duration + " ticks at 1/" + slow + " dim at " + clock); }
+            assertTrue(cue.progress(clock, 0) >= before, "The sweep never turns back"); before = cue.progress(clock, 0); shown.add(before);
+        }
+        cue.apply(cue.effect.as(CombatEffect.Kind.IMPACT, 0), duration * slow); assertEquals(CombatCue.Mode.IMPACT, cue.mode); return shown;
+    }
+    @Test void aZoneStaysUntilTheBlowHoweverSlowTheServerIs() {
+        for (int duration : new int[] {18, 24, 40, 60}) { for (int slow = 1; slow <= 5; slow++) {
+            var shown = windup(duration, slow); int end = duration * slow; String where = duration + " ticks at 1/" + slow;
+            assertTrue(shown.get(end - 1) > .93F, where + " must be all but full right before the blow, was " + shown.get(end - 1));
+            if (slow <= 2) { assertTrue(shown.get(end - 1 - end / 5) < .9F, where + " must not be full long before the blow"); }
+        } }
+    }
+    @Test void aWindupNobodyMentionsAgainLetsGo() {
         var cue = new CombatCue(effect(0), null, 0); int clock = 0;
         while (!cue.finished(clock) && clock < 200) { cue.expire(++clock); }
-        assertTrue(clock > 20 && clock < 45, "Lost outcome must clear soon after the hit, ended at " + clock);
+        assertTrue(clock >= WindupClock.PATIENCE_TICKS && clock < 55, "Nothing may stay forever, ended at " + clock);
+        cue.apply(effect(5), clock); assertEquals(CombatCue.Mode.WINDUP, cue.mode, "The server was only stuck, and the blow is still to come");
+        cue.stop(clock + 1); cue.apply(effect(10), clock + 5); assertEquals(CombatCue.Mode.FADE, cue.mode, "Called off here, so a repeat does not bring it back");
     }
     @Test void stoppedWindupDimsWhereItWasInsteadOfFinishing() {
         var cue = new CombatCue(effect(0), null, 0); cue.apply(effect(0).as(CombatEffect.Kind.FADE, 0), 8);

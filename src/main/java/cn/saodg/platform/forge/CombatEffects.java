@@ -24,9 +24,10 @@ import java.util.List;
  * others get short-lived vanilla particles that show the same zone and timing.
  */
 public final class CombatEffects {
-    /** Particle redraw and clock-correction cadences, in ticks since the windup began. */
+    /** Particle redraw cadence, in ticks since the windup began. */
     private static final int PARTICLE_INTERVAL = 4;
-    private static final int RESYNC_INTERVAL = 20;
+    /** How often a windup is repeated to clients that draw it, which is how they notice a server that runs slow. */
+    public static final int RESYNC_INTERVAL = 5;
     private static final double RANGE = 64;
     private static int sequence;
 

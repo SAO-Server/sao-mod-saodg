@@ -10,7 +10,7 @@ import java.util.List;
 final class CombatCue {
     /** Order matches the mode constants in combat_zone.fsh; FADE redraws a stopped windup while it dims. */
     enum Mode { WINDUP, IMPACT, DASH, BREAK, ARRIVAL, SHOCKWAVE, FADE, /** Stands at a shield and leaves the floor alone. */ BLOCK }
-    private static final int FADE_TICKS = 7, FADE_IN_TICKS = 3, OVERDUE_TICKS = 10, DASH_TAIL_TICKS = 9;
+    private static final int FADE_TICKS = 7, FADE_IN_TICKS = 3, DASH_TAIL_TICKS = 9;
 
     final GroundPatches ground;
     final int seed;
@@ -19,6 +19,10 @@ final class CombatCue {
     private int start;
     private int length;
     private float stoppedAt;
+    /** Runs a windup until its outcome arrives. */
+    private WindupClock sweep;
+    /** Whether this windup was let go only because nothing more was heard of it. */
+    private boolean unheard;
     /** How far along the lane the charging enemy has been seen. */
     private double front;
     /** Ticks a struck floor stays broken, counted from the blow. */
@@ -41,17 +45,17 @@ final class CombatCue {
         this.effect = effect; this.ground = ground; seed = effect.id() * 0x9E3779B9;
         apply(effect, clock);
     }
-    /** Applies the first cue, a clock correction for the same windup, or its outcome. */
+    /** Applies the first cue, a repeated one that tells how fast the server runs, or its outcome. */
     void apply(CombatEffect next, int clock) {
-        if (next.kind() == CombatEffect.Kind.WINDUP && mode == Mode.WINDUP) {
-            // Small network jitter is left alone; the sweep must not visibly jump every second.
-            if (Math.abs(clock - next.elapsed() - start) > 2) { start = clock - next.elapsed(); }
-            return;
+        if (next.kind() == CombatEffect.Kind.WINDUP) {
+            if (mode == Mode.WINDUP) { sweep.hear(clock, next.elapsed()); return; }
+            // Called off here, for example because the attacker is out of sight. After a long silence the attack is real and shown again.
+            if (mode == Mode.FADE && !unheard) { return; }
         }
         if (next.kind() == CombatEffect.Kind.FADE) { stop(clock); return; }
         effect = next; start = clock - next.elapsed();
         switch (next.kind()) {
-            case WINDUP -> set(Mode.WINDUP, Math.max(1, next.duration()));
+            case WINDUP -> { set(Mode.WINDUP, Math.max(1, next.duration())); sweep = new WindupClock(clock, next.elapsed(), length); unheard = false; }
             case IMPACT -> { if (next.duration() > 0) { set(Mode.DASH, next.duration()); } else { set(Mode.IMPACT, boss() ? 18 : 12); scar = scarTicks(next.zone().shape()); } }
             case BREAK -> set(Mode.BREAK, 15);
             case BLOCK -> set(Mode.BLOCK, boss() ? 22 : 17);
@@ -71,15 +75,16 @@ final class CombatCue {
     boolean calm() { return mode == Mode.ARRIVAL && effect.style() != CombatEffect.Style.NORMAL || mode == Mode.SHOCKWAVE && !victory(); }
     void stop(int clock) {
         if (mode == Mode.FADE || mode == Mode.IMPACT || mode == Mode.BREAK || mode == Mode.BLOCK) { return; }
-        stoppedAt = Math.min(1, (clock - start) / (float) length); start = clock; set(Mode.FADE, FADE_TICKS);
+        stoppedAt = progress(clock, 0); start = clock; set(Mode.FADE, FADE_TICKS);
     }
-    /** A windup whose outcome never arrives lets go shortly after it should have landed. */
-    void expire(int clock) { if (mode == Mode.WINDUP && clock - start > length + OVERDUE_TICKS) { stop(clock); } }
+    /** A windup stays full until its outcome arrives. It only lets go when the server has fallen silent, so nothing stays forever. */
+    void expire(int clock) { if (mode == Mode.WINDUP && sweep.silent(clock)) { stop(clock); unheard = true; } }
     boolean finished(int clock) {
         if (mode == Mode.WINDUP || clock - start < Math.max(length, scar) + (mode == Mode.DASH ? DASH_TAIL_TICKS : 0)) { return false; }
         dust.removeIf(puff -> puff.over(clock)); return dust.isEmpty();
     }
-    float age(int clock, float partial) { return Math.max(0, clock - start + partial); }
+    /** Ticks since this mode began. For a windup these are the server's, which can be longer than this client's. */
+    float age(int clock, float partial) { return mode == Mode.WINDUP ? sweep.elapsed(clock, partial) : Math.max(0, clock - start + partial); }
 
     float progress(int clock, float partial) {
         if (mode == Mode.FADE) { return stoppedAt; }
@@ -89,7 +94,7 @@ final class CombatCue {
     float opacity(int clock, float partial) {
         float age = age(clock, partial);
         return switch (mode) {
-            // The first resent windup can start late; elapsed time then already covers the fade in.
+            // The first windup heard of can be a repeated one; elapsed time then already covers the fade in.
             case WINDUP -> Math.min(1, age / FADE_IN_TICKS);
             case FADE -> Math.max(0, 1 - age / length);
             case DASH -> Math.max(0, Math.min(1, (length + DASH_TAIL_TICKS - age) / DASH_TAIL_TICKS));
