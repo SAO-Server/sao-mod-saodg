@@ -29,9 +29,12 @@ public final class FxSettings {
     }
     /** Strength of bright bursts, 0 to 1. The vanilla accessibility switch for lightning covers them too. */
     public static float flash() { return shared().getBoolean("sao_fx_no_flash") ? 0 : Minecraft.getInstance().options.hideLightningFlash().get() ? .25F : 1; }
-    /** Strength of camera movement, 0 to 1. Follows both vanilla sliders, distortion effects and damage tilt: either one at 0 stops it. */
+    /**
+     * Strength of camera movement, 0 to 1. Follows both vanilla sliders, distortion effects and damage tilt: either one at 0 stops it.
+     * The same at every quality: it costs nothing to draw, and it is how a blow is felt.
+     */
     public static float shake() {
-        if (shared().getBoolean("sao_fx_no_shake") || quality() == 0) { return 0; } var options = Minecraft.getInstance().options;
+        if (shared().getBoolean("sao_fx_no_shake")) { return 0; } var options = Minecraft.getInstance().options;
         return (float) (options.screenEffectScale().get() * options.damageTiltStrength().get() * ClientOptions.CAMERA_SHAKE.get());
     }
     /** Share of decorative pieces to draw, 0 to 1. */
