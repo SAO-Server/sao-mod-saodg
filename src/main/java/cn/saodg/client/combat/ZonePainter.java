@@ -88,7 +88,8 @@ final class ZonePainter {
         floor.tint(color, 1); fill(0, 1, .45 * full, .30 * full);
         floor.tint(mix(color, CREAM, .7F), burst * flash); fill(0, .30, .75, 0);
         if (seams > 0) {
-            double wide = 1 + 6 * Math.exp(-age * 1.1); floor.tint(color, seams * .85F); for (var crack : cue.cracks()) { CombatEffectsRenderer.strip(floor, crack, wide); }
+            double wide = .8 + 2.2 * Math.exp(-age * 1.1); floor.tint(color, seams * .85F); for (var crack : cue.cracks()) { CombatEffectsRenderer.strip(floor, crack, wide); }
+            floor.tint(mix(color, CREAM, .7F), burst); for (var crack : cue.cracks()) { CombatEffectsRenderer.strip(floor, crack, wide * .35); }
         }
         if (cue.interruptible()) { lattice(color, 0, full); }
         floor.tint(color, left); edge(travel - .34, travel, 0, .7); edge(travel, travel + .16, .7, 0);
