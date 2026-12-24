@@ -1,7 +1,10 @@
 package cn.saodg.platform.forge;
 
 import cn.saodg.bootstrap.Saodg;
+import net.minecraft.network.Connection;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.network.ConnectionData;
+import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 import cn.saodg.platform.forge.network.ClientAction;
@@ -23,6 +26,7 @@ public final class SaodgNetwork {
      * channel but fail on a kind they do not know, and raising its version would refuse them the login.
      */
     public static final String BLOCKS_VERSION = "1";
+    private static final ResourceLocation EFFECTS = new ResourceLocation(Saodg.MOD_ID, "combat_effects"), BLOCKS = new ResourceLocation(Saodg.MOD_ID, "combat_blocks");
     private static SimpleChannel channel;
     private static SimpleChannel effects;
     private static SimpleChannel blocks;
@@ -60,11 +64,11 @@ public final class SaodgNetwork {
                     .encoder(cn.saodg.platform.forge.network.AdminConfigView::encode).decoder(cn.saodg.platform.forge.network.AdminConfigView::decode)
                     .consumerMainThread((packet, context) -> configReceiver.accept(packet)).add();
             var optional = NetworkRegistry.acceptMissingOr(EFFECTS_VERSION);
-            effects = NetworkRegistry.newSimpleChannel(new ResourceLocation(Saodg.MOD_ID, "combat_effects"), () -> EFFECTS_VERSION, optional, optional);
+            effects = NetworkRegistry.newSimpleChannel(EFFECTS, () -> EFFECTS_VERSION, optional, optional);
             effects.messageBuilder(CombatEffect.class, 0, NetworkDirection.PLAY_TO_CLIENT).encoder(CombatEffect::encode).decoder(CombatEffect::decode)
                     .consumerMainThread((packet, context) -> effectReceiver.accept(packet)).add();
             var blocksOptional = NetworkRegistry.acceptMissingOr(BLOCKS_VERSION);
-            blocks = NetworkRegistry.newSimpleChannel(new ResourceLocation(Saodg.MOD_ID, "combat_blocks"), () -> BLOCKS_VERSION, blocksOptional, blocksOptional);
+            blocks = NetworkRegistry.newSimpleChannel(BLOCKS, () -> BLOCKS_VERSION, blocksOptional, blocksOptional);
             blocks.messageBuilder(CombatEffect.class, 0, NetworkDirection.PLAY_TO_CLIENT).encoder(CombatEffect::encode).decoder(CombatEffect::decode)
                     .consumerMainThread((packet, context) -> effectReceiver.accept(packet)).add();
         }
@@ -80,9 +84,18 @@ public final class SaodgNetwork {
     public static void request(cn.saodg.platform.forge.network.AdminConfigRequest request) { channel.sendToServer(request); }
     public static void request(ClientAction action) { channel.sendToServer(action); }
     public static boolean remotePresent(ServerPlayer player) { return player.connection != null && channel.isRemotePresent(player.connection.connection); }
-    public static boolean showsCombatEffects(ServerPlayer player) { return player.connection != null && effects.isRemotePresent(player.connection.connection); }
+    public static boolean showsCombatEffects(ServerPlayer player) { return shows(player, CombatEffect.Kind.WINDUP); }
     /** Whether this client draws this kind of effect itself. */
-    public static boolean shows(ServerPlayer player, CombatEffect.Kind kind) { return player.connection != null && channel(kind).isRemotePresent(player.connection.connection); }
+    public static boolean shows(ServerPlayer player, CombatEffect.Kind kind) { return player.connection != null && shows(player.connection.connection, kind); }
+    /**
+     * Only the list the client itself sent while logging in counts. {@link SimpleChannel#isRemotePresent} also believes its reply to
+     * minecraft:register, and a client repeats every name it was just told in that reply: a client without the channel would pass for one
+     * that has it and be left with neither the effects nor the particles.
+     */
+    private static boolean shows(Connection connection, CombatEffect.Kind kind) {
+        ConnectionData login = connection.channel() == null ? null : NetworkHooks.getConnectionData(connection); boolean block = kind == CombatEffect.Kind.BLOCK;
+        return login != null && (block ? BLOCKS_VERSION : EFFECTS_VERSION).equals(login.getChannels().get(block ? BLOCKS : EFFECTS));
+    }
     private static SimpleChannel channel(CombatEffect.Kind kind) { return kind == CombatEffect.Kind.BLOCK ? blocks : effects; }
     public static void send(ServerPlayer player, CombatEffect effect) { channel(effect.kind()).send(PacketDistributor.PLAYER.with(() -> player), effect); }
     public static void send(ServerPlayer player, StateUpdate update) { channel.send(PacketDistributor.PLAYER.with(() -> player), update); }
