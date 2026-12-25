@@ -200,7 +200,9 @@ void main() {
         float half_ = at.x < 0.10 ? mix(0.42, 1.0, at.x / 0.10) : (1.0 - at.x) / 0.90;
         float solid = power * clamp((half_ - abs(at.y)) / max(fwidth(at.y), 0.0001) + 0.5, 0.0, 1.0);
         if (solid < 0.004) { discard; }
-        fragColor = vec4(color * solid, solid) * ColorModulator;
+        // Its white inside is brighter than white while light is collected: the tone curve would turn plain white grey, and only what is brighter throws a halo.
+        float burn = Far > 0.0 ? 1.0 + 1.6 * smoothstep(0.80, 1.0, min(color.r, min(color.g, color.b))) : 1.0;
+        fragColor = vec4(color * burn * solid, solid) * ColorModulator;
         return;
     } else {
         light = power; cover = power * 0.4;

@@ -48,7 +48,8 @@ class AttackPoseTest {
         for (float age = 2.5F; age < 30; age += .1F) { var now = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, age, 1, 0); if (before != null) { assertTrue(Math.abs(now.rightX() - before.rightX()) < .3F, "at " + age); } before = now; }
     }
     @Test void aLungeWalksHomeWithItsWeaponLowForAsLongAsItIsOpen() {
-        for (float age = 9; age < 17; age += .5F) { var home = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, age, 1, 0); assertTrue(home.rightX() > -.60F && home.lean() > .25F && home.nod() > .35F, "Bent over its weapon at " + age); }
+        var bite = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, 3, 1, 0); for (float age = 3; age < 7; age += .5F) { assertEquals(bite, AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, age, 1, 0), "The fist stays out for four ticks after the blow, " + age); }
+        for (float age = 11; age < 17; age += .5F) { var home = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, age, 1, 0); assertTrue(home.rightX() > -.60F && home.lean() > .25F && home.nod() > .35F, "Bent over its weapon at " + age); }
         assertTrue(AttackPose.lasting(AttackPose.Kind.THRUST) >= 18);
     }
     @Test void aCasterStaggersFromItsOwnBlowAndAChargeHasToStopItself() {

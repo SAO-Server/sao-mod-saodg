@@ -14,7 +14,7 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
             BOUNCED = new AttackPose(1, -.24F, .42F, -.22F, -2.25F, .30F, .62F, -.35F, -.1F, -.62F, -.40F);
     /** The weapon of a lunge hangs low in front while the body walks back, heavily, one step at a time. It begins with the first step, see LungeDash. */
     private static final AttackPose DRAGGED = new AttackPose(1, .30F, .34F, .40F, -.46F, -.30F, .14F, -.30F, .12F, -.34F, .22F);
-    private static final float LET_GO = 5, DRAG_TICKS = 13;
+    private static final float LET_GO = 7, DRAG_TICKS = 11;
     /** A cast that has gone off leaves its caster reeling from it, arms hanging wide; it is slow to find its feet. */
     private static final AttackPose SPENT = new AttackPose(1, -.24F, .34F, .34F, -.30F, .20F, .78F, -.20F, -.15F, -.84F, .46F);
     private static final float DRAW_DOWN = 3.2F, SPENT_AT = DRAW_DOWN + 1, SPENT_TICKS = 9;

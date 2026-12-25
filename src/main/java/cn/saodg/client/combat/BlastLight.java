@@ -20,6 +20,8 @@ public final class BlastLight {
     private static final Vector3f WHITE = new Vector3f(1, 1, 1), PALE = new Vector3f(1, .95F, .84F), SPARK = new Vector3f(1, .72F, .34F), WIND = new Vector3f(.86F, .92F, 1);
     /** What a jet of glowing dirt turns into as it climbs. */
     private static final Vector3f DIRT = new Vector3f(.42F, .20F, .08F);
+    /** Outline of a hard shape. */
+    private static final Vector3f CHAR = new Vector3f(.13F, .06F, .02F);
     /** Direction the light on solid shards comes from. */
     private static final Vec3 SUN = new Vec3(.42, .82, .38).normalize();
     private final LightBrush brush;
@@ -76,7 +78,7 @@ public final class BlastLight {
             // One gleam just before the blow: the moment to act, readable without looking at the floor.
             float due = cue.length() - age, t = 1 - (due - 1.5F) / 6; if (t <= 0 || t >= 1) { return; }
             var at = source.getPosition(partial).add(0, source.getBbHeight() * 1.02, 0).subtract(camera); at = at.subtract(at.normalize().scale(.6)); float power = (float) Math.sin(Math.PI * Math.sqrt(t)) * (.35F + .65F * flash); double size = cue.boss() ? 1.9 : 1.15;
-            brush.with(LightBrush.RAYS, cue.seed).disc(at, size * (.5 + .5 * power), colors.hot(), power * .9F);
+            brush.with(LightBrush.RAYS, cue.seed).rays(at, size * (.5 + .5 * power), colors.hot(), power * .9F);
             var side = LightBrush.level(at); var up = new Vec3(0, 1, 0);
             brush.with(LightBrush.STREAK, cue.seed); double wide = size * .85 * power;
             brush.streak(at, at.add(side.scale(wide)), .055, .002, PALE, power, 0, 0); brush.streak(at, at.add(side.scale(-wide)), .055, .002, PALE, power, 0, 3);
@@ -109,7 +111,7 @@ public final class BlastLight {
         // The arc lies at the edge of the zone, behind whoever is hit. They see the weapon pass in front of them as well.
         if (cue.passing < 0) { double[] eyes = CombatEffectsClient.local(effect, camera); cue.passing = passing(zone, eyes[0], eyes[1]); }
         if (cue.passing > 0) { crescent(.2F, boss ? 1.42 : 1.22, boss ? 1.1 : .8, cue.passing / extent, boss ? 6.5F : 5.5F, .9F); }
-        if (age < 5) { brush.with(LightBrush.ORB, cue.seed).disc(point(0, extent * .62, boss ? 1.3 : 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * .8) * .8F); }
+        if (age < 5) { ball(point(0, extent * .62, boss ? 1.3 : 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * .8) * .8F); }
         for (int i = 0; i < 3; i++) {
             double angle = (i - 1) * zone.width() * .62; sparks(point(Math.sin(angle) * extent * .7, Math.cos(angle) * extent * .7, .5), effect.point(-Math.cos(angle), Math.sin(angle)).subtract(effect.origin()), boss ? 16 : 7, boss ? .62 : .42, .045, boss ? 15 : 11, SPARK, 40 + i, (2 - i) * .8F);
         }
@@ -167,25 +169,27 @@ public final class BlastLight {
             if (to > from) { brush.with(LightBrush.STREAK, cue.seed + i * 13).streak(point(side, from, high), point(side, to, high), .003, i < 8 ? .020 : .010, mix(colors.blast(), PALE, random.nextDouble() * .6), 0, .75F * (1 - age / 4.5F), i); }
         }
         if (cue.felt != null) { struck(cue.felt); return; }
-        if (age < 3) { brush.with(LightBrush.RAYS, cue.seed).disc(point(0, tip, 1.05), .42 + .20 * ease(age / 2), mix(colors.blast(), PALE, .4), (float) Math.exp(-age * .8) * (.25F + .75F * flash)); }
+        if (age < 3) { brush.with(LightBrush.RAYS, cue.seed).rays(point(0, tip, 1.05), .42 + .20 * ease(age / 2), mix(colors.blast(), PALE, .4), (float) Math.exp(-age * .8) * (.25F + .75F * flash)); }
         if (age < 6) { float left = 1 - age / 6; brush.with(LightBrush.RING, cue.seed + 29).ring(point(0, tip, 1.05), effect.point(1, 0).subtract(effect.origin()), new Vec3(0, 1, 0), .18 + .62 * ease(age / 4), .05 + .07 * age / 6, mix(PALE, colors.blast(), .45), left * left * .7F); }
         sparks(point(0, tip, 1), effect.point(0, 1).subtract(effect.origin()), 12, .5, .04, 12, SPARK, 50, 0);
     }
 
     /**
-     * The same end of a lunge for whoever it hit: a fist in the face, three fingers across the view, and nothing on the attacker that
+     * The same end of a lunge for whoever it hit: a fist in the face, three claw marks across the view, and nothing on the attacker that
      * could be taken for a hit of their own. Where it came from shows on the edge of the picture, see {@link HurtEdge}.
      */
     private void struck(Vec3 fist) {
         var client = this.client.gameRenderer.getMainCamera(); var look = new Vec3(client.getLookVector()); var up = new Vec3(client.getUpVector()); var left = new Vec3(client.getLeftVector());
-        // Three fingers across the view, from the shoulder the arm came over down to the other side, and gone after two ticks.
+        // Three fingers across the view, from the shoulder the arm came over down to the other side: each one solid claw mark, a point at
+        // both ends and widest past its middle, that narrows and closes up from behind within three ticks.
+        int parts = 14; var lines = new Vec3[3][]; var widths = new double[3][];
         for (int i = 0; i < 3; i++) {
-            float t = age - i * .18F; if (t <= 0 || t >= 2.6F) { continue; } double lift = .16 - i * .15, head = ease(t / 1.1), tail = lazy((t - .7) / 1.9); int parts = 6; float power = Math.min(1, 2.6F - t);
-            for (int k = 0; k < parts; k++) {
-                double from = tail + (head - tail) * k / parts, to = tail + (head - tail) * (k + 1) / parts; var a = claw(look, up, left, from, lift); var b = claw(look, up, left, to, lift); double wide = .030 * Math.sin(Math.PI * (k + .5) / parts);
-                brush.with(LightBrush.STREAK, cue.seed + i * 5).streak(a, b, wide, wide, mix(colors.blast(), PALE, .30 + .5 * k / parts), power * .85F * k / parts, power * .85F * (k + 1) / parts, from * 4);
-            }
+            float t = age - i * .18F; if (t <= 0 || t >= 3) { continue; } double lift = .16 - i * .15, head = ease((t + .25) / 1.1), tail = .94 * lazy((t - .8) / 2.2), wide = (i == 1 ? .030 : .023) * (1 - .55 * lazy((t - 1) / 2)); lines[i] = new Vec3[parts + 1]; widths[i] = new double[parts + 1];
+            for (int k = 0; k <= parts; k++) { double share = k / (double) parts; lines[i][k] = claw(look, up, left, tail + (head - tail) * share, lift); widths[i][k] = k == 0 || k == parts ? 0 : wide * Math.pow(Math.sin(Math.PI * Math.pow(share, 1.35)), .8); }
         }
+        // Dark below, so that they stand on snow as well as in the dark, then the colour of the attack, then white.
+        Vector3f[] heat = {CHAR, colors.blast(), mix(PALE, WHITE, .6)}; double[] part = {1, 1, .46}, rim = {.0045, 0, 0};
+        for (int layer = 0; layer < heat.length; layer++) { for (int i = 0; i < 3; i++) { if (lines[i] == null) { continue; } var wide = widths[i].clone(); for (int k = 0; k < wide.length; k++) { wide[k] *= part[layer]; } brush.band(lines[i], wide, rim[layer], heat[layer], .5F + .5F * flash); } }
         var random = random(53); int count = FxSettings.pieces(9) + FxSettings.extra(4);
         for (int i = 0; i < count && brush.room(); i++) {
             double turn = random.nextDouble() * Math.PI * 2, speed = .05 + .09 * random.nextDouble(); var go = left.scale(Math.cos(turn) * speed).add(up.scale(Math.sin(turn) * speed * .8 + .03)).add(look.scale(.03 * random.nextDouble())); float lasts = 4 + 5 * random.nextFloat(), t = age - random.nextFloat() * .6F; if (t <= 0 || t >= lasts) { continue; }
@@ -195,10 +199,13 @@ public final class BlastLight {
     /** A place on the way of a clawing hand over the view, at arm's length. */
     private static Vec3 claw(Vec3 look, Vec3 up, Vec3 left, double share, double lift) { double x = 1 - 2 * share; return look.scale(.80 - .10 * x * x).add(left.scale(x * .62 - lift * .35)).add(up.scale(x * .34 - .14 * x * x + lift)); }
 
+    /** A burst of light around one place. Its surface boils and tears; without that surface there are only its rays, a disc would stand there like the sun. */
+    private void ball(Vec3 at, double radius, Vector3f color, float alpha) { if (LightBrush.detailed()) { brush.with(LightBrush.ORB, cue.seed).disc(at, radius, color, alpha); } else { brush.with(LightBrush.RAYS, cue.seed).rays(at, radius * 1.15, color, alpha); } }
+
     /** A cast that went off: the light it was made of runs out along the cells of its warning. No stone breaks, it only burns. */
     private void discharge() {
         GlowPass.light(origin.add(0, .9, 0), extent * 1.8, colors.blast(), 1.25 * fading());
-        if (age < 6) { brush.with(LightBrush.ORB, cue.seed).disc(origin.add(0, .30, 0), extent * (.14 + .22 * ease(age / 1.6)), mix(colors.hot(), WHITE, .5), (float) Math.exp(-age * .75) * (.3F + .7F * flash)); }
+        if (age < 6) { ball(origin.add(0, .30, 0), extent * (.14 + .22 * ease(age / 1.6)), mix(colors.hot(), WHITE, .5), (float) Math.exp(-age * .75) * (.3F + .7F * flash)); }
         if (age < 7) { float left = 1 - age / 7; brush.with(LightBrush.RING, cue.seed).flatRing(origin.add(0, .10, 0), extent * (.15 + .83 * ease(age / 3)), .10 + .16 * age / 7, colors.hot(), .8F * left * left); }
         // The bolts find a new way every tick, and fewer of them each time.
         var ways = cue.bolts(); int beat = (int) age, shown = Math.max(5, FxSettings.pieces(ways.size()));
@@ -235,7 +242,7 @@ public final class BlastLight {
         // A flash that lights the room, then a last breath from the cracks.
         GlowPass.light(origin.add(0, extent * .45, 0), extent * (boss ? 2.4 : 2), colors.blast(), (boss ? 2.1 : 1.3) * fading());
         if (age < 12) { GlowPass.warp(origin.add(0, .6, 0), extent * (.35 + 1.5 * ease(age / 11)), (boss ? 9 : 4) * Math.pow(1 - age / 12, 1.6)); }
-        if (age < 6) { brush.with(LightBrush.ORB, cue.seed).disc(origin.add(0, extent * .16, 0), extent * (.32 + .34 * ease(age / 2.5)), mix(colors.blast(), PALE, .3), (float) Math.exp(-age * .62) * (.25F + .75F * flash)); }
+        if (age < 6) { ball(origin.add(0, extent * .16, 0), extent * (.32 + .34 * ease(age / 2.5)), mix(colors.blast(), PALE, .3), (float) Math.exp(-age * .62) * (.25F + .75F * flash)); }
         var random = random(9); int jets = FxSettings.pieces(boss ? 20 : 10);
         for (int i = 0; i < jets; i++) {
             double angle = (i + random.nextDouble() * .8) * Math.PI * 2 / jets, start = extent * (.10 + .42 * random.nextDouble()), lean = .35 + random.nextDouble() * .75, length = extent * (boss ? .42 : .36) * (.5 + random.nextDouble()); float life = 4 + random.nextFloat() * 4.5F, t = age - random.nextFloat() * 1.2F; if (t <= 0 || t >= life) { continue; }
@@ -278,10 +285,13 @@ public final class BlastLight {
         var at = hit.own() ? hit.at() : hit.at().subtract(camera); double size = hit.own() ? .20 : .8; float rest = (float) Math.exp(-held * .8), glare = .30F + .70F * flash; var aside = effect.point(hit.side(), 0).subtract(effect.origin()); var up = new Vec3(0, 1, 0);
         GlowPass.light(at, 5.5, colors.blast(), 1.9 * rest * (.4F + .6F * flash)); if (t < 7) { GlowPass.warp(at, size * (.5 + 2.2 * ease(t / 6)), 6 * Math.pow(1 - t / 7, 1.5)); }
         if (!hit.own() && rest > .02F) {
-            brush.with(LightBrush.RAYS, cue.seed).disc(at, size * (.85 + .55 * ease(t / 2)), colors.blast(), rest * glare * .45F);
+            brush.with(LightBrush.RAYS, cue.seed).rays(at, size * (.85 + .55 * ease(t / 2)), colors.blast(), rest * glare * .45F);
         }
         if (!hit.own() && t < 7) { float left = 1 - t / 7; brush.with(LightBrush.RING, cue.seed + 3).ring(at, aside, up, size * (.25 + 1.25 * ease(t / 5)), size * (.07 + .10 * t / 7), mix(PALE, colors.blast(), .5 + .5 * t / 7), left * left * .85F); }
-        if (hit.own()) { swept(hit, at, held); return; }
+        if (hit.own()) {
+            // The same star cut down to the shoulder itself, between it and the eye, for as long as the body stands still there.
+            HitStar.paint(brush, colors, at, aside.add(0, .35, 0).normalize(), .15, .3, t * 1.6F, ChargeRun.HOLD, .4F + .6F * glare, cue.seed); swept(hit, at, held); return;
+        }
         HitStar.paint(brush, colors, at, aside.add(0, .35, 0).normalize(), .95, 1, t, ChargeRun.HOLD, .4F + .6F * glare, cue.seed);
         // Torn off sideways once it lets go of them.
         var random = random(140); int torn = FxSettings.pieces(8) + FxSettings.extra(4);
@@ -330,7 +340,7 @@ public final class BlastLight {
         var front = at.add(way.scale(.10 * size));
         if (age < 5) {
             brush.with(LightBrush.ORB, cue.seed).disc(front, size * (.24 + .20 * ease(age / 2)), colors.hot(), (float) Math.exp(-age * .75) * glare);
-            brush.with(LightBrush.RAYS, cue.seed).disc(front, size * (.75 + .65 * ease(age / 2.5)), colors.blast(), (float) Math.exp(-age * .62) * glare);
+            brush.with(LightBrush.RAYS, cue.seed).rays(front, size * (.75 + .65 * ease(age / 2.5)), colors.blast(), (float) Math.exp(-age * .62) * glare);
         }
         // The rim: as tall as a shield, bright at once and gone before it could be taken for a barrier. From inside it stands behind the shield in the hand.
         if (age < 6) { float left = 1 - age / 6; brush.with(LightBrush.RING, cue.seed).ring(own ? at.subtract(0, .48, 0) : at, side, up.scale(own ? 1 : 1.28), own ? .66 + .10 * ease(age / 3) : size * (.47 + .11 * ease(age / 3)), size * (.07 + .15 * left), mix(colors.tint(), WHITE, left * .8), (float) Math.pow(left, 1.2) * (.45F + .55F * flash)); }
@@ -351,7 +361,7 @@ public final class BlastLight {
 
     private void shatter() {
         var at = CombatEffectsClient.chest(client.level, effect).subtract(camera); GlowPass.light(at, 3, CombatPalette.INTERRUPT.tint(), .6 * Math.exp(-age * .22));
-        if (age < 6) { brush.with(LightBrush.RAYS, cue.seed).disc(at, 1.7 * (.5 + .5 * ease(age / 2)), colors.hot(), .75F * (float) Math.exp(-age * .55) * (.25F + .75F * flash)); }
+        if (age < 6) { brush.with(LightBrush.RAYS, cue.seed).rays(at, 1.7 * (.5 + .5 * ease(age / 2)), colors.hot(), .75F * (float) Math.exp(-age * .55) * (.25F + .75F * flash)); }
         if (age < 8) { var side = LightBrush.level(at); brush.with(LightBrush.RING, cue.seed).ring(at, side, at.normalize().cross(side).normalize(), .3 + 1.7 * ease(age / 7), .16 + .12 * age / 8, colors.tint(), .7F * (float) Math.pow(1 - age / 8, 1.4)); }
         shards(at, 22, 1.9, .36F, CombatPalette.INTERRUPT, 24); sparks(at, null, 22, .46, .035, 14, CombatPalette.INTERRUPT.tint(), 70, 0);
     }
@@ -387,7 +397,7 @@ public final class BlastLight {
         // Light on the floor stays close to the body: a glowing floor would read as the next attack.
         GlowPass.light(chest.add(0, rage ? 1.4 : .4, 0), rage ? 6 : 5.5, colors.tint(), (rage ? 1.2 : .9) * Math.pow(1 - progress, .8));
         if (rage && age < 14) { GlowPass.warp(chest, 1 + 8 * ease(age / 13), 8 * Math.pow(1 - age / 14, 1.6)); }
-        if (age < 9) { brush.with(rage ? LightBrush.ORB : LightBrush.RAYS, cue.seed).disc(chest, (rage ? 2.6 : 3) * (.45 + .55 * ease(age / 3)), colors.hot(), (float) Math.exp(-age * .4) * (.25F + .75F * flash)); }
+        if (age < 9) { double wide = (rage ? 2.6 : 3) * (.45 + .55 * ease(age / 3)); float power = (float) Math.exp(-age * .4) * (.25F + .75F * flash); if (rage) { ball(chest, wide, colors.hot(), power); } else { brush.with(LightBrush.RAYS, cue.seed).rays(chest, wide, colors.hot(), power); } }
         if (rage) {
             // The fire that stays on it afterwards first erupts far over its head.
             var feet = chest.subtract(0, chest.y - origin.y, 0); float left = (float) Math.pow(1 - progress, 1.2); double up = ease(age / 3.5);

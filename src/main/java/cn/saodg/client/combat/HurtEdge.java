@@ -32,12 +32,24 @@ final class HurtEdge {
     /** @param x direction from the player to where the blow came from, level, one long */
     private record Hit(double x, double z, int born, int seed) {}
     private static final List<Hit> HITS = new ArrayList<>();
-    private static int clock;
+    /** Contacts further apart than this many ticks are two blows, and one that has been matched is not matched again. */
+    private static final int TOGETHER = 3;
+    private static int clock, matched;
 
     static void clear() { HITS.clear(); }
-    static void tick(int now) { clock = now; HITS.removeIf(hit -> clock - hit.born() >= LIFE); }
+    static void tick(int now) {
+        clock = now; HITS.removeIf(hit -> clock - hit.born() >= LIFE);
+        // The blow and the contact travel in two messages, and either may be the first.
+        if (!HITS.isEmpty() && clock - HITS.get(HITS.size() - 1).born() <= TOGETHER && drawnElsewhere()) { HITS.remove(HITS.size() - 1); }
+    }
+    /** Whether the combat mod has a picture for this blow already: a guard that held or broke, or its own cut. It notes that on the player, and one cue per blow is enough. */
+    private static boolean drawnElsewhere() {
+        var player = Minecraft.getInstance().player; if (player == null) { return false; } var contact = player.getPersistentData().getCompound("sao_duel"); int number = contact.getInt("seq");
+        if (number == matched || Math.abs(player.tickCount - contact.getInt("tick")) > TOGETHER || !told(contact.getString("fx"), contact.getBoolean("drawn"))) { return false; } matched = number; return true;
+    }
+    static boolean told(String kind, boolean drawn) { return kind.equals("block") || kind.equals("break") || kind.equals("hurt") && drawn; }
     static void add(double x, double z, int now) {
-        double length = Math.hypot(x, z); if (length < 1.0E-4 || Pack.DRAWS) { return; }
+        double length = Math.hypot(x, z); if (length < 1.0E-4 || Pack.DRAWS || drawnElsewhere()) { return; }
         if (HITS.size() >= LIMIT) { HITS.remove(0); } HITS.add(new Hit(x / length, z / length, now, now * 31 + HITS.size() * 7));
     }
     /** Where that is as seen by someone looking this way: 0 straight ahead, then clockwise. */

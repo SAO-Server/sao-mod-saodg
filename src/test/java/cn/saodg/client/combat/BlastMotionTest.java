@@ -49,4 +49,13 @@ class BlastMotionTest {
         assertEquals(0, LungeDash.out(0)); assertTrue(LungeDash.out(1) < .5, "It leaves slower than it arrives"); assertEquals(1, LungeDash.out(LungeDash.OUT)); assertEquals(1, LungeDash.out(9));
         double last = 0; for (int age = 0; age <= LungeDash.BACK; age++) { double back = LungeDash.back(age); assertTrue(back >= last); last = back; } assertEquals(1, last);
     }
+    @Test void aPieceKnockedOffARockLeavesItClosed() {
+        var corners = new Vector3f[8]; for (int i = 0; i < 8; i++) { corners[i] = new Vector3f((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2F - 1).mul(.8F + .02F * i); }
+        java.util.List<Vector3f[]> solid = new java.util.ArrayList<>(); for (var face : new int[][] {{2, 6, 7, 3}, {0, 1, 5, 4}, {4, 5, 7, 6}, {1, 0, 2, 3}, {5, 1, 3, 7}, {0, 4, 6, 2}}) { solid.add(new Vector3f[] {corners[face[0]], corners[face[1]], corners[face[2]], corners[face[3]]}); }
+        for (int corner : new int[] {7, 0, 5}) {
+            var way = new Vector3f(corners[corner]).normalize(); var left = BlastChunk.chipped(solid, way, way.dot(corners[corner]) * .7F); assertEquals(solid.size() + 1, left.size()); assertTrue(BlastChunk.normal(left.get(left.size() - 1)).dot(way) > 0, "The new side looks outwards");
+            var sum = new Vector3f(); for (var side : left) { if (side.length > 2) { sum.add(BlastChunk.normal(side)); } } assertEquals(0, sum.length(), 1.0E-4, "All sides together close it"); solid = left;
+        }
+        assertSame(solid, BlastChunk.chipped(solid, new Vector3f(0, 1, 0), 9), "A plane that misses it changes nothing");
+    }
 }

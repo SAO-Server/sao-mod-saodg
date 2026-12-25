@@ -12,7 +12,8 @@ import java.util.List;
 
 /** Something torn out of the struck floor, lit by the blast and cooling as it falls. Vanilla block particles are darkened, so on a bright zone they read as soot. */
 abstract class BlastChip extends TerrainParticle {
-    private static final float VANILLA_SHADE = .6F, COOL_TICKS = 12;
+    /** The glare of the blow is on it for two ticks. Any longer and grey stone looks like sand or cardboard. */
+    private static final float VANILLA_SHADE = .6F, COOL_TICKS = 2.5F;
     /** How many pieces may lie around at once, by quality level. */
     private static final int[] MOST = {60, 300, 900};
     private static final List<BlastChip> ALIVE = new ArrayList<>();
@@ -37,6 +38,6 @@ abstract class BlastChip extends TerrainParticle {
     private void shade() { float heat = heat(); setColor(red * (.85F + .15F * heat), green * (.85F + .07F * heat), blue * (.85F - .07F * heat)); }
     @Override public void tick() { super.tick(); shade(); }
     @Override public int getLightColor(float partial) { return lit(super.getLightColor(partial), age); }
-    /** World light, or the flash of the blow for as long as that is brighter. It fades fast: lamplight turns grey stone to sand. */
+    /** World light, or the flash of the blow for as long as that is brighter. */
     static int lit(int light, int age) { float heat = Math.max(0, 1 - age / COOL_TICKS); return LightTexture.pack(Math.max(LightTexture.block(light), Math.round(14 * heat * heat * heat)), LightTexture.sky(light)); }
 }

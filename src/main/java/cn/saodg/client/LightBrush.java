@@ -17,6 +17,7 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import java.util.List;
+import java.util.Random;
 import java.util.function.Consumer;
 
 /**
@@ -52,6 +53,9 @@ public final class LightBrush {
     private final Matrix4f matrix;
     private final boolean rich;
     private int material, seed;
+    /** Corners of solid shapes in the plain drawing, seven numbers each. They cover what is behind them, so they wait for a batch of their own. */
+    private float[] solid = new float[0];
+    private int filled;
 
     private LightBrush(BufferBuilder out, Matrix4f matrix, boolean rich) { this.out = out; this.matrix = matrix; this.rich = rich; }
     public static void shader(ShaderInstance loaded) { shader = loaded; }
@@ -89,10 +93,15 @@ public final class LightBrush {
         else { RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE); RenderSystem.setShader(GameRenderer::getPositionColorShader); }
         try {
             var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.QUADS, rich ? DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP : DefaultVertexFormat.POSITION_COLOR);
-            shapes.accept(new LightBrush(buffer, matrix, rich)); BufferUploader.drawWithShader(buffer.end());
+            var brush = new LightBrush(buffer, matrix, rich); shapes.accept(brush); BufferUploader.drawWithShader(buffer.end()); brush.solids(buffer);
         } finally {
             RenderSystem.defaultBlendFunc(); RenderSystem.disableBlend(); RenderSystem.enableCull(); RenderSystem.depthMask(true);
         }
+    }
+    /** Plain light can only make a picture brighter, on snow or against the sky nothing would be left of a hard shape. */
+    private void solids(BufferBuilder out) {
+        if (filled == 0) { return; } RenderSystem.defaultBlendFunc(); out.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        for (int i = 0; i < filled; i += 7) { out.vertex(matrix, solid[i], solid[i + 1], solid[i + 2]).color(solid[i + 3], solid[i + 4], solid[i + 5], solid[i + 6]).endVertex(); } BufferUploader.drawWithShader(out.end());
     }
     /** Chooses the surface of what is drawn next. Shapes with different seeds never repeat each other. */
     public LightBrush with(int material, int seed) { this.material = material; this.seed = seed & 255; return this; }
@@ -104,8 +113,11 @@ public final class LightBrush {
         corners++;
         if (rich) {
             out.vertex(matrix, (float) x, (float) y, (float) z).color(Mth.clamp(color.x, 0, 1), Mth.clamp(color.y, 0, 1), Mth.clamp(color.z, 0, 1), Mth.clamp(alpha, 0, 1)).uv((float) u, (float) v).uv2(material, seed).endVertex();
+        } else if (material == SPIKE) {
+            if (filled == solid.length) { solid = java.util.Arrays.copyOf(solid, Math.max(448, solid.length * 2)); }
+            for (double value : new double[] {x, y, z, Mth.clamp(color.x, 0, 1), Mth.clamp(color.y, 0, 1), Mth.clamp(color.z, 0, 1), Mth.clamp(alpha, 0, 1)}) { solid[filled++] = (float) value; }
         } else {
-            float rough = material == FACET || material == ORB || material == SPIKE ? 1 : .5F + .75F * rough(u * 1.7 + seed, v * .8 + seed);
+            float rough = material == FACET || material == ORB ? 1 : .5F + .75F * rough(u * 1.7 + seed, v * .8 + seed);
             out.vertex(matrix, (float) x, (float) y, (float) z).color(Mth.clamp(color.x, 0, 1), Mth.clamp(color.y, 0, 1), Mth.clamp(color.z, 0, 1), Mth.clamp(alpha * rough, 0, 1)).endVertex();
         }
     }
@@ -179,6 +191,36 @@ public final class LightBrush {
         var side = to.subtract(from).cross(from.add(to)); if (side.lengthSqr() < 1.0E-10 || width <= .0003 || alpha <= .003F) { return; } side = side.normalize().scale(width); with(SPIKE, 0);
         if (rich) { vertex(from.subtract(side), color, alpha, 0, -1); vertex(from.add(side), color, alpha, 0, 1); vertex(to.add(side), color, alpha, 1, 1); vertex(to.subtract(side), color, alpha, 1, -1); return; }
         vertex(from.subtract(side), color, alpha, 0, -1); vertex(from.add(side), color, alpha, 0, 1); vertex(to, color, alpha, 1, 0); vertex(to, color, alpha, 1, 0);
+    }
+    /**
+     * One hard-edged line through several places. Neighbouring pieces share the edge between them, so it bends and tapers without a
+     * step. Widths are measured from the middle to the side, {@code rim} is added to them everywhere but at a point.
+     */
+    public void band(Vec3[] at, double[] wide, double rim, Vector3f color, float alpha) {
+        var turn = across(at); if (turn == null || alpha <= .003F) { return; } with(SPIKE, 0);
+        for (int i = 0; i + 1 < at.length; i++) {
+            if (wide[i] <= 0 && wide[i + 1] <= 0) { continue; } var a = turn[i].scale(wide[i] <= 0 ? 0 : wide[i] + rim); var b = turn[i + 1].scale(wide[i + 1] <= 0 ? 0 : wide[i + 1] + rim);
+            vertex(at[i].subtract(a), color, alpha, .1, -1); vertex(at[i].add(a), color, alpha, .1, 1); vertex(at[i + 1].add(b), color, alpha, .1, 1); vertex(at[i + 1].subtract(b), color, alpha, .1, -1);
+        }
+    }
+    /** The way across a line at each of its places, turned to the camera and never flipped over between two of them; null if it has none. */
+    public static Vec3[] across(Vec3[] at) {
+        var turn = new Vec3[at.length];
+        for (int i = 0; i < at.length; i++) {
+            var run = at[Math.min(at.length - 1, i + 1)].subtract(at[i]).normalize().add(at[i].subtract(at[Math.max(0, i - 1)]).normalize()); var side = run.cross(at[i]); if (side.lengthSqr() < 1.0E-8) { return null; }
+            turn[i] = side.normalize(); if (i > 0 && turn[i].dot(turn[i - 1]) < 0) { turn[i] = turn[i].scale(-1); }
+        }
+        return turn;
+    }
+    /** Light bursting out in all directions. Where a disc could only be a flat paper sun it is a star of eight solid rays, which gets smaller instead of paler. */
+    public void rays(Vec3 at, double radius, Vector3f color, float alpha) {
+        if (alpha <= .003F || at.lengthSqr() < 1.0E-4) { return; } if (rich) { material = RAYS; disc(at, radius, color, alpha); return; }
+        double left = radius * Math.sqrt(Math.min(1, alpha)); var right = level(at); var up = at.normalize().cross(right).normalize(); Vector3f[] heat = {color, new Vector3f(color).lerp(WHITE, .85F)}; int salt = seed;
+        for (int layer = 0; layer < 2; layer++) {
+            var random = new Random(salt * 31L + 5);
+            for (int i = 0; i < 8; i++) { double turn = (i + .5 * random.nextDouble()) * Math.PI / 4, reach = left * (i % 2 == 0 ? .58 + .20 * random.nextDouble() : .28 + .12 * random.nextDouble()); spike(at, at.add(around(right, up, turn).scale(reach * (layer == 0 ? 1 : .72))), left * (layer == 0 ? .050 : .026), heat[layer], 1); }
+        }
+        seed = salt;
     }
     /** Upright sheet over one stretch of floor. */
     public void sheet(Vec3 from, Vec3 to, double height, double start, double end, Vector3f color, float fromAlpha, float toAlpha) {

@@ -89,7 +89,7 @@ public final class CombatEffectsRenderer {
                 GlowPass.light(boss.getPosition(partial).add(0, boss.getBbHeight() * .5, 0).subtract(camera), 5, CombatPalette.SEAL.tint(), .55 * size);
             }
         }));
-        if (cues.stream().anyMatch(cue -> Discharge.shown(cue, clock, partial))) { GlowPass.paint(() -> blended(false, () -> plain(out -> { for (var cue : cues) { if (Discharge.shown(cue, clock, partial)) { new Discharge(out, matrix, camera, cue, clock, partial).paint(); } } }))); }
+        if (cues.stream().anyMatch(cue -> Discharge.shown(cue, clock, partial))) { GlowPass.paint(() -> blended(false, () -> { for (var cue : cues) { if (Discharge.shown(cue, clock, partial)) { new Discharge(matrix, camera, cue, clock, partial).paint((bright, shapes) -> { float burn = glow ? bright : 1; RenderSystem.setShaderColor(burn, burn, burn, 1); try { plain(shapes); } finally { RenderSystem.setShaderColor(1, 1, 1, 1); } }); } } })); }
         LightBrush.draw(matrix, brush -> {
             for (Entity entity : client.level.entitiesForRendering()) { if (entity instanceof DungeonEnemy boss && boss.isAlive() && boss.sentinelPhase() == 3) { BlastLight.aura(brush, boss, camera, clock % 24000 + partial, partial); } }
             for (var cue : cues) { BlastLight.paint(brush, client, camera, cue, clock, partial); }
@@ -184,12 +184,21 @@ public final class CombatEffectsRenderer {
             puff.paint(out, camera, time, BlastDust.brightness(block, sky, day, gamma), flash);
         }
     }
-    /** A cloud without the mod's shaders: a soft lump with an uneven rim, lighter on top, thin where it touches the floor. */
+    /** A cloud without the mod's shaders. One large lump would stand in front of the sky like a brown sun, so it is a handful of small ones that drift apart as it swells and shrink as it thins. */
     private static void cloud(BufferBuilder out, Matrix4f matrix, Vec3 at, double floor, double radius, Vector3f color, float alpha, int seed) {
-        if (alpha <= .01F || at.lengthSqr() < .04) { return; } int spokes = 14; var right = LightBrush.level(at); var up = right.cross(at.normalize()).normalize(); if (up.y < 0) { up = up.scale(-1); }
+        if (alpha <= .01F || at.lengthSqr() < .04) { return; } if (radius < .4) { lump(out, matrix, at, floor, radius, color, alpha, seed); return; }
+        var right = LightBrush.level(at); double left = .30 + .70 * Math.sqrt(Math.min(1, alpha / .7F));
+        for (int i = 0; i < 6; i++) {
+            double turn = seed * .7 + i * 2.39996, away = radius * (.16 + .13 * i), size = radius * (.40 - .035 * i) * left; float shade = .93F + .05F * (i % 3);
+            lump(out, matrix, at.add(right.scale(Math.cos(turn) * away)).add(0, Math.sin(turn) * away * .62, 0), floor, size, new Vector3f(color).mul(shade), Math.min(.92F, alpha * 1.25F + .10F), seed + i * 37);
+        }
+    }
+    /** A soft lump with an uneven rim, lighter on top, thin where it touches the floor. */
+    private static void lump(BufferBuilder out, Matrix4f matrix, Vec3 at, double floor, double radius, Vector3f color, float alpha, int seed) {
+        if (alpha <= .01F || at.lengthSqr() < .04) { return; } int spokes = 10; var right = LightBrush.level(at); var up = right.cross(at.normalize()).normalize(); if (up.y < 0) { up = up.scale(-1); }
         double[][] ring = new double[spokes + 1][]; for (int i = 0; i <= spokes; i++) { double turn = i % spokes * Math.PI * 2 / spokes, far = radius * (.72 + .50 * LightBrush.rough(Math.cos(turn) * 1.7 + seed, Math.sin(turn) * 1.7 + seed * .7)); ring[i] = new double[] {Math.cos(turn) * far, Math.sin(turn) * far}; }
         for (int i = 0; i < spokes; i++) { for (int band = 0; band < 2; band++) {
-            double in = band * .52, end = band == 0 ? .52 : 1; float near = band == 0 ? 1 : .74F, rim = band == 0 ? .74F : 0;
+            double in = band * .66, end = band == 0 ? .66 : 1; float near = band == 0 ? 1 : .88F, rim = band == 0 ? .88F : 0;
             puff(out, matrix, at, right, up, ring[i], in, floor, color, alpha * near, radius); puff(out, matrix, at, right, up, ring[i], end, floor, color, alpha * rim, radius);
             puff(out, matrix, at, right, up, ring[i + 1], end, floor, color, alpha * rim, radius); puff(out, matrix, at, right, up, ring[i + 1], in, floor, color, alpha * near, radius);
         } }

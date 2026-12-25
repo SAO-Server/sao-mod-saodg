@@ -238,10 +238,10 @@ public final class CombatEffectsClient {
             double up = circle && boss ? .40 + RANDOM.nextDouble() * .13 : .26 + RANDOM.nextDouble() * .14;
             debris(level, cue, at[0] * reach, at[1] * reach, outward.scale(.05 + RANDOM.nextDouble() * .13), up, (boss ? .16F : .10F) + RANDOM.nextFloat() * RANDOM.nextFloat() * (boss ? .42F : .16F));
         }
-        for (int i = 0, slabs = circle ? count(boss ? 17 : 8) : 0; i < slabs; i++) {
-            double angle = (i + RANDOM.nextDouble() * .7) * Math.PI * 2 / slabs, reach = zone.extent() * (.66 + .24 * RANDOM.nextDouble()), side = Math.sin(angle) * reach, along = Math.cos(angle) * reach; var at = struck(cue, side, along); var block = BlockPos.containing(at.x, at.y - .05, at.z);
+        for (int i = 0, slabs = circle ? count(boss ? 28 : 12) : 0; i < slabs; i++) {
+            double angle = (i + RANDOM.nextDouble() * .7) * Math.PI * 2 / slabs, reach = zone.extent() * (.60 + .32 * RANDOM.nextDouble()), side = Math.sin(angle) * reach, along = Math.cos(angle) * reach; var at = struck(cue, side, along); var block = BlockPos.containing(at.x, at.y - .05, at.z);
             if (level.getBlockState(block).getRenderShape() == RenderShape.INVISIBLE || tooFar(at) || BlastChip.full() || Math.abs(at.y - cue.effect.origin().y) > .6) { continue; }
-            var out = cue.effect.point(Math.sin(angle), Math.cos(angle)).subtract(cue.effect.origin()); Minecraft.getInstance().particleEngine.add(new RaisedSlab(level, cue, at, out, level.getBlockState(block), block, (boss ? .62F : .38F) + RANDOM.nextFloat() * (boss ? .5F : .25F)));
+            var out = cue.effect.point(Math.sin(angle), Math.cos(angle)).subtract(cue.effect.origin()); Minecraft.getInstance().particleEngine.add(new RaisedSlab(level, cue, at, out, level.getBlockState(block), block, (boss ? .36F : .26F) + RANDOM.nextFloat() * RANDOM.nextFloat() * (boss ? .46F : .22F)));
         }
     }
     /** Dust thrown up by a blow. It rolls outwards along the floor ahead of the light, so the blow has size from any angle. */
@@ -279,6 +279,11 @@ public final class CombatEffectsClient {
         double left = Math.max(0, 1 - age / 5.0); if (left <= 0) { return; }
         for (int i = 0, count = count((int) Math.ceil(12 * left)); i < count; i++) { double out = RANDOM.nextDouble() * 2 - 1; dust(level, cue, side + out * .55, along + .35, new Vec3(out * .20, 0, .10 + RANDOM.nextDouble() * .26 * left), .02 + RANDOM.nextDouble() * .09, .40F + RANDOM.nextFloat() * .55F, .88F, 16 + RANDOM.nextInt(14), .15F); }
         for (int i = 0, count = count((int) Math.ceil(7 * left)); i < count; i++) { double out = RANDOM.nextDouble() * 2 - 1; debris(level, cue, side + out * .45, along + .4, new Vec3(out * .12, 0, .10 + RANDOM.nextDouble() * .18), .14 + RANDOM.nextDouble() * .18, .05F + RANDOM.nextFloat() * .13F); }
+    }
+    /** A heavy step back out of a lunge: dust from under both feet, most of it forward, where the weight comes from. */
+    static void tread(ClientLevel level, CombatCue cue, double along, double weight) {
+        for (int i = 0, count = count((int) Math.ceil(9 * weight)); i < count; i++) { double out = RANDOM.nextDouble() * 2 - 1; dust(level, cue, out * .40, along + .1, new Vec3(out * .15, 0, .03 + RANDOM.nextDouble() * .16), .02 + RANDOM.nextDouble() * .05, .30F + RANDOM.nextFloat() * .32F, .82F, 13 + RANDOM.nextInt(10), 0); }
+        for (int i = 0, count = count((int) Math.ceil(4 * weight)); i < count; i++) { double out = RANDOM.nextDouble() * 2 - 1; debris(level, cue, out * .35, along, new Vec3(out * .10, 0, .05 + RANDOM.nextDouble() * .10), .10 + RANDOM.nextDouble() * .12, .04F + RANDOM.nextFloat() * .06F); }
     }
     /** It went past: the floor beside whoever stepped aside is swept along with it. */
     static void gust(ClientLevel level, CombatCue cue, double side, double along) {

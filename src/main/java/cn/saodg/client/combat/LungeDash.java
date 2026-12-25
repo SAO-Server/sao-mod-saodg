@@ -2,6 +2,7 @@ package cn.saodg.client.combat;
 
 import cn.saodg.domain.encounter.AttackZone;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -11,13 +12,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Throws the body of a lunging enemy down its lane: out within two ticks, so that it arrives together with the blow, two ticks at
- * the end of its reach, right in front of whoever it struck, then back in three heavy steps, most of the way with the first. The server leaves the attacker where it stands and tests the hit from there. This client only
+ * Throws the body of a lunging enemy down its lane: out within two ticks, so that it arrives together with the blow, four ticks
+ * at the end of its reach, right in front of whoever it struck, then back in three heavy steps, most of the way with the first. The server leaves the attacker where it stands and tests the hit from there. This client only
  * moves its own copy, so picture, shadow and the box under the crosshair stay in one place, and it always returns to where the
  * server has it. Nothing is sent, and nothing about the hit depends on it.
  */
 public final class LungeDash {
-    static final int OUT = 2, HOLD = 2, BACK = 13;
+    static final int OUT = 2, HOLD = 4, BACK = 11;
     /** Ticks after which the body goes back although no outcome was heard. */
     private static final int PATIENCE = 14, GHOST = 6;
     /** It stops an arm and a blade in front of whoever it reaches, close enough to touch and far enough to be seen whole. */
@@ -32,7 +33,7 @@ public final class LungeDash {
     private static final double FREE = .55;
 
     private static final class Dash {
-        final CombatCue cue; final Vec3 home, way; final int start; double far, share, from; int landed = -1, back = -1;
+        final CombatCue cue; final Vec3 home, way; final int start; double far, share, from, lift; int stepped; int landed = -1, back = -1;
         Dash(CombatCue cue, Vec3 home, int start) { this.cue = cue; this.home = home; this.start = start; way = new Vec3(cue.effect.facingX(), 0, cue.effect.facingZ()); }
     }
     private static final Map<Integer, Dash> DASHES = new HashMap<>();
@@ -60,8 +61,16 @@ public final class LungeDash {
             dash.share = dash.from * (1 - back(clock - dash.back + 1));
             // It walks back. The game moves legs only for what it moves itself.
             if (dash.far > .5 && dash.share > .02) { body.walkAnimation.setSpeed(.34F); }
+            // Every step comes down in dust.
+            int step = (int) ((clock - dash.back + 1) / (double) BACK * (STEPS.length - 1) + .35); if (dash.far > .5 && step > dash.stepped && step < STEPS.length) { dash.stepped = step; CombatEffectsClient.tread(level, dash.cue, dash.far * dash.share, step == 1 ? 1 : .6); }
         }
-        var at = dash.home.add(dash.way.scale(dash.far * dash.share)); body.setPos(at.x, at.y, at.z); return dash.back >= 0 && dash.share <= 0;
+        // The blow throws whoever it hits off the ground. In their own eyes the body that struck them goes up with them, as after a charge, or it would drop out of the picture.
+        double rise = dash.back < 0 && dash.landed >= 0 ? risen(dash) : 0; dash.lift = rise > 0 ? rise : dash.lift * .5;
+        var at = dash.home.add(dash.way.scale(dash.far * dash.share)); body.setPos(at.x, at.y + (dash.lift < .01 ? 0 : dash.lift), at.z); return dash.back >= 0 && dash.share <= 0;
+    }
+    private static double risen(Dash dash) {
+        var client = Minecraft.getInstance(); var player = client.player; if (player == null || player.hurtTime <= 0 || !client.options.getCameraType().isFirstPerson() || Math.abs(player.getY() - dash.home.y) > 2.5) { return 0; }
+        double[] at = CombatEffectsClient.local(dash.cue.effect, player.position()); return dash.cue.effect.zone().distance(at[0], at[1]) < .7 ? Mth.clamp((player.getY() - dash.home.y) * .85, 0, 1.4) : 0;
     }
     /** Share of the dash that is done after this many ticks. */
     static double out(int age) { return age <= 0 ? 0 : age >= OUT ? 1 : .42; }
