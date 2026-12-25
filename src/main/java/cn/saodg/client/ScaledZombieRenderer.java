@@ -1,13 +1,18 @@
 package cn.saodg.client;
 
+import cn.saodg.client.combat.LungeDash;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.ZombieModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.AbstractZombieRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.monster.Zombie;
 
@@ -32,6 +37,18 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
         super.setupRotations(entity, pose, age, yaw, partialTick);
         float lean = entity instanceof DungeonEnemy enemy && entity.deathTime == 0 ? AttackPoses.of(enemy, partialTick).lean() : 0;
         if (lean != 0) { pose.mulPose(Axis.XP.rotation(-lean)); }
+    }
+
+    /** A lunge leaves one afterimage behind: the same body in the pose it has now, warm, thin and soon gone. */
+    @Override
+    public void render(Zombie entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+        super.render(entity, yaw, partialTick, pose, buffers, light);
+        var ghost = LungeDash.ghost(entity, partialTick); if (ghost == null || entity.isInvisible()) { return; }
+        pose.pushPose(); pose.translate(ghost.offset().x, ghost.offset().y, ghost.offset().z);
+        setupRotations(entity, pose, entity.tickCount + partialTick, Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot), partialTick);
+        pose.scale(-1, -1, 1); scale(entity, pose, partialTick); pose.translate(0, -1.501F, 0);
+        model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(getTextureLocation(entity))), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1, .84F, .56F, ghost.alpha());
+        pose.popPose();
     }
 
     static final class Model extends ZombieModel<Zombie> {

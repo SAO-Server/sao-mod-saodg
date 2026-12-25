@@ -217,7 +217,7 @@ public final class SentinelCombatService {
         return distance;
     }
     private boolean safeMovement(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, Vec3 from, Vec3 to) {
-        if (from.distanceToSqr(to) > 1 + 1.0E-6) { return false; }
+        if (from.distanceToSqr(to) > SentinelCharge.RUN * SentinelCharge.RUN + 1.0E-6) { return false; }
         int samples = Math.max(1, (int) Math.ceil(from.distanceTo(to) * 4)); if (samples > 8) { return false; }
         for (int i = 0; i <= samples; i++) { if (!safePoint(run, room, boss, from.lerp(to, i / (double) samples))) { return false; } }
         return true;

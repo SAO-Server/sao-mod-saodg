@@ -140,6 +140,9 @@ vec2 wave(float behind, vec2 direction, float radius, float fade, float seed) {
     return vec2(front, torn);
 }
 
+/** Share of its time a charge needs for this share of its way: it gathers speed over the first half. See SentinelCharge. */
+float reached(float way) { return way < 0.3333 ? sqrt(way * 0.75) : way * 0.75 + 0.25; }
+
 void main() {
     int mode = int(Zone.w + 0.5);
     float progress = Timing.x, seconds = Timing.z, flash = Hot.a, seed = Age.y;
@@ -163,7 +166,9 @@ void main() {
 
     float outline = (1.0 - inside) * (1.0 - smoothstep(0.09, 0.13 + aa, d)) * 0.72 + (1.0 - inside) * exp(-max(d, 0.0) * 6.0) * 0.30;
 
-    if (mode == WINDUP) {
+    // Ahead of a charging body the lane is still a warning, and stays exactly the one it was in its last tick.
+    bool charge = mode == DASH; float passed = progress; if (charge) { progress = 1.0; }
+    if (mode == WINDUP || charge) {
         // Anyone who cannot tell the colours apart still sees a sign, and an edge that is whole, striped or dashed.
         bool leave = Mark.w > 1.5 && Mark.w < 2.5, stop = Mark.w > 2.5;
         float off = glyph(local), blur = clamp(fwidth(off) * 1.1, 0.006, 0.12), shown = (1.0 - smoothstep(-blur, blur, off)) * inside, shadow = (1.0 - smoothstep(0.03, 0.13 + blur, off)) * inside;
@@ -210,6 +215,15 @@ void main() {
         light = mix(light, 0.95 + 0.25 * rise, band * tape); light = mix(light, 0.12, band * (1.0 - tape));
         light = max(light, dash * 1.1); body = mix(body, 0.0, shadow * (1.0 - shown) * 0.6);
         color = mix(color, mix(Hot.rgb, vec3(1.0), 0.55), shown);
+        if (charge) {
+            // The body eats it: colour and signs end at its feet, two ticks behind it there is only broken floor.
+            float gap = (passed - swept) * Zone.y, smoke = fbm(vec2(local.x * 2.6, local.y * 0.8 - seconds * 5.0) + seed), ahead = 1.0 - smoothstep(-0.12, 0.22, gap + (smoke - 0.5) * 0.45);
+            float near = step(0.0, gap) * exp(-max(gap, 0.0) * 1.1), eaten = near * smoothstep(gap / Zone.y * 1.25 - 0.10, gap / Zone.y * 1.25 + 0.22, smoke);
+            // A bow wave: the middle runs ahead of the sides.
+            float bow = gap - abs(local.x) * 0.55 + (smoke - 0.5) * 0.5, front = bow > 0.0 ? exp(-bow * 2.2) : exp(bow * 8.0);
+            body = body * ahead + inside * 0.42 * eaten * (0.5 + smoke); ink = ink * ahead + outline * near * 0.6;
+            light = light * ahead + inside * (eaten * (0.45 + 0.75 * smoke) + front * (0.5 + 0.9 * smoke)) + line(d + 0.05, 0.035, aa) * 0.6 * near;
+        }
     } else if (mode == IMPACT) {
         float fade = 1.0 - progress, burst = exp(-Age.x * 0.75), hot = alight(Age.x);
         // The filled zone is the warning. The blow breaks it: within two ticks its light has run off the plates into the seams
@@ -237,7 +251,7 @@ void main() {
     } else if (mode == SCAR) {
         // Broken stone: a burnt patch with ragged edges, cracks that glow while hot, plates left standing at angles.
         // It is torn open over the whole width of the blow, darker than any warning, so everyone still sees where it hit.
-        float since = Age.x - Timing.w * clamp(swept, 0.0, 1.0), open = progress, heat = max(alight(since), 0.34 * exp(-since * 0.14)), reach = Zone.y * (Zone.x > 0.5 ? 0.92 : 0.96);
+        float since = Age.x - Timing.w * reached(clamp(swept, 0.0, 1.0)), open = progress, heat = max(alight(since), 0.34 * exp(-since * 0.14)), reach = Zone.y * (Zone.x > 0.5 ? 0.92 : 0.96);
         vec2 warp = local + (vec2(noise(local * 1.9 + seed), noise(local * 1.9 + seed + 31.0)) - 0.5) * 0.55;
         float rough = fbm(local * 1.25 + seed), out0 = radius / Zone.y;
         float burnt = (1.0 - smoothstep(0.42, 0.98, out0 + (rough - 0.5) * 0.75)) * inside;
@@ -285,17 +299,6 @@ void main() {
         light = glow * holds * (0.35 + 0.65 * flash);
         pale = max(tilt, 0.0) * 0.62 * torn * inside * (1.0 - broken);
         ink = max(max(max(burnt * (0.36 + 0.42 * rough), broken * 0.93), max(-tilt, 0.0) * 0.85 * near * inside) * holds, width * inside * (0.50 + 0.30 * (1.0 - lot) + 0.34 * (rough - 0.5)));
-    } else if (mode == DASH) {
-        // Ahead of the body the lane still hurts and keeps its colour; two ticks behind it there is only broken floor.
-        float gap = progress - swept, tail = gap >= 0.0 ? 1.0 : 0.0, ahead = 1.0 - tail, near = tail * exp(-max(gap, 0.0) * Zone.y * 0.95);
-        float smoke = fbm(vec2(local.x * 2.6, local.y * 0.8 - seconds * 5.0) + seed), streaks = smoothstep(0.55, 0.92, noise(vec2(local.x * 11.0 + seed, local.y * 0.55 - seconds * 7.0)));
-        float eaten = tail * smoothstep(gap * 1.25 - 0.10, gap * 1.25 + 0.22, smoke);
-        // A bow wave: the middle runs ahead of the sides.
-        float bow = (gap * Zone.y) - abs(local.x) * 0.55 + (smoke - 0.5) * 0.5, front = bow > 0.0 ? exp(-bow * 2.2) : exp(bow * 8.0);
-        color = Hot.rgb;
-        body = inside * (0.16 * ahead + 0.42 * near * eaten * (0.5 + smoke));
-        light = inside * (near * eaten * (0.45 + 0.75 * smoke) + front * (0.7 + 1.1 * smoke) + streaks * eaten * near * 0.9 + exp(d * 3.2) * 0.22 * ahead) + line(d + 0.05, 0.035, aa) * (0.75 * ahead + 0.8 * near);
-        ink = outline * max(ahead, near);
     } else if (mode == BREAK) {
         // The zone shatters like glass: plates catch the light at different angles and drop out one by one.
         float grain = noise(local * 3.4 + seed), left = hash(hex.xy + seed) * 0.72 + 0.28 - progress * 1.08 + (grain - 0.5) * 0.10;
@@ -378,7 +381,7 @@ void main() {
     // Mostly opaque light: purely additive colour turns white over a bright floor. The shell stays airy.
     float cover = clamp(body + light * (mode == SHELL ? 0.60 : 0.85), 0.0, 1.0);
     vec3 lit = color * (body + min(light, 1.0)) + mix(color, WHITE_HOT, 0.8) * max(light - 0.75, 0.0) * 0.9;
-    if (mode == WINDUP) {
+    if (mode == WINDUP || charge) {
         // Drawn straight onto the picture: clipped channel by channel, gold would turn lemon and cyan white.
         float high = max(lit.r, max(lit.g, lit.b));
         if (high > 1.0) { lit = mix(lit / high, vec3(1.0, 0.98, 0.92), clamp((high - 1.25) * 0.32, 0.0, 0.5)); }

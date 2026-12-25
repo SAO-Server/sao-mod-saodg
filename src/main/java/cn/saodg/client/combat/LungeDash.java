@@ -1,0 +1,82 @@
+package cn.saodg.client.combat;
+
+import cn.saodg.domain.encounter.AttackZone;
+import cn.saodg.platform.forge.entity.DungeonEnemy;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Throws the body of a lunging enemy down its lane: out within two ticks, so that it arrives together with the blow, two ticks at
+ * the end of its reach, then back. The server leaves the attacker where it stands and tests the hit from there. This client only
+ * moves its own copy, so picture, shadow and the box under the crosshair stay in one place, and it always returns to where the
+ * server has it. Nothing is sent, and nothing about the hit depends on it.
+ */
+public final class LungeDash {
+    static final int OUT = 2, HOLD = 2, BACK = 6;
+    /** Ticks after which the body goes back although no outcome was heard. */
+    private static final int PATIENCE = 14, GHOST = 6;
+    /** It stops an arm and a blade in front of whoever it reaches, close enough to touch and far enough to be seen whole. */
+    static final double GAP = 1.75, FARTHEST = 3;
+    /** Share of the lane it covers when nobody stands in it. */
+    private static final double FREE = .55;
+
+    private static final class Dash {
+        final CombatCue cue; final Vec3 home, way; final int start; double far, share, from; int landed = -1, back = -1;
+        Dash(CombatCue cue, Vec3 home, int start) { this.cue = cue; this.home = home; this.start = start; way = new Vec3(cue.effect.facingX(), 0, cue.effect.facingZ()); }
+    }
+    private static final Map<Integer, Dash> DASHES = new HashMap<>();
+
+    static void clear() { DASHES.clear(); }
+    /** After the entities have moved: the way from their last place to this one is what gets drawn. */
+    static void tick(ClientLevel level, int clock) {
+        for (var cue : CombatEffectsClient.CUES.values()) {
+            if (cue.mode != CombatCue.Mode.WINDUP || cue.boss() || cue.effect.zone().shape() != AttackZone.Shape.LANE || !cue.due(clock, OUT)) { continue; }
+            if (level.getEntity(cue.effect.entity()) instanceof DungeonEnemy enemy && enemy.isAlive()) { DASHES.computeIfAbsent(enemy.getId(), id -> new Dash(cue, served(enemy), clock)); }
+        }
+        DASHES.entrySet().removeIf(entry -> { var body = level.getEntity(entry.getKey()); return !(body instanceof DungeonEnemy enemy) || !enemy.isAlive() || over(level, enemy, entry.getValue(), clock); });
+    }
+    private static boolean over(ClientLevel level, DungeonEnemy body, Dash dash, int clock) {
+        // The server has moved it itself: that place wins.
+        if (served(body).distanceToSqr(dash.home) > .01) { return true; }
+        int age = clock - dash.start + 1; var mode = dash.cue.mode;
+        if (dash.back < 0) {
+            if (mode == CombatCue.Mode.IMPACT && dash.landed < 0) { dash.landed = clock; }
+            boolean done = dash.landed >= 0 && clock - Math.max(dash.landed, dash.start + OUT - 1) > HOLD, called = mode != CombatCue.Mode.IMPACT && mode != CombatCue.Mode.WINDUP;
+            if (done || called || age > PATIENCE) { dash.back = clock; dash.from = dash.share; }
+        }
+        if (dash.back < 0) { if (age <= OUT) { dash.far = reach(level, body, dash); } dash.share = out(age); } else { dash.share = dash.from * (1 - back(clock - dash.back + 1)); }
+        var at = dash.home.add(dash.way.scale(dash.far * dash.share)); body.setPos(at.x, at.y, at.z); return dash.back >= 0 && dash.share <= 0;
+    }
+    /** Share of the dash that is done after this many ticks. */
+    static double out(int age) { return age <= 0 ? 0 : age >= OUT ? 1 : .42; }
+    static double back(int age) { return Mth.smoothstep(Mth.clamp(age / (double) BACK, 0, 1)); }
+    /** Where the last word of the server has it. */
+    private static Vec3 served(Entity body) { return body.getPositionCodec().decode(0, 0, 0); }
+    private static double reach(ClientLevel level, Entity body, Dash dash) {
+        var zone = dash.cue.effect.zone(); double far = Double.MAX_VALUE;
+        for (var player : level.players()) {
+            if (!player.isAlive() || player.isSpectator() || Math.abs(player.getY() - dash.home.y) > 2.5) { continue; }
+            double[] at = CombatEffectsClient.local(dash.cue.effect, player.position()); if (zone.distance(at[0], at[1]) < .4) { far = Math.min(far, at[1] - GAP); }
+        }
+        far = Mth.clamp(far == Double.MAX_VALUE ? zone.extent() * FREE : far, 0, FARTHEST); double free = 0; var box = body.getDimensions(body.getPose()).makeBoundingBox(dash.home);
+        // Never into a wall, never out over an edge.
+        while (free < far) { double next = Math.min(far, free + .25); var there = box.move(dash.way.scale(next)); if (!level.noCollision(body, there) || level.noCollision(body, there.move(0, -.6, 0))) { break; } free = next; }
+        return free;
+    }
+    /** How far along its lane the body comes to a stop; NaN when it is not on its way. */
+    static double reached(int entity) { var dash = DASHES.get(entity); return dash == null ? Double.NaN : dash.far; }
+
+    /** What the body leaves behind on its way out. @param offset from where the body is drawn now */
+    public record Ghost(Vec3 offset, float alpha) {}
+    /** Null for everyone who is not in the middle of a lunge. */
+    public static Ghost ghost(Entity body, float partial) {
+        var dash = DASHES.get(body.getId()); if (dash == null || dash.far < .5) { return null; } float age = CombatEffectsClient.clock - dash.start + partial, left = 1 - age / GHOST; if (left <= 0) { return null; }
+        return new Ghost(dash.home.add(dash.way.scale(dash.far * .28)).subtract(body.getPosition(partial)), .55F * left * Math.min(1, age * 1.5F));
+    }
+    private LungeDash() {}
+}

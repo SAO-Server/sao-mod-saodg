@@ -54,7 +54,11 @@ public final class BlastLight {
     private Vec3 point(double side, double along, double height) { return effect.point(side, along).subtract(camera).add(0, height, 0); }
     private Random random(int salt) { return new Random(cue.seed * 31L + salt); }
 
-    private void edge() { float heat = progress * progress; curtain(.34 + .46 * heat, mix(colors.tint(), colors.hot(), heat), (.34F + .46F * heat) * opacity); }
+    private void edge() {
+        // Ahead of a charge the edge keeps burning as it did in the last tick of the warning, behind it there is nothing left to warn of.
+        if (cue.mode == CombatCue.Mode.DASH) { curtain(.62, colors.hot(), .62F * opacity, progress * extent); return; }
+        float heat = progress * progress; curtain(.34 + .46 * heat, mix(colors.tint(), colors.hot(), heat), (.34F + .46F * heat) * opacity);
+    }
     private void windup() {
         float heat = progress * progress; var color = mix(colors.tint(), colors.hot(), heat); if (!GlowPass.collecting()) { edge(); }
         var source = client.level.getEntity(effect.entity()); if (source == null) { return; }
@@ -136,24 +140,20 @@ public final class BlastLight {
         brush.vertex(blade(u, v, tail, head, half, outer, height, rise), mix(mix(colors.hot(), PALE, .25), colors.tint(), v * 1.5), plain, u, v);
     }
 
-    /** A lunge: a lance of light down the lane, air rings where it breaks through, strands torn along with it. */
+    /**
+     * A lunge is the body itself, see {@link LungeDash}: nothing may stand between it and whoever it comes for. Light only shows
+     * the wind along both sides of the lane and the point where the blade stops.
+     */
     private void thrust() {
-        float life = 6.5F; GlowPass.light(point(0, extent * (.25 + .6 * ease(age / 2.1)), 1.2), extent * .75 + 1.5, colors.blast(), 1.3 * fading()); if (age < life) {
-            double tip = extent * 1.02 * ease(age / 2.1), tail = extent * lazy((age - 1.2) / (life - 1.5)); float power = (float) (1 - Math.pow(age / life, 2.2)); double height = 1.15, wide = .34 * (1 - .5 * age / life), mid = tail + (tip - tail) * .72;
-            brush.with(LightBrush.STREAK, cue.seed); brush.streak(point(0, tail, height), point(0, mid, height), .02, wide, colors.blast(), power * .25F, power, 0); brush.streak(point(0, mid, height), point(0, tip, height), wide, .01, mix(colors.blast(), PALE, .4), power, power, mid - tail);
-            brush.streak(point(0, tail + (tip - tail) * .3, height), point(0, tip, height), .01, .09, PALE, 0, power, 4);
-            var random = random(3);
-            for (int i = 0, strands = FxSettings.pieces(9) + FxSettings.extra(7); i < strands; i++) {
-                double side = (random.nextDouble() * 2 - 1) * zone.width() * .85, high = .25 + random.nextDouble() * 1.5, lag = random.nextDouble() * 1.6, from = extent * lazy((age - lag - 1.6) / 6), to = extent * (.75 + .25 * random.nextDouble()) * ease((age - lag * .6) / 2.4), pull = 1 - .55 * to / extent;
-                if (to > from) { brush.with(LightBrush.STREAK, cue.seed + i * 13).streak(point(side, from, high), point(side * pull, to, height + (high - height) * pull), i < 9 ? .008 : .003, i < 9 ? .045 : .016, mix(colors.blast(), PALE, random.nextDouble() * .6), 0, power * .8F, i); }
-            }
+        double body = LungeDash.reached(effect.entity()), tip = Math.min(extent * .96, (Double.isNaN(body) ? extent * .55 : body) + 1.15); if (cue.passing < 0) { cue.passing = tip; } tip = cue.passing;
+        GlowPass.light(point(0, tip, 1), 3.4, colors.blast(), .8 * fading()); var random = random(3);
+        for (int i = 0, strands = FxSettings.pieces(8) + FxSettings.extra(6); age < 4.5F && i < strands; i++) {
+            double side = (i % 2 * 2 - 1) * zone.width() * (.72 + .26 * random.nextDouble()), high = .12 + random.nextDouble() * 1.1, from = tip * lazy((age + .4) / 4), to = tip * (.55 + .4 * random.nextDouble()) * ease((age + 1.2) / 2.2);
+            if (to > from) { brush.with(LightBrush.STREAK, cue.seed + i * 13).streak(point(side, from, high), point(side, to, high), .003, i < 8 ? .020 : .010, mix(colors.blast(), PALE, random.nextDouble() * .6), 0, .75F * (1 - age / 4.5F), i); }
         }
-        var right = effect.point(1, 0).subtract(effect.origin()); var up = new Vec3(0, 1, 0);
-        for (int i = 0; i < 3; i++) {
-            double along = extent * (.30 + .28 * i); float t = age - (.5F + .45F * i); if (t <= 0 || t > 7) { continue; } float left = 1 - t / 7;
-            brush.with(LightBrush.RING, cue.seed + i * 29).ring(point(0, along + .5 * ease(t / 7), 1.15), right, up, (.18 + .75 * ease(t / 5)) * (1 - .14 * i), .10 + .10 * t / 7, mix(PALE, colors.blast(), .45), left * left * .9F);
-        }
-        sparks(point(0, extent * .92, 1), effect.point(0, 1).subtract(effect.origin()), 12, .5, .04, 12, SPARK, 50, 1.6F);
+        if (age < 3) { brush.with(LightBrush.RAYS, cue.seed).disc(point(0, tip, 1.05), .42 + .20 * ease(age / 2), mix(colors.blast(), PALE, .4), (float) Math.exp(-age * .8) * (.25F + .75F * flash)); }
+        if (age < 6) { float left = 1 - age / 6; brush.with(LightBrush.RING, cue.seed + 29).ring(point(0, tip, 1.05), effect.point(1, 0).subtract(effect.origin()), new Vec3(0, 1, 0), .18 + .62 * ease(age / 4), .05 + .07 * age / 6, mix(PALE, colors.blast(), .45), left * left * .7F); }
+        sparks(point(0, tip, 1), effect.point(0, 1).subtract(effect.origin()), 12, .5, .04, 12, SPARK, 50, 0);
     }
 
     /** A blow into the floor: a white core, jets of hot dirt, a wall of fire racing up the edge. */
@@ -177,6 +177,7 @@ public final class BlastLight {
 
     /** A charge ploughs the air: two torn sheets thrown off the shoulders, strands dragged behind. */
     private void dash() {
+        if (!GlowPass.collecting()) { edge(); }
         // The body arrives a few ticks after the server's clock; the fire stays on its shoulders until then.
         double front = progress * extent; float over = age - cue.length() - 3, power = progress < .985F && over < 0 ? 1 : Math.max(0, 1 - Math.max(over + 3, 0) / 3); if (power <= 0) { return; }
         GlowPass.light(point(0, Math.max(.3, front - .4), 1), 4.5, colors.blast(), 1.1 * power);
@@ -295,17 +296,20 @@ public final class BlastLight {
     }
 
     /** Torn light along the edge of the zone, over the real floor. */
-    private void curtain(double height, Vector3f color, float alpha) {
+    private void curtain(double height, Vector3f color, float alpha) { curtain(height, color, alpha, Double.NEGATIVE_INFINITY); }
+    /** @param passed how far along the attack its light has already gone out */
+    private void curtain(double height, Vector3f color, float alpha, double passed) {
         var points = cue.rim(); int size = points.size(); if (alpha <= .003F) { return; } double along = 0;
         var base = new Vec3[size]; for (int i = 0; i < size; i++) { var flat = effect.point(points.get(i)[0], points.get(i)[1]).subtract(effect.origin()); base[i] = flat.add(0, cue.ground.height(flat.x, flat.z), 0); }
         brush.with(LightBrush.FLAME, cue.seed);
         for (int i = 0; i < size; i++) {
             var from = base[i]; var to = base[(i + 1) % size]; double step = from.distanceTo(to);
             // Skip the riser between two floor levels: a slanted strip there reads as a tear.
-            if (Math.abs(from.y - to.y) <= .6) { brush.sheet(origin.add(from), origin.add(to), height, along, along + step, color, alpha * level(base, i), alpha * level(base, (i + 1) % size)); }
+            if (Math.abs(from.y - to.y) <= .6) { brush.sheet(origin.add(from), origin.add(to), height, along, along + step, color, alpha * level(base, i) * ahead(points.get(i), passed), alpha * level(base, (i + 1) % size) * ahead(points.get((i + 1) % size), passed)); }
             along += step;
         }
     }
+    private static float ahead(double[] point, double passed) { return (float) Mth.clamp((point[1] - passed - .2) / .5, 0, 1); }
     /** 0 where the floor steps up or down, 1 a few points away, so the light ends softly there instead of with a hard side. */
     private static float level(Vec3[] base, int at) {
         for (int step = 1; step <= 4; step++) {

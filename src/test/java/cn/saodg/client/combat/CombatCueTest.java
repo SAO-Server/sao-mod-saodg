@@ -101,7 +101,7 @@ class CombatCueTest {
     @Test void theFireOfAChargeStaysOnTheBodyAndNeverTurnsBack() {
         var lane = new AttackZone(AttackZone.Shape.LANE, 10, 1.5); var charge = new CombatCue(new CombatEffect(CombatEffect.Kind.WINDUP, CombatEffect.Style.BOSS, 6, 9, Vec3.ZERO, 0, 1, lane, 20, 0), null, 0); charge.apply(charge.effect.as(CombatEffect.Kind.IMPACT, 12), 20);
         assertEquals(.25F, charge.travelled(2.5, 26, 0), 1.0E-6, "The clock says half, the body is drawn at a quarter"); assertEquals(.25F, charge.travelled(2.1, 26, 0), 1.0E-6); assertEquals(1, charge.travelled(11, 33, 0), 1.0E-6);
-        var unseen = new CombatCue(charge.effect, null, 20); assertEquals(.5F, unseen.travelled(Double.NaN, 26, 0), 1.0E-6, "Without a body the clock has to do");
+        var unseen = new CombatCue(charge.effect, null, 20); assertEquals((float) cn.saodg.domain.encounter.SentinelCharge.covered(.5), unseen.travelled(Double.NaN, 26, 0), 1.0E-6, "Without a body the clock has to do, at the pace the server runs it");
     }
     @Test void onlyAttacksMayLookLikeOneOnTheFloor() {
         for (var style : CombatEffect.Style.values()) { for (var kind : new CombatEffect.Kind[] {CombatEffect.Kind.SPAWN, CombatEffect.Kind.PHASE, CombatEffect.Kind.DEFEAT}) {

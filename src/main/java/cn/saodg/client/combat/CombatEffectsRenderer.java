@@ -3,6 +3,7 @@ package cn.saodg.client.combat;
 import cn.saodg.client.GlowPass;
 import cn.saodg.client.LightBrush;
 import cn.saodg.client.WorldStage;
+import cn.saodg.domain.encounter.SentinelCharge;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
 import cn.saodg.platform.forge.network.CombatEffect;
 import com.mojang.blaze3d.platform.GlStateManager;
@@ -62,19 +63,20 @@ public final class CombatEffectsRenderer {
             blended(true, () -> {
                 plain(out -> { for (var cue : cues) { if (cue.scar(clock, partial) > 0) { scar(new Drape(out, matrix, camera, cue), cue, clock, partial); } } });
                 plain(out -> { for (var cue : cues) { if (shown(cue, clock, partial)) { ZonePainter.paint(new Drape(out, matrix, camera, cue), cue, clock, partial, seconds(clock, partial)); } } });
+                plain(out -> dust((at, floor, radius, color, alpha, seed) -> cloud(out, matrix, at, floor, radius, color, alpha * SightLines.left(at, SightLines.bodies()), seed), client, camera, cues, clock + partial, partial));
             });
         } else {
             GlowPass.paint(() -> blended(true, () -> {
                 for (var cue : cues) { if (cue.scar(clock, partial) > 0) { decal(matrix, camera, cue, clock, partial, SCAR_MODE); } }
-                for (var cue : cues) { if (!warning(cue) && !(glow && fading(cue)) && shown(cue, clock, partial)) { decal(matrix, camera, cue, clock, partial, cue.mode == CombatCue.Mode.FADE ? 0 : cue.mode.ordinal()); } }
+                for (var cue : cues) { if (!warning(cue) && !(glow && fading(cue)) && shown(cue, clock, partial)) { decal(matrix, camera, cue, clock, partial, surface(cue)); } }
             }));
-            LightBrush.draw(matrix, brush -> dust(brush, client, camera, cues, clock + partial, partial));
+            LightBrush.draw(matrix, brush -> dust((at, floor, radius, color, alpha, seed) -> brush.with(LightBrush.DUST, seed).puff(at, floor, radius, color, alpha), client, camera, cues, clock + partial, partial));
             // The next attack may already be announced while the dust of the last one still hangs there: it must stay readable.
-            if (!glow) { blended(true, () -> { for (var cue : cues) { if (warning(cue)) { decal(matrix, camera, cue, clock, partial, 0); } } }); }
+            if (!glow) { blended(true, () -> { for (var cue : cues) { if (warning(cue)) { decal(matrix, camera, cue, clock, partial, surface(cue)); } } }); }
             else {
                 // Glow must never wash a warning out, so all of it goes onto the finished picture, looking exactly as it does without glow.
                 warnings = () -> {
-                    blended(true, () -> { for (var cue : cues) { if (fading(cue)) { decal(matrix, camera, cue, clock, partial, 0); } } for (var cue : cues) { if (warning(cue)) { decal(matrix, camera, cue, clock, partial, 0); } } });
+                    blended(true, () -> { for (var cue : cues) { if (fading(cue)) { decal(matrix, camera, cue, clock, partial, 0); } } for (var cue : cues) { if (warning(cue)) { decal(matrix, camera, cue, clock, partial, surface(cue)); } } });
                     LightBrush.draw(matrix, brush -> { for (var cue : cues) { if (warning(cue) || fading(cue)) { BlastLight.edge(brush, client, camera, cue, clock, partial); } } });
                 };
             }
@@ -97,7 +99,9 @@ public final class CombatEffectsRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || warnings == null) { return; }
         var shapes = warnings; warnings = null; shapes.run();
     }
-    private static boolean warning(CombatCue cue) { return cue.mode == CombatCue.Mode.WINDUP; }
+    /** A charge stays a warning for everyone it has not reached yet. */
+    private static boolean warning(CombatCue cue) { return cue.mode == CombatCue.Mode.WINDUP || cue.mode == CombatCue.Mode.DASH; }
+    private static int surface(CombatCue cue) { return cue.mode == CombatCue.Mode.FADE ? 0 : cue.mode.ordinal(); }
     private static boolean fading(CombatCue cue) { return cue.mode == CombatCue.Mode.FADE; }
     /** After its burst an impact leaves only the scar and the dust; a stopped blow never touched the floor. */
     private static boolean shown(CombatCue cue, int clock, float partial) { return cue.mode != CombatCue.Mode.BLOCK && (cue.mode != CombatCue.Mode.IMPACT || cue.progress(clock, partial) < 1); }
@@ -149,7 +153,7 @@ public final class CombatEffectsRenderer {
         var effect = cue.effect; var zone = effect.zone(); var colors = CombatPalette.floor(cue); if (cue.ground.patches().isEmpty()) { return; }
         var mark = mark(cue);
         shader.safeGetUniform("Zone").set((float) zone.shape().ordinal(), (float) zone.extent(), (float) zone.width(), (float) mode);
-        var hot = cue.mode == CombatCue.Mode.IMPACT || cue.mode == CombatCue.Mode.DASH ? colors.blast() : colors.hot();
+        var hot = cue.mode == CombatCue.Mode.IMPACT ? colors.blast() : colors.hot();
         // Its second value is how much of the broken floor is left.
         shader.safeGetUniform("Timing").set(mode == SCAR_MODE ? open(cue, clock, partial) : progress(cue, clock, partial), mode == SCAR_MODE ? cue.scar(clock, partial) : cue.opacity(clock, partial), seconds(clock, partial), mode == SCAR_MODE ? cue.run() : pattern(cue));
         shader.safeGetUniform("Mark").set((float) mark.side(), (float) mark.along(), (float) mark.size(), mark.answer().ordinal() + 1F);
@@ -168,7 +172,7 @@ public final class CombatEffectsRenderer {
         out.vertex(matrix, x + dx, y + dy, z + dz).uv(dz * effect.facingX() - dx * effect.facingZ(), dx * effect.facingX() + dz * effect.facingZ()).color(255, 255, 255, 255).endVertex();
     }
     /** All clouds of all cues in one go, farthest first, lit by the place they are in and by the blow that raised them. */
-    private static void dust(LightBrush brush, Minecraft client, Vec3 camera, List<CombatCue> cues, float time, float partial) {
+    private static void dust(BlastDust.Cloud out, Minecraft client, Vec3 camera, List<CombatCue> cues, float time, float partial) {
         List<BlastDust> puffs = new ArrayList<>(); for (var cue : cues) { puffs.addAll(cue.dust); } if (puffs.isEmpty()) { return; }
         puffs.sort(Comparator.comparingDouble(puff -> -puff.position(time - puff.born()).distanceToSqr(camera)));
         float day = client.level.getSkyDarken(partial), gamma = client.options.gamma().get().floatValue(), flash = FxSettings.flash(); var at = new BlockPos.MutableBlockPos();
@@ -176,8 +180,22 @@ public final class CombatEffectsRenderer {
             // Rolling against a step it is inside the block for a moment, where there is no light: the air above counts too.
             var place = puff.position(time - puff.born()); int block = 0, sky = 0;
             for (int up = 0; up < 2; up++) { at.set(place.x, place.y + .3 + up, place.z); block = Math.max(block, client.level.getBrightness(LightLayer.BLOCK, at)); sky = Math.max(sky, client.level.getBrightness(LightLayer.SKY, at)); }
-            puff.paint(brush, camera, time, BlastDust.brightness(block, sky, day, gamma), flash);
+            puff.paint(out, camera, time, BlastDust.brightness(block, sky, day, gamma), flash);
         }
+    }
+    /** A cloud without the mod's shaders: a soft lump with an uneven rim, lighter on top, thin where it touches the floor. */
+    private static void cloud(BufferBuilder out, Matrix4f matrix, Vec3 at, double floor, double radius, Vector3f color, float alpha, int seed) {
+        if (alpha <= .01F || at.lengthSqr() < .04) { return; } int spokes = 14; var right = LightBrush.level(at); var up = right.cross(at.normalize()).normalize(); if (up.y < 0) { up = up.scale(-1); }
+        double[][] ring = new double[spokes + 1][]; for (int i = 0; i <= spokes; i++) { double turn = i % spokes * Math.PI * 2 / spokes, far = radius * (.72 + .50 * LightBrush.rough(Math.cos(turn) * 1.7 + seed, Math.sin(turn) * 1.7 + seed * .7)); ring[i] = new double[] {Math.cos(turn) * far, Math.sin(turn) * far}; }
+        for (int i = 0; i < spokes; i++) { for (int band = 0; band < 2; band++) {
+            double in = band * .52, end = band == 0 ? .52 : 1; float near = band == 0 ? 1 : .74F, rim = band == 0 ? .74F : 0;
+            puff(out, matrix, at, right, up, ring[i], in, floor, color, alpha * near, radius); puff(out, matrix, at, right, up, ring[i], end, floor, color, alpha * rim, radius);
+            puff(out, matrix, at, right, up, ring[i + 1], end, floor, color, alpha * rim, radius); puff(out, matrix, at, right, up, ring[i + 1], in, floor, color, alpha * near, radius);
+        } }
+    }
+    private static void puff(BufferBuilder out, Matrix4f matrix, Vec3 at, Vec3 right, Vec3 up, double[] spoke, double share, double floor, Vector3f color, float alpha, double radius) {
+        var corner = at.add(right.scale(spoke[0] * share)).add(up.scale(spoke[1] * share)); float shade = (float) (.90 + .16 * spoke[1] * share / radius), left = (float) Math.max(0, Math.min(1, .12 + (corner.y - floor) * 2.6));
+        quad(out, matrix, corner.x, corner.y, corner.z, new Vector3f(color).mul(shade), alpha * left);
     }
     private static float seconds(int clock, float partial) { return ((clock % 24000) + partial) / 20F; }
 
@@ -187,7 +205,7 @@ public final class CombatEffectsRenderer {
     private static void scar(Drape floor, CombatCue cue, int clock, float partial) {
         float age = cue.age(clock, partial), left = cue.scar(clock, partial), open = open(cue, clock, partial), glare = .35F + .65F * FxSettings.flash(); ZonePainter.broken(floor, cue, open, left);
         for (var crack : cue.cracks()) {
-            if (crack.from() > open) { continue; } float since = age - cue.run() * (float) crack.from(), heat = Math.max(CombatCue.alight(since), .42F * (float) Math.exp(-since * .16)) * glare;
+            if (crack.from() > open) { continue; } float since = age - (cue.run() == 0 ? 0 : cue.run() * (float) SentinelCharge.reached(crack.from())), heat = Math.max(CombatCue.alight(since), .42F * (float) Math.exp(-since * .16)) * glare;
             strip(floor.tint(SOOT, .40F * left), crack, 2.6); strip(floor.tint(SOOT, .90F * left), crack, 1);
             if (heat > 0) { strip(floor.tint(EMBER, heat * .85F * (1 - (float) crack.from() * .5F)), crack, .62); strip(floor.tint(PALE, heat * heat * .8F * (1 - (float) crack.from())), crack, .26); }
         }

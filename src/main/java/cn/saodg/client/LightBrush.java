@@ -109,7 +109,7 @@ public final class LightBrush {
         }
     }
     /** Smooth value noise, 0 to 1. Gives plain shapes their uneven brightness. */
-    static float rough(double x, double y) {
+    public static float rough(double x, double y) {
         int ix = Mth.floor(x), iy = Mth.floor(y); double fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
         return (float) Mth.lerp2(fx, fy, hash(ix, iy), hash(ix + 1, iy), hash(ix, iy + 1), hash(ix + 1, iy + 1));
     }

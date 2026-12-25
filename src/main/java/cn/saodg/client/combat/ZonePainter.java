@@ -42,7 +42,7 @@ final class ZonePainter {
         outline(1);
         floor.tint(color, opacity); fill(0, 1, .17 + .16 * rise, .17 + .16 * rise); fill(0, progress, .22 + .08 * rise, .28 + .08 * rise);
         if (cells) { lattice(color, progress, opacity); }
-        else if (zone.shape() == AttackZone.Shape.LANE) { chevrons(); }
+        else if (zone.shape() == AttackZone.Shape.LANE) { chevrons(0); }
         else {
             double gap = 1 / (1.1 * extent), shift = seconds * 1.2 % 1 * gap;
             for (double at = shift - gap; at < 1; at += gap) { stripe(at, gap * .27, at < progress ? .28 : .13); }
@@ -52,27 +52,28 @@ final class ZonePainter {
         floor.tint(mix(color, CREAM, .48F + .25F * rise), opacity); edge(-.09, -.01, 1, 1);
         // The last ticks have to be seen coming: the edge grows broad towards the blow.
         float due = Math.max(0, Math.min(1, (progress - .82F) / .18F)); if (due > 0) { edge(-.27, -.09, .25 * due * due, .70 * due * due); }
-        if (cue.effect.answer() == CombatEffect.Answer.DODGE) { tape(color); }
-        sign(color, rise);
+        if (cue.effect.answer() == CombatEffect.Answer.DODGE) { tape(color, 0); }
+        sign(color, rise, 0);
     }
     /** Stripes along the inside of the edge: this one has to be left. */
-    private void tape(Vector3f color) {
+    private void tape(Vector3f color, double from) {
         var points = zone.outline(.34); int size = points.size();
         for (int i = 0; i < size; i++) {
             var a = points.get(i); var b = points.get((i + 1) % size); double ax = -a[0], ay = extent / 2 - a[1], far = Math.max(.01, Math.hypot(ax, ay)), bx = -b[0], by = extent / 2 - b[1], next = Math.max(.01, Math.hypot(bx, by));
+            if (Math.min(a[1], b[1]) < from) { continue; }
             floor.tint(i % 2 == 0 ? mix(color, CREAM, .35F) : INK, opacity); double alpha = i % 2 == 0 ? .85 : .55, depth = Math.min(.5, zone.width() * .4);
             floor.quad(a[0], a[1], alpha, b[0], b[1], alpha, b[0] + bx / next * depth, b[1] + by / next * depth, alpha, a[0] + ax / far * depth, a[1] + ay / far * depth, alpha);
         }
     }
     /** The same signs as in the shader, dark underneath so they stand out on any floor. */
-    private void sign(Vector3f color, float rise) {
+    private void sign(Vector3f color, float rise, double from) {
         var mark = CombatEffectsRenderer.mark(cue); double[] glyph = mark.glyph();
         boolean leave = mark.answer() == CombatEffect.Answer.DODGE; double gap = mark.size() * WarningMark.GAP; int rows = leave ? (int) Math.max(1, Math.floor(extent / gap)) : 1; double start = leave ? (extent - rows * gap) / 2 + gap / 2 : 0;
         for (int layer = 0; layer < 2; layer++) {
             if (layer == 0) { floor.tint(INK, opacity); } else { floor.tint(mix(color, new Vector3f(1, 1, 1), .55F + .2F * rise), opacity); } double grow = layer == 0 ? 1.16 : 1, alpha = layer == 0 ? .55 : .95;
             for (int row = 0; row < rows; row++) { for (int side = leave ? -1 : 1; side <= 1; side += 2) { for (int i = 0; i < glyph.length; i += 8) {
                 double[][] at = new double[4][]; for (int k = 0; k < 4; k++) { at[k] = mark.place(glyph[i + k * 2] * grow, glyph[i + k * 2 + 1] * grow); }
-                double move = start + row * gap; floor.quad(at[0][0] * side, at[0][1] + move, alpha, at[1][0] * side, at[1][1] + move, alpha, at[2][0] * side, at[2][1] + move, alpha, at[3][0] * side, at[3][1] + move, alpha);
+                double move = start + row * gap; if (move < from) { continue; } floor.quad(at[0][0] * side, at[0][1] + move, alpha, at[1][0] * side, at[1][1] + move, alpha, at[2][0] * side, at[2][1] + move, alpha, at[3][0] * side, at[3][1] + move, alpha);
             } } }
         }
     }
@@ -122,10 +123,12 @@ final class ZonePainter {
     }
     private static double luck(CombatCue cue, int at, int salt) { return Math.floorMod(Mth.murmurHash3Mixer(cue.seed * 31 + at * 7919 + salt * 104729), 1000) / 1000.0; }
     private void dash() {
-        // Ahead of the body the lane still hurts and keeps its colour; behind it there is only broken floor.
-        double w = zone.width(), now = Math.min(1, progress), at = now * extent;
-        floor.tint(colors.blast(), opacity); fill(now, 1, .20, .16); fill(Math.max(0, now - 1.6 / extent), now, 0, .7);
+        // Ahead of the body the lane still hurts and stays exactly as it was warned of; behind it there is only broken floor.
+        double w = zone.width(), now = Math.min(1, progress), at = now * extent; var color = colors.hot();
+        floor.tint(color, opacity); if (now < 1) { fill(now, 1, .50, .56); chevrons(at); }
+        floor.tint(colors.blast(), opacity); fill(Math.max(0, now - 1.6 / extent), now, 0, .7);
         front(colors.blast(), .8); if (now >= 1) { return; }
+        tape(color, at); sign(color, 1, at);
         for (int side = -1; side <= 1; side += 2) {
             floor.tint(INK, opacity); floor.quad(side * (w - .02), at, .8, side * (w - .02), extent, .8, side * (w + .11), extent, .8, side * (w + .11), at, .8);
             floor.tint(mix(colors.blast(), CREAM, .3F), opacity); floor.quad(side * (w - .09), at, .8, side * (w - .09), extent, .8, side * (w - .01), extent, .8, side * (w - .01), at, .8);
@@ -182,12 +185,12 @@ final class ZonePainter {
         for (int i = 0; i < count; i++) { for (int j = 0; j < pieces; j++) { double from = (i + turn) * step; slice(from + step * share * j / pieces, from + step * share * (j + 1) / pieces, near * extent, far * extent, alpha, alpha); } }
     }
     /** Arrows that point the way the attack travels. */
-    private void chevrons() {
+    private void chevrons(double passed) {
         double w = zone.width() * .72, bar = .26, gap = .95, drop = w * .7;
         for (double tip = seconds * 1.45 % gap; tip < extent + drop; tip += gap) {
-            double alpha = tip / extent < progress ? .55 : .28;
+            if (tip - bar < passed) { continue; } double alpha = passed > 0 || tip / extent < progress ? .55 : .28;
             for (int side = -1; side <= 1; side += 2) {
-                double near = Math.min(tip, extent), far = tip - drop; if (tip - bar >= extent || far <= 0) { continue; }
+                double near = Math.min(tip, extent), far = tip - drop; if (tip - bar >= extent || far <= passed) { continue; }
                 floor.quad(0, near, alpha, side * w, Math.max(0, far), alpha * .5, side * w, Math.max(0, far - bar), 0, 0, Math.max(0, tip - bar), 0);
             }
         }

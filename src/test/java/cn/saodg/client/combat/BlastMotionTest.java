@@ -41,4 +41,12 @@ class BlastMotionTest {
         }
         assertTrue(top > 1.5); assertTrue(last.y < .2, "A spark that has landed must not float back up");
     }
+    /** The game moves a particle by its speed first and then takes off weight and two hundredths of drag. */
+    @Test void stonesAreBackOnTheFloorElevenTicksAfterTheBlow() {
+        for (double up : new double[] {.18, .40, .52, .53}) { double y = 0, speed = up; int ticks = 0; do { speed -= .04 * BlastChunk.WEIGHT; y += speed; speed *= .98; ticks++; } while (y > 0); assertTrue(ticks <= 11, up + " took " + ticks); }
+    }
+    @Test void aLungeArrivesWithinTwoTicksAndGoesAllTheWayBack() {
+        assertEquals(0, LungeDash.out(0)); assertTrue(LungeDash.out(1) < .5, "It leaves slower than it arrives"); assertEquals(1, LungeDash.out(LungeDash.OUT)); assertEquals(1, LungeDash.out(9));
+        double last = 0; for (int age = 0; age <= LungeDash.BACK; age++) { double back = LungeDash.back(age); assertTrue(back >= last); last = back; } assertEquals(1, last);
+    }
 }

@@ -1,6 +1,5 @@
 package cn.saodg.client.combat;
 
-import cn.saodg.client.LightBrush;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -11,6 +10,8 @@ import org.joml.Vector3f;
  */
 record BlastDust(Vec3 at, Vec3 thrown, double floor, float size, float peak, float born, int life, int seed, Vector3f color, float warm) {
     private static final double DRAG = .17;
+    /** Whatever draws one cloud, given relative to the camera. */
+    interface Cloud { void puff(Vec3 at, double floor, double radius, Vector3f color, float alpha, int seed); }
 
     boolean over(float clock) { return clock - born >= life; }
     /** Distance covered after some ticks per block-per-tick of initial speed. */
@@ -20,13 +21,13 @@ record BlastDust(Vec3 at, Vec3 thrown, double floor, float size, float peak, flo
     /** Full within two ticks, then thinning ever more slowly, never in step with its neighbours. */
     float left(double age) { float t = (float) (age / life); return t <= 0 || t >= 1 ? 0 : peak * Math.min(1, (float) age / 1.6F) * (float) Math.pow(1 - t, 1.15); }
 
-    void paint(LightBrush brush, Vec3 camera, float clock, float brightness, float flash) {
+    void paint(Cloud out, Vec3 camera, float clock, float brightness, float flash) {
         double age = clock - born; float left = left(age); if (left <= .01F) { return; }
         float glow = warm * flash * (float) Math.exp(-age * .32);
         // Nobody should fight blind: clouds thin out right in front of the eyes.
         left *= veil(position(age).distanceTo(camera)); if (left <= .01F) { return; }
         var shown = shade(color, brightness, glow);
-        brush.with(LightBrush.DUST, seed).puff(position(age).subtract(camera), floor - camera.y, radius(age), shown, left);
+        out.puff(position(age).subtract(camera), floor - camera.y, radius(age), shown, left, seed);
     }
     /** Dust only reflects: the flash of the blow lifts a dark place to twilight and warms it, but adds no light of its own. */
     static Vector3f shade(Vector3f color, float brightness, float glow) {

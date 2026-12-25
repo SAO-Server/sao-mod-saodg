@@ -1,6 +1,7 @@
 package cn.saodg.client.combat;
 
 import cn.saodg.domain.encounter.AttackZone;
+import cn.saodg.domain.encounter.SentinelCharge;
 import cn.saodg.platform.forge.network.CombatEffect;
 
 import java.util.ArrayList;
@@ -122,7 +123,7 @@ final class CombatCue {
      * a client needs to move it, and never turns back. Without a body in sight the clock has to do.
      */
     float travelled(double along, int clock, float partial) {
-        if (Double.isNaN(along)) { return Math.min(1, Math.max((float) (front / effect.zone().extent()), progress(clock, partial))); }
+        if (Double.isNaN(along)) { return Math.min(1, Math.max((float) (front / effect.zone().extent()), (float) SentinelCharge.covered(progress(clock, partial)))); }
         front = Math.max(front, Math.min(effect.zone().extent(), along)); return (float) (front / effect.zone().extent());
     }
 
