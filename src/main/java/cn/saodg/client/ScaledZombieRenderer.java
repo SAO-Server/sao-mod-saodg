@@ -65,6 +65,7 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
             leftArm.xRot = Mth.lerp(part, leftArm.xRot, pose.leftX()); leftArm.yRot = Mth.lerp(part, leftArm.yRot, pose.leftY() + pose.twist() * .5F); leftArm.zRot = Mth.lerp(part, leftArm.zRot, pose.leftZ());
             // Counter the lean at the hips so the feet stay under the body.
             float still = 1 - Math.min(1, walked); rightLeg.xRot += (pose.stride() + pose.lean() * .35F) * part * still; leftLeg.xRot += (pose.lean() * .35F - pose.stride()) * part * still;
+            rightLeg.xRot += AttackPoses.scrape(enemy, Mth.clamp(age - entity.tickCount, 0, 1));
             hat.copyFrom(head);
         }
     }

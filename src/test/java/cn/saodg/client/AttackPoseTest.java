@@ -34,5 +34,18 @@ class AttackPoseTest {
     @Test void beingBrokenThrowsTheHeadBackAndRestIsVanilla() {
         assertTrue(AttackPose.of(AttackPose.Kind.CAST, AttackPose.Move.REEL, 3, 0, 0).nod() < -.4F); assertEquals(0, AttackPose.of(AttackPose.Kind.CAST, AttackPose.Move.REST, 9, 0, 0).amount());
     }
+    @Test void beforeAChargeAFootIsDraggedBackThreeTimesAndTheBodyGoesDownWithIt() {
+        float before = Float.NaN, most = 0, down = 0; int strokes = 0; boolean back = false;
+        for (float due = 18; due > 0; due -= .1F) {
+            float leg = AttackPose.scrape(due, 3, 6); if (leg > .6F && !back) { strokes++; back = true; } if (leg < 0) { back = false; }
+            if (!Float.isNaN(before)) { assertTrue(Math.abs(leg - before) < .35F, "The foot never jumps, " + due); } before = leg; most = Math.max(most, Math.abs(leg)); down = Math.max(down, AttackPose.dip(due, 3, 6));
+        }
+        assertEquals(3, strokes); assertTrue(most <= .76F && down > .10F); assertTrue(AttackPose.dip(.2F, 3, 6) > .10F, "It leaves from its lowest");
+        assertEquals(0, AttackPose.scrape(30, 3, 6)); assertEquals(0, AttackPose.scrape(-1, 3, 6)); assertEquals(0, AttackPose.scrape(Float.NaN, 3, 6)); assertEquals(0, AttackPose.dip(Float.NaN, 3, 6));
+    }
+    @Test void aLungeDragsItsArmHomeAndNothingJumps() {
+        var bite = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, 4, 1, 0); var dragged = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, 10, 1, 0); assertTrue(dragged.rightX() > bite.rightX() + .8F, "The arm hangs behind"); AttackPose before = null;
+        for (float age = 2.5F; age < 30; age += .1F) { var now = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, age, 1, 0); if (before != null) { assertTrue(Math.abs(now.rightX() - before.rightX()) < .3F, "at " + age); } before = now; }
+    }
     private static double size(AttackPose pose) { return Math.abs(pose.twist()) + Math.abs(pose.rightX()) + Math.abs(pose.leftX()) + Math.abs(pose.lean()) + Math.abs(pose.stride()); }
 }

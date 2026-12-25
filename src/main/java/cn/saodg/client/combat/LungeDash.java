@@ -52,7 +52,11 @@ public final class LungeDash {
             boolean done = dash.landed >= 0 && clock - Math.max(dash.landed, dash.start + OUT - 1) > HOLD, called = !struck && mode != CombatCue.Mode.WINDUP;
             if (done || called || age > PATIENCE) { dash.back = clock; dash.from = dash.share; }
         }
-        if (dash.back < 0) { if (age <= OUT) { dash.far = reach(level, body, dash); } dash.share = out(age); } else { dash.share = dash.from * (1 - back(clock - dash.back + 1)); }
+        if (dash.back < 0) { if (age <= OUT) { dash.far = reach(level, body, dash); } dash.share = out(age); } else {
+            dash.share = dash.from * (1 - back(clock - dash.back + 1));
+            // It walks back. The game moves legs only for what it moves itself.
+            if (dash.far > .5 && dash.share > .02) { body.walkAnimation.setSpeed(.55F); }
+        }
         var at = dash.home.add(dash.way.scale(dash.far * dash.share)); body.setPos(at.x, at.y, at.z); return dash.back >= 0 && dash.share <= 0;
     }
     /** Share of the dash that is done after this many ticks. */

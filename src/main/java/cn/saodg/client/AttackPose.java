@@ -12,6 +12,9 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
     /** Arms down, open to a counter attack. */
     private static final AttackPose OPEN = new AttackPose(1, .16F, 0, .38F, -.12F, 0, .10F, -.05F, 0, -.10F, .10F), REELING = new AttackPose(1, -.34F, .18F, -.55F, -.75F, .25F, 1.05F, -.55F, -.2F, -1.15F, -.35F),
             BOUNCED = new AttackPose(1, -.24F, .42F, -.22F, -2.25F, .30F, .62F, -.35F, -.1F, -.62F, -.40F);
+    /** The arm of a lunge trails low in front while the body already steps back. It begins with that step, see LungeDash. */
+    private static final AttackPose DRAGGED = new AttackPose(1, .14F, .42F, .26F, -.70F, -.42F, .16F, -.42F, .16F, -.46F, .22F);
+    private static final float LET_GO = 5, DRAG_TICKS = 6;
     static final float RAISE_TICKS = 7, STRIKE_TICKS = 2.2F, HOLD_TICKS = 6, SETTLE_TICKS = 9, REEL_TICKS = 13, RECOIL_TICKS = 11;
 
     /** @param age ticks in this move  @param tension how close the windup is to landing, 0 to 1 */
@@ -24,7 +27,9 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
                 float raised = out(age / RAISE_TICKS) * .88F + .12F * tension + COIL * coil(tension), shake = tension * tension * .035F * (float) Math.sin(time * 2.4F);
                 yield windup(kind).scaled(raised, shake);
             }
-            case STRIKE -> age < STRIKE_TICKS ? windup(kind).scaled(1 + COIL, 0).to(strike(kind), snap(age / STRIKE_TICKS)) : age < STRIKE_TICKS + HOLD_TICKS ? strike(kind) : strike(kind).to(OPEN, smooth((age - STRIKE_TICKS - HOLD_TICKS) / SETTLE_TICKS));
+            // A lunge goes back to where it came from, and the arm that struck comes last.
+            case STRIKE -> kind == Kind.THRUST && age >= LET_GO ? age < LET_GO + DRAG_TICKS ? strike(kind).to(DRAGGED, smooth((age - LET_GO) / 3.2F)) : DRAGGED.to(OPEN, smooth((age - LET_GO - DRAG_TICKS) / 5))
+                    : age < STRIKE_TICKS ? windup(kind).scaled(1 + COIL, 0).to(strike(kind), snap(age / STRIKE_TICKS)) : age < STRIKE_TICKS + HOLD_TICKS ? strike(kind) : strike(kind).to(OPEN, smooth((age - STRIKE_TICKS - HOLD_TICKS) / SETTLE_TICKS));
             case RECOVER -> OPEN.scaled(1, .03F * (float) Math.sin(time * .22F));
             case RECOIL -> { float t = age / RECOIL_TICKS; var thrown = strike(kind).to(BOUNCED, heavy(kind) ? .55F : 1); yield t < .2F ? strike(kind).to(thrown, out(t / .2F)) : thrown.to(OPEN, smooth((t - .2F) / .8F)); }
             case REEL -> { float t = age / REEL_TICKS; yield t < .22F ? NONE.to(REELING, out(t / .22F)) : REELING.to(OPEN, smooth((t - .22F) / .78F)); }
@@ -44,6 +49,19 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
             case STRIKE -> { float over = age - STRIKE_TICKS; yield over < 0 ? mix(.10F, -.07F, smooth(age / (STRIKE_TICKS * .8F))) : mix(-.07F, .13F, smooth(over / .6F)) * (float) Math.exp(-Math.max(0, over - 1.6F) * .40F); }
             default -> 0;
         };
+    }
+    /**
+     * Before a charge one foot is lifted forward and dragged back over the floor, three times, and the body goes down with it each
+     * time. The third stroke is the one it leaves with. Angle of the right leg; back is positive.
+     * @param due ticks until it lets go, see CombatEffectsClient.running
+     */
+    static float scrape(float due, float strokes, float stroke) {
+        if (!(due > 0 && due < strokes * stroke)) { return 0; } float t = 1 - due % stroke / stroke, begun = clamp((strokes * stroke - due) / 2);
+        return begun * (t < .45F ? mix(.70F, -.75F, smooth(t / .45F)) : mix(-.75F, .70F, smooth((t - .45F) / .42F)));
+    }
+    /** How far the body goes down with each stroke of {@link #scrape}. */
+    static float dip(float due, float strokes, float stroke) {
+        if (!(due > 0 && due < strokes * stroke)) { return 0; } float t = 1 - due % stroke / stroke; return (due < stroke ? .11F : .07F) * smooth((t - .30F) / .35F) * (due < stroke ? 1 : 1 - smooth((t - .80F) / .2F));
     }
     /** A boss gives way less. */
     private static boolean heavy(Kind kind) { return kind == Kind.CLEAVE || kind == Kind.SLAM || kind == Kind.CHARGE; }

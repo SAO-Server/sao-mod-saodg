@@ -3,6 +3,8 @@ package cn.saodg.client.combat;
 import cn.saodg.domain.encounter.AttackZone;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 
@@ -52,6 +54,35 @@ final class ZoneShapes {
         } }
         return result;
     }
+    /** What a discharge leaves of the cell walls: whole near the middle, with more and more of them missing towards the edge. */
+    static List<Crack> seams(List<Wall> walls, int seed) {
+        var result = new ArrayList<Crack>(); var random = new Random(seed * 31L + 13);
+        for (var wall : walls) { double wide = .075 - .045 * wall.sweep(); if (random.nextDouble() > .18 + .75 * wall.sweep()) { result.add(new Crack(wall.side(), wall.along(), wall.toSide(), wall.toAlong(), wide, wide, wall.sweep())); } }
+        return result;
+    }
+    /** Ways of lightning along the cell walls, from the middle out to the edge. Each one is a list of corners {side, along}. */
+    static List<List<double[]>> bolts(AttackZone zone, List<Wall> walls, int count, int seed) {
+        var next = new HashMap<Long, List<double[]>>(); double[] start = null;
+        for (var wall : walls) {
+            double[] a = {wall.side(), wall.along()}, b = {wall.toSide(), wall.toAlong()}; next.computeIfAbsent(key(a), k -> new ArrayList<>()).add(b); next.computeIfAbsent(key(b), k -> new ArrayList<>()).add(a);
+            for (var at : List.of(a, b)) { if (start == null || Math.hypot(at[0], at[1]) < Math.hypot(start[0], start[1])) { start = at; } }
+        }
+        var result = new ArrayList<List<double[]>>(); var random = new Random(seed * 31L + 19); if (start == null) { return result; }
+        for (int i = 0; i < count; i++) {
+            double angle = (i + random.nextDouble() * .6) * Math.PI * 2 / count, x = Math.sin(angle), y = Math.cos(angle); var way = new ArrayList<double[]>(); var seen = new HashSet<Long>(); var at = start;
+            while (at != null && way.size() < 40) {
+                way.add(at); seen.add(key(at)); double[] best = null; double most = .02;
+                for (var to : next.getOrDefault(key(at), List.of())) {
+                    if (seen.contains(key(to))) { continue; } double forward = ((to[0] - at[0]) * x + (to[1] - at[1]) * y) / Math.max(.01, Math.hypot(to[0] - at[0], to[1] - at[1])) + random.nextDouble() * .5; if (forward > most) { most = forward; best = to; }
+                }
+                at = best;
+            }
+            if (way.size() > 1) { result.add(way); }
+        }
+        return result;
+    }
+    /** Corners are reached from three sides, a hair apart. */
+    private static long key(double[] at) { return Math.round(at[0] * 47.31) * 1_000_003L + Math.round(at[1] * 47.31); }
     private static void trim(AttackZone zone, double[] inside, double[] outside) {
         double low = 0, high = 1;
         for (int i = 0; i < 7; i++) { double at = (low + high) / 2; if (zone.distance(inside[0] + (outside[0] - inside[0]) * at, inside[1] + (outside[1] - inside[1]) * at) < -.09) { low = at; } else { high = at; } }

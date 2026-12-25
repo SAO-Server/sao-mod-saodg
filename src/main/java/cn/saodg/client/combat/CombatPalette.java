@@ -29,6 +29,9 @@ record CombatPalette(Vector3f tint, Vector3f hot, Vector3f blast) {
             case BOSS -> spawn ? HERALD : defeat ? VICTORY : answer(cue); case HEAVY, INTERRUPTIBLE -> answer(cue);
         };
     }
+    /** What is left in the cracks of a blow, from its first glow to its last: always the colour of the attack itself, so nobody takes it for another one. */
+    static CombatPalette embers(CombatCue cue) { return cue.effect.answer() == CombatEffect.Answer.INTERRUPT ? COOL_CYAN : cue.effect.answer() == CombatEffect.Answer.DODGE ? COOL_RED : COOL_GOLD; }
+    private static final CombatPalette COOL_GOLD = of(0x5E3D12, 0xFFC865, 0xFFC865), COOL_RED = of(0x4E0E10, 0xFF6E4C, 0xFF6E4C), COOL_CYAN = of(0x0B2C78, 0x8FE4FF, 0x8FE4FF);
     /** The same for what lies on the floor: only an attack may colour it like one. */
     static CombatPalette floor(CombatCue cue) { return cue.calm() || cue.victory() ? CALM : of(cue); }
     private static CombatPalette answer(CombatCue cue) { return switch (cue.effect.answer()) { case BLOCK -> BLOCK; case DODGE -> DODGE; case INTERRUPT -> INTERRUPT; }; }

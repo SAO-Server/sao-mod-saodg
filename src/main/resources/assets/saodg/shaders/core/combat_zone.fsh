@@ -230,7 +230,8 @@ void main() {
         // between them, the same plates the scar underneath leaves standing. Kept filled, a landed blow looks like one still to come.
         vec2 warp = local + (vec2(noise(local * 1.9 + seed), noise(local * 1.9 + seed + 31.0)) - 0.5) * 0.55;
         vec3 plate = plates(warp * 1.15 + seed); float shrink = exp(-Age.x * 1.7), wide = 0.045 + 0.42 * shrink, worn = fbm(local * 1.7 + seed);
-        float seams = max(1.0 - smoothstep(wide * 0.45, wide, plate.x), (1.0 - smoothstep(0.02, 0.06 + 0.25 * shrink, plates(warp * 2.7 + seed + 4.0).x)) * burst * 0.8);
+        bool charged = Timing.w > 0.5 && Timing.w < 1.5;
+        float seams = charged ? 1.0 - smoothstep(wide * 0.25, wide * 0.75, hex.z + (noise(local * 8.0 + seed) - 0.5) * 0.05) : max(1.0 - smoothstep(wide * 0.45, wide, plate.x), (1.0 - smoothstep(0.02, 0.06 + 0.25 * shrink, plates(warp * 2.7 + seed + 4.0).x)) * burst * 0.8);
         // Seams go out from the far side inwards, and not all of them at once.
         float hold = smoothstep(Age.x * 0.13 - 0.12, Age.x * 0.13 + 0.10, 0.20 + 0.65 * worn * (1.15 - 0.55 * swept)) * exp(-Age.x * 0.16);
         // What stays longest is a torn piece of the edge, still exactly where the zone ended.
@@ -247,7 +248,15 @@ void main() {
                 + ring.x * 1.05 + ring.y * 0.42 + inside * hexLine * exp(-Age.x * 0.7) * 0.5 * step(0.5, Timing.w)
                 + (line(d + 0.06, 0.055, aa) + inside * exp(d * 4.0) * 0.45) * rag + torn * 0.8);
         // The plates themselves go dark at once, each at its own angle: this is what makes the blow heavy on a bright floor.
-        ink = max(max(outline * exp(-Age.x * 0.8), (ring.x * 0.5 + ring.y * 0.3) * 0.7), inside * (1.0 - seams) * (0.20 + 0.30 * hash(plate.yz + seed)) * exp(-Age.x * 0.30));
+        ink = max(max(outline * exp(-Age.x * 0.8), (ring.x * 0.5 + ring.y * 0.3) * 0.7), inside * (1.0 - seams) * (0.20 + 0.30 * hash((charged ? hex.xy : plate.yz) + seed)) * exp(-Age.x * 0.30));
+    } else if (mode == SCAR && Timing.w < -0.5) {
+        // A discharge breaks nothing. The cell walls it ran along are burnt in, glow out in its own colour and close again.
+        float left = Timing.y, worn = fbm(local * 1.7 + seed), core = exp(-swept * 1.5), rough = noise(local * 9.0 + seed);
+        float heat = max(alight(Age.x), 0.55 * exp(-Age.x * 0.10)) * (0.55 + 0.9 * noise(local * 2.3 + seed)), holds = smoothstep(1.0 - left - 0.16, 1.0 - left + 0.10, 0.18 + 0.52 * worn + 0.42 * (1.0 - swept));
+        float wide = (0.030 + 0.055 * core) * step(swept, progress), seam = (1.0 - smoothstep(wide * 0.5, wide + 0.02, hex.z + (rough - 0.5) * 0.035)) * step(0.001, wide) * smoothstep(0.16, 0.48, worn + 0.38 * core);
+        color = mix(Tint.rgb, Hot.rgb, clamp(heat * 1.5, 0.0, 1.0));
+        light = inside * (seam * heat * 1.8 + exp(-hex.z * 8.0) * heat * 0.45 * core) * holds * (0.35 + 0.65 * flash);
+        ink = inside * holds * max(seam * 0.85, (1.0 - smoothstep(0.10, 0.80, swept + (worn - 0.5) * 0.7)) * 0.42);
     } else if (mode == SCAR) {
         // Broken stone: a burnt patch with ragged edges, cracks that glow while hot, plates left standing at angles.
         // It is torn open over the whole width of the blow, darker than any warning, so everyone still sees where it hit.
@@ -293,8 +302,8 @@ void main() {
         // It does not dim as one picture: outer and thin parts close first.
         float holds = smoothstep(1.0 - left - 0.16, 1.0 - left + 0.10, 0.18 + 0.52 * rough + 0.42 * (1.0 - out0));
         float tilt = lot - 0.5, cooling = heat * (0.55 + 0.9 * noise(local * 2.3 + seed));
-        // Cooling stone goes from white gold through amber to brown. Never red: that colour belongs to one kind of warning.
-        color = mix(vec3(0.72, 0.30, 0.07), mix(Hot.rgb, vec3(1.0, 0.62, 0.22), 0.6), clamp(cooling * 1.5, 0.0, 1.0));
+        // Cooling stone keeps the hue of the attack that broke it and only gets darker, down to black: see CombatPalette.embers.
+        color = mix(Tint.rgb, Hot.rgb, clamp(cooling * 1.5, 0.0, 1.0));
         float glow = broken * cooling * (1.0 - 0.55 * crack.y) * 2.1 + exp(-min(plate.x, 1.0) * 9.0) * near * cooling * 0.55 * inside + burnt * smoothstep(0.60, 0.78, noise(turn(warp, 0.7) * 4.0 + seed) * 0.45 + noise(turn(warp, 1.9) * 13.0 - seed) * 0.55) * cooling * 0.7;
         light = glow * holds * (0.35 + 0.65 * flash);
         pale = max(tilt, 0.0) * 0.62 * torn * inside * (1.0 - broken);

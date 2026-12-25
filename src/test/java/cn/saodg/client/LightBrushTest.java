@@ -27,7 +27,7 @@ class LightBrushTest {
             if (field.getType() != int.class || field.getName().equals("BODIES")) { continue; }
             var found = Pattern.compile("\\b" + field.getName() + " = (\\d+)").matcher(source); assertTrue(found.find(), field.getName()); assertEquals(field.getInt(null), Integer.parseInt(found.group(1)), field.getName()); seen++;
         }
-        assertEquals(13, seen);
+        assertEquals(14, seen);
         assertEquals(8, LightBrush.BODIES, "The shader takes two matrices of four bodies");
     }
     /** The game does not load a shader whose declared uniforms are missing, and players would fall back to the plain look. */

@@ -39,7 +39,8 @@ public final class LightBrush {
             DUST = 10,  // unit disc facing the camera, ordinary cover instead of light
             AURA = 11,  // across, -1 to 1; feet 0 to tips 1
             VOID = 12,  // place in a portal, -1 to 1 along its longer side, moved with the view as if it lay far behind
-            SWIRL = 13; // the same, less far behind
+            SWIRL = 13, // the same, less far behind
+            SPIKE = 14; // root 0 to point 1; across, -1 to 1
     private static final Vector3f WHITE = new Vector3f(1, 1, 1);
     /** Quads the light version may spend on decoration in one frame. Warnings are drawn whatever it says. */
     static final int LIGHT_QUADS = 900;
@@ -104,7 +105,7 @@ public final class LightBrush {
         if (rich) {
             out.vertex(matrix, (float) x, (float) y, (float) z).color(Mth.clamp(color.x, 0, 1), Mth.clamp(color.y, 0, 1), Mth.clamp(color.z, 0, 1), Mth.clamp(alpha, 0, 1)).uv((float) u, (float) v).uv2(material, seed).endVertex();
         } else {
-            float rough = material == FACET || material == ORB ? 1 : .5F + .75F * rough(u * 1.7 + seed, v * .8 + seed);
+            float rough = material == FACET || material == ORB || material == SPIKE ? 1 : .5F + .75F * rough(u * 1.7 + seed, v * .8 + seed);
             out.vertex(matrix, (float) x, (float) y, (float) z).color(Mth.clamp(color.x, 0, 1), Mth.clamp(color.y, 0, 1), Mth.clamp(color.z, 0, 1), Mth.clamp(alpha * rough, 0, 1)).endVertex();
         }
     }
@@ -172,6 +173,12 @@ public final class LightBrush {
         for (int sign = -1; sign <= 1; sign += 2) {
             vertex(from, color, fromAlpha, start, 0); vertex(from.add(a.scale(sign)), color, border(fromAlpha), start, sign); vertex(to.add(b.scale(sign)), color, border(toAlpha), start + length, sign); vertex(to, color, toAlpha, start + length, 0);
         }
+    }
+    /** One hard-edged ray that narrows to a point, see SPIKE. The width is measured from the middle to the side. */
+    public void spike(Vec3 from, Vec3 to, double width, Vector3f color, float alpha) {
+        var side = to.subtract(from).cross(from.add(to)); if (side.lengthSqr() < 1.0E-10 || width <= .0003 || alpha <= .003F) { return; } side = side.normalize().scale(width); with(SPIKE, 0);
+        if (rich) { vertex(from.subtract(side), color, alpha, 0, -1); vertex(from.add(side), color, alpha, 0, 1); vertex(to.add(side), color, alpha, 1, 1); vertex(to.subtract(side), color, alpha, 1, -1); return; }
+        vertex(from.subtract(side), color, alpha, 0, -1); vertex(from.add(side), color, alpha, 0, 1); vertex(to, color, alpha, 1, 0); vertex(to, color, alpha, 1, 0);
     }
     /** Upright sheet over one stretch of floor. */
     public void sheet(Vec3 from, Vec3 to, double height, double start, double end, Vector3f color, float fromAlpha, float toAlpha) {

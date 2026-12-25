@@ -35,5 +35,18 @@ class ZoneShapesTest {
         var cracks = ZoneShapes.cracks(ZONES.get(4), 1); assertFalse(cracks.isEmpty()); assertTrue(reach(ZONES.get(4)) > 3.5);
         for (var crack : cracks) { assertTrue(crack.toAlong() > crack.along(), "They run the way the blade went"); }
     }
+    @Test void aSealDischargesAlongItsOwnCellWalls() {
+        var zone = AttackZone.circle(5); var walls = ZoneShapes.walls(zone, .62); int far = 0;
+        for (int seed = 0; seed < 10; seed++) {
+            var bolts = ZoneShapes.bolts(zone, walls, 9, seed); assertTrue(bolts.size() >= 7, "Bolts " + bolts.size());
+            for (var bolt : bolts) {
+                for (int i = 1; i < bolt.size(); i++) { var a = bolt.get(i - 1); var b = bolt.get(i); assertTrue(walls.stream().anyMatch(wall -> joins(wall, a, b) || joins(wall, b, a)), "Only along a wall"); }
+                var end = bolt.get(bolt.size() - 1); assertTrue(zone.distance(end[0], end[1]) < 0); if (Math.hypot(end[0], end[1]) > 3.5) { far++; }
+            }
+            for (var seam : ZoneShapes.seams(walls, seed)) { assertTrue(zone.distance(seam.toSide(), seam.toAlong()) < 0 && seam.width() > 0); }
+        }
+        assertTrue(far > 50, "Most of them reach the edge: " + far); assertTrue(ZoneShapes.bolts(zone, List.of(), 9, 1).isEmpty()); assertTrue(ZoneShapes.seams(walls, 3).size() < walls.size());
+    }
+    private static boolean joins(ZoneShapes.Wall wall, double[] a, double[] b) { return Math.hypot(wall.side() - a[0], wall.along() - a[1]) < .02 && Math.hypot(wall.toSide() - b[0], wall.toAlong() - b[1]) < .02; }
     private static double reach(AttackZone zone) { return ZoneShapes.cracks(zone, 4).stream().mapToDouble(crack -> Math.hypot(crack.toSide(), crack.toAlong())).max().orElse(0); }
 }

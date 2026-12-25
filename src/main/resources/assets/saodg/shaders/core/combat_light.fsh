@@ -25,7 +25,7 @@ flat in float seed;
 
 out vec4 fragColor;
 
-const int BLADE = 1, STREAK = 2, RING = 3, POOL = 4, BEAM = 5, FLAME = 6, RAYS = 7, FACET = 8, ORB = 9, DUST = 10, AURA = 11, VOID = 12, SWIRL = 13;
+const int BLADE = 1, STREAK = 2, RING = 3, POOL = 4, BEAM = 5, FLAME = 6, RAYS = 7, FACET = 8, ORB = 9, DUST = 10, AURA = 11, VOID = 12, SWIRL = 13, SPIKE = 14;
 const vec3 WHITE_HOT = vec3(1.0, 0.96, 0.88);
 
 float hash(vec2 p) {
@@ -195,6 +195,13 @@ void main() {
         float body = smoothstep(0.46, 0.80, flow) * smoothstep(0.03, 0.42, r);
         light = power * body * (0.30 + 1.15 * pow(thread, 5.0) + 0.35 * smoothstep(0.70, 0.90, flow));
         cover = light * 0.55;
+    } else if (material == SPIKE) {
+        // One ray of a hit, x from its root to its point, y across: solid right up to a hard edge, of which one pixel is soft.
+        float half_ = at.x < 0.10 ? mix(0.42, 1.0, at.x / 0.10) : (1.0 - at.x) / 0.90;
+        float solid = power * clamp((half_ - abs(at.y)) / max(fwidth(at.y), 0.0001) + 0.5, 0.0, 1.0);
+        if (solid < 0.004) { discard; }
+        fragColor = vec4(color * solid, solid) * ColorModulator;
+        return;
     } else {
         light = power; cover = power * 0.4;
     }
