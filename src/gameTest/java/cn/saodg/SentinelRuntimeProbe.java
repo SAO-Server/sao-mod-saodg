@@ -1,6 +1,7 @@
 package cn.saodg;
 
 import cn.saodg.application.EncounterService;
+import cn.saodg.domain.encounter.SentinelCharge;
 import cn.saodg.platform.forge.ReturnLocation;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -33,11 +34,11 @@ final class SentinelRuntimeProbe {
         if (done) { return; }
         helper.assertTrue(player.server.getTickCount() - started < 700, "The production second-phase scheduler must actually charge twice");
         double moved = boss.position().distanceTo(previous);
-        helper.assertTrue(moved <= .50001, "The configured six-block/twelve-tick charge cannot teleport or catch up");
+        helper.assertTrue(moved <= 6 / 12D * SentinelCharge.RUN + .00001, "The configured six-block/twelve-tick charge cannot teleport or catch up");
         if (moved > .00001) {
-            steps++;
-            helper.assertTrue(Math.abs(moved - .5) < .00001 && Math.abs(boss.getX() - origin.x) < .00001,
-                    "Every observed charge step must follow its fixed half-block direction");
+            steps++; double expected = 6 * (SentinelCharge.covered(steps / 12D) - SentinelCharge.covered((steps - 1) / 12D));
+            helper.assertTrue(Math.abs(moved - expected) < .00001 && Math.abs(boss.getX() - origin.x) < .00001,
+                    "Every observed charge step must follow its fixed direction and gather speed as announced: step " + steps + " covered " + moved + " instead of " + expected);
         }
         if (player.getHealth() < player.getMaxHealth()) {
             helper.assertTrue(player.getLastDamageSource() != null && player.getLastDamageSource().getEntity() == boss,
