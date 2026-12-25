@@ -300,6 +300,11 @@ public final class CombatEffectsClient {
     }
     /** How often the foot is dragged back before a charge, and how many ticks each time takes. */
     public static final int STROKES = 3, STROKE = 6;
+    /** It has run this player over and leaves past their shoulder: grit and low dust torn along with its feet, and what its last step throws up behind them. */
+    static void rush(ClientLevel level, CombatCue cue, double side, double along, int age) {
+        for (int i = 0, count = count(9); i < count; i++) { dust(level, cue, side + (RANDOM.nextDouble() - .5) * .9, along - .4 + RANDOM.nextDouble() * 1.1, new Vec3((RANDOM.nextDouble() - .5) * .10, 0, .16 + RANDOM.nextDouble() * .20), .02 + RANDOM.nextDouble() * .07, .30F + RANDOM.nextFloat() * .38F, .86F, 13 + RANDOM.nextInt(10), .1F); }
+        for (int i = 0, count = count(age == 0 ? 7 : 4); i < count; i++) { debris(level, cue, side + (RANDOM.nextDouble() - .5) * .6, along + RANDOM.nextDouble() * .5, new Vec3((RANDOM.nextDouble() - .5) * .10, 0, .10 + RANDOM.nextDouble() * .16), .13 + RANDOM.nextDouble() * .15, .04F + RANDOM.nextFloat() * .09F); }
+    }
     private static double[] inside(AttackZone zone) {
         double reach = Math.sqrt(RANDOM.nextDouble()) * zone.extent();
         return switch (zone.shape()) {

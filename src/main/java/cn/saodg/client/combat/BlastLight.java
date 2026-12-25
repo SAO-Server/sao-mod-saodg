@@ -271,7 +271,9 @@ public final class BlastLight {
         var random = random(21);
         for (int i = 0, strands = FxSettings.pieces(16) + FxSettings.extra(10); i < strands; i++) {
             double side = (random.nextDouble() * 2 - 1) * zone.width(), high = .15 + random.nextDouble() * 2.1, length = 1.4 + random.nextDouble() * 2.6, beat = time * .16 + random.nextDouble(), back = (beat - Math.floor(beat)) * 1.6, to = front + .4 - back, from = Math.max(0, to - length); if (to <= from) { continue; }
-            brush.with(LightBrush.STREAK, cue.seed + i * 11).streak(point(side, from, high), point(side, to, high), i < 16 ? .006 : .002, i < 16 ? .05 : .016, mix(colors.blast(), PALE, random.nextDouble() * .7), 0, power * .75F, i);
+            // Whoever it has just passed stands in the middle of them: right before the eyes they would be thick rods.
+            var head = point(side, to, high); double slim = Mth.clamp((head.length() - .8) / 3.4, 0, 1); if (slim < .05) { continue; }
+            brush.with(LightBrush.STREAK, cue.seed + i * 11).streak(point(side, from, high), head, (i < 16 ? .006 : .002) * slim, (i < 16 ? .05 : .016) * slim, mix(colors.blast(), PALE, random.nextDouble() * .7), 0, power * .75F, i);
         }
     }
 
@@ -304,11 +306,11 @@ public final class BlastLight {
     }
     /** The wind and the splinters that a passing body drags along beside this player's head: down the lane, on its own side, thin. */
     private void swept(ChargeRun.Hit hit, Vec3 at, float held) {
-        if (held <= 0 || held > 8) { return; } var random = random(140); var on = effect.point(0, 1).subtract(effect.origin()); var past = effect.point(-hit.side(), 0).subtract(effect.origin()); int count = FxSettings.pieces(9) + FxSettings.extra(5);
+        if (held <= 0 || held > 8) { return; } var random = random(140); var on = effect.point(0, 1).subtract(effect.origin()); var past = effect.point(-hit.side(), 0).subtract(effect.origin()); int count = FxSettings.pieces(17) + FxSettings.extra(9);
         for (int i = 0; i < count && brush.room(); i++) {
             float late = random.nextFloat() * 2.2F, lasts = 2.6F + 2 * random.nextFloat(), age = held - late; double high = (random.nextDouble() - .62) * .9, out = .42 + .55 * random.nextDouble(), from = -2.6 + .8 * random.nextDouble(); if (age <= 0 || age >= lasts) { continue; }
             var root = past.scale(out).add(0, high, 0); double head = from + 1.5 * age, tail = head - 1.1 * Math.min(1, age); float power = (float) Math.sin(Math.PI * age / lasts); boolean hot = i % 3 == 0;
-            brush.with(LightBrush.STREAK, cue.seed + i * 13).streak(root.add(on.scale(tail)), root.add(on.scale(head)), .001, hot ? .010 : .006, hot ? mix(colors.blast(), PALE, .5) : WIND, 0, power * (hot ? .8F : .5F), i);
+            brush.with(LightBrush.STREAK, cue.seed + i * 13).streak(root.add(on.scale(tail)), root.add(on.scale(head)), .001, hot ? .015 : .008, hot ? mix(colors.blast(), PALE, .5) : WIND, 0, power * (hot ? .9F : .65F), i);
         }
     }
     /** Where a blow that strikes a whole area met someone in it. */
