@@ -1,0 +1,114 @@
+{
+    "schema_version": 5,
+    "type": "puzzle",
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        32,
+        26,
+        32
+    ],
+    "door_y": 4,
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "ports": [
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                13,
+                4,
+                31
+            ],
+            "max": [
+                18,
+                8,
+                31
+            ]
+        }
+    ],
+    "arrival": [
+        15,
+        4,
+        27
+    ],
+    "spawns": [],
+    "secrets": [],
+    "secret_scenes": [],
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:subterranean/mycelial-prism/p00_body",
+            "wall_template": "saodg:subterranean/mycelial-prism/p00_walls"
+        }
+    ],
+    "identity": {
+        "display_name": "room.saodg.subterranean.mycelial-prism",
+        "catalog_ids": [],
+        "source": "subterranean_v23/mycelial-prism",
+        "shape": "single",
+        "theme": "garden",
+        "connections": "dead_end"
+    },
+    "puzzle": "light",
+    "puzzle_controls": [
+        [
+            12,
+            7,
+            18
+        ],
+        [
+            12,
+            7,
+            10
+        ],
+        [
+            16,
+            7,
+            10
+        ]
+    ],
+    "puzzle_scene": {
+        "clue": [
+            20,
+            7,
+            24
+        ],
+        "reset": [
+            24,
+            7,
+            24
+        ],
+        "emitter": [
+            8,
+            7,
+            18
+        ],
+        "receiver": [
+            16,
+            7,
+            18
+        ],
+        "indicators": [],
+        "terminals": []
+    },
+    "enemies": 0,
+    "health": 20,
+    "attack": 0
+}

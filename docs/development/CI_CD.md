@@ -9,19 +9,17 @@
 - `Python tools`：Python3.12，统一工具单测、生产内容引用审计，以及固定版本actionlint。
 - `NeoForge build and full JUnit`：执行标准 `gradlew build`，**没有测试过滤、没有 `-x test`**，包括每档10,000种种子的重型布局检查，超时90分钟。两个可选原生弓二进制测试没有参考JAR时可跳过；Linux没有DOS短路径别名时，平台专用夹具也可能跳过。发布清单记录实际跳过项，不把跳过当作原生兼容通过。
 - 六个独立GameTest作业：`core` 运行默认非实放命名空间（包含消息隔离），`features` 运行机关、实体箱/奖励/归途门、符文门、声音、刷怪/原生数值等附加命名空间；`geometry-0`～`geometry-3` 分别运行房间实放的四个旋转分片，合计覆盖所有已声明旋转，未删减房间或断言。各作业使用不同 runner、新测试世界和45分钟超时。无图形服务器跳过客户端 `downloadAssets`，资源 init 仅限制 JVM，不修改游戏门禁。
-- 构建和运行报告无论成败都会保留 14 天。发布构建选择 `saodg-<mod_version>.jar` 作为模组，另从 `serverpacks/saodg_rewards` 打包 `saodg_rewards.zip`。构建产物附带校验值、验证元数据和当前版本说明。
+- CI 构建产物、JUnit 报告和 GameTest 报告上传后均保留 1 天。发布构建选择 `saodg-<mod_version>.jar` 作为模组，另从 `serverpacks/saodg_rewards` 打包 `saodg_rewards.zip`。构建产物附带校验值、验证元数据和当前版本说明。
 
 受信分支可写Gradle缓存，PR缓存只读。没有引入私有JAR、密码、用户世界或对SAO/KubeJS服务器的部署权限。
 
 ## CD
 
-### 誓约装备准入契约（Agent 辅助生成，2026-11-17）
+### SAO Core API 桥接契约
 
-CI 的 `tools/ci/release.py prepare` 会检查最终主 JAR 的四个桥接/诊断类、Mixin 注册、
-标签前缀、运行标记和已核对的原生类指纹，将结果写进现有发布资产 `verification.json`：
-`compatibility.schema=1`、`compatibility.storyFloorAccess.version=1`，包含 `tag_prefix`、
-`hook_target`、`runtime_marker`、`supported_owner_sha256`、`status_command/status_key`。
-顶层沿用 `source_commit/version/minecraft/neoforge/sha256/bytes`，新增 `source_dirty`。
+CI 的 `tools/ci/release.py prepare` 会检查最终主 JAR 中的 `SaoCoreApiBridge` 类并确认已移除旧跨 Mod Mixin，将结果写进现有发布资产 `verification.json`：
+`compatibility.schema=2`、`compatibility.saoCore` 包含 `mod_id: "sao_core"`、`optional: true`、`runtime_verified: false`。
+顶层沿用 `source_commit/version/minecraft/neoforge/sha256/bytes`，并记录 `source_dirty`。
 `SHA256SUMS.txt` 覆盖 JAR、`saodg_rewards.zip` 和 `verification.json`。整包侧还需独立固定已审核的 JAR SHA-256，不能只信可变的 latest 或下载文件自报的哈希。
 发布作业拒绝脏源码或缺少契约的产物，继续复用全部 CI 门禁及不可变标签校验，不允许用本地开发 JAR 代替 CI 资产。
 

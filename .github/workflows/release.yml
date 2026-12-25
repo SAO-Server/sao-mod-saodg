@@ -88,13 +88,13 @@ jobs:
               'name': pack.name, 'sha256': hashlib.sha256(pack.read_bytes()).hexdigest(), 'bytes': pack.stat().st_size
           }:
               raise SystemExit('Reward datapack does not match its verification metadata')
-          story = report.get('compatibility', {}).get('storyFloorAccess', {})
-          if report.get('source_dirty') is not False or report.get('compatibility', {}).get('schema') != 1:
+          compat = report.get('compatibility', {})
+          sao_core = compat.get('saoCore', {})
+          if report.get('source_dirty') is not False or compat.get('schema') != 2:
               raise SystemExit('Artifact source/compatibility schema was not verified')
-          if (story.get('version') != 1 or story.get('tag_prefix') != 'sao_oath_open_floor_v1:' or
-              story.get('hook_target') != 'local.sao.gameplay.WeaponAccess' or
-              story.get('runtime_marker') != 'HOOKS_OBSERVED' or not story.get('supported_owner_sha256')):
-              raise SystemExit('Story access release contract is missing')
+          if (sao_core.get('mod_id') != 'sao_core' or sao_core.get('optional') is not True or
+              sao_core.get('runtime_verified') is not False):
+              raise SystemExit('SAO Core bridge release contract is missing')
           PY
       - name: Publish complete artifact set
         working-directory: release-artifacts

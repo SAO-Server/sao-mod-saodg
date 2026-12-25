@@ -29,6 +29,10 @@ public final class DungeonEatingGameTest {
     public static void dungeonKeepsVanillaHungerAndEating(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer(); var runtime = InstanceService.require(server);
         helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, server);
+        int previousBlockBudget = SaodgConfig.BLOCK_BUDGET.get();
+        int previousCleanupBudget = SaodgConfig.CLEANUP_BLOCK_BUDGET.get();
+        boolean previousUnrestricted = SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get();
+        boolean previousRewards = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
         SaodgConfig.BLOCK_BUDGET.set(8192); SaodgConfig.CLEANUP_BLOCK_BUDGET.set(8192);
         SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(true); SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(false);
         var actor = CombatGameTest.portalPeer(helper, helper.absolutePos(new BlockPos(2, 2, 2)));
@@ -99,6 +103,10 @@ public final class DungeonEatingGameTest {
                             "Player returned to the original world");
                     helper.assertTrue(food.getFoodLevel() <= 20, "Ordinary hunger state is preserved after returning");
                     helper.assertTrue(!player.canEat(false), "Vanilla full-hunger rules resume after return");
+                    SaodgConfig.BLOCK_BUDGET.set(previousBlockBudget);
+                    SaodgConfig.CLEANUP_BLOCK_BUDGET.set(previousCleanupBudget);
+                    SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(previousUnrestricted);
+                    SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards);
                     server.getPlayerList().remove(player); actor.channel().finishAndReleaseAll();
                 })
                 .thenSucceed();

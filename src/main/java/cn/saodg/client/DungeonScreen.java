@@ -272,7 +272,7 @@ public final class DungeonScreen extends Screen {
         for (Component paragraph : guideParagraphs()) { lines.addAll(font.split(paragraph, Math.max(40, panelWidth - 26))); }
         return lines;
     }
-    private static int mapStride(CompoundTag run) { return run.getInt("cell_stride") == 49 ? 49 : 48; }
+    private static int mapStride(CompoundTag run) { return switch (run.getInt("cell_stride")) { case 33 -> 33; case 49 -> 49; default -> 48; }; }
 
     private void renderGuide(GuiGraphics graphics) {
         var profile = root().getCompound("profile");

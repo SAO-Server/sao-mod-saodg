@@ -41,8 +41,8 @@ public final class RoomSpawnPlacement {
         var cells = definition.shape().cells().stream().sorted(java.util.Comparator.comparingInt(cn.saodg.domain.layout.Cell::x)
                 .thenComparingInt(cn.saodg.domain.layout.Cell::z)).toList();
         for (var cell : cells) {
-            for (int x = 6; x < 48; x += 12) { for (int z = 6; z < 48; z += 12) {
-                for (int y = 2; y <= top; y++) { add(level, slot, room, definition, new Point(cell.x() * 48 + x, y, cell.z() * 48 + z), beforePortal, spots); }
+            for (int x = 6; x < definition.shape().cellSize(); x += 12) { for (int z = 6; z < definition.shape().cellSize(); z += 12) {
+                for (int y = 2; y <= top; y++) { add(level, slot, room, definition, new Point(cell.x() * definition.shape().cellSize() + x, y, cell.z() * definition.shape().cellSize() + z), beforePortal, spots); }
             } }
         }
         // Narrow balconies and stairs may lie between grid columns.
@@ -56,12 +56,12 @@ public final class RoomSpawnPlacement {
 
     private static void add(ServerLevel level, int slot, Layout.PlacedRoom room, DungeonContent.Room definition,
                             Point local, Predicate<BlockPos> beforePortal, Map<BlockPos, Spot> spots) {
-        if (!definition.shape().contains(local, 48, definition.height())) { return; }
+        if (!definition.shape().contains(local, definition.shape().cellSize(), definition.height())) { return; }
         BlockPos pos = StructurePlacer.world(slot, room, definition, local);
         if (!beforePortal.test(pos) || spots.containsKey(pos) || !level.hasChunkAt(pos)
                 || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), net.minecraft.core.Direction.UP)
                 || !ReturnLocation.safe(level, pos.getX() + .5, pos.getY(), pos.getZ() + .5)) { return; }
-        spots.put(pos, new Spot(pos, local.x() / 48, local.z() / 48));
+        spots.put(pos, new Spot(pos, local.x() / definition.shape().cellSize(), local.z() / definition.shape().cellSize()));
     }
 
     /** Least occupied cell first, then farthest from existing bodies. Ranged slots prefer upper floors. */

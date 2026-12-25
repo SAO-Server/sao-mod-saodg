@@ -75,7 +75,7 @@ public final class SaodgConfig {
         builder.pop();
         builder.push("dungeon");
         UNRESTRICTED_DEVELOPMENT_ENTRY = builder.comment("Open generation/start for development, including existing worlds: bypass the old opt-in, preset acceptance, level/clear prerequisites, minimum party size and script admission policy. Actual player, storage, asset, return and instance-isolation checks remain. Set false to restore restricted admission.")
-                .define("unrestrictedDevelopmentEntry", true);
+                .define("unrestrictedDevelopmentEntry", false);
         ENABLE_DEVELOPMENT_RUNS = builder.comment("Legacy standalone opt-in, used only when unrestrictedDevelopmentEntry is false.")
                 .define("enableDevelopmentRuns", false);
         ENABLE_DEVELOPMENT_REWARDS = builder.comment("Only newly started development runs; grants the selected development items and dungeon XP, never SAO money.")
@@ -83,9 +83,9 @@ public final class SaodgConfig {
         DEVELOPMENT_MATERIAL_REWARDS = builder.comment("Explicit isolated-world experiment. Only new reward-enabled runs use their declared material profile; quantities/chances are not an economy release.")
                 .define("developmentMaterialRewards", false);
         DEVELOPMENT_VANILLA_ENEMIES = builder.comment("Temporary route testing: new development runs use a randomized registered vanilla zombie/husk/spider/vindicator pool for ordinary waves; guards remain zombies. Boss mechanics remain independent; frozen per run.")
-                .define("developmentVanillaEnemies", true);
-        CUSTOM_ENCOUNTER_SKILLS = builder.comment("Enable SAODG's scripted enemy/boss attacks and particle telegraphs. Temporarily disabled by default for native AI/performance testing; keys, waves and boss stages remain.")
-                .define("customEncounterSkills", false);
+                .define("developmentVanillaEnemies", false);
+        CUSTOM_ENCOUNTER_SKILLS = builder.comment("Enable SAODG's scripted enemy/boss attacks and particle telegraphs. Enabled by default for production; keys, waves and boss stages remain.")
+                .define("customEncounterSkills", true);
         NATIVE_ENCOUNTER_MOBS = builder.comment("Use the pinned SAO/Cataclysm native roster when both mods are installed. New runs freeze this choice. Standalone environments retain the fallback roster.")
                 .define("nativeEncounterMobs", true);
         ALLOW_LEGACY_KILL_OBJECTIVES = builder.comment("Snapshot for new runs: count managed dungeon enemies in vanilla kill score/statistics, legacy FTB KillTask and pack kill history. Does not disable native SAO kill XP.")

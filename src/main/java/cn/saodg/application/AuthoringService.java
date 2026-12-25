@@ -19,7 +19,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import java.io.IOException;
 import java.util.*;
 
-/** Dedicated preview slots 8/9; their manifests never overlap the four gameplay slots. */
+/** Dedicated preview slots 8/9; only legacy gameplay slots 0-3 share the preview dimension. */
 public final class AuthoringService {
     @FunctionalInterface public interface Teleporter {
         void move(ServerPlayer player, ServerLevel level, double x, double y, double z, float yaw, float pitch);
@@ -87,11 +87,11 @@ public final class AuthoringService {
         int slot = previews.values().stream().anyMatch(p -> p.slot == 8) ? 9 : 8;
         int turns = degrees / 90; RoomShape shape = definition.shape().rotate(turns);
         Layout.PlacedRoom room = new Layout.PlacedRoom(0, roomId, definition.kind(), new Cell(0, 0), turns, shape,
-                definition.ports().stream().map(port -> port.rotate(definition.shape(), turns, 48)).toList());
+                definition.ports().stream().map(port -> port.rotate(definition.shape(), turns, definition.shape().cellSize())).toList());
         UUID id = UUID.randomUUID(); var layout = new Layout(0, snapshot.hash(), List.of(room), List.of());
         Preview preview = new Preview(); preview.id = id; preview.owner = actor; preview.slot = slot; preview.rotation = degrees;
         preview.room = roomId; preview.hash = snapshot.hash(); preview.phase = Phase.PLACING;
-        preview.regions = room.occupied().stream().map(cell -> new RunRecord.Region(0, cell, definition.height(), false, cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE, definition.baseY())).toList();
+        preview.regions = room.occupied().stream().map(cell -> new RunRecord.Region(0, cell, definition.height(), false, definition.shape().stride(), definition.baseY())).toList();
         preview.arrival = StructurePlacer.world(slot, room, definition, definition.arrival());
         preview.placer = new StructurePlacer(level(), id, StructurePlacer.prepare(level(), slot, layout, snapshot));
         previews.put(id, preview); checkpoint();

@@ -1,0 +1,136 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        32,
+        24,
+        32
+    ],
+    "door_y": 4,
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "ports": [
+        {
+            "id": "north",
+            "facing": "north",
+            "min": [
+                13,
+                4,
+                0
+            ],
+            "max": [
+                18,
+                8,
+                0
+            ]
+        },
+        {
+            "id": "east",
+            "facing": "east",
+            "min": [
+                31,
+                4,
+                13
+            ],
+            "max": [
+                31,
+                8,
+                18
+            ]
+        },
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                13,
+                4,
+                31
+            ],
+            "max": [
+                18,
+                8,
+                31
+            ]
+        },
+        {
+            "id": "west",
+            "facing": "west",
+            "min": [
+                0,
+                4,
+                13
+            ],
+            "max": [
+                0,
+                8,
+                18
+            ]
+        }
+    ],
+    "arrival": [
+        16,
+        4,
+        16
+    ],
+    "spawns": [
+        [
+            15,
+            4,
+            9
+        ],
+        [
+            16,
+            4,
+            22
+        ],
+        [
+            9,
+            4,
+            15
+        ],
+        [
+            22,
+            4,
+            16
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:subterranean/blackstone-sally/p00_body",
+            "wall_template": "saodg:subterranean/blackstone-sally/p00_walls"
+        }
+    ],
+    "identity": {
+        "display_name": "room.saodg.subterranean.blackstone-sally",
+        "catalog_ids": [],
+        "source": "subterranean_v23/blackstone-sally",
+        "shape": "single",
+        "theme": "guild",
+        "connections": "junction"
+    },
+    "encounter": "saodg:ruins/combat_guarded",
+    "enemies": 4,
+    "health": 40,
+    "attack": 5
+}

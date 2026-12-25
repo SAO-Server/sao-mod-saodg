@@ -1,0 +1,69 @@
+{
+    "schema_version": 5,
+    "type": "entrance",
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        32,
+        26,
+        32
+    ],
+    "door_y": 4,
+    "rotations": [
+        0
+    ],
+    "ports": [
+        {
+            "id": "north",
+            "facing": "north",
+            "min": [
+                13,
+                4,
+                0
+            ],
+            "max": [
+                18,
+                8,
+                0
+            ]
+        }
+    ],
+    "arrival": [
+        16,
+        7,
+        24
+    ],
+    "spawns": [],
+    "secrets": [],
+    "secret_scenes": [],
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:subterranean/ore-drop/p00_body",
+            "wall_template": "saodg:subterranean/ore-drop/p00_walls"
+        }
+    ],
+    "identity": {
+        "display_name": "room.saodg.subterranean.ore-drop",
+        "catalog_ids": [],
+        "source": "subterranean_v23/ore-drop",
+        "shape": "single",
+        "theme": "forge",
+        "connections": "dead_end"
+    },
+    "enemies": 0,
+    "health": 20,
+    "attack": 0
+}

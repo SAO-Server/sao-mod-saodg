@@ -1,0 +1,114 @@
+{
+    "schema_version": 5,
+    "type": "puzzle",
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        32,
+        26,
+        32
+    ],
+    "door_y": 4,
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "ports": [
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                13,
+                4,
+                31
+            ],
+            "max": [
+                18,
+                8,
+                31
+            ]
+        }
+    ],
+    "arrival": [
+        15,
+        4,
+        27
+    ],
+    "spawns": [],
+    "secrets": [],
+    "secret_scenes": [],
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:subterranean/sculk-prism/p00_body",
+            "wall_template": "saodg:subterranean/sculk-prism/p00_walls"
+        }
+    ],
+    "identity": {
+        "display_name": "room.saodg.subterranean.sculk-prism",
+        "catalog_ids": [],
+        "source": "subterranean_v23/sculk-prism",
+        "shape": "single",
+        "theme": "runes",
+        "connections": "dead_end"
+    },
+    "puzzle": "light",
+    "puzzle_controls": [
+        [
+            11,
+            6,
+            17
+        ],
+        [
+            11,
+            6,
+            11
+        ],
+        [
+            17,
+            6,
+            11
+        ]
+    ],
+    "puzzle_scene": {
+        "clue": [
+            20,
+            6,
+            24
+        ],
+        "reset": [
+            24,
+            6,
+            24
+        ],
+        "emitter": [
+            7,
+            6,
+            17
+        ],
+        "receiver": [
+            17,
+            6,
+            17
+        ],
+        "indicators": [],
+        "terminals": []
+    },
+    "enemies": 0,
+    "health": 20,
+    "attack": 0
+}

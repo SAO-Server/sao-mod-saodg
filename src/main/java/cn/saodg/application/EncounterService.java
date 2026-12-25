@@ -680,7 +680,7 @@ public final class EncounterService {
     private int aliveRegistered(InstanceService.RuntimeRun run) { return (int) run.record.managed.keySet().stream().filter(id -> !run.record.confirmedEnemyDeaths.contains(id)).count(); }
     private int globalAlive() { return instances.runs().stream().mapToInt(this::aliveRegistered).sum(); }
     public Layout.PlacedRoom roomAt(InstanceService.RuntimeRun run, BlockPos pos) {
-        Cell cell = new Cell(Math.floorDiv(pos.getX() - run.record.slot * 1024, RoomGeometry.CELL_STRIDE), Math.floorDiv(pos.getZ(), RoomGeometry.CELL_STRIDE));
+        Cell cell = new Cell(Math.floorDiv(pos.getX() - run.record.slot * 1024, run.layout.stride()), Math.floorDiv(pos.getZ(), run.layout.stride()));
         return run.layout.rooms().stream().filter(r -> r.occupied().contains(cell)).findFirst().orElse(null);
     }
     private Layout.PlacedRoom bossRoom(InstanceService.RuntimeRun run) { return run.layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.BOSS).findFirst().orElseThrow(); }

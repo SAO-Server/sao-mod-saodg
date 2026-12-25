@@ -221,7 +221,7 @@ def create_world(layout, base, output, max_chunks=MAX_CHUNKS, progress=None):
             'data_version': DATA_VERSION, 'parts': len(parts), 'chunks': len(chunks),
             'all_mapped_voxels_readback_equal': True, 'spawn': spawn,
             'not_run': ['Minecraft loading/lighting', 'sealing', 'ports', 'player collision/routes',
-                        '49-stride runtime seams', 'multiplayer'],
+                        '33/49-stride runtime seams', 'multiplayer'],
         })
     return Path(output).resolve()
 
@@ -285,7 +285,7 @@ def export_world(world, output, map_path=None, structure_ids=None, dimension=Non
             'parts': exported, 'structure_readback_equal': True,
             'layer_reconstruction_equal_for_non_air': True,
             'not_run': ['Minecraft loading', 'sealing', 'ports', 'player collision/routes',
-                        '49-stride runtime seams', 'multiplayer'],
+                        '33/49-stride runtime seams', 'multiplayer'],
             'entities': 'World entities are not exported; mapped block entities are rejected',
             'wall_policy': mapping.get('wall_policy'),
         })

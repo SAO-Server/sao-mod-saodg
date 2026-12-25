@@ -19,7 +19,12 @@ public record Layout(long seed, String contentHash, List<PlacedRoom> rooms, List
     public enum Kind { ENTRANCE, COMBAT, ELITE, PUZZLE, SAFE, OUTPOST, BOSS }
     public record PlacedRoom(int index, String definitionId, Kind kind, Cell origin, int rotation,
                              RoomShape shape, List<Port> ports) {
-        public PlacedRoom { ports = List.copyOf(ports); }
+        public PlacedRoom {
+            ports = List.copyOf(ports);
+            if (ports.stream().anyMatch(port -> port.cellSize() != shape.cellSize())) {
+                throw new IllegalArgumentException("port and room cell sizes differ");
+            }
+        }
         public Set<Cell> occupied() {
             Set<Cell> result = new HashSet<>();
             for (Cell cell : shape.cells()) { result.add(cell.add(origin)); }
@@ -29,7 +34,14 @@ public record Layout(long seed, String contentHash, List<PlacedRoom> rooms, List
     public record Link(int a, String portA, int b, String portB, boolean bossLock, boolean portal) {
         public Link(int a, String portA, int b, String portB, boolean bossLock) { this(a, portA, b, portB, bossLock, false); }
     }
-    public Layout { rooms = List.copyOf(rooms); links = List.copyOf(links); }
+    public Layout {
+        rooms = List.copyOf(rooms);
+        links = List.copyOf(links);
+        if (rooms.stream().map(r -> r.shape().cellSize()).distinct().count() > 1) {
+            throw new IllegalArgumentException("mixed cell sizes");
+        }
+    }
+    public int stride() { return rooms.get(0).shape().stride(); }
 
     public void validate(int gridSize) {
         if (rooms.isEmpty() || rooms.get(0).kind() != Kind.ENTRANCE || links.size() != rooms.size() - 1) {
@@ -107,8 +119,9 @@ public record Layout(long seed, String contentHash, List<PlacedRoom> rooms, List
     }
 
     public static boolean matches(Cell originA, Port a, Cell originB, Port b) {
-        Point offsetA = new Point(originA.x() * 48, 0, originA.z() * 48);
-        Point offsetB = new Point(originB.x() * 48, 0, originB.z() * 48);
+        if (a.cellSize() != b.cellSize()) { return false; }
+        Point offsetA = new Point(originA.x() * a.cellSize(), 0, originA.z() * a.cellSize());
+        Point offsetB = new Point(originB.x() * a.cellSize(), 0, originB.z() * a.cellSize());
         Point shift = new Point(a.facing().dx, 0, a.facing().dz);
         return a.facing().opposite() == b.facing()
                 && a.min().add(offsetA).add(shift).equals(b.min().add(offsetB))

@@ -103,7 +103,7 @@ public final class DoorwayWallFillGameTest {
             int rotation = cursor[0]++ % 4;
             final int turns = rotation;
             var placed = new Layout.PlacedRoom(0, definition.id(), definition.kind(), new Cell(0, 0), rotation,
-                    definition.shape().rotate(rotation), definition.ports().stream().map(port -> port.rotate(definition.shape(), turns, 48)).toList());
+                    definition.shape().rotate(rotation), definition.ports().stream().map(port -> port.rotate(definition.shape(), turns, definition.shape().cellSize())).toList());
             Map<BlockPos, BlockState> states = new HashMap<>();
             StructurePlacer.prepare(helper.getLevel(), 0, new Layout(0, "wall-test", List.of(placed), List.of()), snapshot)
                     .forEach(write -> states.put(write.position(), write.state()));

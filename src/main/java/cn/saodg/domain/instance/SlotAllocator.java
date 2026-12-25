@@ -5,25 +5,34 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class SlotAllocator {
+    public static final int LEGACY_SLOTS = 4;
+    public static final int CAPACITY = 10_000;
+
     public enum State { FREE, RESERVED, ACTIVE, CLEANING, QUARANTINED }
     public record Lease(int slot, UUID runId, State state) {
         public Lease {
-            if (slot < 0 || slot >= 4 || (state == State.FREE) != (runId == null)) {
+            if (slot < 0 || slot >= CAPACITY || (state == State.FREE) != (runId == null)) {
                 throw new IllegalArgumentException("invalid slot lease");
             }
         }
     }
     private final Map<Integer, Lease> slots = new LinkedHashMap<>();
 
-    public SlotAllocator() { for (int i = 0; i < 4; i++) { slots.put(i, new Lease(i, null, State.FREE)); } }
+    public SlotAllocator() { for (int i = 0; i < LEGACY_SLOTS; i++) { slots.put(i, new Lease(i, null, State.FREE)); } }
     public void restore(Lease lease) { slots.put(lease.slot(), lease); }
+    public Lease lease(int slot) { return slots.get(slot); }
+    public long freeCount() {
+        return CAPACITY - slots.size() + slots.values().stream().filter(l -> l.state() == State.FREE).count();
+    }
+    /** Leave one full wave of starts and one replacement wave after a crash. */
+    public boolean hasBackgroundCapacity(int maxConcurrent) { return freeCount() > 2L * maxConcurrent; }
     public Map<Integer, Lease> snapshot() { return Map.copyOf(slots); }
 
     public enum Availability { AVAILABLE, CONCURRENT_LIMIT, NO_FREE_SLOT, QUARANTINED }
     public Availability availability(int maxConcurrent) {
         long occupied = slots.values().stream().filter(l -> l.state() == State.ACTIVE || l.state() == State.RESERVED).count();
         if (occupied >= maxConcurrent) { return Availability.CONCURRENT_LIMIT; }
-        if (slots.values().stream().anyMatch(l -> l.state() == State.FREE)) { return Availability.AVAILABLE; }
+        if (freeCount() > 0) { return Availability.AVAILABLE; }
         return slots.values().stream().anyMatch(l -> l.state() == State.QUARANTINED) ? Availability.QUARANTINED : Availability.NO_FREE_SLOT;
     }
 
@@ -39,6 +48,12 @@ public final class SlotAllocator {
                 slots.put(lease.slot(), next);
                 return next;
             }
+        }
+        // The journal validates a contiguous prefix. Only materialize a new slot on demand.
+        if (slots.size() < CAPACITY) {
+            int slot = slots.size();
+            Lease next = new Lease(slot, runId, State.RESERVED);
+            if (slots.putIfAbsent(slot, next) == null) { return next; }
         }
         throw new IllegalStateException("no verified free slot");
     }

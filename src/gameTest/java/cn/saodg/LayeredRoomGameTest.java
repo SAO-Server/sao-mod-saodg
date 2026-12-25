@@ -35,7 +35,7 @@ public final class LayeredRoomGameTest {
             helper.assertTrue(count > 0, "Sample seed " + seed + " must use a compatible preferred authored room"); selected += count;
         }
         helper.assertTrue(selected >= 32, "Preferred authored rooms must actually appear across the sample layouts");
-        helper.assertTrue(!SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get(), "Custom enemy attacks/particle telegraphs are temporarily disabled by default");
+        helper.assertTrue(SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get(), "Custom enemy attacks/particle telegraphs are enabled by default in production");
         helper.succeed();
     }
 

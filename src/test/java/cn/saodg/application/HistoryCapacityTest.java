@@ -19,6 +19,26 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HistoryCapacityTest {
+    @Test void expandedSlotJournalRequiresCompleteTableAcrossRestart(@TempDir Path directory) throws Exception {
+        var state = new CompoundTag(); state.putInt("schema_version", DungeonWorldData.SCHEMA); state.putLong("revision", 1);
+        for (String key : new String[] {"runs", "returns", "rewards", "outbox"}) { state.put(key, new ListTag()); }
+        var slots = new ListTag(); state.put("slots", slots);
+        for (int i = 0; i < 66; i++) {
+            var entry = new CompoundTag(); entry.putInt("slot", i); entry.putString("state", "QUARANTINED");
+            entry.putUUID("run", UUID.randomUUID()); slots.add(entry);
+            if (i == 3) { DungeonWorldData.validate(state); }
+        }
+        assertThrows(java.io.IOException.class, () -> DungeonWorldData.validate(state));
+        state.putInt("slot_count", slots.size());
+        var store = new ShardedNbtStore(directory.resolve("state.nbt")); store.save(state);
+        var restored = store.load(); DungeonWorldData.validate(restored);
+        assertEquals(slots, restored.get("slots"));
+        slots.remove(4);
+        assertThrows(java.io.IOException.class, () -> DungeonWorldData.validate(state));
+        state.putInt("slot_count", slots.size());
+        assertThrows(java.io.IOException.class, () -> DungeonWorldData.validate(state));
+    }
+
     @Test void completionAndReviewHistoryBeyondTenThousandReopensAndAcceptsNewRecords(@TempDir Path directory) throws Exception {
         var state = new CompoundTag(); state.putInt("schema_version", DungeonWorldData.SCHEMA); state.putLong("revision", 1);
         for (String key : new String[] {"runs", "returns", "rewards", "slots", "outbox"}) { state.put(key, new ListTag()); }

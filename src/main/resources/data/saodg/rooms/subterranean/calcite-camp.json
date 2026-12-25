@@ -1,0 +1,86 @@
+{
+    "schema_version": 5,
+    "type": "safe",
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        32,
+        21,
+        32
+    ],
+    "door_y": 3,
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "ports": [
+        {
+            "id": "east",
+            "facing": "east",
+            "min": [
+                31,
+                3,
+                13
+            ],
+            "max": [
+                31,
+                7,
+                18
+            ]
+        },
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                13,
+                3,
+                31
+            ],
+            "max": [
+                18,
+                7,
+                31
+            ]
+        }
+    ],
+    "arrival": [
+        16,
+        3,
+        16
+    ],
+    "spawns": [],
+    "secrets": [],
+    "secret_scenes": [],
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:subterranean/calcite-camp/p00_body",
+            "wall_template": "saodg:subterranean/calcite-camp/p00_walls"
+        }
+    ],
+    "identity": {
+        "display_name": "room.saodg.subterranean.calcite-camp",
+        "catalog_ids": [],
+        "source": "subterranean_v23/calcite-camp",
+        "shape": "single",
+        "theme": "crystal",
+        "connections": "corner"
+    },
+    "enemies": 0,
+    "health": 20,
+    "attack": 0
+}

@@ -34,6 +34,9 @@ public final class LayoutGenerator {
             throw new IllegalArgumentException("entrance and boss endpoints required");
         }
         // Input order is canonicalized so resource discovery order never affects a seed.
+        if (pool.isEmpty()) { throw new IllegalArgumentException("empty pool"); }
+        int size = pool.get(0).shape().cellSize();
+        if (pool.stream().anyMatch(t -> t.shape().cellSize() != size)) { throw new IllegalArgumentException("mixed cell sizes"); }
         List<Template> canonical = pool.stream().sorted(java.util.Comparator.comparing(Template::id)).toList();
         boolean hasPreferred = canonical.stream().anyMatch(template -> template.priority() > 0);
         var priorities = new java.util.HashMap<String, Integer>();
@@ -121,12 +124,12 @@ public final class LayoutGenerator {
                                     for (Port port : ports) {
                                         if (port.id().equals(template.portalPort())) { continue; }
                                         if (existingPort.facing().opposite() != port.facing()) { continue; }
-                                        int dx = existing.origin().x() * 48 + existingPort.min().x()
+                                        int dx = existing.origin().x() * size + existingPort.min().x()
                                                 + existingPort.facing().dx - port.min().x();
-                                        int dz = existing.origin().z() * 48 + existingPort.min().z()
+                                        int dz = existing.origin().z() * size + existingPort.min().z()
                                                 + existingPort.facing().dz - port.min().z();
-                                        if (Math.floorMod(dx, 48) != 0 || Math.floorMod(dz, 48) != 0) { continue; }
-                                        Cell origin = new Cell(dx / 48, dz / 48);
+                                        if (Math.floorMod(dx, size) != 0 || Math.floorMod(dz, size) != 0) { continue; }
+                                        Cell origin = new Cell(dx / size, dz / size);
                                         if (Layout.matches(existing.origin(), existingPort, origin, port)) {
                                             var link = new Layout.Link(existing.index(), existingPort.id(), rooms.size(),
                                                     port.id(), kind == Layout.Kind.BOSS);
@@ -159,7 +162,7 @@ public final class LayoutGenerator {
                                 port.facing().dx == nextAnchor.x() - currentAnchor.x() && port.facing().dz == nextAnchor.z() - currentAnchor.z()
                                         && !port.id().equals(c.template.portalPort()) && (c.link == null || !port.id().equals(c.link.portB()))
                                         && (!(nextIsSingle || mainLargeCount + (c.shape.cells().size() > 1 ? 1 : 0) >= mainLargeTarget)
-                                        || c.origin.add(port.min().x() / 48 + port.facing().dx, port.min().z() / 48 + port.facing().dz).equals(nextAnchor))));
+                                        || c.origin.add(port.min().x() / size + port.facing().dx, port.min().z() / size + port.facing().dz).equals(nextAnchor))));
                     }
                     if (mainLargeCount < mainLargeTarget && !rooms.isEmpty() && candidates.stream().anyMatch(c -> c.shape.cells().size() > 1)) {
                         candidates.removeIf(c -> c.shape.cells().size() == 1);
@@ -271,7 +274,7 @@ public final class LayoutGenerator {
         for (var template : templates) {
             var rotations = new java.util.HashMap<Integer, Orientation>();
             for (int rotation : template.rotations()) {
-                var ports = template.ports().stream().map(port -> port.rotate(template.shape(), rotation, 48)).toList();
+                var ports = template.ports().stream().map(port -> port.rotate(template.shape(), rotation, template.shape().cellSize())).toList();
                 var entries = new java.util.HashMap<String, PortGeometry>();
                 ports.forEach(port -> entries.put(port.id(), new PortGeometry(port.min(), port.max(), port.facing(), port.id().equals(template.portalPort()))));
                 var geometry = entries.values().stream().sorted(java.util.Comparator.comparing(PortGeometry::toString)).toList();
@@ -302,6 +305,7 @@ public final class LayoutGenerator {
             Cell anchor = path.get(index), before = index == 0 ? null : path.get(index - 1), after = index + 1 == path.size() ? null : path.get(index + 1);
             boolean found = false;
             for (var option : options.getOrDefault(kinds.get(index), Set.of())) {
+                int size = option.shape().cellSize();
                 for (Cell local : option.shape().cells()) {
                     Cell origin = new Cell(anchor.x() - local.x(), anchor.z() - local.z());
                     var cells = option.shape().cells().stream().map(cell -> cell.add(origin)).toList();
@@ -309,7 +313,7 @@ public final class LayoutGenerator {
                             || !cell.equals(anchor) && path.contains(cell))) { continue; }
                     boolean entry = before == null, exit = after == null;
                     for (var port : option.ports()) {
-                        if (!origin.add(port.min().x() / 48, port.min().z() / 48).equals(anchor)) { continue; }
+                        if (!origin.add(port.min().x() / size, port.min().z() / size).equals(anchor)) { continue; }
                         if (before != null && anchor.add(port.facing().dx, port.facing().dz).equals(before)) { entry = true; }
                         if (after != null && anchor.add(port.facing().dx, port.facing().dz).equals(after)) { exit = true; }
                     }

@@ -77,11 +77,16 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
                 dungeons.put(id, new DungeonContent.Definition(id, json.get("content_version").getAsString(), pool, sequences, targets, limits,
                         rewardId, materialRewardId, access, integer(party, "min", 1), integer(party, "max", 4), translation(json, "display_name", "saodg.guide.unknown"), canonical));
                 digest.update((id + canonical).getBytes(StandardCharsets.UTF_8));
+                int cellSize = integer(json.getAsJsonObject("layout"), "cell_size", 48);
                 for (String roomId : pool) {
-                    if (rooms.containsKey(roomId)) { continue; }
+                    if (rooms.containsKey(roomId)) {
+                        if (rooms.get(roomId).shape().cellSize() != cellSize) { throw new IllegalArgumentException(id + ": mixed cell sizes " + roomId); }
+                        continue;
+                    }
                     ResourceLocation rid = new ResourceLocation(roomId);
                     JsonObject roomJson = readJson(resources, new ResourceLocation(rid.getNamespace(), "rooms/" + rid.getPath() + ".json"));
                     DungeonContent.Room room = parseRoom(roomId, roomJson, resources, digest);
+                    if (room.shape().cellSize() != cellSize) { throw new IllegalArgumentException(id + ": incompatible cell size " + roomId); }
                     rooms.put(roomId, room);
                     digest.update((roomId + room.json()).getBytes(StandardCharsets.UTF_8));
                     if (!room.encounter().isEmpty() && !encounters.containsKey(room.encounter())) {
@@ -268,7 +273,8 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         }
         Map<Point, String> actualSceneBlocks = new HashMap<>();
         JsonArray footprint = json.getAsJsonArray("footprint");
-        int width = footprint.get(0).getAsInt(), depth = footprint.get(1).getAsInt();
+        int width = footprint.get(0).getAsBigDecimal().intValueExact(), depth = footprint.get(1).getAsBigDecimal().intValueExact();
+        if (width < 1 || width > 6 || depth < 1 || depth > 6) { throw new IllegalArgumentException(id + ": invalid footprint"); }
         Set<Cell> cells = new HashSet<>();
         if (json.has("cells")) {
             for (JsonElement item : json.getAsJsonArray("cells")) {
@@ -278,14 +284,15 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         } else {
             for (int x = 0; x < width; x++) { for (int z = 0; z < depth; z++) { cells.add(new Cell(x, z)); } }
         }
-        RoomShape shape = new RoomShape(width, depth, cells);
+        int sizeXZ = json.getAsJsonArray("size").get(0).getAsBigDecimal().intValueExact() / width;
+        RoomShape shape = new RoomShape(width, depth, cells, sizeXZ);
         int height = json.getAsJsonArray("size").get(1).getAsInt();
-        if (bossPortal != null && (bossPortal.cells().stream().anyMatch(cell -> !shape.contains(cell, 48, height))
+        if (bossPortal != null && (bossPortal.cells().stream().anyMatch(cell -> !shape.contains(cell, sizeXZ, height))
                 || json.getAsJsonArray("ports").asList().stream().anyMatch(value -> value.getAsJsonObject().get("id").getAsString().equals("boss_portal")))) {
             throw new IllegalArgumentException(id + ": portal mask outside room or colliding graph ID");
         }
-        if (height < 8 || height > 48 || json.getAsJsonArray("size").get(0).getAsInt() != width * 48
-                || json.getAsJsonArray("size").get(2).getAsInt() != depth * 48) { throw new IllegalArgumentException(id + ": invalid size"); }
+        if (height < 8 || height > 48 || json.getAsJsonArray("size").get(0).getAsInt() != width * sizeXZ
+                || json.getAsJsonArray("size").get(2).getAsBigDecimal().intValueExact() != depth * sizeXZ) { throw new IllegalArgumentException(id + ": invalid size"); }
         List<Port> ports = new ArrayList<>();
         int doorY = 2;
         if (json.has("door_y")) {
@@ -299,11 +306,11 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             JsonObject p = item.getAsJsonObject();
             Port port = new Port(p.get("id").getAsString(), point(p.getAsJsonArray("min")), point(p.getAsJsonArray("max")),
                     Facing.valueOf(p.get("facing").getAsString().toUpperCase(Locale.ROOT)));
-            port.validate(shape, 48, height, doorY);
+            port.validate(shape, sizeXZ, height, doorY);
             if (!portNames.add(port.id())) { throw new IllegalArgumentException(id + ": duplicate port"); }
             // Graph and door logic use a common reference plane; markers/templates retain authored local Y.
             var shift = new Point(0, 2 - doorY, 0);
-            ports.add(new Port(port.id(), port.min().add(shift), port.max().add(shift), port.facing()));
+            ports.add(new Port(port.id(), port.min().add(shift), port.max().add(shift), port.facing(), sizeXZ));
         }
         List<Integer> rotations = new ArrayList<>();
         if (bossPortal != null) {
@@ -351,7 +358,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             for (int x = 0; x < size.getInt(0); x++) {
                 for (int z = 0; z < size.getInt(2); z++) {
                     Point p = new Point(offset.x() + x, offset.y(), offset.z() + z);
-                    if (!shape.contains(p, 48, height) || offset.y() + size.getInt(1) > height) {
+                    if (!shape.contains(p, sizeXZ, height) || offset.y() + size.getInt(1) > height) {
                         throw new IllegalArgumentException(id + ": template writes into unoccupied cell");
                     }
                     // Parts must not overlap even where they contain air.
@@ -395,13 +402,13 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             digest.update(bytes);
             parts.add(new DungeonContent.Part(template, offset, nbt));
         }
-        if (occupiedBlocks.size() != cells.size() * 48 * 48 * height) {
+        if (occupiedBlocks.size() != cells.size() * sizeXZ * sizeXZ * height) {
             throw new IllegalArgumentException(id + ": parts must exactly cover the occupied cells");
         }
         List<Point> spawns = points(json.getAsJsonArray("spawns"));
         Point arrival = point(json.getAsJsonArray("arrival"));
         for (Point p : java.util.stream.Stream.concat(java.util.stream.Stream.concat(spawns.stream(), secrets.stream()), java.util.stream.Stream.of(arrival)).toList()) {
-            if (!shape.contains(p, 48, height)) { throw new IllegalArgumentException(id + ": marker outside footprint"); }
+            if (!shape.contains(p, sizeXZ, height)) { throw new IllegalArgumentException(id + ": marker outside footprint"); }
         }
         int enemies = json.get("enemies").getAsInt();
         double health = json.get("health").getAsDouble(), attack = json.get("attack").getAsDouble();
@@ -428,10 +435,10 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             throw new IllegalArgumentException(id + ": invalid puzzle/boss controls or empty required encounter");
         }
         for (Point p : java.util.stream.Stream.concat(controls.stream(), seals.stream()).toList()) {
-            if (!shape.contains(p, 48, height)) { throw new IllegalArgumentException(id + ": control outside occupied cells"); }
+            if (!shape.contains(p, sizeXZ, height)) { throw new IllegalArgumentException(id + ": control outside occupied cells"); }
         }
-        if (mathNpc != null && (kind != Layout.Kind.PUZZLE || !shape.contains(mathNpc, 48, height)
-                || !shape.contains(mathNpc.add(new Point(0, 2, 0)), 48, height) || mathNpc.y() < 1
+        if (mathNpc != null && (kind != Layout.Kind.PUZZLE || !shape.contains(mathNpc, sizeXZ, height)
+                || !shape.contains(mathNpc.add(new Point(0, 2, 0)), sizeXZ, height) || mathNpc.y() < 1
                 || arrival.equals(mathNpc) || spawns.contains(mathNpc) || secrets.contains(mathNpc))) {
             throw new IllegalArgumentException(id + ": unsafe math NPC marker");
         }
@@ -442,7 +449,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
             if (scene.indicators().size() != indicators || scene.terminals().size() != terminals
                     || (indicators > 0 && roomSchema < 5)) { throw new IllegalArgumentException(id + ": invalid state puzzle presentation"); }
             for (Point marker : sceneMarkers.keySet()) {
-                if (!shape.contains(marker, 48, height) || controls.contains(marker) || secrets.contains(marker) || spawns.contains(marker) || arrival.equals(marker)) {
+                if (!shape.contains(marker, sizeXZ, height) || controls.contains(marker) || secrets.contains(marker) || spawns.contains(marker) || arrival.equals(marker)) {
                     throw new IllegalArgumentException(id + ": unsafe/overlapping puzzle scene marker");
                 }
             }
@@ -458,7 +465,7 @@ public final class ContentCatalog extends SimplePreparableReloadListener<Dungeon
         if (Set.of("balance", "flow", "circuit").contains(puzzle) && scene == null) { throw new IllegalArgumentException(id + ": state puzzle requires a physical scene"); }
         if (!sceneExpected.equals(actualSceneBlocks)) { throw new IllegalArgumentException(id + ": scene marker/headspace/beam block mismatch"); }
         for (Point marker : secretMarkers) {
-            if (!shape.contains(marker, 48, height) || !shape.contains(marker.add(new Point(0, 2, 0)), 48, height)
+            if (!shape.contains(marker, sizeXZ, height) || !shape.contains(marker.add(new Point(0, 2, 0)), sizeXZ, height)
                     || controls.contains(marker) || seals.contains(marker) || spawns.contains(marker) || arrival.equals(marker)) {
                 throw new IllegalArgumentException(id + ": unsafe/overlapping secret marker");
             }

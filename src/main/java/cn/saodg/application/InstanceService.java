@@ -180,13 +180,16 @@ public final class InstanceService {
         Set<Long> recoveredDimensions = new HashSet<>();
         for (Tag value : data.state().getList("runs", Tag.TAG_COMPOUND)) {
             RunRecord record = RunRecord.load((CompoundTag) value);
+            if (record.dimensionNumber == 0 && record.slot >= SlotAllocator.LEGACY_SLOTS) {
+                throw new IOException("expanded slots require a dedicated dungeon dimension");
+            }
             if (record.dimensionNumber > 0 && (!recoveredDimensions.add(record.dimensionNumber)
                     || record.dimensionNumber > data.state().getLong("last_dimension_number"))) {
                 throw new IOException("invalid temporary dungeon ownership in journal");
             }
             if (record.phase == RunPhase.CLOSED) { continue; }
-            SlotAllocator.Lease lease = allocator.snapshot().get(record.slot);
-            if (!record.id.equals(lease.runId()) || lease.state() == SlotAllocator.State.FREE) {
+            SlotAllocator.Lease lease = allocator.lease(record.slot);
+            if (lease == null || !record.id.equals(lease.runId()) || lease.state() == SlotAllocator.State.FREE) {
                 throw new IOException("run/slot ownership conflict; journal preserved");
             }
             // Abort unfinished encounters after restart; settled rewards remain in their own ledger.
@@ -206,7 +209,7 @@ public final class InstanceService {
             if (run.record.dimensionNumber == 0 || run.record.dimensionDisposing) { continue; }
             try { restoreTemporaryWorld(run); }
             catch (IOException | RuntimeException error) {
-                if (allocator.snapshot().get(run.record.slot).state() != SlotAllocator.State.QUARANTINED) {
+                if (allocator.lease(run.record.slot).state() != SlotAllocator.State.QUARANTINED) {
                     allocator.transition(run.record.slot, run.record.id, SlotAllocator.State.QUARANTINED);
                 }
                 run.record.reason = "dimension_recovery_error";
@@ -256,7 +259,7 @@ public final class InstanceService {
         // can be retried here; a generation collision must never authorize erasing foreign terrain.
         if (pointsExperience != null && pointsExperience.available() || cn.saodg.integration.NativeEncounterEntities.available()) {
             for (var run : runs.values()) {
-                if (allocator.snapshot().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED
+                if (allocator.lease(run.record.slot).state() == SlotAllocator.State.QUARANTINED
                         && (run.record.reason.equals("preflight_foreign_content") || run.record.reason.equals("cleanup_foreign_content")
                             && run.record.nativeEntities && run.record.managed.values().stream().anyMatch(e -> !e.equipmentHash().isEmpty()))
                         && !run.record.managed.isEmpty()) {
@@ -271,7 +274,7 @@ public final class InstanceService {
                 + ", tickets=" + runs.values().stream().mapToInt(r -> (r.placer == null ? 0 : r.placer.ticketCount())
                         + (r.cleanup == null ? 0 : r.cleanup.ticketCount())).sum()
                 + ", cleanupWait=" + runs.values().stream().filter(r -> !r.cleanupWait.isEmpty()).map(r -> r.record.id + ":" + r.cleanupWait).toList()
-                + ", slots=" + allocator.snapshot() + ", journal=" + data.healthy() + ", content=" + catalog.snapshot().hash() + ", companions=" + companions.health()
+                + ", freeSlots=" + allocator.freeCount() + ", slots=" + allocator.snapshot() + ", journal=" + data.healthy() + ", content=" + catalog.snapshot().hash() + ", companions=" + companions.health()
                 + ", nativeXp=" + (nativeExperience == null ? "UNAVAILABLE" : (nativeExperience.ownerAvailable() ? nativeExperience.owner() + ":BOUND_UNVERIFIED" : "OWNER_UNAVAILABLE") + ":journal=" + nativeExperience.healthy());
     }
     public ContentCatalog catalog() { return catalog; }
@@ -949,7 +952,7 @@ public final class InstanceService {
         boolean nativeEntities = SaodgConfig.NATIVE_ENCOUNTER_MOBS.get() && cn.saodg.integration.NativeEncounterEntities.packPresent();
         if (nativeEntities && !cn.saodg.integration.NativeEncounterEntities.available()) { throw new IllegalStateException("saodg.native_mobs.unavailable"); }
         UUID runId = spare == null ? UUID.randomUUID() : spare.record.id;
-        var lease = spare == null ? allocator.reserve(runId, reservationLimit()) : allocator.snapshot().get(spare.record.slot);
+        var lease = spare == null ? allocator.reserve(runId, reservationLimit()) : allocator.lease(spare.record.slot);
         RunRecord record = new RunRecord(runId, lease.slot(), roster.members(), layout, snapshot, definition, roster.selection().difficulty());
         record.dimensionNumber = spare == null ? reserveDimensionNumber() : spare.record.dimensionNumber;
         record.dimensionCreated = spare != null && spare.record.dimensionCreated;
@@ -1094,7 +1097,7 @@ public final class InstanceService {
                 if (run.record.nativeExperienceReserved > 0 && run.record.phase.isCombatTimed() && !nativeExperienceAvailable()) { abort(run.record.id, "native_xp_unavailable"); }
                 companions.tick(run);
                 projectiles.tick(run);
-                if (allocator.snapshot().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED
+                if (allocator.lease(run.record.slot).state() == SlotAllocator.State.QUARANTINED
                         && run.record.phase == RunPhase.CLEANING) { continue; }
                 if (!data.healthy()) { if (ticks % 20 == 0) { emergencyReturn(run); } continue; }
                 if (run.record.phase == RunPhase.GENERATING) {
@@ -1119,9 +1122,9 @@ public final class InstanceService {
                         if (player != null && player.isAlive() && pendingReturn(run, member)) { returnPlayer(player); }
                     }
                     boolean onlinePending = run.record.members.stream().anyMatch(id -> pendingReturn(run, id) && server.getPlayerList().getPlayer(id) != null);
-                    if (!onlinePending && allocator.snapshot().get(run.record.slot).state() != SlotAllocator.State.QUARANTINED) {
+                    if (!onlinePending && allocator.lease(run.record.slot).state() != SlotAllocator.State.QUARANTINED) {
                         run.record.phase = RunPhase.CLEANING; run.record.revision++;
-                        if (allocator.snapshot().get(run.record.slot).state() != SlotAllocator.State.CLEANING) {
+                        if (allocator.lease(run.record.slot).state() != SlotAllocator.State.CLEANING) {
                             allocator.transition(run.record.slot, run.record.id, SlotAllocator.State.CLEANING);
                         }
                         checkpoint();
@@ -1219,8 +1222,7 @@ public final class InstanceService {
             }
             if (!backgroundPregenerationEnabled() || !startEnvironmentBlocker().isEmpty()) { return false; }
             if (spare == null) {
-                // Leave a physical slot available for a nonmatching or explicitly seeded start.
-                if (allocator.snapshot().values().stream().filter(l -> l.state() == SlotAllocator.State.FREE).count() < 2
+                if (!allocator.hasBackgroundCapacity(SaodgConfig.MAX_CONCURRENT_RUNS.get())
                         || runs.values().stream().anyMatch(r -> r.record.phase == RunPhase.GENERATING || r.record.background)) { return false; }
                 var snapshot = catalog.snapshot();
                 var definition = snapshot.dungeons().get("saodg:ruins_01");
@@ -1481,7 +1483,7 @@ public final class InstanceService {
     }
 
     private void clean(RuntimeRun run) throws IOException {
-        if (allocator.snapshot().get(run.record.slot).state() == SlotAllocator.State.QUARANTINED) { return; }
+        if (allocator.lease(run.record.slot).state() == SlotAllocator.State.QUARANTINED) { return; }
         returnWatchers(run);
         if (run.record.dimensionNumber > 0 && level(run) != null && !level(run).players().isEmpty()) {
             throw new CleanupJob.AssetPendingException("saodg.error.return_pending");
@@ -1575,7 +1577,7 @@ public final class InstanceService {
     public void retryCleanup(UUID actor, UUID runId, String reason) throws IOException {
         assertThread(); var run = runs.get(runId);
         if (!data.healthy() || run == null || reason == null || reason.isBlank()) { throw new IllegalStateException("saodg.error.unknown_run"); }
-        var lease = allocator.snapshot().get(run.record.slot);
+        var lease = allocator.lease(run.record.slot);
         if (lease.state() != SlotAllocator.State.QUARANTINED || !runId.equals(lease.runId())) {
             throw new IllegalStateException("slot is not this run's quarantine");
         }
@@ -1663,6 +1665,7 @@ public final class InstanceService {
             CompoundTag entry = new CompoundTag(); entry.putInt("slot", lease.slot()); entry.putString("state", lease.state().name());
             if (lease.runId() != null) { entry.putUUID("run", lease.runId()); } leases.add(entry);
         });
+        data.state().putInt("slot_count", leases.size());
         data.state().put("slots", leases); rewards.writeLedger(); data.checkpoint(); rewards.checkpointConfirmed(); reviews.checkpointConfirmed();
     }
 

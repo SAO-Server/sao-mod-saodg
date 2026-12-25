@@ -90,7 +90,7 @@ public final class StructurePlacer implements AutoCloseable {
         var room = layout.rooms().get(0); var def = snapshot.rooms().get(room.definitionId());
         var base = origin(slot, room);
         var footprint = room.shape();
-        int stride = RoomGeometry.CELL_STRIDE;
+        int stride = footprint.stride();
         boolean[][] occupied = new boolean[footprint.width()][footprint.depth()];
         for (var cell : footprint.cells()) { occupied[cell.x()][cell.z()] = true; }
         java.util.function.Predicate<BlockPos> inside = pos -> {
@@ -287,16 +287,19 @@ public final class StructurePlacer implements AutoCloseable {
     }
 
     public static BlockPos origin(int slot, Layout.PlacedRoom room) {
-        return cellOrigin(slot, room.origin().x(), room.origin().z());
+        return cellOrigin(slot, room.origin().x(), room.origin().z(), room.shape().stride());
     }
 
     public static BlockPos cellOrigin(int slot, int cellX, int cellZ) {
-        return new BlockPos(slot * 1024 + cellX * RoomGeometry.CELL_STRIDE, 64, cellZ * RoomGeometry.CELL_STRIDE);
+        return cellOrigin(slot, cellX, cellZ, RoomGeometry.CELL_STRIDE);
+    }
+    public static BlockPos cellOrigin(int slot, int cellX, int cellZ, int stride) {
+        return new BlockPos(slot * 1024 + cellX * stride, 64, cellZ * stride);
     }
 
     public static BlockPos world(int slot, Layout.PlacedRoom room, DungeonContent.Room definition, Point local) {
-        Point rotated = definition.shape().rotatePoint(local, room.rotation(), 48);
-        Point physical = RoomGeometry.expand(rotated);
+        Point rotated = definition.shape().rotatePoint(local, room.rotation(), room.shape().cellSize());
+        Point physical = RoomGeometry.expand(rotated, room.shape().cellSize());
         return origin(slot, room).offset(physical.x(), physical.y() + definition.baseY() - 64, physical.z());
     }
 
@@ -310,6 +313,7 @@ public final class StructurePlacer implements AutoCloseable {
         for (Layout.PlacedRoom room : layout.rooms()) {
             DungeonContent.Room definition = snapshot.rooms().get(room.definitionId());
             Rotation rotation = Rotation.values()[room.rotation()];
+            int size = room.shape().cellSize();
             BlockPos roomOrigin = origin(slot, room);
             Map<String, DoorwayWallFill> wallSamples = new HashMap<>();
             if (!definition.portalOnly()) {
@@ -334,13 +338,13 @@ public final class StructurePlacer implements AutoCloseable {
                 }
                 for (int block : template.blocks()) {
                     Point local = new Point(part.offset().x() + Placement.x(block), part.offset().y() + Placement.y(block), part.offset().z() + Placement.z(block));
-                    Point rotated = definition.shape().rotatePoint(local, room.rotation(), RoomGeometry.TEMPLATE_SIZE);
-                    BlockPos position = roomOrigin.offset(RoomGeometry.expand(rotated.x()), rotated.y() + definition.baseY() - 64, RoomGeometry.expand(rotated.z()));
+                    Point rotated = definition.shape().rotatePoint(local, room.rotation(), size);
+                    BlockPos position = roomOrigin.offset(RoomGeometry.expand(rotated.x(), size), rotated.y() + definition.baseY() - 64, RoomGeometry.expand(rotated.z(), size));
                     BlockState state = palette.get(Placement.state(block));
                     result.add(new Write(position, state));
                     for (var samples : wallSamples.values()) { samples.capture(position, state); }
-                    int localX = Math.floorMod(rotated.x(), 48), localZ = Math.floorMod(rotated.z(), 48);
-                    if ((localX == 0 || localX == 47) && (localZ == 0 || localZ == 47)) { corners.put(position, state); }
+                    int localX = Math.floorMod(rotated.x(), size), localZ = Math.floorMod(rotated.z(), size);
+                    if ((localX == 0 || localX == size - 1) && (localZ == 0 || localZ == size - 1)) { corners.put(position, state); }
                     for (Point gap : RoomGeometry.internalSeamOffsets(room.shape(), rotated)) {
                         result.add(new Write(position.offset(gap.x(), 0, gap.z()), state));
                     }
@@ -359,9 +363,9 @@ public final class StructurePlacer implements AutoCloseable {
                     var owner = cells[3 - missing]; var first = cells[missing ^ 1]; var second = cells[missing ^ 2];
                     for (int y = definition.baseY(); y < definition.baseY() + definition.height(); y++) {
                         var base = origin(slot, room);
-                        var authored = base.offset(owner.x() * 49 + (owner.x() < vx ? 47 : 0), y - 64, owner.z() * 49 + (owner.z() < vz ? 47 : 0));
-                        var firstAt = base.offset(first.x() * 49 + (first.x() < vx ? 47 : 0), y - 64, first.z() * 49 + (first.z() < vz ? 47 : 0));
-                        var secondAt = base.offset(second.x() * 49 + (second.x() < vx ? 47 : 0), y - 64, second.z() * 49 + (second.z() < vz ? 47 : 0));
+                        var authored = base.offset(owner.x() * room.shape().stride() + (owner.x() < vx ? size - 1 : 0), y - 64, owner.z() * room.shape().stride() + (owner.z() < vz ? size - 1 : 0));
+                        var firstAt = base.offset(first.x() * room.shape().stride() + (first.x() < vx ? size - 1 : 0), y - 64, first.z() * room.shape().stride() + (first.z() < vz ? size - 1 : 0));
+                        var secondAt = base.offset(second.x() * room.shape().stride() + (second.x() < vx ? size - 1 : 0), y - 64, second.z() * room.shape().stride() + (second.z() < vz ? size - 1 : 0));
                         var current = corners.get(authored); var one = corners.get(firstAt); var two = corners.get(secondAt);
                         if (current != null && current.isAir() && one != null && two != null
                                 && net.minecraft.world.level.block.Block.isShapeFullBlock(one.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO))

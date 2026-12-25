@@ -47,7 +47,7 @@ public final class CleanupJob implements AutoCloseable {
     }
     public CleanupJob(ServerLevel level, UUID id, int slot, java.util.List<RunRecord.Region> regions, Predicate<Entity> ownedTemporaryEntity,
                       Predicate<net.minecraft.world.level.block.entity.BlockEntity> ownedTemporaryBlockEntity) {
-        if (slot < 0 || slot > 64 || regions.isEmpty() || regions.size() > 40) { throw new IllegalArgumentException("invalid cleanup manifest"); }
+        if (slot < 0 || slot >= cn.saodg.domain.instance.SlotAllocator.CAPACITY || regions.isEmpty() || regions.size() > 40) { throw new IllegalArgumentException("invalid cleanup manifest"); }
         this.level = level; this.id = id; this.slot = slot; this.regions = java.util.List.copyOf(regions); this.ownedTemporaryEntity = ownedTemporaryEntity;
         this.ownedTemporaryBlockEntity = ownedTemporaryBlockEntity;
     }

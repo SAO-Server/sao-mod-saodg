@@ -2,7 +2,6 @@ package cn.saodg.platform.forge;
 
 import cn.saodg.application.InstanceService;
 import cn.saodg.domain.layout.Layout;
-import cn.saodg.domain.layout.RoomGeometry;
 import cn.saodg.domain.reward.RewardChestLayout;
 import cn.saodg.platform.forge.entity.DungeonRewardChest;
 import cn.saodg.platform.forge.block.RewardChestTier;
@@ -25,8 +24,10 @@ import java.util.Comparator;
 public final class RewardChestScene {
     public static BlockPos center(InstanceService.RuntimeRun run, Layout.PlacedRoom room) {
         var definition = run.snapshot.rooms().get(room.definitionId());
-        int x = ((room.shape().width() - 1) * RoomGeometry.CELL_STRIDE + RoomGeometry.TEMPLATE_SIZE - 1) / 2;
-        int z = ((room.shape().depth() - 1) * RoomGeometry.CELL_STRIDE + RoomGeometry.TEMPLATE_SIZE - 1) / 2;
+        int size = room.shape().cellSize();
+        int stride = room.shape().stride();
+        int x = ((room.shape().width() - 1) * stride + size - 1) / 2;
+        int z = ((room.shape().depth() - 1) * stride + size - 1) / 2;
         int y = StructurePlacer.world(run.record.slot, room, definition, definition.arrival()).getY();
         return new BlockPos(StructurePlacer.origin(run.record.slot, room).getX() + x, y,
                 StructurePlacer.origin(run.record.slot, room).getZ() + z);
@@ -54,6 +55,7 @@ public final class RewardChestScene {
             throw new IOException("registered reward chest entity missing or changed");
         }
         var boss = run.layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
+        var reservedExit = ExitPortalScene.reservedFootprint(instances, run, level, boss);
         var center = center(run, boss);
         var arrival = StructurePlacer.world(run.record.slot, boss, run.snapshot.rooms().get(boss.definitionId()), run.snapshot.rooms().get(boss.definitionId()).arrival());
         Direction facing = arrival.getX() == center.getX() && arrival.getZ() == center.getZ() ? Direction.NORTH
@@ -72,7 +74,7 @@ public final class RewardChestScene {
                 group.add(new Placement(net.minecraft.world.phys.Vec3.atBottomCenterOf(at)
                         .add(slot.x(), 0, slot.z()), tier, slot.yaw()));
             }
-            if (group.stream().anyMatch(value -> !safe(instances, run, level, boss, value))) { continue; }
+            if (group.stream().anyMatch(value -> !safe(instances, run, level, boss, value, reservedExit))) { continue; }
             var inserted = new ArrayList<DungeonRewardChest>();
             try {
                 for (var value : group) {
@@ -99,10 +101,11 @@ public final class RewardChestScene {
     }
 
     private static boolean safe(InstanceService instances, InstanceService.RuntimeRun run, ServerLevel level,
-                                Layout.PlacedRoom boss, Placement placement) {
+                                Layout.PlacedRoom boss, Placement placement, AABB reservedExit) {
         var at = placement.position();
         double half = placement.tier().scale() * .85;
         var bounds = new AABB(at.x - half, at.y, at.z - half, at.x + half, at.y + placement.tier().scale() * 1.7, at.z + half);
+        if (reservedExit != null && bounds.intersects(reservedExit)) { return false; }
         if (bounds.minY < level.getMinBuildHeight() + 1 || bounds.maxY >= level.getMaxBuildHeight()) { return false; }
         for (var cell : BlockPos.betweenClosed(BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ),
                 BlockPos.containing(bounds.maxX - .001, bounds.maxY - .001, bounds.maxZ - .001))) {

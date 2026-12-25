@@ -1,0 +1,122 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        32,
+        27,
+        32
+    ],
+    "door_y": 4,
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "ports": [
+        {
+            "id": "east",
+            "facing": "east",
+            "min": [
+                31,
+                4,
+                13
+            ],
+            "max": [
+                31,
+                8,
+                18
+            ]
+        },
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                13,
+                4,
+                31
+            ],
+            "max": [
+                18,
+                8,
+                31
+            ]
+        },
+        {
+            "id": "west",
+            "facing": "west",
+            "min": [
+                0,
+                4,
+                13
+            ],
+            "max": [
+                0,
+                8,
+                18
+            ]
+        }
+    ],
+    "arrival": [
+        16,
+        4,
+        16
+    ],
+    "spawns": [
+        [
+            11,
+            4,
+            10
+        ],
+        [
+            20,
+            4,
+            10
+        ],
+        [
+            11,
+            4,
+            21
+        ],
+        [
+            20,
+            4,
+            21
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:subterranean/vein-colossus/p00_body",
+            "wall_template": "saodg:subterranean/vein-colossus/p00_walls"
+        }
+    ],
+    "identity": {
+        "display_name": "room.saodg.subterranean.vein-colossus",
+        "catalog_ids": [],
+        "source": "subterranean_v23/vein-colossus",
+        "shape": "single",
+        "theme": "runes",
+        "connections": "junction"
+    },
+    "encounter": "saodg:ruins/combat_wave",
+    "enemies": 4,
+    "health": 40,
+    "attack": 5
+}

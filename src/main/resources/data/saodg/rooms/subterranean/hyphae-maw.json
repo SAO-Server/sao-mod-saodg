@@ -1,0 +1,108 @@
+{
+    "schema_version": 5,
+    "type": "elite",
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        32,
+        30,
+        32
+    ],
+    "door_y": 5,
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "ports": [
+        {
+            "id": "north",
+            "facing": "north",
+            "min": [
+                13,
+                5,
+                0
+            ],
+            "max": [
+                18,
+                9,
+                0
+            ]
+        },
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                13,
+                5,
+                31
+            ],
+            "max": [
+                18,
+                9,
+                31
+            ]
+        }
+    ],
+    "arrival": [
+        16,
+        5,
+        16
+    ],
+    "spawns": [
+        [
+            11,
+            5,
+            11
+        ],
+        [
+            20,
+            5,
+            11
+        ],
+        [
+            11,
+            5,
+            20
+        ],
+        [
+            20,
+            5,
+            20
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:subterranean/hyphae-maw/p00_body",
+            "wall_template": "saodg:subterranean/hyphae-maw/p00_walls"
+        }
+    ],
+    "identity": {
+        "display_name": "room.saodg.subterranean.hyphae-maw",
+        "catalog_ids": [],
+        "source": "subterranean_v23/hyphae-maw",
+        "shape": "single",
+        "theme": "garden",
+        "connections": "straight"
+    },
+    "encounter": "saodg:ruins/elite",
+    "enemies": 4,
+    "health": 80,
+    "attack": 8
+}

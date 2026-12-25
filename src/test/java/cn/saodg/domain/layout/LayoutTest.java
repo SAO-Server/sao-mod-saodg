@@ -23,11 +23,14 @@ class LayoutTest {
     @ValueSource(strings = {"trial", "standard", "elite"})
     void tenThousandActualContentSeedsAreReachableAndKeysPrecedeLocks(String difficulty) throws Exception {
         var json = JsonParser.parseString(Files.readString(Path.of("src/main/resources/data/saodg/dungeons/ruins_01.json"))).getAsJsonObject();
+        var layoutJson = json.getAsJsonObject("layout");
+        int cellSize = layoutJson.has("cell_size") ? layoutJson.get("cell_size").getAsInt() : 48;
+        int lo = cellSize / 2 - 3, hi = lo + 5, edge = cellSize - 1;
         var sequence = new ArrayList<Layout.Kind>();
         json.getAsJsonObject("difficulties").getAsJsonObject(difficulty).getAsJsonArray("sequence")
                 .forEach(v -> sequence.add(Layout.Kind.valueOf(v.getAsString().toUpperCase(Locale.ROOT))));
         List<LayoutGenerator.Template> pool = new ArrayList<>();
-        for (var id : json.getAsJsonObject("layout").getAsJsonArray("room_pool")) {
+        for (var id : layoutJson.getAsJsonArray("room_pool")) {
             String roomId = id.getAsString();
             var room = JsonParser.parseString(Files.readString(Path.of("src/main/resources/data/saodg/rooms/" + roomId.substring(6) + ".json"))).getAsJsonObject();
             var ports = new ArrayList<Port>();
@@ -35,7 +38,7 @@ class LayoutTest {
                 var p = value.getAsJsonObject();
                 var min = p.getAsJsonArray("min"); var max = p.getAsJsonArray("max");
                 ports.add(new Port(p.get("id").getAsString(), new Point(min.get(0).getAsInt(), min.get(1).getAsInt(), min.get(2).getAsInt()),
-                        new Point(max.get(0).getAsInt(), max.get(1).getAsInt(), max.get(2).getAsInt()), Facing.valueOf(p.get("facing").getAsString().toUpperCase(Locale.ROOT))));
+                        new Point(max.get(0).getAsInt(), max.get(1).getAsInt(), max.get(2).getAsInt()), Facing.valueOf(p.get("facing").getAsString().toUpperCase(Locale.ROOT)), cellSize));
             });
             var rotations = new ArrayList<Integer>(); room.getAsJsonArray("rotations").forEach(angle -> rotations.add(angle.getAsInt() / 90));
             var footprint = room.getAsJsonArray("footprint");
@@ -46,32 +49,36 @@ class LayoutTest {
             } else {
                 for (int x = 0; x < width; x++) { for (int z = 0; z < depth; z++) { cells.add(new Cell(x, z)); } }
             }
-            var shape = new RoomShape(width, depth, cells);
+            var shape = new RoomShape(width, depth, cells, cellSize);
             int doorY = room.has("door_y") ? room.get("door_y").getAsInt() : 2;
-            ports.forEach(port -> port.validate(shape, 48, room.getAsJsonArray("size").get(1).getAsInt(), doorY));
+            ports.forEach(port -> port.validate(shape, cellSize, room.getAsJsonArray("size").get(1).getAsInt(), doorY));
             // Match ContentCatalog: templates/markers keep authored Y, graph ports use Y2.
             var graphPorts = ports.stream().map(port -> new Port(port.id(), port.min().add(new Point(0, 2 - doorY, 0)),
-                    port.max().add(new Point(0, 2 - doorY, 0)), port.facing())).toList();
+                    port.max().add(new Point(0, 2 - doorY, 0)), port.facing(), cellSize)).toList();
             String portalPort = "";
             if (room.has("entry_mode") && room.get("entry_mode").getAsString().equals("portal")) {
-                graphPorts = List.of(new Port("portal_arrival", new Point(21, 2, 0), new Point(26, 6, 0), Facing.NORTH));
+                graphPorts = List.of(new Port("portal_arrival", new Point(lo, 2, 0), new Point(hi, 6, 0), Facing.NORTH, cellSize));
                 portalPort = "portal_arrival";
             } else if (room.has("boss_portal")) {
                 graphPorts = new ArrayList<>(graphPorts);
-                graphPorts.add(new Port("boss_portal", new Point(21, 2, 47), new Point(26, 6, 47), Facing.SOUTH));
+                graphPorts.add(new Port("boss_portal", new Point(lo, 2, edge), new Point(hi, 6, edge), Facing.SOUTH, cellSize));
                 portalPort = "boss_portal";
             }
             pool.add(new LayoutGenerator.Template(roomId, Layout.Kind.valueOf(room.get("type").getAsString().toUpperCase(Locale.ROOT)),
                     shape, graphPorts, rotations, room.has("selection_priority") ? room.get("selection_priority").getAsInt() : 0, portalPort));
         }
+        String expectedEntrance = pool.stream().filter(t -> t.kind() == Layout.Kind.ENTRANCE)
+                .map(LayoutGenerator.Template::id).min(String::compareTo).orElseThrow();
+        boolean hasMergedPool = pool.stream().anyMatch(t -> t.kind() != Layout.Kind.BOSS && t.shape().cells().size() > 1);
         var generator = new LayoutGenerator();
         for (long seed = 0; seed < 10000; seed++) {
             Layout layout = generator.generate(seed, "actual-dev-rooms", sequence, pool);
             layout.validate(6);
+            assertEquals(cellSize + 1, layout.stride());
             assertEquals(sequence.size(), layout.rooms().size());
             assertEquals(LayoutGenerator.ENTRANCE_ORIGIN, layout.rooms().get(0).origin());
             assertEquals(0, layout.rooms().get(0).rotation());
-            assertEquals("saodg:ruins/entrance_01", layout.rooms().get(0).definitionId());
+            assertEquals(expectedEntrance, layout.rooms().get(0).definitionId());
             var route = BloodRoute.of(layout);
             for (int i = 1; i < route.rooms().size() - 1; i++) {
                 int safe = route.rooms().get(i); if (layout.rooms().get(safe).kind() != Layout.Kind.SAFE) { continue; }
@@ -90,10 +97,12 @@ class LayoutTest {
             assertEquals(1, layout.links().stream().filter(link -> link.a() == 0 || link.b() == 0).count());
             assertTrue(layout.rooms().get(route.rooms().get(route.rooms().size() - 1)).origin().z() <= 1);
             assertEquals(1, route.rooms().stream().filter(index -> layout.rooms().get(index).kind() == Layout.Kind.SAFE).count());
-            assertTrue(route.rooms().stream().anyMatch(index -> layout.rooms().get(index).shape().cells().size() > 1), "Merged rooms must participate in the actual main route");
-            int minimumLarge = Math.min(4, sequence.size() / 4);
-            assertTrue(layout.rooms().stream().filter(room -> room.shape().cells().size() > 1).count() >= minimumLarge,
-                    "Main and side routes must contain at least " + minimumLarge + " merged rooms, seed=" + seed);
+            if (hasMergedPool) {
+                assertTrue(route.rooms().stream().anyMatch(index -> layout.rooms().get(index).shape().cells().size() > 1), "Merged rooms must participate in the actual main route");
+                int minimumLarge = Math.min(4, sequence.size() / 4);
+                assertTrue(layout.rooms().stream().filter(room -> room.shape().cells().size() > 1).count() >= minimumLarge,
+                        "Main and side routes must contain at least " + minimumLarge + " merged rooms, seed=" + seed);
+            }
             for (var puzzle : layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.PUZZLE).toList()) {
                 assertEquals(1, layout.links().stream().filter(link -> link.a() == puzzle.index() || link.b() == puzzle.index()).count(),
                         "Puzzle rooms must end a side branch, seed=" + seed);
@@ -121,8 +130,9 @@ class LayoutTest {
             int boss = layout.rooms().stream().filter(r -> r.kind() == Layout.Kind.BOSS).findFirst().orElseThrow().index();
             var arena = layout.rooms().get(boss);
             assertEquals(Layout.BOSS_ARENA_ORIGIN, arena.origin());
-            assertEquals(Set.of(Layout.BOSS_ARENA_ORIGIN, Layout.BOSS_ARENA_ORIGIN.add(1, 0),
-                    Layout.BOSS_ARENA_ORIGIN.add(0, 1), Layout.BOSS_ARENA_ORIGIN.add(1, 1)), arena.occupied());
+            var expectedArena = new HashSet<Cell>();
+            arena.shape().cells().forEach(cell -> expectedArena.add(cell.add(Layout.BOSS_ARENA_ORIGIN)));
+            assertEquals(expectedArena, arena.occupied());
             assertEquals(1, layout.links().stream().filter(Layout.Link::portal).count());
             assertTrue(layout.links().stream().filter(link -> link.a() == boss || link.b() == boss).allMatch(Layout.Link::portal));
             assertTrue(layout.rooms().stream().filter(room -> room.kind() != Layout.Kind.BOSS).flatMap(room -> room.occupied().stream())

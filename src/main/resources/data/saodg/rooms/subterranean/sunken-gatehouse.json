@@ -1,0 +1,219 @@
+{
+    "schema_version": 5,
+    "type": "outpost",
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        32,
+        30,
+        32
+    ],
+    "door_y": 3,
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "ports": [
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                13,
+                3,
+                31
+            ],
+            "max": [
+                18,
+                7,
+                31
+            ]
+        }
+    ],
+    "arrival": [
+        16,
+        3,
+        27
+    ],
+    "spawns": [
+        [
+            7,
+            6,
+            16
+        ],
+        [
+            24,
+            6,
+            16
+        ],
+        [
+            11,
+            9,
+            9
+        ],
+        [
+            20,
+            9,
+            9
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:subterranean/sunken-gatehouse/p00_body",
+            "wall_template": "saodg:subterranean/sunken-gatehouse/p00_walls"
+        }
+    ],
+    "identity": {
+        "display_name": "room.saodg.subterranean.sunken-gatehouse",
+        "catalog_ids": [],
+        "source": "subterranean_v23/sunken-gatehouse",
+        "shape": "single",
+        "theme": "waterworks",
+        "connections": "dead_end"
+    },
+    "encounter": "saodg:ruins/outpost",
+    "boss_portal": {
+        "facing": "north",
+        "cells": [
+            [
+                14,
+                9,
+                6
+            ],
+            [
+                15,
+                9,
+                6
+            ],
+            [
+                16,
+                9,
+                6
+            ],
+            [
+                17,
+                9,
+                6
+            ],
+            [
+                14,
+                10,
+                6
+            ],
+            [
+                15,
+                10,
+                6
+            ],
+            [
+                16,
+                10,
+                6
+            ],
+            [
+                17,
+                10,
+                6
+            ],
+            [
+                14,
+                11,
+                6
+            ],
+            [
+                15,
+                11,
+                6
+            ],
+            [
+                16,
+                11,
+                6
+            ],
+            [
+                17,
+                11,
+                6
+            ],
+            [
+                14,
+                12,
+                6
+            ],
+            [
+                15,
+                12,
+                6
+            ],
+            [
+                16,
+                12,
+                6
+            ],
+            [
+                17,
+                12,
+                6
+            ],
+            [
+                14,
+                13,
+                6
+            ],
+            [
+                15,
+                13,
+                6
+            ],
+            [
+                16,
+                13,
+                6
+            ],
+            [
+                17,
+                13,
+                6
+            ],
+            [
+                14,
+                14,
+                6
+            ],
+            [
+                15,
+                14,
+                6
+            ],
+            [
+                16,
+                14,
+                6
+            ],
+            [
+                17,
+                14,
+                6
+            ]
+        ]
+    },
+    "enemies": 4,
+    "health": 60,
+    "attack": 6
+}

@@ -137,7 +137,7 @@ public final class PreparedPlanCache {
             var ports = new ArrayList<Port>();
             for (var valuePort : r.getList("ports", Tag.TAG_COMPOUND)) {
                 var t = (CompoundTag) valuePort; int[] min = t.getIntArray("min"), max = t.getIntArray("max");
-                ports.add(new Port(t.getString("id"), new Point(min[0], min[1], min[2]), new Point(max[0], max[1], max[2]), Facing.valueOf(t.getString("facing"))));
+                ports.add(new Port(t.getString("id"), new Point(min[0], min[1], min[2]), new Point(max[0], max[1], max[2]), Facing.valueOf(t.getString("facing")), def.shape().cellSize()));
             }
             rooms.add(new Layout.PlacedRoom(rooms.size(), def.id(), def.kind(), new Cell(r.getInt("x"), r.getInt("z")), rotation,
                     def.shape().rotate(rotation), ports));

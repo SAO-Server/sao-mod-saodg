@@ -25,7 +25,7 @@ public final class MapVisibility {
     }
     public static Cell portCell(Layout layout, int room, String portId) {
         var placed = layout.rooms().get(room); var port = Layout.port(placed, portId);
-        return placed.origin().add(Math.floorDiv(port.min().x(), 48), Math.floorDiv(port.min().z(), 48));
+        return placed.origin().add(Math.floorDiv(port.min().x(), placed.shape().cellSize()), Math.floorDiv(port.min().z(), placed.shape().cellSize()));
     }
     private MapVisibility() {}
 }

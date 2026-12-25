@@ -84,7 +84,7 @@ jobs:
           overwrite: true
           path: build/ci-artifacts/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
       - name: Preserve build and JUnit evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -95,7 +95,7 @@ jobs:
             build/reports/
             build/test-results/
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 1
 
   runtime:
     name: NeoForge GameTest (${{ matrix.suite }})
@@ -143,4 +143,4 @@ jobs:
             run/ci-gametest/crash-reports/
             build/reports/
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 1

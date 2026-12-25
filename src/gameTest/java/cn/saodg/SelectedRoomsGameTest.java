@@ -37,7 +37,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 
-/** Checks the production 49-grid write plan against Minecraft's real collision shapes.
+/** Checks the production 33/49-grid write plan against Minecraft's real collision shapes.
  * No authored worlds or multiplayer saves are written by this fixture.
  */
 @GameTestHolder("saodg_selected")
@@ -46,14 +46,18 @@ public final class SelectedRoomsGameTest {
     private record Case(DungeonContent.Room room, int rotation) {}
     @GameTest(template = "empty", timeoutTicks = 4000)
     public static void selectedSourceGeometryAndRuntimeRoutes(GameTestHelper helper) {
+        verifyRooms(helper, room -> room.identity() != null);
+    }
+
+    static void verifyRooms(GameTestHelper helper, java.util.function.Predicate<DungeonContent.Room> filter) {
         var runtime = InstanceService.require(helper.getLevel().getServer());
         var snapshot = runtime.content();
-        var selected = snapshot.rooms().values().stream().filter(room -> room.identity() != null).sorted(Comparator.comparing(DungeonContent.Room::id))
+        var selected = snapshot.rooms().values().stream().filter(filter).sorted(Comparator.comparing(DungeonContent.Room::id))
                 .flatMap(room -> room.rotations().stream().map(rotation -> new Case(room, rotation))).toList();
         helper.assertTrue(!selected.isEmpty(), "Selected room definitions must actually load through ContentCatalog: " + runtime.catalog().lastError());
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
         var report = new JsonObject(); var results = new JsonArray(); report.add("rooms", results);
-        report.addProperty("method", "production_49_grid_plan; Minecraft collision shapes; swept 0.6x1.8 player; half-block walking; closed-port air flood");
+        report.addProperty("method", "production_33_or_49_grid_plan; Minecraft collision shapes; swept 0.6x1.8 player; half-block walking; closed-port air flood");
         report.addProperty("multiplayer_verified", false);
         int[] index = {0}; var failed = new ArrayList<String>();
         helper.onEachTick(() -> {
@@ -74,7 +78,7 @@ public final class SelectedRoomsGameTest {
                 row.addProperty("definition_sha256", HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(
                         ContentCatalog.canonical(JsonParser.parseString(definition.json())).getBytes(StandardCharsets.UTF_8))));
                 var placed = new Layout.PlacedRoom(0, definition.id(), definition.kind(), new Cell(0, 0), rotation, definition.shape().rotate(rotation),
-                        definition.ports().stream().map(port -> port.rotate(definition.shape(), rotation, 48)).toList());
+                        definition.ports().stream().map(port -> port.rotate(definition.shape(), rotation, definition.shape().cellSize())).toList());
                 for (var part : definition.parts()) {
                     for (var value : part.nbt().getList("palette", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
                         var tag = (net.minecraft.nbt.CompoundTag) value;
@@ -90,7 +94,7 @@ public final class SelectedRoomsGameTest {
                 var writes = StructurePlacer.prepare(level, 0, new Layout(0, snapshot.hash(), List.of(placed), List.of()), snapshot);
                 var base = StructurePlacer.origin(0, placed).offset(0, definition.baseY() - 64, 0);
                 var arrival = StructurePlacer.world(0, placed, definition, definition.arrival()).subtract(base);
-                if (!new Space(definition, placed.shape(), writes, base).enclosed(arrival)) { errors.add("封闭声明外门后，49格放置计划仍与外界空气连通"); }
+                if (!new Space(definition, placed.shape(), writes, base).enclosed(arrival)) { errors.add("封闭声明外门后，实际放置计划仍与外界空气连通"); }
                 // Match RoomTraversalGameTest: inspect authored walking routes without
                 // graph-specific unused-port caps, which now extend behind the face.
                 // The capped production plan above still checks enclosure; the wall-fill
@@ -171,12 +175,12 @@ public final class SelectedRoomsGameTest {
         private int reachable;
 
         Space(DungeonContent.Room room, cn.saodg.domain.layout.RoomShape shape, List<StructurePlacer.Write> writes, BlockPos base) {
-            this.room = room; this.shape = shape; width = shape.width() * 49 - 1; depth = shape.depth() * 49 - 1; height = room.height();
+            this.room = room; this.shape = shape; width = shape.width() * shape.stride() - 1; depth = shape.depth() * shape.stride() - 1; height = room.height();
             sx = width * 2 + 1; sz = depth * 2 + 1;
             standing = new byte[sx * sz * (height * 2 + 1)];
             for (var write : writes) {
                 var local = write.position().subtract(base);
-                if (!shape.cells().contains(new Cell(Math.floorDiv(local.getX(), 49), Math.floorDiv(local.getZ(), 49)))
+                if (!shape.cells().contains(new Cell(Math.floorDiv(local.getX(), shape.stride()), Math.floorDiv(local.getZ(), shape.stride())))
                         || local.getY() < 0 || local.getY() >= height) { throw new IllegalArgumentException("Production write exceeds its declared room: " + local); }
                 long at = local.asLong();
                 if (write.state().isAir()) { states.remove(at); } else { states.put(at, write.state()); }
@@ -220,7 +224,7 @@ public final class SelectedRoomsGameTest {
         private int node(int x, int y, int z) { return (y * sz + z) * sx + x; }
         boolean stand(int x, int y, int z) {
             if (x < 1 || z < 1 || x >= sx - 1 || z >= sz - 1 || y < 2 || y > height * 2 - 4
-                    || !shape.cells().contains(new Cell(x / 98, z / 98))) { return false; }
+                    || !shape.cells().contains(new Cell(x / (2 * shape.stride()), z / (2 * shape.stride())))) { return false; }
             int at = node(x, y, z);
             if (standing[at] == 0) {
                 standing[at] = (byte) (clear(new AABB(x * .5 - .3, y * .5, z * .5 - .3, x * .5 + .3, y * .5 + 1.8, z * .5 + .3))

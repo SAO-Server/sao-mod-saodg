@@ -202,7 +202,7 @@ public final class UiSyncService {
                 view.putInt("generation_progress", run.placer.progressPercent());
                 view.putString("generation_stage", run.placer.stage());
             }
-            view.putInt("cell_stride", cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE);
+            view.putInt("cell_stride", run.layout.stride());
             view.putLong("elapsed", run.record.elapsed); view.putLong("limit", run.record.limitTicks); view.putInt("keys", run.record.keys);
             if (run.record.phase == cn.saodg.domain.run.RunPhase.SETTLING) { view.putLong("settlement_remaining", Math.max(0, run.rewardUntil - server.getTickCount())); }
             view.putInt("route_keys", run.record.routePolicy == 1 ? run.bloodRoute.keys(run.record.availableKeyRooms(), run.record.openedRouteDoors) : 0);
@@ -251,8 +251,8 @@ public final class UiSyncService {
                 edge.putBoolean("main_route", run.bloodRoute.rooms().contains(link.a()) && run.bloodRoute.rooms().contains(link.b()));
                 boolean known = run.record.discovered.contains(link.a()) && run.record.discovered.contains(link.b()); edge.putBoolean("known", known);
                 var placed = run.layout.rooms().get(link.a()); var port = cn.saodg.domain.layout.RoomGeometry.doorway(cn.saodg.domain.layout.Layout.port(placed, link.portA()), link.portal());
-                edge.putInt("x", placed.origin().x() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + (port.min().x() + port.max().x()) / 2);
-                edge.putInt("z", placed.origin().z() * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE + (port.min().z() + port.max().z()) / 2);
+                edge.putInt("x", placed.origin().x() * run.layout.stride() + (port.min().x() + port.max().x()) / 2);
+                edge.putInt("z", placed.origin().z() * run.layout.stride() + (port.min().z() + port.max().z()) / 2);
                 edge.putBoolean("east_west", port.facing() == cn.saodg.domain.layout.Facing.EAST || port.facing() == cn.saodg.domain.layout.Facing.WEST);
                 edge.putBoolean("locked", known && instances.encounters().isLinkLocked(run, link)); links.add(edge);
             }
@@ -273,10 +273,10 @@ public final class UiSyncService {
                     }
                     var room = instances.encounters().roomAt(run, online.blockPosition()); entry.putInt("room", room == null ? -1 : room.index());
                     if (room != null && run.record.discovered.contains(room.index()) && bossArena == (room.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS && room.origin().equals(cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN))) {
-                        entry.putInt("cell_x", Math.floorDiv(online.blockPosition().getX() - run.record.slot * 1024, cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE) + (bossArena ? 2 - room.origin().x() : 0));
-                        entry.putInt("cell_z", Math.floorDiv(online.blockPosition().getZ(), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE) + (bossArena ? 2 - room.origin().z() : 0));
+                        entry.putInt("cell_x", Math.floorDiv(online.blockPosition().getX() - run.record.slot * 1024, run.layout.stride()) + (bossArena ? 2 - room.origin().x() : 0));
+                        entry.putInt("cell_z", Math.floorDiv(online.blockPosition().getZ(), run.layout.stride()) + (bossArena ? 2 - room.origin().z() : 0));
                         double mapX = online.getX() - run.record.slot * 1024, mapZ = online.getZ();
-                        if (bossArena) { mapX += (2 - room.origin().x()) * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE; mapZ += (2 - room.origin().z()) * cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE; }
+                        if (bossArena) { mapX += (2 - room.origin().x()) * run.layout.stride(); mapZ += (2 - room.origin().z()) * run.layout.stride(); }
                         entry.putFloat("map_x", Math.round(mapX * 4) / 4f); entry.putFloat("map_z", Math.round(mapZ * 4) / 4f);
                         entry.putFloat("yaw", net.minecraft.util.Mth.wrapDegrees(online.getYRot()));
                     }

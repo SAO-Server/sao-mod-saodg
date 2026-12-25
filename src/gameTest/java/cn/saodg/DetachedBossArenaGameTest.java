@@ -25,6 +25,41 @@ import java.util.UUID;
 @PrefixGameTestTemplate(false)
 public final class DetachedBossArenaGameTest {
     @GameTest(template = "empty")
+    public static void compactPlacement(GameTestHelper helper) throws Exception {
+        var resources = helper.getLevel().getServer().getResourceManager();
+        var parser = cn.saodg.infrastructure.content.ContentCatalog.class.getDeclaredMethod("parseRoom", String.class,
+                com.google.gson.JsonObject.class, net.minecraft.server.packs.resources.ResourceManager.class, java.security.MessageDigest.class);
+        parser.setAccessible(true);
+        String id = "saodg:compact_test";
+        try (var reader = resources.openAsReader(new net.minecraft.resources.ResourceLocation(id + ".json"))) {
+            var source = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
+            var def = (cn.saodg.infrastructure.content.DungeonContent.Room) parser.invoke(
+                    new cn.saodg.infrastructure.content.ContentCatalog(), id, source, resources, java.security.MessageDigest.getInstance("SHA-256"));
+            var snapshot = new cn.saodg.infrastructure.content.DungeonContent.Snapshot("fixture", java.util.Map.of(id, def),
+                    java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
+            for (int turn : def.rotations()) {
+                var room = new Layout.PlacedRoom(0, id, def.kind(), new cn.saodg.domain.layout.Cell(1, 1), turn,
+                        def.shape().rotate(turn), def.ports().stream().map(p -> p.rotate(def.shape(), turn, 32)).toList());
+                var plan = new Layout(0, "fixture", List.of(room), List.of());
+                var base = StructurePlacer.origin(2, room);
+                helper.assertTrue(base.equals(new BlockPos(2081, 64, 33)), "compact origin");
+                var states = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+                StructurePlacer.prepare(helper.getLevel(), 2, plan, snapshot).forEach(w -> states.put(w.position(), w.state()));
+                for (int i = 31; i <= 33; i++) {
+                    var floor = base.offset(turn % 2 == 0 ? i : 16, 1, turn % 2 == 0 ? 16 : i);
+                    helper.assertTrue(states.get(floor).is(Blocks.STONE_BRICKS) && states.get(floor.above()).isAir(), "walkable seam " + turn);
+                }
+                helper.assertTrue(states.keySet().stream().allMatch(p -> p.getX() >= 2048 && p.getX() < 3072), "slot isolation");
+                for (var p : room.ports()) {
+                    var at = cn.saodg.domain.layout.RoomGeometry.port(p).min();
+                    helper.assertTrue(!states.get(base.offset(at.x(), at.y(), at.z())).isAir(), "sealed unused port");
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void detachedArenaHasNoWalkingEdgeAndHasStrictCleanupManifest(GameTestHelper helper) throws Exception {
         var runtime = InstanceService.require(helper.getLevel().getServer()); var snapshot = runtime.content();
         var dungeon = snapshot.dungeons().get("saodg:ruins_01");
@@ -41,7 +76,7 @@ public final class DetachedBossArenaGameTest {
         int arenaIndex = -1; var manifest = saved.getList("regions", Tag.TAG_COMPOUND);
         for (int i = 0; i < manifest.size(); i++) { if (manifest.getCompound(i).getBoolean("boss_arena")) { arenaIndex = i; } }
         helper.assertTrue(arenaIndex >= 0, "Actual cleanup manifest must contain the separate arena");
-        for (int stride : new int[] {48, 49}) { for (int oldX : new int[] {9, 10}) {
+        for (int stride : new int[] {33, 48, 49}) { for (int oldX : new int[] {9, 10}) {
             var legacy = saved.copy(); var legacyManifest = legacy.getList("regions", Tag.TAG_COMPOUND);
             CompoundTag retained = null;
             for (int i = legacyManifest.size() - 1; i >= 0; i--) {
@@ -58,7 +93,7 @@ public final class DetachedBossArenaGameTest {
             var restored = RunRecord.load(legacy);
             var oldArena = restored.regions.stream().filter(RunRecord.Region::bossArena).findFirst().orElseThrow();
             helper.assertTrue(oldArena.cell().x() == oldX && oldArena.stride() == stride,
-                    "Historical 48/49-block manifests must retain the old arena origin for cleanup instead of moving it");
+                    "Saved 33/48/49-block manifests must retain the old arena origin for cleanup instead of moving it");
             var oldRun = new InstanceService.RuntimeRun(restored, null, null);
             helper.assertTrue(runtime.inside(oldRun, new BlockPos(record.slot * 1024 + oldX * stride + 24, 66, 2 * stride + 24)),
                     "Recovery bounds must still recognize the real historical arena position");

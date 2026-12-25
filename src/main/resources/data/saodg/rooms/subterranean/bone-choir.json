@@ -1,0 +1,108 @@
+{
+    "schema_version": 5,
+    "type": "combat",
+    "footprint": [
+        1,
+        1
+    ],
+    "cells": [
+        [
+            0,
+            0
+        ]
+    ],
+    "size": [
+        32,
+        26,
+        32
+    ],
+    "door_y": 4,
+    "rotations": [
+        0,
+        90,
+        180,
+        270
+    ],
+    "ports": [
+        {
+            "id": "north",
+            "facing": "north",
+            "min": [
+                13,
+                4,
+                0
+            ],
+            "max": [
+                18,
+                8,
+                0
+            ]
+        },
+        {
+            "id": "south",
+            "facing": "south",
+            "min": [
+                13,
+                4,
+                31
+            ],
+            "max": [
+                18,
+                8,
+                31
+            ]
+        }
+    ],
+    "arrival": [
+        16,
+        4,
+        16
+    ],
+    "spawns": [
+        [
+            13,
+            4,
+            10
+        ],
+        [
+            18,
+            4,
+            10
+        ],
+        [
+            13,
+            4,
+            21
+        ],
+        [
+            18,
+            4,
+            21
+        ]
+    ],
+    "secrets": [],
+    "secret_scenes": [],
+    "parts": [
+        {
+            "offset": [
+                0,
+                0,
+                0
+            ],
+            "body_template": "saodg:subterranean/bone-choir/p00_body",
+            "wall_template": "saodg:subterranean/bone-choir/p00_walls"
+        }
+    ],
+    "identity": {
+        "display_name": "room.saodg.subterranean.bone-choir",
+        "catalog_ids": [],
+        "source": "subterranean_v23/bone-choir",
+        "shape": "single",
+        "theme": "tomb",
+        "connections": "straight"
+    },
+    "encounter": "saodg:ruins/combat_wave",
+    "enemies": 4,
+    "health": 40,
+    "attack": 5
+}

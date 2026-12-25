@@ -55,7 +55,7 @@ public final class RoomTraversalGameTest {
                 if (placer[0] == null) {
                     var shape = definition.shape().rotate(selected.rotation());
                     placed[0] = new Layout.PlacedRoom(0, definition.id(), definition.kind(), new Cell(0, 0), selected.rotation(), shape,
-                            definition.ports().stream().map(port -> port.rotate(definition.shape(), selected.rotation(), 48)).toList());
+                            definition.ports().stream().map(port -> port.rotate(definition.shape(), selected.rotation(), definition.shape().cellSize())).toList());
                     identity[0] = UUID.randomUUID();
                     // This fixture validates authored exits, not graph-specific closed walls.
                     // Keep all original port targets below, but omit caps from the isolated
@@ -75,7 +75,7 @@ public final class RoomTraversalGameTest {
                     }
                     inspect(helper, level, slot, placed[0], definition);
                     inspectWaveSpawns(helper, level, slot, placed[0], definition);
-                    var regions = placed[0].occupied().stream().map(cell -> new RunRecord.Region(0, cell, definition.height(), false, cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE, definition.baseY())).toList();
+                    var regions = placed[0].occupied().stream().map(cell -> new RunRecord.Region(0, cell, definition.height(), false, definition.shape().stride(), definition.baseY())).toList();
                     cleanup[0] = new CleanupJob(level, identity[0], slot, regions, entity -> false); return;
                 }
                 if (!cleanup[0].tick(8192)) { return; }
@@ -91,7 +91,7 @@ public final class RoomTraversalGameTest {
     }
     private static void inspect(GameTestHelper helper, net.minecraft.server.level.ServerLevel level, int slot, Layout.PlacedRoom room, DungeonContent.Room definition) {
         var base = StructurePlacer.origin(slot, room).offset(0, definition.baseY() - 64, 0);
-        int width = room.shape().width() * 49 - 1, depth = room.shape().depth() * 49 - 1;
+        int width = room.shape().width() * room.shape().stride() - 1, depth = room.shape().depth() * room.shape().stride() - 1;
         var actual = new ArrayList<StructurePlacer.Write>();
         for (var p : BlockPos.betweenClosed(base, base.offset(width - 1, definition.height() - 1, depth - 1))) {
             var state = level.getBlockState(p);
@@ -133,7 +133,7 @@ public final class RoomTraversalGameTest {
                     anchors.add(StructurePlacer.world(slot, room, definition, definition.spawns().get((i + step) % definition.spawns().size())));
                 }
                 var at = cn.saodg.platform.forge.RoomSpawnPlacement.choose(level, enemy, anchors, random,
-                        p -> room.shape().cells().contains(new Cell(Math.floorDiv(p.getX() - origin.getX(), 49), Math.floorDiv(p.getZ() - origin.getZ(), 49))), prepared);
+                        p -> room.shape().cells().contains(new Cell(Math.floorDiv(p.getX() - origin.getX(), room.shape().stride()), Math.floorDiv(p.getZ() - origin.getZ(), room.shape().stride()))), prepared);
                 helper.assertTrue(at.getY() >= definition.baseY() && at.getY() < definition.baseY() + definition.height(),
                         "Spawn search must stay inside the authored vertical extent");
                 prepared.add(enemy);

@@ -5,8 +5,12 @@ import java.util.HashSet;
 import java.util.Set;
 
 /** Sparse footprints and all local markers share one clockwise, normalized transform. */
-public record RoomShape(int width, int depth, Set<Cell> cells) {
+public record RoomShape(int width, int depth, Set<Cell> cells, int cellSize) {
+    public RoomShape(int width, int depth, Set<Cell> cells) { this(width, depth, cells, 48); }
+    public int stride() { return cellSize + 1; }
+
     public RoomShape {
+        if (cellSize != 32 && cellSize != 48) { throw new IllegalArgumentException("unsupported cell size"); }
         cells = Set.copyOf(cells);
         if (width < 1 || depth < 1 || width > 6 || depth > 6 || cells.isEmpty()) {
             throw new IllegalArgumentException("footprint must fit a 6x6 grid");
@@ -38,7 +42,7 @@ public record RoomShape(int width, int depth, Set<Cell> cells) {
             rotated.add(new Cell(point.x(), point.z()));
         }
         return new RoomShape(normalized % 2 == 0 ? width : depth,
-                normalized % 2 == 0 ? depth : width, rotated);
+                normalized % 2 == 0 ? depth : width, rotated, cellSize);
     }
 
     public Point rotatePoint(Point point, int turns, int cellSize) {

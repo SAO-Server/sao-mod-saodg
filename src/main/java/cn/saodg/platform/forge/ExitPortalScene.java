@@ -72,6 +72,46 @@ public final class ExitPortalScene {
         }
     }
 
+    /** Returns the first statically valid 13x13x7 victory gate footprint (ignoring movable entities), or null if none. */
+    static AABB reservedFootprint(InstanceService instances, InstanceService.RuntimeRun run, ServerLevel level, Layout.PlacedRoom boss) {
+        var definition = run.snapshot.rooms().get(boss.definitionId());
+        var arrival = StructurePlacer.world(run.record.slot, boss, definition, definition.arrival());
+        var hub = RewardChestScene.center(run, boss);
+        var forward = arrival.getX() == hub.getX() && arrival.getZ() == hub.getZ() ? Direction.NORTH
+                : Direction.getNearest(hub.getX() - arrival.getX(), 0, hub.getZ() - arrival.getZ());
+        for (int distance : new int[] {12, 16, 20, 10}) {
+            for (var direction : List.of(forward, forward.getClockWise(), forward.getCounterClockWise(), forward.getOpposite())) {
+                int dx = direction.getStepX(), dz = direction.getStepZ();
+                var center = hub.offset(dx * distance, 0, dz * distance);
+                var rotation = dx == 0 ? Rotation.NONE : Rotation.CLOCKWISE_90;
+                boolean safe = true;
+                for (int lx = -6; lx <= 6 && safe; lx++) {
+                    for (int ly = 0; ly < 13 && safe; ly++) {
+                        for (int lz = -3; lz <= 3; lz++) {
+                            var at = center.offset(new BlockPos(lx, ly, lz).rotate(rotation));
+                            var room = instances.encounters().roomAt(run, at);
+                            if (!level.hasChunkAt(at) || room == null || room.index() != boss.index()
+                                    || !level.getBlockState(at).isAir() || level.getBlockEntity(at) != null) { safe = false; break; }
+                            if (ly == 0 && !level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) { safe = false; break; }
+                        }
+                    }
+                }
+                if (safe) {
+                    for (int step = 0; step <= distance - 4; step++) {
+                        var at = hub.offset(dx * step, 0, dz * step);
+                        if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty() || !level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty()
+                                || !level.getBlockState(at).getFluidState().isEmpty() || !level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) { safe = false; break; }
+                    }
+                }
+                if (!safe) { continue; }
+                int halfX = dx == 0 ? 6 : 3, halfZ = dx == 0 ? 3 : 6;
+                return new AABB(center.getX() - halfX, center.getY(), center.getZ() - halfZ,
+                        center.getX() + halfX + 1, center.getY() + 13, center.getZ() + halfZ + 1);
+            }
+        }
+        return null;
+    }
+
     /** All candidates are preflighted before the first write; failure retains every original block. */
     public static Placement place(InstanceService instances, InstanceService.RuntimeRun run, ServerLevel level) throws IOException {
         if (run.exitPortal != null) { return run.exitPortal; }

@@ -19,6 +19,12 @@ public final class BackgroundPregenerationGameTest {
         var actor = CombatGameTest.portalPeer(helper, helper.absolutePos(new BlockPos(2, 2, 2)));
         // GameTestServer reports isDedicatedServer() == false; this fixture opts in explicitly.
         boolean previousSingleplayer = SaodgConfig.SINGLEPLAYER_BACKGROUND_PREGENERATION.get();
+        boolean previousBackground = SaodgConfig.BACKGROUND_PREGENERATION.get();
+        int previousBgBudget = SaodgConfig.BACKGROUND_BLOCK_BUDGET.get();
+        int previousBlockBudget = SaodgConfig.BLOCK_BUDGET.get();
+        int previousCleanupBudget = SaodgConfig.CLEANUP_BLOCK_BUDGET.get();
+        boolean previousUnrestricted = SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get();
+        boolean previousRewards = SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.get();
         SaodgConfig.SINGLEPLAYER_BACKGROUND_PREGENERATION.set(true);
         SaodgConfig.BACKGROUND_PREGENERATION.set(true);
         SaodgConfig.BACKGROUND_BLOCK_BUDGET.set(1);
@@ -96,6 +102,12 @@ public final class BackgroundPregenerationGameTest {
         }).thenWaitUntil(() -> helper.assertTrue(runtime.run(selected[0].record.id) == null, "Ready spare also cleans safely"))
         .thenExecute(() -> {
             SaodgConfig.SINGLEPLAYER_BACKGROUND_PREGENERATION.set(previousSingleplayer);
+            SaodgConfig.BACKGROUND_PREGENERATION.set(previousBackground);
+            SaodgConfig.BACKGROUND_BLOCK_BUDGET.set(previousBgBudget);
+            SaodgConfig.BLOCK_BUDGET.set(previousBlockBudget);
+            SaodgConfig.CLEANUP_BLOCK_BUDGET.set(previousCleanupBudget);
+            SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(previousUnrestricted);
+            SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards);
             server.getPlayerList().remove(actor.player()); actor.channel().finishAndReleaseAll();
         })
         .thenSucceed();

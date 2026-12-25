@@ -133,11 +133,11 @@ public final class DungeonContent {
             String portalPort = "";
             if (portalOnly()) {
                 portalPort = "portal_arrival";
-                graphPorts.add(new Port(portalPort, new Point(21, 2, 0), new Point(26, 6, 0), cn.saodg.domain.layout.Facing.NORTH));
+                graphPorts.add(new Port(portalPort, new Point(shape.cellSize() / 2 - 3, 2, 0), new Point(shape.cellSize() / 2 + 2, 6, 0), cn.saodg.domain.layout.Facing.NORTH, shape.cellSize()));
             } else if (portalScene() != null) {
                 portalPort = "boss_portal";
                 // Logical portal edge only. Its actual shape is the authored interior mask.
-                graphPorts.add(new Port(portalPort, new Point(21, 2, 47), new Point(26, 6, 47), cn.saodg.domain.layout.Facing.SOUTH));
+                graphPorts.add(new Port(portalPort, new Point(shape.cellSize() / 2 - 3, 2, shape.cellSize() - 1), new Point(shape.cellSize() / 2 + 2, 6, shape.cellSize() - 1), cn.saodg.domain.layout.Facing.SOUTH, shape.cellSize()));
             }
             return new LayoutGenerator.Template(id, kind, shape, graphPorts, rotations,
                     settings.has("selection_priority") ? settings.get("selection_priority").getAsInt() : 0, portalPort);

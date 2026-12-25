@@ -109,7 +109,7 @@ public final class RunRecord {
         public Region(int room, Cell cell, int height) { this(room, cell, height, false); }
         public Region {
             if (room < 0 || room > 35 || (bossArena ? !Layout.reservedArenaCell(cell) && !cell.equals(new Cell(10, 2)) : cell.x() < 0 || cell.z() < 0 || cell.x() >= 6 || cell.z() >= 6)
-                    || height < 8 || height > 48 || baseY < 24 || baseY > 64 || baseY + height < 72 || stride != 48 && stride != 49) { throw new IllegalArgumentException("invalid placement region"); }
+                    || height < 8 || height > 48 || baseY < 24 || baseY > 64 || baseY + height < 72 || stride != 33 && stride != 48 && stride != 49) { throw new IllegalArgumentException("invalid placement region"); }
         }
     }
 
@@ -121,7 +121,7 @@ public final class RunRecord {
     public RunRecord(UUID id, int slot, List<UUID> members, Layout layout, DungeonContent.Snapshot snapshot,
                      DungeonContent.Definition definition, String difficulty, boolean background) {
         this(id, slot, members, layout.rooms().stream().flatMap(room -> room.occupied().stream()
-                        .map(cell -> new Region(room.index(), cell, snapshot.rooms().get(room.definitionId()).height(), room.kind() == Layout.Kind.BOSS && room.origin().equals(Layout.BOSS_ARENA_ORIGIN), cn.saodg.domain.layout.RoomGeometry.CELL_STRIDE, snapshot.rooms().get(room.definitionId()).baseY()))).toList(),
+                        .map(cell -> new Region(room.index(), cell, snapshot.rooms().get(room.definitionId()).height(), room.kind() == Layout.Kind.BOSS && room.origin().equals(Layout.BOSS_ARENA_ORIGIN), room.shape().stride(), snapshot.rooms().get(room.definitionId()).baseY()))).toList(),
                 definition.id(), difficulty, snapshot.hash(), definition.json(), layout.seed(),
                 definition.targets().get(difficulty), definition.limits().get(difficulty), background);
         routePolicy = 1;
@@ -133,7 +133,7 @@ public final class RunRecord {
         this.id = Objects.requireNonNull(id); this.slot = slot; this.members = List.copyOf(members); this.regions = List.copyOf(regions);
         this.dungeonId = dungeonId; this.difficulty = difficulty; this.contentHash = contentHash;
         this.definitionJson = definitionJson; this.seed = seed; this.targetTicks = targetTicks; this.limitTicks = limitTicks;
-        if (slot < 0 || slot >= 4 || (background ? !members.isEmpty() : members.isEmpty()) || members.size() > 4 || new HashSet<>(members).size() != members.size()
+        if (slot < 0 || slot >= cn.saodg.domain.instance.SlotAllocator.CAPACITY || (background ? !members.isEmpty() : members.isEmpty()) || members.size() > 4 || new HashSet<>(members).size() != members.size()
                 || regions.isEmpty() || regions.size() > 40 || regions.stream().map(Region::stride).distinct().count() != 1 || regions.stream().map(Region::cell).distinct().count() != regions.size()
                 || targetTicks < 0 || limitTicks <= targetTicks) { throw new IllegalArgumentException("invalid run snapshot"); }
         var arena = regions.stream().filter(Region::bossArena).toList();
@@ -256,7 +256,7 @@ public final class RunRecord {
 
     public static int regionStride(CompoundTag tag) {
         if (!tag.contains("stride")) { return 48; }
-        if (!tag.contains("stride", Tag.TAG_INT) || tag.getInt("stride") != 48 && tag.getInt("stride") != 49) {
+        if (!tag.contains("stride", Tag.TAG_INT) || tag.getInt("stride") != 33 && tag.getInt("stride") != 48 && tag.getInt("stride") != 49) {
             throw new IllegalArgumentException("invalid placement stride");
         }
         return tag.getInt("stride");
