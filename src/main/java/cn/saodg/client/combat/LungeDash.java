@@ -22,6 +22,8 @@ public final class LungeDash {
     private static final int PATIENCE = 14, GHOST = 6;
     /** It stops an arm and a blade in front of whoever it reaches, close enough to touch and far enough to be seen whole. */
     static final double GAP = 1.75, FARTHEST = 3;
+    /** A raised shield keeps it this much farther off, so that sparks and rim are seen in front of it. */
+    private static final double SHIELD = .5;
     /** Share of the lane it covers when nobody stands in it. */
     private static final double FREE = .55;
 
@@ -62,7 +64,7 @@ public final class LungeDash {
         var zone = dash.cue.effect.zone(); double far = Double.MAX_VALUE;
         for (var player : level.players()) {
             if (!player.isAlive() || player.isSpectator() || Math.abs(player.getY() - dash.home.y) > 2.5) { continue; }
-            double[] at = CombatEffectsClient.local(dash.cue.effect, player.position()); if (zone.distance(at[0], at[1]) < .4) { far = Math.min(far, at[1] - GAP); }
+            double[] at = CombatEffectsClient.local(dash.cue.effect, player.position()); if (zone.distance(at[0], at[1]) < .4) { far = Math.min(far, at[1] - GAP - (player.isBlocking() ? SHIELD : 0)); }
         }
         far = Mth.clamp(far == Double.MAX_VALUE ? zone.extent() * FREE : far, 0, FARTHEST); double free = 0; var box = body.getDimensions(body.getPose()).makeBoundingBox(dash.home);
         // Never into a wall, never out over an edge.
