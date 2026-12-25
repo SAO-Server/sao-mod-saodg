@@ -24,6 +24,9 @@ base.archivesName = mod_id
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 sourceSets {
+    compileStubs {
+        compileClasspath = configurations.compileClasspath
+    }
     packTest {
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
@@ -139,6 +142,9 @@ def saoCoreJar = file(providers.gradleProperty('saoCoreJar')
 dependencies {
     if (saoCoreJar.isFile()) {
         compileOnly files(saoCoreJar)
+    } else {
+        sourceSets.main.compileClasspath += sourceSets.compileStubs.output
+        tasks.named('compileJava') { dependsOn 'compileCompileStubsJava' }
     }
     // NeoForge 1.20.1 retains Forge package names and the forge runtime mod ID.
     minecraft "net.neoforged:forge:${minecraft_version}-${neoforge_version}"
