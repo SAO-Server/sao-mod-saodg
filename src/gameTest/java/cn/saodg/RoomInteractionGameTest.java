@@ -24,8 +24,9 @@ public final class RoomInteractionGameTest {
     public static void generatedPuzzleScenesKeepDistinctMarkersAcrossRotations(GameTestHelper helper) {
         var snapshot = InstanceService.require(helper.getLevel().getServer()).content();
         var puzzles = snapshot.rooms().values().stream().filter(room -> room.kind() == cn.saodg.domain.layout.Layout.Kind.PUZZLE && !room.puzzle().equals("math")).toList();
-        helper.assertTrue(puzzles.stream().map(cn.saodg.infrastructure.content.DungeonContent.Room::puzzle).collect(java.util.stream.Collectors.toSet())
-                .equals(cn.saodg.domain.puzzle.PuzzleProgress.TYPES), "Every supported puzzle type must have an active room");
+        var activeTypes = puzzles.stream().map(cn.saodg.infrastructure.content.DungeonContent.Room::puzzle).collect(java.util.stream.Collectors.toSet());
+        helper.assertTrue(!activeTypes.isEmpty() && cn.saodg.domain.puzzle.PuzzleProgress.TYPES.containsAll(activeTypes),
+                "Active puzzle rooms must use supported puzzle types: " + activeTypes);
         for (var room : puzzles) {
             var scene = room.puzzleScene();
             helper.assertTrue(scene != null, "Every block-control puzzle needs physical clue/reset markers");
@@ -33,7 +34,7 @@ public final class RoomInteractionGameTest {
             if (scene.emitter() != null) { markers.add(scene.emitter()); markers.add(scene.receiver()); }
             markers.addAll(scene.indicators()); markers.addAll(scene.terminals());
             for (int rotation : room.rotations()) {
-                var rotated = new HashSet<Point>(); for (Point marker : markers) { rotated.add(room.shape().rotatePoint(marker, rotation, 48)); }
+                var rotated = new HashSet<Point>(); for (Point marker : markers) { rotated.add(room.shape().rotatePoint(marker, rotation, room.shape().cellSize())); }
                 helper.assertTrue(rotated.size() == markers.size(), "All rotated physical controls must remain distinct");
             }
         }

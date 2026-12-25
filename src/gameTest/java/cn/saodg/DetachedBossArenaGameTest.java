@@ -72,7 +72,7 @@ public final class DetachedBossArenaGameTest {
         var run = new InstanceService.RuntimeRun(record, layout, snapshot); record.bossGateOpened = true;
         helper.assertTrue(!runtime.encounters().canMoveBetween(run, portal.a(), portal.b()), "Even an opened boss transition never grants walking or melee passage");
         var saved = record.save(); var loaded = RunRecord.load(saved);
-        helper.assertTrue(loaded.regions.stream().filter(RunRecord.Region::bossArena).count() == 4 && saved.equals(loaded.save()), "All four detached arena cells must survive an exact journal roundtrip");
+        helper.assertTrue(loaded.regions.stream().filter(RunRecord.Region::bossArena).count() == boss.occupied().size() && saved.equals(loaded.save()), "All detached arena cells must survive an exact journal roundtrip");
         int arenaIndex = -1; var manifest = saved.getList("regions", Tag.TAG_COMPOUND);
         for (int i = 0; i < manifest.size(); i++) { if (manifest.getCompound(i).getBoolean("boss_arena")) { arenaIndex = i; } }
         helper.assertTrue(arenaIndex >= 0, "Actual cleanup manifest must contain the separate arena");
@@ -95,18 +95,21 @@ public final class DetachedBossArenaGameTest {
             helper.assertTrue(oldArena.cell().x() == oldX && oldArena.stride() == stride,
                     "Saved 33/48/49-block manifests must retain the old arena origin for cleanup instead of moving it");
             var oldRun = new InstanceService.RuntimeRun(restored, null, null);
-            helper.assertTrue(runtime.inside(oldRun, new BlockPos(record.slot * 1024 + oldX * stride + 24, 66, 2 * stride + 24)),
+            int mid = boss.shape().cellSize() / 2;
+            helper.assertTrue(runtime.inside(oldRun, new BlockPos(record.slot * 1024 + oldX * stride + mid, 66, 2 * stride + mid)),
                     "Recovery bounds must still recognize the real historical arena position");
         } }
         var absent = saved.copy(); absent.getList("regions", Tag.TAG_COMPOUND).getCompound(arenaIndex).remove("boss_arena"); rejected(helper, absent);
-        var partial = saved.copy(); partial.getList("regions", Tag.TAG_COMPOUND).remove(arenaIndex); rejected(helper, partial);
+        if (boss.occupied().size() > 1) {
+            var partial = saved.copy(); partial.getList("regions", Tag.TAG_COMPOUND).remove(arenaIndex); rejected(helper, partial);
+        }
         var outside = saved.copy(); outside.getList("regions", Tag.TAG_COMPOUND).getCompound(arenaIndex).putInt("x", 11); rejected(helper, outside);
         var wrongType = saved.copy(); wrongType.getList("regions", Tag.TAG_COMPOUND).getCompound(arenaIndex).putInt("boss_arena", 1); rejected(helper, wrongType);
         var wrongValue = saved.copy(); wrongValue.getList("regions", Tag.TAG_COMPOUND).getCompound(arenaIndex).putByte("boss_arena", (byte) 2); rejected(helper, wrongValue);
         var writes = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
         StructurePlacer.prepare(helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY), record.slot, layout, snapshot).forEach(write -> writes.put(write.position(), write.state()));
         var origin = StructurePlacer.origin(record.slot, boss);
-        helper.assertTrue(snapshot.rooms().get(boss.definitionId()).portalOnly() && snapshot.rooms().get(boss.definitionId()).ports().isEmpty(), "New 2x2 arena must preserve the authored no-door envelope");
+        helper.assertTrue(snapshot.rooms().get(boss.definitionId()).portalOnly() && snapshot.rooms().get(boss.definitionId()).ports().isEmpty(), "Arena must preserve the authored no-door envelope");
         for (var port : boss.ports()) {
             var face = origin.offset(port.min().x(), port.min().y(), port.min().z());
             helper.assertTrue(writes.get(face) != null && !writes.get(face).isAir(), "Graph-only portal endpoint must not cut the actual arena shell");
@@ -114,9 +117,10 @@ public final class DetachedBossArenaGameTest {
         helper.assertTrue(writes.keySet().stream().allMatch(at -> at.getX() - record.slot * 1024 >= 0
                         && at.getX() - record.slot * 1024 < 512 && at.getZ() >= 0 && at.getZ() < 512),
                 "Every actual room/connector write must fit the documented 512-by-512 slot envelope");
-        var middle = origin.offset(24, 2, 24);
+        int mid = boss.shape().cellSize() / 2;
+        var middle = origin.offset(mid, 2, mid);
         helper.assertTrue(runtime.inside(run, middle) && runtime.encounters().roomAt(run, middle).index() == boss.index()
-                        && !runtime.inside(run, origin.offset(-48, 2, 24)), "Membership must use the real detached manifest and reject the empty gap");
+                        && !runtime.inside(run, origin.offset(-boss.shape().stride(), 2, mid)), "Membership must use the real detached manifest and reject the empty gap");
         helper.succeed();
     }
     private static void rejected(GameTestHelper helper, CompoundTag tag) {

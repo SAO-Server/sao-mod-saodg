@@ -38,6 +38,8 @@ class SimpleCombatRetirementTest {
         }
         assertEquals(Map.of("boss", 4, "combat", 57, "elite", 11, "entrance", 5, "outpost", 6, "puzzle", 10, "safe", 7), kinds);
         assertTrue(hasGuarded, "At least one combat room must retain saodg:ruins/combat_guarded");
-        assertTrue(Files.isDirectory(data.resolve("structures/beta/legacy_48")), "Legacy 48x48 structures must be archived under structures/beta/legacy_48/");
+        assertFalse(Files.exists(data.resolve("rooms/finalized")), "Legacy finalized rooms must be retired");
+        assertFalse(Files.exists(data.resolve("rooms/boss")), "Legacy boss rooms must be retired");
+        assertFalse(Files.exists(data.resolve("rooms/special")), "Legacy special rooms must be retired");
     }
 }

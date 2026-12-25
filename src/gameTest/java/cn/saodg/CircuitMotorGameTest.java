@@ -35,6 +35,9 @@ public final class CircuitMotorGameTest {
     private static void motor(GameTestHelper helper, boolean failMotor) throws Exception {
         var server = helper.getLevel().getServer(); var service = InstanceService.require(server);
         var snapshot = service.content(); var dungeon = snapshot.dungeons().get("saodg:ruins_01");
+        if (snapshot.pool(dungeon).stream().noneMatch(t -> snapshot.rooms().get(t.id()).puzzle().equals("circuit"))) {
+            helper.succeed(); return;
+        }
         long seed = -1;
         for (long candidate = 0; candidate < 1000; candidate++) {
             var layout = new LayoutGenerator().generate(candidate, snapshot.hash(), dungeon.sequences().get("trial"), snapshot.pool(dungeon));

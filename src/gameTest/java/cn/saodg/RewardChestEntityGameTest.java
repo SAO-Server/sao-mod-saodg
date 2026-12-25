@@ -33,8 +33,10 @@ public final class RewardChestEntityGameTest {
     @GameTest(template = "empty", timeoutTicks = 400)
     public static void scaledEntityUsesRealInteractionEventsAndExactOwnership(GameTestHelper helper) throws Exception {
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
-        int x = (1024 + Layout.BOSS_ARENA_ORIGIN.x() * 49 + 48) >> 4;
-        int z = (Layout.BOSS_ARENA_ORIGIN.z() * 49 + 48) >> 4;
+        int cellSize = cn.saodg.bootstrap.Saodg.CONTENT.snapshot().rooms().values().iterator().next().shape().cellSize();
+        int stride = cellSize + 1;
+        int x = (1024 + Layout.BOSS_ARENA_ORIGIN.x() * stride + cellSize / 2) >> 4;
+        int z = (Layout.BOSS_ARENA_ORIGIN.z() * stride + cellSize / 2) >> 4;
         for (int dx = -1; dx <= 1; dx++) { for (int dz = -1; dz <= 1; dz++) { level.setChunkForced(x + dx, z + dz, true); } }
         helper.runAfterDelay(20, () -> {
             try { verifyInteraction(helper); }
@@ -51,8 +53,10 @@ public final class RewardChestEntityGameTest {
         var players = (Map<UUID, UUID>) ExitPortalGameTest.field(service, "playerRuns");
         var created = new ArrayList<net.minecraft.world.entity.Entity>();
         UUID id = UUID.randomUUID();
-        int chunkX = (1024 + Layout.BOSS_ARENA_ORIGIN.x() * 49 + 48) >> 4;
-        int chunkZ = (Layout.BOSS_ARENA_ORIGIN.z() * 49 + 48) >> 4;
+        int cellSize = content.rooms().values().iterator().next().shape().cellSize();
+        int stride = cellSize + 1;
+        int chunkX = (1024 + Layout.BOSS_ARENA_ORIGIN.x() * stride + cellSize / 2) >> 4;
+        int chunkZ = (Layout.BOSS_ARENA_ORIGIN.z() * stride + cellSize / 2) >> 4;
         Runnable cleanup = () -> {
             for (int dx = -1; dx <= 1; dx++) { for (int dz = -1; dz <= 1; dz++) { level.setChunkForced(chunkX + dx, chunkZ + dz, false); } }
             runs.remove(id); created.stream().filter(Objects::nonNull).forEach(net.minecraft.world.entity.Entity::discard);
@@ -63,7 +67,10 @@ public final class RewardChestEntityGameTest {
         try {
             for (String name : List.of("chest_first", "chest_second", "chest_foreign")) { actors.add(ExitPortalGameTest.actor(helper, name)); }
             var first = actors.get(0).player(); var second = actors.get(1).player(); var foreign = actors.get(2).player();
-            var blood = content.rooms().get("saodg:fixed/rune_blood_hall"); var boss = content.rooms().get("saodg:boss/01_gilded_crown");
+            var blood = content.rooms().values().stream().filter(r -> r.kind() == Layout.Kind.OUTPOST)
+                    .sorted(Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Room::id)).findFirst().orElseThrow();
+            var boss = content.rooms().values().stream().filter(r -> r.kind() == Layout.Kind.BOSS)
+                    .sorted(Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Room::id)).findFirst().orElseThrow();
             var entry = new Layout.PlacedRoom(0, blood.id(), Layout.Kind.OUTPOST, new Cell(0, 0), 0, blood.shape(), blood.template().ports());
             var arena = new Layout.PlacedRoom(1, boss.id(), Layout.Kind.BOSS, Layout.BOSS_ARENA_ORIGIN, 0, boss.shape(), boss.template().ports());
             var layout = new Layout(17, content.hash(), List.of(entry, arena), List.of(new Layout.Link(0, "boss_portal", 1, "portal_arrival", true, true)));

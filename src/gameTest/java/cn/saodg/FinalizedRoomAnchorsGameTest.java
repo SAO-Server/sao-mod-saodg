@@ -26,16 +26,18 @@ public final class FinalizedRoomAnchorsGameTest {
     public static void allRotationsKeepAnchorsClearEvenWhenEveryExitIsCapped(GameTestHelper helper) {
         var snapshot = InstanceService.require(helper.getLevel().getServer()).content();
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
-        var cases = snapshot.rooms().values().stream().filter(room -> room.id().startsWith("saodg:finalized/"))
-                .sorted(Comparator.comparing(DungeonContent.Room::id))
+        var rooms = snapshot.rooms().values().stream().filter(room -> room.id().startsWith("saodg:subterranean/") && room.ports().size() > 1)
+                .sorted(Comparator.comparing(DungeonContent.Room::id)).toList();
+        var cases = rooms.stream()
                 .flatMap(room -> room.rotations().stream().map(rotation -> new Case(room, rotation))).toList();
-        helper.assertTrue(cases.size() == 58 * 4, "Check all 58 imported rooms in every declared rotation");
+        int expectedCases = rooms.stream().mapToInt(room -> room.rotations().size()).sum();
+        helper.assertTrue(rooms.size() >= 70 && cases.size() == expectedCases, "Check all multi-port active subterranean rooms in every declared rotation");
         int[] index = {0};
         helper.onEachTick(() -> {
             if (index[0] == cases.size()) { helper.succeed(); return; }
             var selected = cases.get(index[0]++); var room = selected.room(); int rotation = selected.rotation();
             var placed = new Layout.PlacedRoom(0, room.id(), room.kind(), new Cell(0, 0), rotation, room.shape().rotate(rotation),
-                    room.ports().stream().map(port -> port.rotate(room.shape(), rotation, 48)).toList());
+                    room.ports().stream().map(port -> port.rotate(room.shape(), rotation, room.shape().cellSize())).toList());
             var writes = StructurePlacer.prepare(level, 0, new Layout(0, snapshot.hash(), List.of(placed), List.of()), snapshot);
             var base = StructurePlacer.origin(0, placed).offset(0, room.baseY() - 64, 0);
             var space = new SelectedRoomsGameTest.Space(room, placed.shape(), writes, base);

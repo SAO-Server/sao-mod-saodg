@@ -23,12 +23,34 @@ import java.util.UUID;
 @PrefixGameTestTemplate(false)
 public final class SecretChestCleanupGameTest {
     @GameTest(template = "empty", batch = "secret_chest_cleanup", timeoutTicks = 800)
-    public static void onlyOwnedSecretLootRetiresAndForeignAssetsStillStopCleanup(GameTestHelper helper) {
-        var service = InstanceService.require(helper.getLevel().getServer()); var snapshot = service.content();
-        var dungeon = snapshot.dungeons().get("saodg:ruins_01");
-        var layout = new LayoutGenerator().generate(31, snapshot.hash(), dungeon.sequences().get("trial"), snapshot.pool(dungeon));
-        var placed = layout.rooms().stream().filter(room -> !snapshot.rooms().get(room.definitionId()).secrets().isEmpty()).findFirst().orElseThrow();
-        var definition = snapshot.rooms().get(placed.definitionId()); final int slot = 2;
+    public static void onlyOwnedSecretLootRetiresAndForeignAssetsStillStopCleanup(GameTestHelper helper) throws Exception {
+        var service = InstanceService.require(helper.getLevel().getServer()); var baseSnapshot = service.content();
+        var dungeon = baseSnapshot.dungeons().get("saodg:ruins_01");
+        var layout = new LayoutGenerator().generate(31, baseSnapshot.hash(), dungeon.sequences().get("trial"), baseSnapshot.pool(dungeon));
+        var placedOpt = layout.rooms().stream().filter(room -> !baseSnapshot.rooms().get(room.definitionId()).secrets().isEmpty()).findFirst();
+        var placed = placedOpt.orElseGet(() -> layout.rooms().stream().filter(room -> room.kind() == cn.saodg.domain.layout.Layout.Kind.COMBAT).findFirst().orElseThrow());
+        var baseDefinition = baseSnapshot.rooms().get(placed.definitionId());
+        final cn.saodg.infrastructure.content.DungeonContent.Snapshot snapshot;
+        cn.saodg.infrastructure.content.DungeonContent.Room definition;
+        if (placedOpt.isPresent()) {
+            definition = baseDefinition;
+            snapshot = baseSnapshot;
+        } else {
+            var anchor = baseDefinition.arrival();
+            var clue = anchor.add(new cn.saodg.domain.layout.Point(1, 0, 0));
+            var scene = new cn.saodg.infrastructure.content.DungeonContent.SecretScene(0, cn.saodg.domain.exploration.SecretProgress.Kind.CACHE, clue, "cache_clue");
+            definition = new cn.saodg.infrastructure.content.DungeonContent.Room(
+                    baseDefinition.id(), baseDefinition.kind(), baseDefinition.shape(), baseDefinition.height(),
+                    baseDefinition.ports(), baseDefinition.rotations(), baseDefinition.parts(),
+                    baseDefinition.spawns(), baseDefinition.arrival(), List.of(anchor),
+                    baseDefinition.controls(), baseDefinition.bossSeals(), baseDefinition.puzzle(),
+                    baseDefinition.encounter(), baseDefinition.boss(), baseDefinition.json(),
+                    baseDefinition.enemies(), baseDefinition.health(), baseDefinition.attack(),
+                    baseDefinition.puzzleScene(), List.of(scene), baseDefinition.doorY());
+            var rooms = new java.util.HashMap<>(baseSnapshot.rooms()); rooms.put(definition.id(), definition);
+            snapshot = new cn.saodg.infrastructure.content.DungeonContent.Snapshot(baseSnapshot.hash(), rooms, baseSnapshot.dungeons(), baseSnapshot.rewards(), baseSnapshot.encounters(), baseSnapshot.bosses());
+        }
+        final int slot = 2; final int stride = definition.shape().stride();
         helper.assertTrue(service.slots().get(slot).state() == cn.saodg.domain.instance.SlotAllocator.State.FREE, "The isolated fixture requires a free slot");
         var record = new RunRecord(UUID.randomUUID(), slot, List.of(UUID.randomUUID()), layout, snapshot, dungeon, "trial");
         record.discovered.clear(); record.discovered.add(placed.index());
@@ -37,7 +59,7 @@ public final class SecretChestCleanupGameTest {
         var at = StructurePlacer.world(slot, placed, definition, definition.secrets().get(0));
         helper.assertTrue(level.getBlockState(at).isAir() && level.getBlockEntity(at) == null, "The isolated fixture must not overwrite existing content");
         level.setBlock(at, Blocks.LODESTONE.defaultBlockState(), 2);
-        var region = new RunRecord.Region(placed.index(), new Cell(Math.floorDiv(at.getX() - slot * 1024, 49), Math.floorDiv(at.getZ(), 49)), definition.height(), false, 49, definition.baseY());
+        var region = new RunRecord.Region(placed.index(), new Cell(Math.floorDiv(at.getX() - slot * 1024, stride), Math.floorDiv(at.getZ(), stride)), definition.height(), false, stride, definition.baseY());
         int[] stage = {0}; CleanupJob[] cleanup = {null};
         helper.onEachTick(() -> {
             if (stage[0] == 0) {

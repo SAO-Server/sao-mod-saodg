@@ -18,8 +18,10 @@ public final class LobbyReadinessGameTest {
         var guest = CombatGameTest.portalPeer(helper, helper.absolutePos(new BlockPos(4, 2, 2)));
         var keep = helper.getLevel().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY);
         boolean beforeKeep = keep.get(), beforeFloors = SaodgConfig.REQUIRE_SAO_FLOORS.get();
+        boolean beforeEnabled = SaodgConfig.ENABLE_DEVELOPMENT_RUNS.get(), beforeUnrestricted = SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.get();
         try {
             keep.set(false, server); SaodgConfig.REQUIRE_SAO_FLOORS.set(false);
+            SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(true); SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(false);
             runtime.createLobby(owner.player(), "trial"); runtime.invite(owner.player(), guest.player());
             var lobby = runtime.joinLobby(guest.player(), owner.player().getUUID());
             runtime.confirm(owner.player(), lobby.revision(), true); runtime.confirm(guest.player(), lobby.revision(), true);
@@ -50,6 +52,7 @@ public final class LobbyReadinessGameTest {
         } finally {
             if (runtime.lobbyFor(owner.player().getUUID()) != null) { runtime.leave(owner.player()); }
             keep.set(beforeKeep, server); SaodgConfig.REQUIRE_SAO_FLOORS.set(beforeFloors);
+            SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(beforeEnabled); SaodgConfig.UNRESTRICTED_DEVELOPMENT_ENTRY.set(beforeUnrestricted);
             server.getPlayerList().remove(owner.player()); owner.channel().finishAndReleaseAll();
             server.getPlayerList().remove(guest.player()); guest.channel().finishAndReleaseAll();
         }

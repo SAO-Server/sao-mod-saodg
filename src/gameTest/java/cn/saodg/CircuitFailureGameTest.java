@@ -13,7 +13,31 @@ public final class CircuitFailureGameTest {
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void malformedCircuitScenesAreRejectedBeforeActivation(GameTestHelper helper) throws Exception {
         var service = InstanceService.require(helper.getLevel().getServer());
-        var source = com.google.gson.JsonParser.parseString(service.content().rooms().get("saodg:special/circuit").json()).getAsJsonObject();
+        var circuitRoom = service.content().rooms().get("saodg:special/circuit");
+        if (circuitRoom == null) {
+            var activePuzzle = service.content().rooms().values().stream()
+                    .filter(r -> r.kind() == cn.saodg.domain.layout.Layout.Kind.PUZZLE && r.puzzleScene() != null)
+                    .sorted(Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Room::id))
+                    .findFirst().orElseThrow();
+            var source = com.google.gson.JsonParser.parseString(activePuzzle.json()).getAsJsonObject();
+            var parser = cn.saodg.infrastructure.content.ContentCatalog.class.getDeclaredMethod("parseRoom", String.class,
+                    com.google.gson.JsonObject.class, net.minecraft.server.packs.resources.ResourceManager.class, java.security.MessageDigest.class);
+            parser.setAccessible(true);
+            var cases = new ArrayList<com.google.gson.JsonObject>();
+            var overlap = source.deepCopy(); overlap.getAsJsonArray("puzzle_controls").set(0, overlap.getAsJsonObject("puzzle_scene").getAsJsonArray("clue").deepCopy()); cases.add(overlap);
+            var wrongBlock = source.deepCopy(); wrongBlock.getAsJsonArray("puzzle_controls").set(0, com.google.gson.JsonParser.parseString("[1,2,40]")); cases.add(wrongBlock);
+            var unknown = source.deepCopy(); unknown.addProperty("puzzle", "invalid_circuit"); cases.add(unknown);
+            for (var invalid : cases) {
+                boolean rejected = false;
+                try { parser.invoke(new cn.saodg.infrastructure.content.ContentCatalog(), activePuzzle.id(), invalid,
+                        helper.getLevel().getServer().getResourceManager(), java.security.MessageDigest.getInstance("SHA-256")); }
+                catch (java.lang.reflect.InvocationTargetException expected) { rejected = expected.getCause() instanceof IllegalArgumentException; }
+                helper.assertTrue(rejected, "Unsafe scene metadata/source markers must be rejected before gameplay: " + invalid);
+            }
+            helper.succeed();
+            return;
+        }
+        var source = com.google.gson.JsonParser.parseString(circuitRoom.json()).getAsJsonObject();
         var parser = cn.saodg.infrastructure.content.ContentCatalog.class.getDeclaredMethod("parseRoom", String.class,
                 com.google.gson.JsonObject.class, net.minecraft.server.packs.resources.ResourceManager.class, java.security.MessageDigest.class);
         parser.setAccessible(true);

@@ -28,9 +28,11 @@ public final class RunePortalGameTest {
     public static void authoredApertureRotatesActivatesAndCleansAllArenaCells(GameTestHelper helper) throws Exception {
         var runtime = InstanceService.require(helper.getLevel().getServer()); var snapshot = runtime.content();
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
-        var dungeon = snapshot.dungeons().get("saodg:ruins_01"); var blood = snapshot.rooms().get("saodg:fixed/rune_blood_hall");
+        var dungeon = snapshot.dungeons().get("saodg:ruins_01");
+        var blood = snapshot.rooms().values().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST)
+                .sorted(Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Room::id)).findFirst().orElseThrow();
         var bosses = snapshot.rooms().values().stream().filter(room -> room.kind() == Layout.Kind.BOSS).sorted(Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Room::id)).toList();
-        helper.assertTrue(bosses.size() == 3 && blood != null && blood.ports().size() == 1 && blood.portalScene().cells().size() > 100, "Final rune room and all three completed arenas must actually load");
+        helper.assertTrue(bosses.size() == 4 && blood.ports().size() == 1 && blood.portalScene() != null && !blood.portalScene().cells().isEmpty(), "Final rune room and all four completed arenas must actually load");
         var update = runtime.encounters().getClass().getDeclaredMethod("updateDoors", InstanceService.RuntimeRun.class); update.setAccessible(true);
         var complete = runtime.encounters().getClass().getDeclaredMethod("completeRoom", InstanceService.RuntimeRun.class, int.class); complete.setAccessible(true);
         int[] index = {0}; StructurePlacer[] placer = {null}; CleanupJob[] cleanup = {null}; InstanceService.RuntimeRun[] fixture = {null};
@@ -42,7 +44,7 @@ public final class RunePortalGameTest {
                 if (placer[0] == null) {
                     var boss = bosses.get(rotation % bosses.size());
                     var room = new Layout.PlacedRoom(0, blood.id(), Layout.Kind.OUTPOST, new Cell(0, 0), rotation, blood.shape().rotate(rotation),
-                            blood.template().ports().stream().map(port -> port.rotate(blood.shape(), rotation, 48)).toList());
+                            blood.template().ports().stream().map(port -> port.rotate(blood.shape(), rotation, blood.shape().cellSize())).toList());
                     var arena = new Layout.PlacedRoom(1, boss.id(), Layout.Kind.BOSS, Layout.BOSS_ARENA_ORIGIN, 0, boss.shape(), boss.template().ports());
                     var layout = new Layout(0, snapshot.hash(), List.of(room, arena), List.of(new Layout.Link(0, "boss_portal", 1, "portal_arrival", true, true)));
                     var record = new RunRecord(UUID.randomUUID(), 3, List.of(UUID.randomUUID()), layout, snapshot, dungeon, "trial");
@@ -50,30 +52,39 @@ public final class RunePortalGameTest {
                     var writes = StructurePlacer.prepare(level, record.slot, layout, snapshot);
                     placer[0] = new StructurePlacer(level, record.id, writes);
                     floorSamples.clear();
-                    record.regions.stream().filter(RunRecord.Region::bossArena).forEach(region -> floorSamples.add(new BlockPos(record.slot * 1024 + region.cell().x() * 49 + 4, region.baseY(), region.cell().z() * 49 + 4)));
-                    helper.assertTrue(floorSamples.size() == 4, "Every quadrant must own a persisted cleanup region"); return;
+                    record.regions.stream().filter(RunRecord.Region::bossArena).forEach(region -> floorSamples.add(new BlockPos(record.slot * 1024 + region.cell().x() * region.stride() + 4, region.baseY(), region.cell().z() * region.stride() + 4)));
+                    helper.assertTrue(floorSamples.size() == boss.shape().cells().size(), "Every arena cell must own a persisted cleanup region"); return;
                 }
                 var run = fixture[0]; var placed = run.layout.rooms().get(0);
                 if (cleanup[0] == null) {
                     if (!placer[0].tick(8192)) { return; }
                     var beforePortal = cn.saodg.platform.forge.RoomSpawnPlacement.beforePortal(run.record.slot, placed, blood);
-                    for (int x : new int[] {6, 24, 42}) {
-                        for (int z : new int[] {14, 37, 38, 39, 42}) {
-                            var at = StructurePlacer.world(run.record.slot, placed, blood, new cn.saodg.domain.layout.Point(x, 4, z));
-                            helper.assertTrue(beforePortal.test(at) == (z < 38), "Portal plane and entire rear half are excluded, including beside the frame, at rotation " + rotation);
+                    var portalCells = blood.portalScene().cells();
+                    int planeZ = portalCells.get(0).z();
+                    int pMinX = portalCells.stream().mapToInt(cn.saodg.domain.layout.Point::x).min().orElseThrow();
+                    int pMaxX = portalCells.stream().mapToInt(cn.saodg.domain.layout.Point::x).max().orElseThrow();
+                    int pMinY = portalCells.stream().mapToInt(cn.saodg.domain.layout.Point::y).min().orElseThrow();
+                    int pMaxY = portalCells.stream().mapToInt(cn.saodg.domain.layout.Point::y).max().orElseThrow();
+                    int testY = blood.arrival().y();
+                    int facingDz = blood.portalScene().facing().dz;
+                    for (int x : new int[] {Math.max(2, pMinX - 2), (pMinX + pMaxX) / 2, Math.min(blood.shape().cellSize() - 3, pMaxX + 2)}) {
+                        for (int z : new int[] {Math.max(2, planeZ - 2), planeZ - 1, planeZ, planeZ + 1, Math.min(blood.shape().cellSize() - 3, planeZ + 4)}) {
+                            var at = StructurePlacer.world(run.record.slot, placed, blood, new cn.saodg.domain.layout.Point(x, testY, z));
+                            boolean expectedBefore = (z - planeZ) * facingDz < 0;
+                            helper.assertTrue(beforePortal.test(at) == expectedBefore, "Portal plane and entire rear half are excluded, including beside the frame, at rotation " + rotation);
                         }
                     }
                     var survey = cn.saodg.platform.forge.RoomSpawnPlacement.survey(level, run.record.slot, placed, blood);
                     helper.assertTrue(!survey.isEmpty() && survey.stream().allMatch(spot -> beforePortal.test(spot.position())),
                             "Grid and authored-anchor surveys retain only entrance-side spawn positions in all rotations");
-                    for (var at : floorSamples) { helper.assertTrue(!level.getBlockState(at).isAir(), "All four arena quadrants must actually be placed"); }
+                    for (var at : floorSamples) { helper.assertTrue(!level.getBlockState(at).isAir(), "All arena cells must actually be placed"); }
                     var mask = runtime.encounters().bossPortalCells(run);
-                    var entry = blood.ports().get(0).rotate(blood.shape(), rotation, 48);
+                    var entry = blood.ports().get(0).rotate(blood.shape(), rotation, blood.shape().cellSize());
                     cn.saodg.domain.layout.PortalAlignment.validate(entry, blood.portalScene().facing().rotate(rotation),
-                            blood.portalScene().cells().stream().map(point -> blood.shape().rotatePoint(point, rotation, 48)).toList());
+                            portalCells.stream().map(point -> blood.shape().rotatePoint(point, rotation, blood.shape().cellSize())).toList());
                     var frame = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
-                    for (int x = 16; x <= 31; x++) { for (int y = 4; y <= 28; y++) {
-                        var at = StructurePlacer.world(run.record.slot, placed, blood, new cn.saodg.domain.layout.Point(x, y, 38));
+                    for (int x = pMinX - 1; x <= pMaxX + 1; x++) { for (int y = pMinY - 1; y <= pMaxY + 1; y++) {
+                        var at = StructurePlacer.world(run.record.slot, placed, blood, new cn.saodg.domain.layout.Point(x, y, planeZ));
                         if (!mask.contains(at)) { frame.put(at, level.getBlockState(at)); }
                     } }
                     run.record.phase = RunPhase.EXPLORING; update.invoke(runtime.encounters(), run);

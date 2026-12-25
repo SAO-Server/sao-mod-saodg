@@ -68,6 +68,8 @@ public final class MinibossSpawnGameTest {
         var runsField = InstanceService.class.getDeclaredField("runs"); runsField.setAccessible(true);
         @SuppressWarnings("unchecked") var runs = (Map<UUID, InstanceService.RuntimeRun>) runsField.get(runtime);
         var spawn = runtime.encounters().getClass().getDeclaredMethod("spawnWave", InstanceService.RuntimeRun.class, int.class, EncounterProgress.class, boolean.class); spawn.setAccessible(true);
+        boolean previousSkills = cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get();
+        cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.set(false);
         try {
             runs.put(record.id, run); var progress = new EncounterProgress(UUID.randomUUID(), 1);
             spawn.invoke(runtime.encounters(), run, room, progress, false);
@@ -105,6 +107,7 @@ public final class MinibossSpawnGameTest {
             var legacy = saved.copy(); for (var entry : legacy.getList("managed_entities", net.minecraft.nbt.Tag.TAG_COMPOUND)) { ((net.minecraft.nbt.CompoundTag) entry).remove("miniboss"); }
             helper.assertTrue(RunRecord.load(legacy).managed.values().stream().noneMatch(RunRecord.ManagedEntity::miniboss), "Old journals do not invent miniboss identity");
         } finally {
+            cn.saodg.platform.forge.SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.set(previousSkills);
             runtime.encounters().enemyCombat().close(record.id);
             var index = InstanceService.class.getDeclaredField("entityRuns"); index.setAccessible(true);
             for (var entity : record.managed.values()) { var body = world.getEntity(entity.id()); if (body != null) { body.discard(); } ((Map<?, ?>) index.get(runtime)).remove(entity.id()); }

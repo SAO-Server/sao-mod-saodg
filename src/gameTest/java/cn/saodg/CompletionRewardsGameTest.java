@@ -120,8 +120,10 @@ public final class CompletionRewardsGameTest {
     @GameTest(template = "empty", timeoutTicks = 400)
     public static void centerPlacementPreservesObstructionsAndInstanceBoundaries(GameTestHelper helper) throws Exception {
         var level = helper.getLevel().getServer().getLevel(cn.saodg.platform.forge.InstanceServiceDimension.KEY);
-        int x = (2 * 1024 + cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN.x() * 49 + 48) >> 4;
-        int z = (cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN.z() * 49 + 48) >> 4;
+        int cellSize = cn.saodg.bootstrap.Saodg.CONTENT.snapshot().rooms().values().iterator().next().shape().cellSize();
+        int stride = cellSize + 1;
+        int x = (2 * 1024 + cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN.x() * stride + cellSize / 2) >> 4;
+        int z = (cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN.z() * stride + cellSize / 2) >> 4;
         for (int dx = -1; dx <= 1; dx++) { for (int dz = -1; dz <= 1; dz++) { level.setChunkForced(x + dx, z + dz, true); } }
         helper.runAfterDelay(20, () -> {
             try { verifyCenterPlacement(helper); }
@@ -132,7 +134,10 @@ public final class CompletionRewardsGameTest {
     private static void verifyCenterPlacement(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer(); var instances = cn.saodg.application.InstanceService.require(server);
         var level = server.getLevel(cn.saodg.platform.forge.InstanceServiceDimension.KEY); var snapshot = instances.content();
-        var definition = snapshot.rooms().get("saodg:boss/01_gilded_crown");
+        var definition = snapshot.rooms().values().stream().filter(r -> r.kind() == cn.saodg.domain.layout.Layout.Kind.BOSS)
+                .sorted(java.util.Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Room::id)).findFirst().orElseThrow();
+        var blood = snapshot.rooms().values().stream().filter(r -> r.kind() == cn.saodg.domain.layout.Layout.Kind.OUTPOST)
+                .sorted(java.util.Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Room::id)).findFirst().orElseThrow();
         var originals = new java.util.LinkedHashMap<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState>();
         var chestEntities = new java.util.ArrayList<net.minecraft.world.entity.Entity>();
         try {
@@ -140,7 +145,6 @@ public final class CompletionRewardsGameTest {
                 var shape = definition.shape().rotate(rotation);
                 var placed = new cn.saodg.domain.layout.Layout.PlacedRoom(1, definition.id(), cn.saodg.domain.layout.Layout.Kind.BOSS,
                         cn.saodg.domain.layout.Layout.BOSS_ARENA_ORIGIN, rotation, shape, definition.template().ports());
-                var blood = snapshot.rooms().get("saodg:fixed/rune_blood_hall");
                 var entry = new cn.saodg.domain.layout.Layout.PlacedRoom(0, blood.id(), cn.saodg.domain.layout.Layout.Kind.OUTPOST,
                         new cn.saodg.domain.layout.Cell(0, 0), 0, blood.shape(), blood.template().ports());
                 var layout = new cn.saodg.domain.layout.Layout(17, snapshot.hash(), java.util.List.of(entry, placed),

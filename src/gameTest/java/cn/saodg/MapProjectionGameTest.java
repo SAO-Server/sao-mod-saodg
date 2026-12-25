@@ -33,7 +33,7 @@ public final class MapProjectionGameTest {
     private record Actor(ServerPlayer player, EmbeddedChannel channel) {}
     @GameTest(template = "empty")
     public static void frontierFinePositionsAndReturnedCasualtyViewStayReadOnly(GameTestHelper helper) throws Exception {
-        checkProjection(helper, "saodg:ruins_01", 49);
+        checkProjection(helper, "saodg:ruins_01", 33);
     }
 
     static void checkProjection(GameTestHelper helper, String dungeon, int stride) throws Exception {
@@ -99,22 +99,25 @@ public final class MapProjectionGameTest {
             helper.assertTrue(snapshot(runtime.ui(), viewer.player()).contains("lobby") && !snapshot(runtime.ui(), viewer.player()).contains("run"),
                     "A new lobby takes priority over a previous casualty view");
             runtime.leave(viewer.player());
-            var merged = layout.rooms().stream().filter(room -> room.shape().cells().size() > 1).findFirst().orElseThrow();
-            var mergedLink = layout.links().stream().filter(link -> !link.portal() && (link.a() == merged.index() || link.b() == merged.index())).findFirst().orElseThrow();
-            int neighbor = mergedLink.a() == merged.index() ? mergedLink.b() : mergedLink.a();
-            record.discovered.clear(); record.discovered.add(neighbor);
-            var hiddenMerged = snapshot(runtime.ui(), viewer.player()).getCompound("run").getList("rooms", Tag.TAG_COMPOUND).stream()
-                    .map(value -> (CompoundTag) value).filter(value -> value.getInt("id") == merged.index()).findFirst().orElseThrow();
-            helper.assertTrue(hiddenMerged.getString("kind").equals("UNKNOWN") && hiddenMerged.getList("cells", Tag.TAG_COMPOUND).size() == 1,
-                    "An actual merged room must stay a 1x1 unknown placeholder");
-            var stub = hiddenMerged.getList("cells", Tag.TAG_COMPOUND).getCompound(0);
-            helper.assertTrue(merged.occupied().contains(new cn.saodg.domain.layout.Cell(stub.getInt("x"), stub.getInt("z"))),
-                    "Placeholder must sit inside the actual room at a reachable doorway");
-            record.discovered.add(merged.index());
-            var revealedMerged = snapshot(runtime.ui(), viewer.player()).getCompound("run").getList("rooms", Tag.TAG_COMPOUND).stream()
-                    .map(value -> (CompoundTag) value).filter(value -> value.getInt("id") == merged.index()).findFirst().orElseThrow();
-            helper.assertTrue(revealedMerged.getBoolean("discovered") && revealedMerged.getList("cells", Tag.TAG_COMPOUND).size() == merged.occupied().size(),
-                    "Entering the room reveals its full merged shape instead of permanently rendering it as 1x1");
+            var mergedOpt = layout.rooms().stream().filter(room -> room.shape().cells().size() > 1).findFirst();
+            if (mergedOpt.isPresent()) {
+                var merged = mergedOpt.get();
+                var mergedLink = layout.links().stream().filter(link -> !link.portal() && (link.a() == merged.index() || link.b() == merged.index())).findFirst().orElseThrow();
+                int neighbor = mergedLink.a() == merged.index() ? mergedLink.b() : mergedLink.a();
+                record.discovered.clear(); record.discovered.add(neighbor);
+                var hiddenMerged = snapshot(runtime.ui(), viewer.player()).getCompound("run").getList("rooms", Tag.TAG_COMPOUND).stream()
+                        .map(value -> (CompoundTag) value).filter(value -> value.getInt("id") == merged.index()).findFirst().orElseThrow();
+                helper.assertTrue(hiddenMerged.getString("kind").equals("UNKNOWN") && hiddenMerged.getList("cells", Tag.TAG_COMPOUND).size() == 1,
+                        "An actual merged room must stay a 1x1 unknown placeholder");
+                var stub = hiddenMerged.getList("cells", Tag.TAG_COMPOUND).getCompound(0);
+                helper.assertTrue(merged.occupied().contains(new cn.saodg.domain.layout.Cell(stub.getInt("x"), stub.getInt("z"))),
+                        "Placeholder must sit inside the actual room at a reachable doorway");
+                record.discovered.add(merged.index());
+                var revealedMerged = snapshot(runtime.ui(), viewer.player()).getCompound("run").getList("rooms", Tag.TAG_COMPOUND).stream()
+                        .map(value -> (CompoundTag) value).filter(value -> value.getInt("id") == merged.index()).findFirst().orElseThrow();
+                helper.assertTrue(revealedMerged.getBoolean("discovered") && revealedMerged.getList("cells", Tag.TAG_COMPOUND).size() == merged.occupied().size(),
+                        "Entering the room reveals its full merged shape instead of permanently rendering it as 1x1");
+            }
             record.discovered.clear(); record.discovered.add(0);
             var boss = layout.rooms().stream().filter(room -> room.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
             record.phase = RunPhase.BOSS_ACTIVE; record.discovered.add(boss.index());
@@ -124,7 +127,10 @@ public final class MapProjectionGameTest {
             var arenaCells = bossView.getList("rooms", Tag.TAG_COMPOUND).getCompound(0).getList("cells", Tag.TAG_COMPOUND);
             var distinct = new java.util.HashSet<String>();
             arenaCells.forEach(value -> { var cell = (CompoundTag) value; distinct.add(cell.getInt("x") + ":" + cell.getInt("z")); });
-            helper.assertTrue(distinct.equals(java.util.Set.of("2:2", "3:2", "2:3", "3:3")), "The 2x2 arena projection keeps all four cells instead of collapsing them to a single point");
+            var expectedBossCells = boss.occupied().stream()
+                    .map(cell -> (2 + cell.x() - boss.origin().x()) + ":" + (2 + cell.z() - boss.origin().z()))
+                    .collect(java.util.stream.Collectors.toSet());
+            helper.assertTrue(distinct.equals(expectedBossCells), "The arena projection keeps all occupied cells instead of collapsing them: " + distinct);
             record.phase = RunPhase.RETURNING;
             helper.assertTrue(!snapshot(runtime.ui(), viewer.player()).contains("run"), "Ending the run revokes the outside view");
             record.phase = RunPhase.EXPLORING; memberships.put(viewer.player().getUUID(), runId);

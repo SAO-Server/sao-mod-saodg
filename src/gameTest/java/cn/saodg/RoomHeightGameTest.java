@@ -34,8 +34,12 @@ public final class RoomHeightGameTest {
     @GameTest(template = "empty", batch = "height_cleanup", timeoutTicks = 4000)
     public static void authoredHeightAlignsPortsMarkersPlacementAndSavedCleanup(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer(); var level = server.getLevel(InstanceServiceDimension.KEY);
-        var original = Saodg.CONTENT.snapshot(); var source = original.rooms().get("saodg:ruins/elite_01");
-        var json = JsonParser.parseString(source.json()).getAsJsonObject(); json.addProperty("schema_version", 4); json.addProperty("door_y", 10);
+        var original = Saodg.CONTENT.snapshot();
+        var source = original.rooms().values().stream().filter(r -> r.kind() == Layout.Kind.ELITE)
+                .sorted(Comparator.comparing(DungeonContent.Room::id)).findFirst().orElseThrow();
+        int cellSize = source.shape().cellSize(), cellStride = source.shape().stride();
+        int raisedDoorY = source.doorY() + 8, expectedBaseY = 66 - raisedDoorY;
+        var json = JsonParser.parseString(source.json()).getAsJsonObject(); json.addProperty("schema_version", 4); json.addProperty("door_y", raisedDoorY);
         int fixtureHeight = source.height() + 8;
         json.remove("parts"); json.addProperty("template", "saodg_height:raised_fixture");
         json.getAsJsonArray("size").set(1, new JsonPrimitive(fixtureHeight));
@@ -52,9 +56,11 @@ public final class RoomHeightGameTest {
             if (palette.getCompound(i).getString("Name").equals("minecraft:air")) { air = i; }
             if (palette.getCompound(i).getString("Name").equals("minecraft:stone_bricks")) { stone = i; }
         }
+        if (air < 0) { var e = new CompoundTag(); e.putString("Name", "minecraft:air"); air = palette.size(); palette.add(e); }
+        if (stone < 0) { var e = new CompoundTag(); e.putString("Name", "minecraft:stone_bricks"); stone = palette.size(); palette.add(e); }
         helper.assertTrue(air >= 0 && stone >= 0, "Fixture needs explicit air and masonry palette entries");
         for (var value : blocks) { var position = ((CompoundTag) value).getList("pos", Tag.TAG_INT); position.set(1, IntTag.valueOf(position.getInt(1) + 8)); }
-        for (int x = 0; x < 48; x++) { for (int z = 0; z < 48; z++) { for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < cellSize; x++) { for (int z = 0; z < cellSize; z++) { for (int y = 0; y < 8; y++) {
             var block = new CompoundTag(); var position = new ListTag(); position.add(IntTag.valueOf(x)); position.add(IntTag.valueOf(y)); position.add(IntTag.valueOf(z));
             block.put("pos", position); block.putInt("state", x == 4 && z == 4 && y == 1 ? stone : air); blocks.add(block);
         } } }
@@ -70,23 +76,23 @@ public final class RoomHeightGameTest {
         });
         var parser = ContentCatalog.class.getDeclaredMethod("parseRoom", String.class, JsonObject.class, ResourceManager.class, MessageDigest.class); parser.setAccessible(true);
         var room = (DungeonContent.Room) parser.invoke(new ContentCatalog(), source.id(), json, replacement, MessageDigest.getInstance("SHA-256"));
-        helper.assertTrue(room.doorY() == 10 && room.baseY() == 56 && room.secretScenes().size() == source.secretScenes().size(), "Schema 4 retains secret scenes and configured local doorway height");
+        helper.assertTrue(room.doorY() == raisedDoorY && room.baseY() == expectedBaseY && room.secretScenes().size() == source.secretScenes().size(), "Schema 4 retains secret scenes and configured local doorway height");
         helper.assertTrue(room.ports().equals(source.ports()), "Differently authored heights must expose the same graph port plane");
         var rooms = new HashMap<>(original.rooms()); rooms.put(room.id(), room);
         var snapshot = new DungeonContent.Snapshot(original.hash(), rooms, original.dungeons(), original.rewards(), original.encounters(), original.bosses());
         for (int turns = 0; turns < 4; turns++) {
             final int rotation = turns;
-            var placed = new Layout.PlacedRoom(0, room.id(), room.kind(), new Cell(1, 1), turns, room.shape().rotate(turns), room.ports().stream().map(port -> port.rotate(room.shape(), rotation, 48)).toList());
+            var placed = new Layout.PlacedRoom(0, room.id(), room.kind(), new Cell(1, 1), turns, room.shape().rotate(turns), room.ports().stream().map(port -> port.rotate(room.shape(), rotation, cellSize)).toList());
             var layout = new Layout(0, snapshot.hash(), List.of(placed), List.of());
             var writes = StructurePlacer.prepare(level, 18, layout, snapshot);
             helper.assertTrue(writes.stream().anyMatch(write -> write.position().equals(StructurePlacer.world(18, placed, room, new Point(4, 1, 4))) && write.state().is(Blocks.STONE_BRICKS)), "Basement block must be written below old world Y64 in every rotation");
-            helper.assertTrue(StructurePlacer.world(18, placed, room, room.arrival()).getY() == 66
-                    && StructurePlacer.world(18, placed, room, room.spawns().get(0)).getY() == 66, "Arrival and spawns follow the same authored transform");
+            helper.assertTrue(StructurePlacer.world(18, placed, room, room.arrival()).getY() == expectedBaseY + room.arrival().y()
+                    && StructurePlacer.world(18, placed, room, room.spawns().get(0)).getY() == expectedBaseY + room.spawns().get(0).y(), "Arrival and spawns follow the same authored transform");
             for (var port : room.ports()) {
-                helper.assertTrue(StructurePlacer.world(18, placed, room, port.min().add(new Point(0, 8, 0))).getY() == 66, "Authored port bottom must align to common world doorway Y66");
+                helper.assertTrue(StructurePlacer.world(18, placed, room, port.min().add(new Point(0, raisedDoorY - 2, 0))).getY() == 66, "Authored port bottom must align to common world doorway Y66");
             }
         }
-        for (String invalid : List.of("1", Integer.toString(fixtureHeight - 5), "10.5", "\"10\"")) {
+        for (String invalid : List.of("1", Integer.toString(fixtureHeight - 5), raisedDoorY + ".5", "\"" + raisedDoorY + "\"")) {
             var malformed = json.deepCopy(); malformed.add("door_y", JsonParser.parseString(invalid)); boolean rejected = false;
             try { parser.invoke(new ContentCatalog(), source.id(), malformed, replacement, MessageDigest.getInstance("SHA-256")); }
             catch (InvocationTargetException expected) { rejected = expected.getCause() instanceof IllegalArgumentException; }
@@ -94,7 +100,7 @@ public final class RoomHeightGameTest {
         }
         var definition = original.dungeons().get("saodg:ruins_01");
         Layout layout = null;
-        for (long seed = 0; seed < 32; seed++) {
+        for (long seed = 0; seed < 64; seed++) {
             var candidate = new LayoutGenerator().generate(seed, snapshot.hash(), definition.sequences().get("standard"), snapshot.pool(definition));
             if (candidate.rooms().stream().anyMatch(placed -> placed.definitionId().equals(room.id()))) { layout = candidate; break; }
         }
@@ -118,8 +124,8 @@ public final class RoomHeightGameTest {
             try { RunRecord.load(corrupt); } catch (java.io.IOException expected) { rejected = true; }
             helper.assertTrue(rejected, "Corrupt vertical cleanup extents must fail closed");
         }
-        var region = new RunRecord.Region(0, new Cell(1, 1), 32, false, 49, 56);
-        var belowOldFloor = new BlockPos(18 * 1024 + 53, 57, 53); var outside = belowOldFloor.atY(55);
+        var region = new RunRecord.Region(0, new Cell(1, 1), fixtureHeight, false, cellStride, expectedBaseY);
+        var belowOldFloor = new BlockPos(18 * 1024 + cellStride + 4, expectedBaseY + 1, cellStride + 4); var outside = belowOldFloor.atY(expectedBaseY - 1);
         helper.assertTrue(level.getBlockState(belowOldFloor).isAir() && level.getBlockState(outside).isAir(), "Cleanup location must be isolated");
         level.setBlock(belowOldFloor, Blocks.STONE_BRICKS.defaultBlockState(), 2); level.setBlock(outside, Blocks.STONE_BRICKS.defaultBlockState(), 2);
         var cleanup = new CleanupJob(level, UUID.randomUUID(), 18, List.of(region), entity -> false);

@@ -29,8 +29,10 @@ public final class RunePortalEffectsGameTest {
     public static void openingStrikesOnceWithWindAndKeepsEffectsInsideRun(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer(); var service = InstanceService.require(server);
         var content = service.content(); var level = server.getLevel(InstanceServiceDimension.KEY);
-        var blood = content.rooms().get("saodg:fixed/rune_blood_hall");
-        var boss = content.rooms().values().stream().filter(room -> room.kind() == Layout.Kind.BOSS).findFirst().orElseThrow();
+        var blood = content.rooms().values().stream().filter(room -> room.kind() == Layout.Kind.OUTPOST)
+                .sorted(Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Room::id)).findFirst().orElseThrow();
+        var boss = content.rooms().values().stream().filter(room -> room.kind() == Layout.Kind.BOSS)
+                .sorted(Comparator.comparing(cn.saodg.infrastructure.content.DungeonContent.Room::id)).findFirst().orElseThrow();
         var runs = RunePortalEffectsGameTest.<InstanceService.RuntimeRun>map(service, "runs");
         var memberships = RunePortalEffectsGameTest.<UUID>map(service, "playerRuns");
         var actors = new ArrayList<CombatGameTest.PortalPeer>();
@@ -41,7 +43,7 @@ public final class RunePortalEffectsGameTest {
             for (int rotation = 0; rotation < 4; rotation++) {
                 int turn = rotation;
                 var room = new Layout.PlacedRoom(0, blood.id(), Layout.Kind.OUTPOST, new Cell(0, 0), rotation, blood.shape().rotate(rotation),
-                        blood.template().ports().stream().map(port -> port.rotate(blood.shape(), turn, 48)).toList());
+                        blood.template().ports().stream().map(port -> port.rotate(blood.shape(), turn, blood.shape().cellSize())).toList());
                 var arena = new Layout.PlacedRoom(1, boss.id(), Layout.Kind.BOSS, Layout.BOSS_ARENA_ORIGIN, 0, boss.shape(), boss.template().ports());
                 var layout = new Layout(0, content.hash(), List.of(room, arena), List.of(new Layout.Link(0, "boss_portal", 1, "portal_arrival", true, true)));
                 var members = actors.stream().filter(actor -> actor != actors.get(2)).map(actor -> actor.player().getUUID()).toList();

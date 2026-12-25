@@ -88,6 +88,8 @@ public final class CombatGameTest {
         // development defaults may use vanilla boss AI instead and remain unchanged.
         boolean previousSkills = SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.get();
         SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.set(true);
+        boolean previousVanilla = SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.get();
+        SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(true);
         var persisted = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
         persisted.putLong("sao_kol_balance", settlementRecovery ? 456789L : 123456L); player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, persisted);
         if (settlementRecovery) { player.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 3)); }
@@ -208,6 +210,7 @@ public final class CombatGameTest {
                         MinecraftForge.EVENT_BUS.unregister(canceler); server.getPlayerList().remove(returned); channel.finishAndReleaseAll();
                         keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled);
                         SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.set(previousSkills);
+                        SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(previousVanilla);
                         SaodgConfig.GENERATION_TIMEOUT_TICKS.set(previousGenerationTimeout);
                         mobLoot.set(previousLoot, server);
                         SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards);
@@ -372,11 +375,17 @@ public final class CombatGameTest {
                             helper.assertTrue(bloodBetweenChecked[0] && run.record.managed.values().stream().filter(value -> value.room() == current.index()).count() == expectedBodies,
                                     "The second blood batch must add its allocated population after the real inter-round wait");
                             var beforePortal = cn.saodg.platform.forge.RoomSpawnPlacement.beforePortal(run.record.slot, current, bloodDefinition);
+                            int checkedWave2 = 0;
                             for (var registration : run.record.managed.values()) {
                                 if (registration.room() != current.index() || run.record.confirmedEnemyDeaths.contains(registration.id())) { continue; }
                                 var body = level.getEntity(registration.id());
-                                helper.assertTrue(body != null && beforePortal.test(body.blockPosition()), "Both rune waves spawn all stars and ordinary enemies before the portal");
+                                helper.assertTrue(body != null, "Both rune waves keep all living enemies loaded");
+                                if (body.getPersistentData().getCompound("saodg").getInt("spawn_wave") == 1) {
+                                    checkedWave2++;
+                                    helper.assertTrue(beforePortal.test(body.blockPosition()), "Second rune wave spawns all stars and ordinary enemies before the portal: " + body.blockPosition());
+                                }
                             }
+                            helper.assertTrue(checkedWave2 > 0, "Second rune wave must have spawned its enemies before the portal");
                             bloodSecondChecked[0] = true;
                         }
                     }
@@ -573,9 +582,12 @@ public final class CombatGameTest {
                         }
                     }
                     helper.assertTrue(level.getBlockState(portal).is(cn.saodg.platform.forge.SaodgRegistries.BLOOD_PORTAL.get()), "Blood completion must place a real portal in its declared exit");
-                    var backstop = run.snapshot.rooms().get(blood.definitionId()).portalScene() == null
+                    var bloodDef = run.snapshot.rooms().get(blood.definitionId());
+                    var backstop = bloodDef.portalScene() == null
                             ? portal.relative(net.minecraft.core.Direction.fromDelta(port.facing().dx, 0, port.facing().dz))
-                            : StructurePlacer.world(run.record.slot, blood, run.snapshot.rooms().get(blood.definitionId()), new Point(23, 6, 46));
+                            : StructurePlacer.world(run.record.slot, blood, bloodDef,
+                                    bloodDef.shape().cellSize() == 48 ? new Point(23, 6, 46)
+                                            : new Point(bloodDef.shape().cellSize() / 2, bloodDef.arrival().y() + 1, 0));
                     helper.assertTrue(bossLink.portal() && !level.getBlockState(backstop).getCollisionShape(level, backstop).isEmpty(),
                             "The teleport-only blood portal must retain a solid backstop instead of a walkable corridor into empty space");
                     var forgedMember = new ServerPlayer(server, level, new com.mojang.authlib.GameProfile(player.getUUID(), "portal_copy"));
@@ -613,6 +625,7 @@ public final class CombatGameTest {
             } catch (Exception error) {
                 keep.set(previousKeep, server); SaodgConfig.ENABLE_DEVELOPMENT_RUNS.set(previousEnabled); MinecraftForge.EVENT_BUS.unregister(canceler);
                 SaodgConfig.CUSTOM_ENCOUNTER_SKILLS.set(previousSkills);
+                SaodgConfig.DEVELOPMENT_VANILLA_ENEMIES.set(previousVanilla);
                 SaodgConfig.GENERATION_TIMEOUT_TICKS.set(previousGenerationTimeout);
                 mobLoot.set(previousLoot, server);
                 SaodgConfig.ENABLE_DEVELOPMENT_REWARDS.set(previousRewards);

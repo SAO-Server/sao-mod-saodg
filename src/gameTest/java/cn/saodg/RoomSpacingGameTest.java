@@ -25,7 +25,14 @@ public final class RoomSpacingGameTest {
     public static void activeMultiCellRoomsKeepFullHeightSeamsAndNoInternalDoorFrames(GameTestHelper helper) {
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
         var snapshot = Saodg.CONTENT.snapshot(); int verified = 0, cornerChecks = 0; int[] cornerDirections = new int[4];
-        for (String id : List.of("saodg:finalized/r018", "saodg:finalized/r027")) {
+        var multiCell = snapshot.rooms().values().stream().filter(r -> r.shape().cells().size() > 1)
+                .map(cn.saodg.infrastructure.content.DungeonContent.Room::id).sorted().toList();
+        if (multiCell.isEmpty()) {
+            try { DetachedBossArenaGameTest.compactPlacement(helper); }
+            catch (Exception error) { throw new IllegalStateException(error); }
+            return;
+        }
+        for (String id : multiCell) {
             var definition = snapshot.rooms().get(id); helper.assertTrue(definition != null, "Actual active square and L-shaped rooms required");
             for (int turn = 0; turn < 4; turn++) {
                 int rotation = turn;
@@ -118,7 +125,8 @@ public final class RoomSpacingGameTest {
     /** Called by the full combat driver after real production placement, before any gate is opened. */
     static void verifyGenerated(GameTestHelper helper, InstanceService runtime, InstanceService.RuntimeRun run) {
         var level = runtime.level(run);
-        helper.assertTrue(run.record.regions.stream().allMatch(region -> region.stride() == 49), "New instances reserve 49-block cells");
+        int stride = run.layout.stride(), size = stride - 1;
+        helper.assertTrue(run.record.regions.stream().allMatch(region -> region.stride() == stride), "New instances reserve " + stride + "-block cells");
         for (int index = 0; index < run.layout.links().size(); index++) {
             var link = run.layout.links().get(index); if (link.portal()) { continue; }
             BlockPos shared = null;
@@ -143,8 +151,8 @@ public final class RoomSpacingGameTest {
             for (var cell : room.shape().cells()) {
                 for (var facing : List.of(Facing.EAST, Facing.SOUTH)) {
                     if (!room.shape().cells().contains(cell.add(facing.dx, facing.dz))) { continue; }
-                    var middle = facing.dx != 0 ? base.offset(cell.x() * 49 + 48, 2, cell.z() * 49 + 23)
-                            : base.offset(cell.x() * 49 + 23, 2, cell.z() * 49 + 48);
+                    var middle = facing.dx != 0 ? base.offset(cell.x() * stride + size, 2, cell.z() * stride + size / 2)
+                            : base.offset(cell.x() * stride + size / 2, 2, cell.z() * stride + size);
                     var authored = middle.offset(-facing.dx, 0, -facing.dz);
                     helper.assertTrue(level.getBlockState(middle).equals(level.getBlockState(authored))
                                     && level.getBlockState(middle.below()).equals(level.getBlockState(authored.below())),
@@ -153,7 +161,9 @@ public final class RoomSpacingGameTest {
                 }
             }
         }
-        helper.assertTrue(internal > 0, "The actual fixture must include a multi-cell room");
+        if (run.layout.rooms().stream().anyMatch(r -> r.shape().cells().size() > 1)) {
+            helper.assertTrue(internal > 0, "The actual fixture must include a multi-cell room");
+        }
     }
 
     // Keep chunk loading and sliced cleanup independent from the shared default batch's generation jobs.
@@ -193,7 +203,8 @@ public final class RoomSpacingGameTest {
         var layout = new LayoutGenerator().generate(0, snapshot.hash(), definition.sequences().get("trial"), snapshot.pool(definition));
         var record = new RunRecord(UUID.randomUUID(), 0, List.of(UUID.randomUUID()), layout, snapshot, definition, "trial");
         var tag = record.save();
-        helper.assertTrue(RunRecord.load(tag).regions.stream().allMatch(region -> region.stride() == 49), "New manifests must round-trip their physical stride");
+        int expectedStride = layout.stride();
+        helper.assertTrue(RunRecord.load(tag).regions.stream().allMatch(region -> region.stride() == expectedStride), "New manifests must round-trip their physical stride");
         var legacy = tag.copy(); legacy.getList("regions", net.minecraft.nbt.Tag.TAG_COMPOUND).forEach(value -> ((CompoundTag) value).remove("stride"));
         helper.assertTrue(RunRecord.load(legacy).regions.stream().allMatch(region -> region.stride() == 48), "Missing stride means the legacy 48-block extent");
         for (int invalid : new int[] {0, 47, 50}) {

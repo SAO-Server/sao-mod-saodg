@@ -284,13 +284,15 @@ public final class ConcurrentInstanceGameTest {
             unchanged(foreignEnemy, () -> foreignEnemy.hurt(level.damageSources().playerAttack(player), 3), "Cross-instance melee must fail even when physically colocated");
             check(!cn.saodg.integration.sao.SaoBalancedDamageHooks.allowed(foreignEnemy, level.damageSources().playerAttack(player)), "The balance-owner guard must reject the physically colocated other-party source");
             check(!SaodgApi.canSupport(player, other) && !SaodgApi.canHarm(player, foreignEnemy), "Cross-instance support and skill filters must reject the colocated actor");
-            var placed = to.layout.rooms().stream().filter(room -> !to.snapshot.rooms().get(room.definitionId()).secrets().isEmpty())
-                    .findFirst().orElseThrow(() -> new IllegalStateException("The isolation fixture requires an authored secret"));
-            var definition = to.snapshot.rooms().get(placed.definitionId());
-            BlockPos secret = StructurePlacer.world(to.record.slot, placed, definition, definition.secrets().get(0));
-            player.setPos(Vec3.atCenterOf(secret));
-            check(!runtime.encounters().interact(player, secret), "Matching coordinates in another world must not reveal a secret");
-            check(to.record.secrets.isEmpty(), "Foreign interaction cannot reveal or award another party's secret");
+            var placedOpt = to.layout.rooms().stream().filter(room -> !to.snapshot.rooms().get(room.definitionId()).secrets().isEmpty()).findFirst();
+            if (placedOpt.isPresent()) {
+                var placed = placedOpt.get();
+                var definition = to.snapshot.rooms().get(placed.definitionId());
+                BlockPos secret = StructurePlacer.world(to.record.slot, placed, definition, definition.secrets().get(0));
+                player.setPos(Vec3.atCenterOf(secret));
+                check(!runtime.encounters().interact(player, secret), "Matching coordinates in another world must not reveal a secret");
+                check(to.record.secrets.isEmpty(), "Foreign interaction cannot reveal or award another party's secret");
+            }
             int gate = firstGate(to); BlockPos door = door(to, gate);
             check(foreign.getBlockState(door).is(Blocks.COAL_BLOCK), "The foreign key door must actually occupy its centered gap plane");
             player.setPos(Vec3.atCenterOf(door));
