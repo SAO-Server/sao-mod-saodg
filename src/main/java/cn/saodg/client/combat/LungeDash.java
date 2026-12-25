@@ -45,8 +45,9 @@ public final class LungeDash {
         if (served(body).distanceToSqr(dash.home) > .01) { return true; }
         int age = clock - dash.start + 1; var mode = dash.cue.mode;
         if (dash.back < 0) {
-            if (mode == CombatCue.Mode.IMPACT && dash.landed < 0) { dash.landed = clock; }
-            boolean done = dash.landed >= 0 && clock - Math.max(dash.landed, dash.start + OUT - 1) > HOLD, called = mode != CombatCue.Mode.IMPACT && mode != CombatCue.Mode.WINDUP;
+            // A shield stops it just as a body does.
+            boolean struck = mode == CombatCue.Mode.IMPACT || mode == CombatCue.Mode.BLOCK; if (struck && dash.landed < 0) { dash.landed = clock; }
+            boolean done = dash.landed >= 0 && clock - Math.max(dash.landed, dash.start + OUT - 1) > HOLD, called = !struck && mode != CombatCue.Mode.WINDUP;
             if (done || called || age > PATIENCE) { dash.back = clock; dash.from = dash.share; }
         }
         if (dash.back < 0) { if (age <= OUT) { dash.far = reach(level, body, dash); } dash.share = out(age); } else { dash.share = dash.from * (1 - back(clock - dash.back + 1)); }
