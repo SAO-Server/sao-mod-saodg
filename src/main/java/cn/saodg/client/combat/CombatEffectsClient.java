@@ -123,7 +123,7 @@ public final class CombatEffectsClient {
         if (event.phase != TickEvent.Phase.END) { return; }
         var client = Minecraft.getInstance(); observe(client.level);
         if (client.level == null || client.isPaused()) { return; }
-        clock++; HurtEdge.tick(clock); struck(client); wounded(client.level); BlastChip.tidy();
+        clock++; HurtEdge.tick(clock); struck(client, false); wounded(client.level); BlastChip.tidy();
         for (var iterator = CUES.values().iterator(); iterator.hasNext();) {
             var cue = iterator.next(); cue.expire(clock);
             if (cue.finished(clock)) { iterator.remove(); continue; }
@@ -159,22 +159,30 @@ public final class CombatEffectsClient {
         event.setPitch(event.getPitch() + net.minecraft.util.Mth.sin(age * 2.7F + 1) * .75F * strength);
         event.setRoll(event.getRoll() + net.minecraft.util.Mth.sin(age * 1.9F + 2) * .85F * strength);
     }
-    /** Damage has no message of its own here: a hit is a blow that lands on the player's place while their hurt time jumps up. */
-    private static void struck(Minecraft client) {
-        var player = client.player; int before = hurt; hurt = player == null ? 0 : player.hurtTime; if (player == null || hurt <= before) { return; }
+    /** The server's word often comes between two ticks. What it says is shown in the very next picture, together with the burst of the blow, and not a tick later. */
+    @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event) { var client = Minecraft.getInstance(); if (event.phase == TickEvent.Phase.START && client.level != null && client.level == level && !client.isPaused()) { struck(client, true); } }
+    /**
+     * Damage has no message of its own here: a hit is a blow that lands on the player's place while their hurt time jumps up.
+     * @param early between two ticks. A charge waits for the tick, its body only arrives with that.
+     */
+    private static void struck(Minecraft client, boolean early) {
+        var player = client.player; int now = player == null ? 0 : player.hurtTime; if (player == null || now <= hurt) { hurt = now; return; }
         CombatCue blow = null;
         for (var cue : CUES.values()) {
             boolean landing = cue.mode == CombatCue.Mode.IMPACT && cue.age(clock, 0) <= 4 || cue.mode == CombatCue.Mode.DASH; double[] at = local(cue.effect, player.position());
             if (landing && cue.effect.zone().distance(at[0], at[1]) < .7 && (blow == null || Recoil.weight(cue.effect) > Recoil.weight(blow.effect))) { blow = cue; }
         }
-        if (blow == null) { return; } double[] at = local(blow.effect, player.position()); came(client, blow, player);
+        if (early && (blow == null || blow.mode == CombatCue.Mode.DASH)) { return; }
+        hurt = now; if (blow == null) { return; } double[] at = local(blow.effect, player.position()); came(client, blow, player);
         // A charge stands still at whoever it hits for two ticks, and so does the picture; then it throws them aside.
         if (blow.mode == CombatCue.Mode.DASH) { ChargeRun.struck(blow, player, clock); feel(Recoil.rammed(blow.effect, ChargeRun.side(at[0], blow.seed), player.getYRot(), FxSettings.shake(), clock + ChargeRun.HOLD)); return; }
-        if (blow.effect.zone().shape() == AttackZone.Shape.LANE) { blow.felt = seen(.62, -.20, .07); }
+        if (blow.effect.zone().shape() == AttackZone.Shape.LANE) { blow.felt = seen(.62, -.24, .17 * striking(blow.effect)); }
         // From inside nothing marks the attacker. Only whoever watches themself from outside sees where on their body it landed.
         if (!client.options.getCameraType().isFirstPerson()) { wound(blow, player, at); }
         feel(Recoil.of(blow.effect, at[0], at[1], player.getYRot(), FxSettings.shake(), clock));
     }
+    /** On which side of the view the right hand of whoever struck this player is, the one every lunge ends with: 1 on the left, as long as they face each other. */
+    static int striking(CombatEffect effect) { var hand = effect.point(1, 0).subtract(effect.origin()); var left = Minecraft.getInstance().gameRenderer.getMainCamera().getLeftVector(); return hand.x * left.x + hand.z * left.z < -.15 ? -1 : 1; }
     /** Shows on the edge of the picture where a blow came from: a slam from its middle, everything else from whoever dealt it. */
     private static void came(Minecraft client, CombatCue blow, net.minecraft.world.entity.player.Player player) {
         var from = blow.effect.origin().subtract(player.position()); var source = client.level.getEntity(blow.effect.entity()); if (from.horizontalDistanceSqr() < .36 && source != null) { from = source.position().subtract(player.position()); }

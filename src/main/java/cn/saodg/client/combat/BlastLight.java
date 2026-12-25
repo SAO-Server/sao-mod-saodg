@@ -180,12 +180,12 @@ public final class BlastLight {
      */
     private void struck(Vec3 fist) {
         var client = this.client.gameRenderer.getMainCamera(); var look = new Vec3(client.getLookVector()); var up = new Vec3(client.getUpVector()); var left = new Vec3(client.getLeftVector());
-        // Three fingers across the view, from the shoulder the arm came over down to the other side: each one solid claw mark, a point at
-        // both ends and widest past its middle, that narrows and closes up from behind within three ticks.
-        int parts = 14; var lines = new Vec3[3][]; var widths = new double[3][];
+        // Three fingers across the view, down from past the other shoulder into the fist that stays there: each one solid claw mark, a point at
+        // both ends and widest past its middle, that narrows and closes up towards the fist within three ticks. The first picture of the blow has them.
+        int parts = 14, hand = CombatEffectsClient.striking(effect); var lines = new Vec3[3][]; var widths = new double[3][];
         for (int i = 0; i < 3; i++) {
-            float t = age - i * .18F; if (t <= 0 || t >= 3) { continue; } double lift = .16 - i * .15, head = ease((t + .25) / 1.1), tail = .94 * lazy((t - .8) / 2.2), wide = (i == 1 ? .030 : .023) * (1 - .55 * lazy((t - 1) / 2)); lines[i] = new Vec3[parts + 1]; widths[i] = new double[parts + 1];
-            for (int k = 0; k <= parts; k++) { double share = k / (double) parts; lines[i][k] = claw(look, up, left, tail + (head - tail) * share, lift); widths[i][k] = k == 0 || k == parts ? 0 : wide * Math.pow(Math.sin(Math.PI * Math.pow(share, 1.35)), .8); }
+            float t = age + .25F - i * .12F; if (t <= 0 || t >= 3) { continue; } double lift = .16 - i * .15, head = ease((t + .25) / 1.1), tail = .94 * lazy((t - .8) / 2.2), wide = (i == 1 ? .030 : .023) * (1 - .55 * lazy((t - 1) / 2)); lines[i] = new Vec3[parts + 1]; widths[i] = new double[parts + 1];
+            for (int k = 0; k <= parts; k++) { double share = k / (double) parts; lines[i][k] = claw(look, up, left.scale(hand), tail + (head - tail) * share, lift); widths[i][k] = k == 0 || k == parts ? 0 : wide * Math.pow(Math.sin(Math.PI * Math.pow(share, 1.35)), .8); }
         }
         // Dark below, so that they stand on snow as well as in the dark, then the colour of the attack, then white.
         Vector3f[] heat = {CHAR, colors.blast(), mix(PALE, WHITE, .6)}; double[] part = {1, 1, .46}, rim = {.0045, 0, 0};
@@ -196,8 +196,8 @@ public final class BlastLight {
             float share = t / lasts; brush.with(LightBrush.STREAK, i).streak(flight(fist, go, .012, Math.max(0, t - 1.1), fist.y - 1.3), flight(fist, go, .012, t, fist.y - 1.3), .001, .007 + .006 * random.nextDouble(), share < .3 ? PALE : SPARK, 0, 1 - share * share, i);
         }
     }
-    /** A place on the way of a clawing hand over the view, at arm's length. */
-    private static Vec3 claw(Vec3 look, Vec3 up, Vec3 left, double share, double lift) { double x = 1 - 2 * share; return look.scale(.80 - .10 * x * x).add(left.scale(x * .62 - lift * .35)).add(up.scale(x * .34 - .14 * x * x + lift)); }
+    /** A place on the way of a clawing hand over the view, at arm's length: high on the far side, a bow round the shoulder, down to where the fist stands. */
+    private static Vec3 claw(Vec3 look, Vec3 up, Vec3 left, double share, double lift) { double x = 1.5 * share - 1; lift *= 1 - .45 * share; return look.scale(.80 - .10 * x * x).add(left.scale(x * .60 + lift * .40)).add(up.scale(-x * .33 + .12 * x * x - .07 + lift)); }
 
     /** A burst of light around one place. Its surface boils and tears; without that surface there are only its rays, a disc would stand there like the sun. */
     private void ball(Vec3 at, double radius, Vector3f color, float alpha) { if (LightBrush.detailed()) { brush.with(LightBrush.ORB, cue.seed).disc(at, radius, color, alpha); } else { brush.with(LightBrush.RAYS, cue.seed).rays(at, radius * 1.15, color, alpha); } }
