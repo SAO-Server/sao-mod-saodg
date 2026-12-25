@@ -94,6 +94,7 @@ public final class CombatEffectsRenderer {
             for (Entity entity : client.level.entitiesForRendering()) { if (entity instanceof DungeonEnemy boss && boss.isAlive() && boss.sentinelPhase() == 3) { BlastLight.aura(brush, boss, camera, clock % 24000 + partial, partial); } }
             for (var cue : cues) { BlastLight.paint(brush, client, camera, cue, clock, partial); }
         });
+        if (plain) { blended(true, () -> plain(out -> { for (var cue : cues) { if (cue.mode != CombatCue.Mode.BLOCK) { ZonePainter.contour(new Drape(out, matrix, camera, cue), cue, clock, partial); } } })); }
     }
     /** After {@link GlowPass} has finished the picture. */
     @SubscribeEvent(priority = EventPriority.LOWEST) public static void warnings(RenderLevelStageEvent event) {

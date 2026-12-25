@@ -35,6 +35,19 @@ final class ZonePainter {
             case BREAK -> painter.shatter(); case ARRIVAL -> painter.arrival(); case SHOCKWAVE -> painter.shockwave(); case BLOCK -> {}
         }
     }
+    /**
+     * The edge once more, over the light that stands on it: a dark line and the bright one beside it. Added light eats any line below it,
+     * and on sand and snow the edge of a zone was then only a brighter patch of a bright floor.
+     */
+    static void contour(Drape floor, CombatCue cue, int clock, float partial) {
+        var painter = new ZonePainter(floor, cue, clock, partial, 0); float rise = painter.progress * painter.progress;
+        switch (cue.mode) {
+            case WINDUP -> { floor.tint(INK, painter.opacity); painter.edge(-.012, .062, .92, .92); painter.edge(-.115, -.088, .55, .55); floor.tint(mix(mix(painter.colors.tint(), painter.colors.hot(), rise), CREAM, .48F + .25F * rise), painter.opacity); painter.edge(-.088, -.012, .95, .95); }
+            case IMPACT -> { float hot = CombatCue.alight(painter.age), left = hot * hot; if (left > .02F) { floor.tint(INK, left); painter.edge(-.012, .075, .92, .92); floor.tint(mix(painter.colors.blast(), CREAM, .45F), left); painter.edge(-.10, -.012, .95, .95); } }
+            case DASH -> { double at = Math.min(1, painter.progress) * painter.extent, w = painter.zone.width(); if (at < painter.extent) { floor.tint(INK, painter.opacity); for (int side = -1; side <= 1; side += 2) { floor.quad(side * (w - .012), at, .9, side * (w - .012), painter.extent, .9, side * (w + .062), painter.extent, .9, side * (w + .062), at, .9); } } }
+            default -> {}
+        }
+    }
     private static Vector3f mix(Vector3f from, Vector3f to, float amount) { return new Vector3f(from).lerp(to, Mth.clamp(amount, 0, 1)); }
 
     private void windup() {
