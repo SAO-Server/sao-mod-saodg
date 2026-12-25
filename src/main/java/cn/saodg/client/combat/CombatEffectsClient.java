@@ -127,6 +127,7 @@ public final class CombatEffectsClient {
         for (var iterator = CUES.values().iterator(); iterator.hasNext();) {
             var cue = iterator.next(); cue.expire(clock);
             if (cue.finished(clock)) { iterator.remove(); continue; }
+            if (cue.mode == CombatCue.Mode.WINDUP || cue.mode == CombatCue.Mode.DASH || cue.mode == CombatCue.Mode.IMPACT && cue.age(clock, 0) < 4) { HealthBands.makeWay(cue.effect.entity(), 4); }
             if (cue.mode == CombatCue.Mode.WINDUP) {
                 Entity source = client.level.getEntity(cue.effect.entity());
                 if (source != null && source.isAlive()) { cue.seenEntity = true; }
@@ -299,6 +300,11 @@ public final class CombatEffectsClient {
         for (int i = 0, count = count(14); i < count; i++) { dust(level, cue, flank + (RANDOM.nextDouble() - .5) * .5, along - 1.6 + RANDOM.nextDouble() * 2.6, new Vec3(sign * (.02 + RANDOM.nextDouble() * .07), 0, .22 + RANDOM.nextDouble() * .24), .03 + RANDOM.nextDouble() * .11, .30F + RANDOM.nextFloat() * .40F, .80F, 12 + RANDOM.nextInt(10), .1F); }
         for (int i = 0, count = count(6); i < count; i++) { debris(level, cue, flank, along - 1 + RANDOM.nextDouble() * 1.6, new Vec3(sign * .03, 0, .16 + RANDOM.nextDouble() * .16), .16 + RANDOM.nextDouble() * .16, .05F + RANDOM.nextFloat() * .08F); }
     }
+    /** It has run this player over and leaves past their shoulder: grit and low dust torn along with its feet, and what its last step throws up behind them. */
+    static void rush(ClientLevel level, CombatCue cue, double side, double along, int age) {
+        for (int i = 0, count = count(9); i < count; i++) { dust(level, cue, side + (RANDOM.nextDouble() - .5) * .9, along - .4 + RANDOM.nextDouble() * 1.1, new Vec3((RANDOM.nextDouble() - .5) * .10, 0, .16 + RANDOM.nextDouble() * .20), .02 + RANDOM.nextDouble() * .07, .30F + RANDOM.nextFloat() * .38F, .86F, 13 + RANDOM.nextInt(10), .1F); }
+        for (int i = 0, count = count(age == 0 ? 7 : 4); i < count; i++) { debris(level, cue, side + (RANDOM.nextDouble() - .5) * .6, along + RANDOM.nextDouble() * .5, new Vec3((RANDOM.nextDouble() - .5) * .10, 0, .10 + RANDOM.nextDouble() * .16), .13 + RANDOM.nextDouble() * .15, .04F + RANDOM.nextFloat() * .09F); }
+    }
     /** One foot of a boss about to charge drags back over the floor, see {@link cn.saodg.client.AttackPoses}, and throws up what lies there. When it lets go, more of it. */
     private static void scrape(ClientLevel level, CombatCue cue) {
         float due = cue.running(clock, 1); if (Float.isNaN(due) || due < 0 || due > STROKES * STROKE) { return; }
@@ -308,11 +314,6 @@ public final class CombatEffectsClient {
     }
     /** How often the foot is dragged back before a charge, and how many ticks each time takes. */
     public static final int STROKES = 3, STROKE = 6;
-    /** It has run this player over and leaves past their shoulder: grit and low dust torn along with its feet, and what its last step throws up behind them. */
-    static void rush(ClientLevel level, CombatCue cue, double side, double along, int age) {
-        for (int i = 0, count = count(9); i < count; i++) { dust(level, cue, side + (RANDOM.nextDouble() - .5) * .9, along - .4 + RANDOM.nextDouble() * 1.1, new Vec3((RANDOM.nextDouble() - .5) * .10, 0, .16 + RANDOM.nextDouble() * .20), .02 + RANDOM.nextDouble() * .07, .30F + RANDOM.nextFloat() * .38F, .86F, 13 + RANDOM.nextInt(10), .1F); }
-        for (int i = 0, count = count(age == 0 ? 7 : 4); i < count; i++) { debris(level, cue, side + (RANDOM.nextDouble() - .5) * .6, along + RANDOM.nextDouble() * .5, new Vec3((RANDOM.nextDouble() - .5) * .10, 0, .10 + RANDOM.nextDouble() * .16), .13 + RANDOM.nextDouble() * .15, .04F + RANDOM.nextFloat() * .09F); }
-    }
     private static double[] inside(AttackZone zone) {
         double reach = Math.sqrt(RANDOM.nextDouble()) * zone.extent();
         return switch (zone.shape()) {
