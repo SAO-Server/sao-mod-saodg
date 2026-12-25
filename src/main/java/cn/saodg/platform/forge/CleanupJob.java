@@ -94,8 +94,12 @@ public final class CleanupJob implements AutoCloseable {
                     if (!preflight) { entity.discard(); }
                 }
             }
+            if (cursor == 0 && !preflight) {
+                level.getFluidTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(
+                        x, region.baseY(), z, x + size - 1, region.baseY() + region.height() - 1, z + size - 1));
+            }
             int index = cursor++;
-            BlockPos pos = new BlockPos(x + index % size, region.baseY() + index / (size * size), z + index / size % size);
+            BlockPos pos = new BlockPos(x + index % size, region.baseY() + region.height() - 1 - index / (size * size), z + index / size % size);
             var blockEntity = level.getBlockEntity(pos);
             if (blockEntity != null && !ownedTemporaryBlockEntity.test(blockEntity)) { throw new StructurePlacer.ForeignContentException("cleanup found unknown block entity: " + pos); }
             if (!preflight && !level.getBlockState(pos).isAir()) {
@@ -105,7 +109,14 @@ public final class CleanupJob implements AutoCloseable {
                 if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16)) { throw new IllegalStateException("cleanup write rejected: " + pos); }
                 changes++;
             }
-            if (cursor >= size * size * region.height()) { regionIndex++; cursor = 0; }
+            if (cursor >= size * size * region.height()) {
+                if (!preflight) {
+                    level.getFluidTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(
+                            x, region.baseY(), z, x + size - 1, region.baseY() + region.height() - 1, z + size - 1));
+                }
+                regionIndex++;
+                cursor = 0;
+            }
         }
         if (regionIndex == regions.size() && preflight && !discardWorld) { preflight = false; regionIndex = 0; return false; }
         if (discardWorld && regionIndex == regions.size()) {
