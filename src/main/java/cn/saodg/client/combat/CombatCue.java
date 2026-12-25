@@ -10,7 +10,7 @@ import java.util.List;
 final class CombatCue {
     /** Order matches the mode constants in combat_zone.fsh; FADE redraws a stopped windup while it dims. */
     enum Mode { WINDUP, IMPACT, DASH, BREAK, ARRIVAL, SHOCKWAVE, FADE, /** Stands at a shield and leaves the floor alone. */ BLOCK }
-    private static final int FADE_TICKS = 7, FADE_IN_TICKS = 3, DASH_TAIL_TICKS = 9;
+    private static final int FADE_TICKS = 7, FADE_IN_TICKS = 3, DASH_TAIL_TICKS = 3;
 
     final GroundPatches ground;
     final int seed;
@@ -60,7 +60,7 @@ final class CombatCue {
         effect = next; start = clock - next.elapsed();
         switch (next.kind()) {
             case WINDUP -> { set(Mode.WINDUP, Math.max(1, next.duration())); sweep = new WindupClock(clock, next.elapsed(), length); unheard = false; }
-            case IMPACT -> { if (next.duration() > 0) { set(Mode.DASH, next.duration()); } else { set(Mode.IMPACT, boss() ? 18 : 12); scar = Math.round(scarTicks(next.zone().shape()) * lasting); } }
+            case IMPACT -> { if (next.duration() > 0) { set(Mode.DASH, next.duration()); scar = next.duration() + Math.round(scarTicks(next.zone().shape()) * lasting); } else { set(Mode.IMPACT, boss() ? 18 : 12); scar = Math.round(scarTicks(next.zone().shape()) * lasting); } }
             case BREAK -> set(Mode.BREAK, 15);
             case BLOCK -> set(Mode.BLOCK, boss() ? 22 : 17);
             case SPAWN -> set(Mode.ARRIVAL, Math.max(1, next.duration()));
@@ -109,6 +109,13 @@ final class CombatCue {
     }
     /** How much of the broken floor is left, 1 to 0. It holds for the first half, then sinks back. */
     float scar(int clock, float partial) { return scar == 0 ? 0 : Math.max(0, Math.min(1, 2 - 2 * age(clock, partial) / scar)); }
+    /**
+     * The colour of a warning lives for the first two ticks of its blow and is gone right after, 1 to 0: the floor is safe
+     * again and has to look it. What stays to show where it struck is broken floor, darker than any warning.
+     */
+    static float alight(double since) { double t = Math.max(0, Math.min(1, (since - 1.7) / .8)); return (float) (1 - t * t * (3 - 2 * t)); }
+    /** Ticks this blow needs to run down its lane; none for one that strikes everywhere at once. */
+    int run() { return mode == Mode.DASH ? length : 0; }
     int length() { return length; }
     /**
      * Share of the lane a charge has covered. It follows the body as it is drawn, which trails the server's clock by the time

@@ -23,7 +23,8 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
 
     @Override
     protected void scale(Zombie entity, PoseStack pose, float partialTick) {
-        pose.scale(modelScale, modelScale, modelScale);
+        float press = entity instanceof DungeonEnemy enemy && entity.deathTime == 0 ? AttackPoses.press(enemy, partialTick) : 0;
+        pose.scale(modelScale * (1 + press * .45F), modelScale * (1 - press), modelScale * (1 + press * .45F));
     }
     /** Leans the whole body from the feet; the model's own joints cannot do that without tearing at the hips. */
     @Override

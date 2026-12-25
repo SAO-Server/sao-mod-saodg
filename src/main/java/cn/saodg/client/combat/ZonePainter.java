@@ -14,7 +14,7 @@ import java.util.List;
  */
 final class ZonePainter {
     static final double CELL = .62;
-    private static final Vector3f CREAM = new Vector3f(1, .93F, .80F), INK = new Vector3f(.03F, .02F, .03F);
+    private static final Vector3f CREAM = new Vector3f(1, .93F, .80F), INK = new Vector3f(.03F, .02F, .03F), STONE = new Vector3f(.34F, .33F, .36F);
     private final Drape floor;
     private final CombatCue cue;
     private final AttackZone zone;
@@ -50,6 +50,8 @@ final class ZonePainter {
         edge(-reach, 0, 0, .34 + .1 * rise); edge(0, .36, .24 + .18 * rise, 0);
         front(color, .55);
         floor.tint(mix(color, CREAM, .48F + .25F * rise), opacity); edge(-.09, -.01, 1, 1);
+        // The last ticks have to be seen coming: the edge grows broad towards the blow.
+        float due = Math.max(0, Math.min(1, (progress - .82F) / .18F)); if (due > 0) { edge(-.27, -.09, .25 * due * due, .70 * due * due); }
         if (cue.effect.answer() == CombatEffect.Answer.DODGE) { tape(color); }
         sign(color, rise);
     }
@@ -80,10 +82,11 @@ final class ZonePainter {
         floor.tint(color, opacity); fill(Math.max(0, progress - soft), progress, 0, strength); fill(progress, Math.min(1, progress + soft * .5), strength, 0);
         floor.tint(mix(color, CREAM, .6F), opacity); fill(Math.max(0, progress - core), Math.min(1, progress + core), .85, .85);
     }
-    /** The zone breaks at once: its light runs into the cracks the scar leaves, and only a torn edge stays. A zone that stayed filled would look like the next blow. */
+    /** Two ticks of light over the whole zone, then every colour of the warning is gone: a zone that kept its edge or its cracks alight would look like the next blow. */
     private void impact() {
-        float left = 1 - progress, burst = left * left * left, full = 1 - Mth.clamp(age / 1.6F, 0, 1), seams = Math.max(0, 1 - age / 8); var color = colors.blast();
-        double travel = (1 - left * left) * Math.min(1.35, extent * .25);
+        float hot = CombatCue.alight(age); if (hot <= 0) { return; }
+        float left = (1 - progress) * hot, burst = left * left * left, full = hot * (1 - Mth.clamp(age / 2.6F, 0, 1)), seams = hot; var color = colors.blast();
+        double travel = (1 - (1 - progress) * (1 - progress)) * Math.min(1.35, extent * .25);
         outline(burst * .8F);
         floor.tint(color, 1); fill(0, 1, .45 * full, .30 * full);
         floor.tint(mix(color, CREAM, .7F), burst * flash); fill(0, .30, .75, 0);
@@ -95,11 +98,39 @@ final class ZonePainter {
         floor.tint(color, left); edge(travel - .34, travel, 0, .7); edge(travel, travel + .16, .7, 0);
         floor.tint(mix(color, CREAM, .4F * burst + .25F), left); ragged(-.1, 0, .9, age * .05);
     }
+    /**
+     * What shows how wide the blow was once its light is gone: the floor lies in loose plates over the whole zone, some in their
+     * own shadow, some leaning to the sky, all of them darker than a warning. {@code open} is how far it has broken up already.
+     */
+    static void broken(Drape floor, CombatCue cue, float open, float left) {
+        var zone = cue.effect.zone(); double extent = zone.extent(); boolean lane = zone.shape() == AttackZone.Shape.LANE; double half = lane ? zone.width() : zone.shape() == AttackZone.Shape.CONE ? zone.width() : Math.PI; int rows = Mth.clamp((int) Math.ceil(extent / .85), 3, 12);
+        for (int row = 0; row < rows; row++) {
+            if ((row + .5) / rows > open) { break; }
+            double near = extent * row / rows, far = extent * (row + 1) / rows, round = lane ? 2 * half : 2 * half * (near + far) / 2; int count = Math.max(1, (int) Math.round(round / (.8 + .3 * luck(cue, row, 1))));
+            for (int i = 0; i < count; i++) {
+                double own = luck(cue, row * 97 + i, 2), whole = Mth.clamp((left * 1.5 - .45 + .5 * own) * 1.8, 0, 1); if (whole <= 0) { continue; }
+                double from = 2.0 * i / count - 1, to = 2.0 * (i + 1) / count - 1, gap = .10 * luck(cue, row * 97 + i, 3), in = near + .05 + gap, out = far - .02 - (row + 1 == rows ? .25 * own * own : gap); boolean sky = own > .62;
+                floor.tint(sky ? STONE : INK, 1); double alpha = whole * (sky ? .34 : .42 + .30 * own), rim = 1 / Math.max(6, round * 9);
+                if (lane) { floor.quad((from + rim) * half, in, alpha, (to - rim) * half, in + gap, alpha, (to - rim) * half, out, alpha, (from + rim) * half, out - gap, alpha); continue; }
+                int parts = Math.max(1, (int) Math.ceil((to - from) * half * far / .9));
+                for (int part = 0; part < parts; part++) {
+                    double a = (from + rim + (to - from - 2 * rim) * part / parts) * half, b = (from + rim + (to - from - 2 * rim) * (part + 1) / parts) * half;
+                    floor.quad(Math.sin(a) * in, Math.cos(a) * in, alpha, Math.sin(b) * in, Math.cos(b) * in, alpha, Math.sin(b) * out, Math.cos(b) * out, alpha, Math.sin(a) * out, Math.cos(a) * out, alpha);
+                }
+            }
+        }
+    }
+    private static double luck(CombatCue cue, int at, int salt) { return Math.floorMod(Mth.murmurHash3Mixer(cue.seed * 31 + at * 7919 + salt * 104729), 1000) / 1000.0; }
     private void dash() {
-        outline(opacity);
-        floor.tint(colors.blast(), opacity); fill(0, 1, .12, .12); fill(Math.max(0, progress - .5), Math.min(1, progress), .05, .7);
-        front(colors.blast(), .8);
-        floor.tint(mix(colors.blast(), CREAM, .3F), opacity); edge(-.09, -.01, .7, .7);
+        // Ahead of the body the lane still hurts and keeps its colour; behind it there is only broken floor.
+        double w = zone.width(), now = Math.min(1, progress), at = now * extent;
+        floor.tint(colors.blast(), opacity); fill(now, 1, .20, .16); fill(Math.max(0, now - 1.6 / extent), now, 0, .7);
+        front(colors.blast(), .8); if (now >= 1) { return; }
+        for (int side = -1; side <= 1; side += 2) {
+            floor.tint(INK, opacity); floor.quad(side * (w - .02), at, .8, side * (w - .02), extent, .8, side * (w + .11), extent, .8, side * (w + .11), at, .8);
+            floor.tint(mix(colors.blast(), CREAM, .3F), opacity); floor.quad(side * (w - .09), at, .8, side * (w - .09), extent, .8, side * (w - .01), extent, .8, side * (w - .01), at, .8);
+        }
+        fill(1 - .09 / extent, 1, .8, .8);
     }
     /** The zone comes apart cell by cell. */
     private void shatter() {

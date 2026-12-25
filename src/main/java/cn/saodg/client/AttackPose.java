@@ -20,13 +20,29 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
             case REST -> NONE;
             case WINDUP -> {
                 // Up quickly so the threat is seen at once, then a slow draw that never quite stops, with a tremor near the end.
-                float raised = out(age / RAISE_TICKS) * .82F + .18F * tension, shake = tension * tension * .035F * (float) Math.sin(time * 2.4F);
+                // Just before it lets go it coils once more, further than it has been: that is the "now" a player reads.
+                float raised = out(age / RAISE_TICKS) * .88F + .12F * tension + COIL * coil(tension), shake = tension * tension * .035F * (float) Math.sin(time * 2.4F);
                 yield windup(kind).scaled(raised, shake);
             }
-            case STRIKE -> age < STRIKE_TICKS ? windup(kind).to(strike(kind), snap(age / STRIKE_TICKS)) : age < STRIKE_TICKS + HOLD_TICKS ? strike(kind) : strike(kind).to(OPEN, smooth((age - STRIKE_TICKS - HOLD_TICKS) / SETTLE_TICKS));
+            case STRIKE -> age < STRIKE_TICKS ? windup(kind).scaled(1 + COIL, 0).to(strike(kind), snap(age / STRIKE_TICKS)) : age < STRIKE_TICKS + HOLD_TICKS ? strike(kind) : strike(kind).to(OPEN, smooth((age - STRIKE_TICKS - HOLD_TICKS) / SETTLE_TICKS));
             case RECOVER -> OPEN.scaled(1, .03F * (float) Math.sin(time * .22F));
             case RECOIL -> { float t = age / RECOIL_TICKS; var thrown = strike(kind).to(BOUNCED, heavy(kind) ? .55F : 1); yield t < .2F ? strike(kind).to(thrown, out(t / .2F)) : thrown.to(OPEN, smooth((t - .2F) / .8F)); }
             case REEL -> { float t = age / REEL_TICKS; yield t < .22F ? NONE.to(REELING, out(t / .22F)) : REELING.to(OPEN, smooth((t - .22F) / .78F)); }
+        };
+    }
+    /** Most of the last coil shows in the body going down, see {@link #press}. */
+    private static final float COIL = .14F;
+    /** It is done before the strike leaves, however short the windup. */
+    private static float coil(float tension) { return smooth((tension - .70F) / .18F); }
+    /**
+     * How far the body is pressed down onto its feet, as a share of its height; below zero it is stretched. It crouches with the
+     * last coil, reaches out as the blow travels and drops with its whole weight as it lands.
+     */
+    static float press(Move move, float age, float tension) {
+        return switch (move) {
+            case WINDUP -> .10F * coil(tension);
+            case STRIKE -> { float over = age - STRIKE_TICKS; yield over < 0 ? mix(.10F, -.07F, smooth(age / (STRIKE_TICKS * .8F))) : mix(-.07F, .13F, smooth(over / .6F)) * (float) Math.exp(-Math.max(0, over - 1.6F) * .40F); }
+            default -> 0;
         };
     }
     /** A boss gives way less. */

@@ -60,6 +60,10 @@ final class AttackPoses {
     static AttackPose of(DungeonEnemy enemy, float partial) {
         var track = TRACKS.get(enemy.getId()); return track == null ? AttackPose.NONE : pose(track, partial);
     }
+    /** See {@link AttackPose#press}. */
+    static float press(DungeonEnemy enemy, float partial) {
+        var track = TRACKS.get(enemy.getId()); return track == null ? 0 : AttackPose.press(track.move, clock - track.since + partial, track.tension);
+    }
     private static AttackPose pose(Track track, float partial) {
         float age = clock - track.since + partial; var pose = AttackPose.of(track.kind, track.move, age, track.tension, clock % 24000 + partial);
         // A blow has to snap; everything else eases out of whatever the body was doing.

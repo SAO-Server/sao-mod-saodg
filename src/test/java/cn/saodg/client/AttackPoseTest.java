@@ -20,6 +20,12 @@ class AttackPoseTest {
             assertEquals(AttackPose.of(kind, AttackPose.Move.RECOVER, 0, 0, 0).nod(), AttackPose.of(kind, AttackPose.Move.STRIKE, 60, 0, 0).nod(), 1.0E-6);
         }
     }
+    @Test void itCrouchesRightBeforeItStrikesAndDropsItsWeightIntoTheBlow() {
+        assertEquals(0, AttackPose.press(AttackPose.Move.WINDUP, 12, .6F), "The hold itself is quiet"); assertEquals(.10F, AttackPose.press(AttackPose.Move.WINDUP, 20, .88F), 1.0E-6);
+        assertEquals(AttackPose.press(AttackPose.Move.WINDUP, 22, 1), AttackPose.press(AttackPose.Move.STRIKE, 0, 1), 1.0E-6, "No jump where the strike leaves");
+        assertTrue(AttackPose.press(AttackPose.Move.STRIKE, AttackPose.STRIKE_TICKS, 1) < 0); assertTrue(AttackPose.press(AttackPose.Move.STRIKE, AttackPose.STRIKE_TICKS + 1, 1) > .12F);
+        assertTrue(AttackPose.press(AttackPose.Move.STRIKE, 20, 1) < .005F); assertEquals(0, AttackPose.press(AttackPose.Move.REST, 3, 0));
+    }
     @Test void aGuardThrowsTheWeaponBackAndABossGivesWayLess() {
         var swung = AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.STRIKE, 4, 1, 0); var thrown = AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.RECOIL, 2.5F, 0, 0); assertTrue(thrown.lean() < 0 && swung.lean() > 0); assertTrue(thrown.rightX() < swung.rightX() - .5F);
         assertTrue(AttackPose.of(AttackPose.Kind.CLEAVE, AttackPose.Move.RECOIL, 2.5F, 0, 0).lean() > thrown.lean());

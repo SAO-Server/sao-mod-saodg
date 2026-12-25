@@ -150,8 +150,8 @@ public final class CombatEffectsRenderer {
         var mark = mark(cue);
         shader.safeGetUniform("Zone").set((float) zone.shape().ordinal(), (float) zone.extent(), (float) zone.width(), (float) mode);
         var hot = cue.mode == CombatCue.Mode.IMPACT || cue.mode == CombatCue.Mode.DASH ? colors.blast() : colors.hot();
-        // Broken floor opens within three ticks; its second value is how much of it is left.
-        shader.safeGetUniform("Timing").set(mode == SCAR_MODE ? Math.min(1, cue.age(clock, partial) / 3) : progress(cue, clock, partial), mode == SCAR_MODE ? cue.scar(clock, partial) : cue.opacity(clock, partial), seconds(clock, partial), pattern(cue));
+        // Its second value is how much of the broken floor is left.
+        shader.safeGetUniform("Timing").set(mode == SCAR_MODE ? open(cue, clock, partial) : progress(cue, clock, partial), mode == SCAR_MODE ? cue.scar(clock, partial) : cue.opacity(clock, partial), seconds(clock, partial), mode == SCAR_MODE ? cue.run() : pattern(cue));
         shader.safeGetUniform("Mark").set((float) mark.side(), (float) mark.along(), (float) mark.size(), mark.answer().ordinal() + 1F);
         shader.safeGetUniform("Age").set(cue.age(clock, partial) / (mode == SCAR_MODE ? cue.lasting : 1), (cue.seed & 1023) * .173F, (float) mark.upSide(), (float) mark.upAlong()); shader.safeGetUniform("Hot").set(hot.x, hot.y, hot.z, FxSettings.flash());
         shader.safeGetUniform("Tint").set(colors.tint().x, colors.tint().y, colors.tint().z, 1F);
@@ -181,11 +181,13 @@ public final class CombatEffectsRenderer {
     }
     private static float seconds(int clock, float partial) { return ((clock % 24000) + partial) / 20F; }
 
-    /** Cracks open outwards within three ticks, glow while the stone is hot and stay as dark scars. */
+    /** Share of the struck floor that has broken open: outwards within two ticks, or as far as a charge has come. */
+    private static float open(CombatCue cue, int clock, float partial) { return cue.mode == CombatCue.Mode.DASH ? Math.min(1, progress(cue, clock, partial)) : Math.min(1, .45F + cue.age(clock, partial) * .4F); }
+    /** Cracks open outwards at once, glow while the stone is hot and stay as dark scars in broken floor. */
     private static void scar(Drape floor, CombatCue cue, int clock, float partial) {
-        float age = cue.age(clock, partial), left = cue.scar(clock, partial), open = Math.min(1, age / 3), heat = Math.max(0, 1 - age / (15 * cue.lasting)) * (.35F + .65F * FxSettings.flash());
+        float age = cue.age(clock, partial), left = cue.scar(clock, partial), open = open(cue, clock, partial), glare = .35F + .65F * FxSettings.flash(); ZonePainter.broken(floor, cue, open, left);
         for (var crack : cue.cracks()) {
-            if (crack.from() > open) { continue; }
+            if (crack.from() > open) { continue; } float since = age - cue.run() * (float) crack.from(), heat = Math.max(CombatCue.alight(since), .42F * (float) Math.exp(-since * .16)) * glare;
             strip(floor.tint(SOOT, .40F * left), crack, 2.6); strip(floor.tint(SOOT, .90F * left), crack, 1);
             if (heat > 0) { strip(floor.tint(EMBER, heat * .85F * (1 - (float) crack.from() * .5F)), crack, .62); strip(floor.tint(PALE, heat * heat * .8F * (1 - (float) crack.from())), crack, .26); }
         }

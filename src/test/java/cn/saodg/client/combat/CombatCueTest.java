@@ -79,15 +79,19 @@ class CombatCueTest {
     @Test void dashFrontTravelsWithTheBossThenTrailsOff() {
         var cue = new CombatCue(effect(0), null, 0); cue.apply(effect(0).as(CombatEffect.Kind.IMPACT, 12), 20);
         assertEquals(CombatCue.Mode.DASH, cue.mode); assertEquals(.5F, cue.progress(26, 0), 1.0E-6);
-        assertEquals(1, cue.opacity(32, 0), 1.0E-6); assertFalse(cue.finished(32)); assertTrue(cue.finished(45));
+        assertEquals(1, cue.opacity(32, 0), 1.0E-6); assertEquals(0, cue.opacity(35, 0), 1.0E-6); assertFalse(cue.finished(45), "The broken floor outlives the light"); assertTrue(cue.finished(80));
     }
     @Test void theFloorStaysBrokenAfterASlamButTheWarningDoesNot() {
         var slam = new CombatCue(effect(0), null, 0); assertEquals(0, slam.scar(5, 0), "Nothing is broken before the blow");
         slam.apply(effect(0).as(CombatEffect.Kind.IMPACT, 0), 20);
         assertEquals(1, slam.scar(20, 0)); assertEquals(1, slam.progress(38, 0), 1.0E-6, "The burst itself is over"); assertTrue(slam.scar(38, 0) > .9F); assertFalse(slam.finished(38));
         assertTrue(slam.scar(50, 0) < slam.scar(42, 0)); assertTrue(slam.finished(64)); assertEquals(0, slam.scar(64, 0));
-        var charge = new CombatCue(effect(0), null, 0); charge.apply(effect(0).as(CombatEffect.Kind.IMPACT, 12), 20); assertEquals(0, charge.scar(21, 0));
+        var charge = new CombatCue(effect(0), null, 0); charge.apply(effect(0).as(CombatEffect.Kind.IMPACT, 12), 20); assertEquals(1, charge.scar(32, 0), "It breaks the floor it ran over as well"); assertEquals(12, charge.run()); assertEquals(0, slam.run());
     }
+    @Test void theColourOfAWarningEndsWithTheBlow() {
+        assertEquals(1, CombatCue.alight(0)); assertEquals(1, CombatCue.alight(1.5)); assertEquals(0, CombatCue.alight(2.5)); assertEquals(0, CombatCue.alight(20));
+    }
+
     @Test void anOrdinaryBlowLeavesItsMarkSixTicksLongerThanItsLight() {
         for (var zone : new AttackZone[] {new AttackZone(AttackZone.Shape.CONE, 3.5, .87), new AttackZone(AttackZone.Shape.LANE, 5, .8), AttackZone.circle(2.75)}) {
             var hit = new CombatCue(new CombatEffect(CombatEffect.Kind.WINDUP, CombatEffect.Style.HEAVY, 5, 9, Vec3.ZERO, 0, 1, zone, 20, 0), null, 0); hit.apply(hit.effect.as(CombatEffect.Kind.IMPACT, 0), 20);

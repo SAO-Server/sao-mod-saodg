@@ -18,6 +18,8 @@ import java.util.Random;
  */
 public final class BlastLight {
     private static final Vector3f WHITE = new Vector3f(1, 1, 1), PALE = new Vector3f(1, .95F, .84F), SPARK = new Vector3f(1, .72F, .34F);
+    /** What a jet of glowing dirt turns into as it climbs. */
+    private static final Vector3f DIRT = new Vector3f(.42F, .20F, .08F);
     /** Direction the light on solid shards comes from. */
     private static final Vec3 SUN = new Vec3(.42, .82, .38).normalize();
     private final LightBrush brush;
@@ -44,6 +46,8 @@ public final class BlastLight {
             case DASH -> light.dash(); case BREAK -> light.shatter(); case ARRIVAL -> light.arrival(); case SHOCKWAVE -> light.shockwave(); case BLOCK -> light.guard();
         }
     }
+    /** Light a blow throws on everything around it: full for two ticks, then a faint warm rest that dies away with the cracks. */
+    private double fading() { return (.80 + .20 * Math.exp(-age)) * CombatCue.alight(age) + .16 * Math.exp(-age * .16) * (1 - CombatCue.alight(age)); }
     private static double ease(double t) { t = 1 - Mth.clamp(t, 0, 1); return 1 - t * t * t; }
     private static double lazy(double t) { t = Mth.clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     private static Vector3f mix(Vector3f from, Vector3f to, double amount) { return new Vector3f(from).lerp(to, (float) Mth.clamp(amount, 0, 1)); }
@@ -80,15 +84,15 @@ public final class BlastLight {
 
     /** A swung blade: one torn crescent that whips across the cone and is eaten from its tail. */
     private void slash() {
-        boolean boss = cue.boss(); double swept = zone.width() * (1 - 2 * ease(age / 2.6)); GlowPass.light(point(Math.sin(swept) * extent * .6, Math.cos(swept) * extent * .6, boss ? 1.5 : 1.1), extent * (boss ? 1.25 : 1.1) + 1, colors.blast(), (boss ? 1.9 : 1.3) * Math.exp(-age * .22));
-        crescent(0, boss ? 1.55 : 1.12, boss ? .95 : .62, 1, boss ? 12 : 8.5F, 1);
-        if (boss && FxSettings.quality() > FxSettings.LIGHT) { crescent(1.1F, .95, .55, .82, 10, .75F); }
+        boolean boss = cue.boss(); double swept = zone.width() * (1 - 2 * ease(age / 2.6)); GlowPass.light(point(Math.sin(swept) * extent * .6, Math.cos(swept) * extent * .6, boss ? 1.5 : 1.1), extent * (boss ? 1.25 : 1.1) + 1, colors.blast(), (boss ? 1.9 : 1.3) * fading());
+        crescent(0, boss ? 1.55 : 1.12, boss ? .95 : .62, 1, boss ? 7 : 6, 1);
+        if (boss && FxSettings.quality() > FxSettings.LIGHT) { crescent(.7F, .95, .55, .82, 6, .75F); }
         // The arc lies at the edge of the zone, behind whoever is hit. They see the weapon pass in front of them as well.
         if (cue.passing < 0) { double[] eyes = CombatEffectsClient.local(effect, camera); cue.passing = passing(zone, eyes[0], eyes[1]); }
-        if (cue.passing > 0) { crescent(.2F, boss ? 1.42 : 1.22, boss ? 1.1 : .8, cue.passing / extent, boss ? 8 : 6.5F, .9F); }
+        if (cue.passing > 0) { crescent(.2F, boss ? 1.42 : 1.22, boss ? 1.1 : .8, cue.passing / extent, boss ? 6.5F : 5.5F, .9F); }
         if (age < 5) { brush.with(LightBrush.ORB, cue.seed).disc(point(0, extent * .62, boss ? 1.3 : 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * .8) * .8F); }
         for (int i = 0; i < 3; i++) {
-            double angle = (i - 1) * zone.width() * .62; sparks(point(Math.sin(angle) * extent * .7, Math.cos(angle) * extent * .7, .5), effect.point(-Math.cos(angle), Math.sin(angle)).subtract(effect.origin()), boss ? 16 : 7, boss ? .62 : .42, .045, boss ? 15 : 11, colors.blast(), 40 + i, (2 - i) * .8F);
+            double angle = (i - 1) * zone.width() * .62; sparks(point(Math.sin(angle) * extent * .7, Math.cos(angle) * extent * .7, .5), effect.point(-Math.cos(angle), Math.sin(angle)).subtract(effect.origin()), boss ? 16 : 7, boss ? .62 : .42, .045, boss ? 15 : 11, SPARK, 40 + i, (2 - i) * .8F);
         }
     }
     /** How far from the attacker a swing crosses the view of someone at this place of its frame; 0 for everyone it does not reach. */
@@ -134,7 +138,7 @@ public final class BlastLight {
 
     /** A lunge: a lance of light down the lane, air rings where it breaks through, strands torn along with it. */
     private void thrust() {
-        float life = 9; GlowPass.light(point(0, extent * (.25 + .6 * ease(age / 2.1)), 1.2), extent * .75 + 1.5, colors.blast(), 1.3 * Math.exp(-age * .22)); if (age < life) {
+        float life = 6.5F; GlowPass.light(point(0, extent * (.25 + .6 * ease(age / 2.1)), 1.2), extent * .75 + 1.5, colors.blast(), 1.3 * fading()); if (age < life) {
             double tip = extent * 1.02 * ease(age / 2.1), tail = extent * lazy((age - 1.2) / (life - 1.5)); float power = (float) (1 - Math.pow(age / life, 2.2)); double height = 1.15, wide = .34 * (1 - .5 * age / life), mid = tail + (tip - tail) * .72;
             brush.with(LightBrush.STREAK, cue.seed); brush.streak(point(0, tail, height), point(0, mid, height), .02, wide, colors.blast(), power * .25F, power, 0); brush.streak(point(0, mid, height), point(0, tip, height), wide, .01, mix(colors.blast(), PALE, .4), power, power, mid - tail);
             brush.streak(point(0, tail + (tip - tail) * .3, height), point(0, tip, height), .01, .09, PALE, 0, power, 4);
@@ -149,31 +153,32 @@ public final class BlastLight {
             double along = extent * (.30 + .28 * i); float t = age - (.5F + .45F * i); if (t <= 0 || t > 7) { continue; } float left = 1 - t / 7;
             brush.with(LightBrush.RING, cue.seed + i * 29).ring(point(0, along + .5 * ease(t / 7), 1.15), right, up, (.18 + .75 * ease(t / 5)) * (1 - .14 * i), .10 + .10 * t / 7, mix(PALE, colors.blast(), .45), left * left * .9F);
         }
-        sparks(point(0, extent * .92, 1), effect.point(0, 1).subtract(effect.origin()), 12, .5, .04, 12, colors.blast(), 50, 1.6F);
+        sparks(point(0, extent * .92, 1), effect.point(0, 1).subtract(effect.origin()), 12, .5, .04, 12, SPARK, 50, 1.6F);
     }
 
     /** A blow into the floor: a white core, jets of hot dirt, a wall of fire racing up the edge. */
     private void slam() {
         boolean boss = cue.boss();
-        // A flash that lights the room, then the glow of hot stone for as long as the cracks hold it.
-        GlowPass.light(origin.add(0, extent * .45, 0), extent * (boss ? 2.4 : 2), colors.blast(), (boss ? 2.1 : 1.3) * Math.exp(-age * .24) + .50 * Math.exp(-age * .07));
+        // A flash that lights the room, then a last breath from the cracks.
+        GlowPass.light(origin.add(0, extent * .45, 0), extent * (boss ? 2.4 : 2), colors.blast(), (boss ? 2.1 : 1.3) * fading());
         if (age < 12) { GlowPass.warp(origin.add(0, .6, 0), extent * (.35 + 1.5 * ease(age / 11)), (boss ? 9 : 4) * Math.pow(1 - age / 12, 1.6)); }
         if (age < 6) { brush.with(LightBrush.ORB, cue.seed).disc(origin.add(0, extent * .16, 0), extent * (.32 + .34 * ease(age / 2.5)), mix(colors.blast(), PALE, .3), (float) Math.exp(-age * .62) * (.25F + .75F * flash)); }
         var random = random(9); int jets = FxSettings.pieces(boss ? 20 : 10);
         for (int i = 0; i < jets; i++) {
-            double angle = (i + random.nextDouble() * .8) * Math.PI * 2 / jets, start = extent * (.10 + .42 * random.nextDouble()), lean = .35 + random.nextDouble() * .75, length = extent * (boss ? .42 : .36) * (.5 + random.nextDouble()); float life = 6 + random.nextFloat() * 7, t = age - random.nextFloat() * 1.2F; if (t <= 0 || t >= life) { continue; }
+            double angle = (i + random.nextDouble() * .8) * Math.PI * 2 / jets, start = extent * (.10 + .42 * random.nextDouble()), lean = .35 + random.nextDouble() * .75, length = extent * (boss ? .42 : .36) * (.5 + random.nextDouble()); float life = 4 + random.nextFloat() * 4.5F, t = age - random.nextFloat() * 1.2F; if (t <= 0 || t >= life) { continue; }
             var way = new Vec3(Math.sin(angle) * lean, 1, Math.cos(angle) * lean).normalize(); double shot = ease(t / 3.2), drained = Math.pow(t / life, 1.6); float power = (float) Math.pow(1 - t / life, 1.3);
             var root = point(Math.sin(angle) * start, Math.cos(angle) * start, 0); var turned = effect.point(way.x, way.z).subtract(effect.origin()).add(0, way.y, 0);
-            brush.with(LightBrush.STREAK, cue.seed + i * 7).streak(root.add(turned.scale(length * drained)), root.add(turned.scale(length * (.25 + .75 * shot))), (boss ? .20 : .12) * (1 - drained * .6), .01, mix(colors.blast(), PALE, .35 * power), power, power * .7F, i);
+            brush.with(LightBrush.STREAK, cue.seed + i * 7).streak(root.add(turned.scale(length * drained)), root.add(turned.scale(length * (.25 + .75 * shot))), (boss ? .20 : .12) * (1 - drained * .6), .01, mix(DIRT, mix(colors.blast(), PALE, .35 * power), CombatCue.alight(t)), power, power * .7F, i);
         }
-        if (age < 11) { float left = 1 - age / 11; curtain((boss ? 2.6 : 1.3) * (.35 + .65 * ease(age / 3)), colors.blast(), left * left * (.35F + .55F * flash)); }
-        sparks(origin.add(0, .3, 0), null, boss ? 70 : 24, boss ? .78 : .5, .050, boss ? 24 : 15, colors.blast(), 60, 0);
+        // The edge of the warning goes up in one burst and is gone with it.
+        float hot = CombatCue.alight(age); if (hot > 0) { curtain((boss ? 2.6 : 1.3) * (.45 + .55 * ease(age / 2)) * (.5 + .5 * hot), colors.blast(), hot * (.35F + .55F * flash)); }
+        sparks(origin.add(0, .3, 0), null, boss ? 70 : 24, boss ? .78 : .5, .050, boss ? 24 : 15, SPARK, 60, 0);
     }
 
     /** A charge ploughs the air: two torn sheets thrown off the shoulders, strands dragged behind. */
     private void dash() {
         // The body arrives a few ticks after the server's clock; the fire stays on its shoulders until then.
-        double front = progress * extent; float over = age - cue.length() - 3, power = progress < .985F && over < 0 ? 1 : Math.max(0, 1 - Math.max(over + 3, 0) / 6); if (power <= 0) { return; }
+        double front = progress * extent; float over = age - cue.length() - 3, power = progress < .985F && over < 0 ? 1 : Math.max(0, 1 - Math.max(over + 3, 0) / 3); if (power <= 0) { return; }
         GlowPass.light(point(0, Math.max(.3, front - .4), 1), 4.5, colors.blast(), 1.1 * power);
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 0; i < 7; i++) {

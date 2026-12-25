@@ -8,7 +8,8 @@
 
 uniform vec4 ColorModulator;
 uniform vec4 Zone;    // shape (0 circle, 1 cone, 2 lane), extent, width, mode
-uniform vec4 Timing;  // progress 0..1, opacity, seconds, pattern (1 cells: can be interrupted, 0 bands: cannot, 2 loose threads of light: a boss is gone, 3 hairlines: nothing to answer)
+uniform vec4 Timing;  // progress 0..1, opacity, seconds, pattern (1 cells: can be interrupted, 0 bands: cannot, 2 loose threads of light: a boss is gone, 3 hairlines: nothing to answer).
+                      // Broken floor has no pattern: there it is how many ticks the blow took to run down its lane
 uniform vec4 Age;     // ticks since this mode began, seed, direction of the sign's top
 uniform vec4 Mark;    // where the sign on a warning lies, half its height, which one: 1 shield, 2 arrows to both sides, 3 bolt; see WarningMark
 uniform vec4 Tint;
@@ -21,6 +22,8 @@ out vec4 fragColor;
 
 const int WINDUP = 0, IMPACT = 1, DASH = 2, BREAK = 3, ARRIVAL = 4, SHOCKWAVE = 5, SHELL = 6, SCAR = 7;
 const vec3 WHITE_HOT = vec3(1.0, 0.95, 0.84);
+/** The colour of a warning burns for the first two ticks of a blow and is gone right after: the floor is safe again, and has to look it. */
+float alight(float since) { return 1.0 - smoothstep(1.7, 2.5, since); }
 
 float zoneDistance(vec2 p) {
     p.x = abs(p.x);
@@ -156,6 +159,7 @@ void main() {
     float body = 0.0;   // covers the floor
     float light = 0.0;  // adds to it; above 1 it turns white-hot
     float ink = 0.0;    // darkens it: light alone disappears on sand, snow and quartz
+    float pale = 0.0;   // broken stone that leans to the sky, never a light of its own
 
     float outline = (1.0 - inside) * (1.0 - smoothstep(0.09, 0.13 + aa, d)) * 0.72 + (1.0 - inside) * exp(-max(d, 0.0) * 6.0) * 0.30;
 
@@ -168,6 +172,8 @@ void main() {
         float around = Zone.x > 1.5 ? local.x + local.y : atan(local.x, local.y) * Zone.y, dash = stop ? line(d + 0.27, 0.035, aa) * smoothstep(0.0, 0.10, abs(fract(around * 1.05) - 0.5) - 0.16) * inside : 0.0;
         // Brightens steadily to the hit. A pulse would flicker, and says nothing the sweep does not.
         float rise = progress * progress;
+        // The last ticks have to be seen coming: the edge grows broad and bright towards the blow, in the colour it always had.
+        float due = smoothstep(0.82, 1.0, progress);
         // The surface churns outwards from the attacker, as if the floor were heating up.
         // In a cone or lane it is drawn out along the way the weapon will travel.
         vec2 grain = Zone.x > 1.5 ? vec2(local.x * 2.3, local.y * 0.50) : Zone.x > 0.5 ? vec2(atan(local.x, local.y) * 5.5, radius * 0.55) : local;
@@ -196,7 +202,7 @@ void main() {
         body = inside * (0.15 + 0.20 * filled + 0.14 * rise) * (0.55 + 0.9 * churn);
         light = inside * (bands * (0.26 + 0.5 * filled) + hot * (0.10 + (0.42 + 0.30 * rise) * filled) + front * (0.35 + 0.9 * churn)
                 + exp(d * 3.2) * (0.22 + 0.16 * rise) * (0.5 + run) + 0.10 * rise)
-                + edge * (0.85 + 0.55 * run)
+                + edge * (0.85 + 0.55 * run) + due * inside * ((1.0 - smoothstep(0.16, 0.28 + aa, -d)) * 0.65 + exp(d * 3.0) * 0.10)
                 // Short licks of heat over the edge; the line itself never moves.
                 + (1.0 - inside) * smoothstep(0.0, 0.30, 0.34 * fbm(local * 3.1 + vec2(seconds * 1.3, -seconds * 1.1) + seed) - d * 0.75) * (0.20 + 0.45 * rise);
         ink = max(outline, max(shadow * 0.62, band * (1.0 - tape) * 0.60));
@@ -205,7 +211,7 @@ void main() {
         light = max(light, dash * 1.1); body = mix(body, 0.0, shadow * (1.0 - shown) * 0.6);
         color = mix(color, mix(Hot.rgb, vec3(1.0), 0.55), shown);
     } else if (mode == IMPACT) {
-        float fade = 1.0 - progress, burst = exp(-Age.x * 0.75);
+        float fade = 1.0 - progress, burst = exp(-Age.x * 0.75), hot = alight(Age.x);
         // The filled zone is the warning. The blow breaks it: within two ticks its light has run off the plates into the seams
         // between them, the same plates the scar underneath leaves standing. Kept filled, a landed blow looks like one still to come.
         vec2 warp = local + (vec2(noise(local * 1.9 + seed), noise(local * 1.9 + seed + 31.0)) - 0.5) * 0.55;
@@ -222,15 +228,16 @@ void main() {
         float torn = Zone.x > 0.5 ? inside * smoothstep(min(0.60 + Age.x * 0.04, 0.80), 0.92, drawn) * exp(-Age.x * 0.30) * smoothstep(0.0, 0.25, swept) : 0.0;
         float core = exp(-swept * 2.4), rays = pow(noise(direction * 11.0 + seed), 2.0);
         color = Hot.rgb;
-        body = inside * seams * hold * 0.30 + ring.y * 0.22;
-        light = inside * (seams * hold * (0.35 + 0.65 * flash) * (0.55 + 0.75 * core) + burst * flash * core * (0.12 + 2.0 * rays))
+        body = (inside * seams * hold * 0.30 + ring.y * 0.22) * hot;
+        light = hot * (inside * (seams * hold * (0.35 + 0.65 * flash) * (0.55 + 0.75 * core) + burst * flash * core * (0.12 + 2.0 * rays))
                 + ring.x * 1.05 + ring.y * 0.42 + inside * hexLine * exp(-Age.x * 0.7) * 0.5 * step(0.5, Timing.w)
-                + (line(d + 0.06, 0.055, aa) + inside * exp(d * 4.0) * 0.45) * rag + torn * 0.8;
+                + (line(d + 0.06, 0.055, aa) + inside * exp(d * 4.0) * 0.45) * rag + torn * 0.8);
         // The plates themselves go dark at once, each at its own angle: this is what makes the blow heavy on a bright floor.
         ink = max(max(outline * exp(-Age.x * 0.8), (ring.x * 0.5 + ring.y * 0.3) * 0.7), inside * (1.0 - seams) * (0.20 + 0.30 * hash(plate.yz + seed)) * exp(-Age.x * 0.30));
     } else if (mode == SCAR) {
         // Broken stone: a burnt patch with ragged edges, cracks that glow while hot, plates left standing at angles.
-        float open = progress, heat = exp(-Age.x * 0.16), reach = Zone.y * (Zone.x > 0.5 ? 0.92 : 0.96);
+        // It is torn open over the whole width of the blow, darker than any warning, so everyone still sees where it hit.
+        float since = Age.x - Timing.w * clamp(swept, 0.0, 1.0), open = progress, heat = max(alight(since), 0.34 * exp(-since * 0.14)), reach = Zone.y * (Zone.x > 0.5 ? 0.92 : 0.96);
         vec2 warp = local + (vec2(noise(local * 1.9 + seed), noise(local * 1.9 + seed + 31.0)) - 0.5) * 0.55;
         float rough = fbm(local * 1.25 + seed), out0 = radius / Zone.y;
         float burnt = (1.0 - smoothstep(0.42, 0.98, out0 + (rough - 0.5) * 0.75)) * inside;
@@ -249,7 +256,7 @@ void main() {
                 float cut = step(0.004, wide) * (1.0 - smoothstep(wide * 0.5, wide + 0.01, off)) * step(0.001, span) * step(span, 0.999) * step(along, open);
                 if (cut > crack.x) { crack = vec2(cut, 0.25 + 0.5 * along); }
             }
-            near = exp(-abs(local.x) / Zone.z * 1.7) * smoothstep(0.02, 0.25, along) * smoothstep(1.0, 0.80, along) * open;
+            near = exp(-abs(local.x) / Zone.z * 1.7) * smoothstep(0.02, 0.25, along) * smoothstep(1.0, 0.80, along) * smoothstep(0.0, 0.08, open - along * 0.92);
             burnt = near * smoothstep(0.26, 0.60, rough) * inside; out0 = along * 0.7 + abs(local.x) / Zone.z * 0.3;
         } else {
             // A swung weapon leaves gouges along its arc instead of cracks from one point.
@@ -264,26 +271,31 @@ void main() {
             near = exp(-abs(radius - Zone.y * 0.68) * 2.0) * smoothstep(1.0, 0.75, abs(around) / Zone.z) * open;
             burnt = near * smoothstep(0.30, 0.62, rough) * inside;
         }
-        float seam = (1.0 - smoothstep(0.02, 0.055 + 0.05 * near, plate.x)) * near + (1.0 - smoothstep(0.02, 0.07, small.x)) * smoothstep(0.45, 1.0, near) * 0.8;
+        float left = Timing.y, lot = hash(plate.yz + seed), opened = smoothstep(0.0, 0.08, open - swept * 0.92);
+        float width = smoothstep(0.0, 0.32, left - 0.26 + 0.34 * (rough - 0.5) + 0.12 * swept) * smoothstep(0.02, 0.16, (lot - 0.62) * 0.34 - d) * opened;
+        float torn = max(near, width * (0.62 + 0.38 * step(0.35, hash(plate.yz + seed + 11.0))));
+        float seam = (1.0 - smoothstep(0.02, 0.055 + 0.05 * torn, plate.x)) * torn + (1.0 - smoothstep(0.02, 0.07, small.x)) * smoothstep(0.45, 1.0, near) * 0.8;
         float broken = clamp(max(crack.x, seam), 0.0, 1.0) * inside;
         // It does not dim as one picture: outer and thin parts close first.
-        float left = Timing.y, holds = smoothstep(1.0 - left - 0.16, 1.0 - left + 0.10, 0.18 + 0.52 * rough + 0.42 * (1.0 - out0));
-        float tilt = hash(plate.yz + seed) - 0.5, cooling = heat * (0.55 + 0.9 * noise(local * 2.3 + seed));
+        float holds = smoothstep(1.0 - left - 0.16, 1.0 - left + 0.10, 0.18 + 0.52 * rough + 0.42 * (1.0 - out0));
+        float tilt = lot - 0.5, cooling = heat * (0.55 + 0.9 * noise(local * 2.3 + seed));
         // Cooling stone goes from white gold through amber to brown. Never red: that colour belongs to one kind of warning.
         color = mix(vec3(0.72, 0.30, 0.07), mix(Hot.rgb, vec3(1.0, 0.62, 0.22), 0.6), clamp(cooling * 1.5, 0.0, 1.0));
         float glow = broken * cooling * (1.0 - 0.55 * crack.y) * 2.1 + exp(-min(plate.x, 1.0) * 9.0) * near * cooling * 0.55 * inside + burnt * smoothstep(0.60, 0.78, noise(turn(warp, 0.7) * 4.0 + seed) * 0.45 + noise(turn(warp, 1.9) * 13.0 - seed) * 0.55) * cooling * 0.7;
-        light = glow * holds * (0.35 + 0.65 * flash) + max(tilt, 0.0) * 0.16 * near * inside * holds;
-        ink = max(max(burnt * (0.36 + 0.42 * rough), broken * 0.93), max(-tilt, 0.0) * 0.85 * near * inside) * holds;
+        light = glow * holds * (0.35 + 0.65 * flash);
+        pale = max(tilt, 0.0) * 0.62 * torn * inside * (1.0 - broken);
+        ink = max(max(max(burnt * (0.36 + 0.42 * rough), broken * 0.93), max(-tilt, 0.0) * 0.85 * near * inside) * holds, width * inside * (0.50 + 0.30 * (1.0 - lot) + 0.34 * (rough - 0.5)));
     } else if (mode == DASH) {
-        float gap = progress - swept, tail = gap >= 0.0 ? 1.0 : 0.0;
+        // Ahead of the body the lane still hurts and keeps its colour; two ticks behind it there is only broken floor.
+        float gap = progress - swept, tail = gap >= 0.0 ? 1.0 : 0.0, ahead = 1.0 - tail, near = tail * exp(-max(gap, 0.0) * Zone.y * 0.95);
         float smoke = fbm(vec2(local.x * 2.6, local.y * 0.8 - seconds * 5.0) + seed), streaks = smoothstep(0.55, 0.92, noise(vec2(local.x * 11.0 + seed, local.y * 0.55 - seconds * 7.0)));
         float eaten = tail * smoothstep(gap * 1.25 - 0.10, gap * 1.25 + 0.22, smoke);
         // A bow wave: the middle runs ahead of the sides.
         float bow = (gap * Zone.y) - abs(local.x) * 0.55 + (smoke - 0.5) * 0.5, front = bow > 0.0 ? exp(-bow * 2.2) : exp(bow * 8.0);
         color = Hot.rgb;
-        body = inside * (0.08 + 0.42 * eaten * (0.5 + smoke));
-        light = inside * (eaten * (0.25 + 0.55 * smoke) + front * (0.7 + 1.1 * smoke) + streaks * eaten * 0.9) + line(d + 0.05, 0.035, aa) * (0.30 + 0.8 * eaten);
-        ink = outline;
+        body = inside * (0.16 * ahead + 0.42 * near * eaten * (0.5 + smoke));
+        light = inside * (near * eaten * (0.45 + 0.75 * smoke) + front * (0.7 + 1.1 * smoke) + streaks * eaten * near * 0.9 + exp(d * 3.2) * 0.22 * ahead) + line(d + 0.05, 0.035, aa) * (0.75 * ahead + 0.8 * near);
+        ink = outline * max(ahead, near);
     } else if (mode == BREAK) {
         // The zone shatters like glass: plates catch the light at different angles and drop out one by one.
         float grain = noise(local * 3.4 + seed), left = hash(hex.xy + seed) * 0.72 + 0.28 - progress * 1.08 + (grain - 0.5) * 0.10;
@@ -360,7 +372,8 @@ void main() {
     float opacity = (mode == SCAR ? 1.0 : Timing.y) * ColorModulator.a * (mode == SHELL ? 1.0 : shade.a);
     body = clamp(body, 0.0, 1.0) * opacity;
     light = max(light, 0.0) * opacity;
-    ink = clamp(ink, 0.0, 1.0) * opacity;
+    pale = clamp(pale, 0.0, 1.0) * opacity;
+    ink = max(clamp(ink, 0.0, 1.0) * opacity, pale);
     if (body + light + ink < 0.004) { discard; }
     // Mostly opaque light: purely additive colour turns white over a bright floor. The shell stays airy.
     float cover = clamp(body + light * (mode == SHELL ? 0.60 : 0.85), 0.0, 1.0);
@@ -370,5 +383,5 @@ void main() {
         float high = max(lit.r, max(lit.g, lit.b));
         if (high > 1.0) { lit = mix(lit / high, vec3(1.0, 0.98, 0.92), clamp((high - 1.25) * 0.32, 0.0, 0.5)); }
     }
-    fragColor = vec4(lit * ColorModulator.rgb, cover + ink * (1.0 - cover));
+    fragColor = vec4((lit + vec3(0.30, 0.29, 0.31) * pale * (1.0 - cover)) * ColorModulator.rgb, cover + ink * (1.0 - cover));
 }
