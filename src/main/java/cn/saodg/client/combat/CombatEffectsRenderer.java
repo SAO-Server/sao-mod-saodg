@@ -89,6 +89,7 @@ public final class CombatEffectsRenderer {
                 GlowPass.light(boss.getPosition(partial).add(0, boss.getBbHeight() * .5, 0).subtract(camera), 5, CombatPalette.SEAL.tint(), .55 * size);
             }
         }));
+        if (cues.stream().anyMatch(cue -> Discharge.shown(cue, clock, partial))) { GlowPass.paint(() -> blended(false, () -> plain(out -> { for (var cue : cues) { if (Discharge.shown(cue, clock, partial)) { new Discharge(out, matrix, camera, cue, clock, partial).paint(); } } }))); }
         LightBrush.draw(matrix, brush -> {
             for (Entity entity : client.level.entitiesForRendering()) { if (entity instanceof DungeonEnemy boss && boss.isAlive() && boss.sentinelPhase() == 3) { BlastLight.aura(brush, boss, camera, clock % 24000 + partial, partial); } }
             for (var cue : cues) { BlastLight.paint(brush, client, camera, cue, clock, partial); }
@@ -205,7 +206,7 @@ public final class CombatEffectsRenderer {
     private static void scar(Drape floor, CombatCue cue, int clock, float partial) {
         float age = cue.age(clock, partial), left = cue.scar(clock, partial), open = open(cue, clock, partial), glare = .35F + .65F * FxSettings.flash(); var embers = CombatPalette.embers(cue); if (!cue.interruptible()) { ZonePainter.broken(floor, cue, open, left); }
         for (var crack : cue.cracks()) {
-            if (crack.from() > open) { continue; } float since = age - (cue.run() == 0 ? 0 : cue.run() * (float) SentinelCharge.reached(crack.from())), heat = Math.max(CombatCue.alight(since), .42F * (float) Math.exp(-since * .16)) * glare;
+            if (crack.from() > open) { continue; } float since = age - (cue.run() == 0 ? 0 : cue.run() * (float) SentinelCharge.reached(crack.from())), heat = Math.max(CombatCue.alight(since), cue.interruptible() ? .78F * (float) Math.exp(-since * .09) : .42F * (float) Math.exp(-since * .16)) * glare;
             strip(floor.tint(SOOT, .40F * left), crack, 2.6); strip(floor.tint(SOOT, .90F * left), crack, 1);
             if (heat > 0) { strip(floor.tint(new Vector3f(embers.tint()).lerp(embers.hot(), Math.min(1, heat * 1.5F)), Math.min(1, heat * 1.6F) * .85F * (1 - (float) crack.from() * .5F)), crack, .62); strip(floor.tint(new Vector3f(embers.hot()).lerp(WHITE, .5F), heat * heat * .8F * (1 - (float) crack.from())), crack, .26); }
         }

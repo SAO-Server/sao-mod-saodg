@@ -34,8 +34,8 @@ class RecoilTest {
     }
     @Test void aChargeThrowsTheViewAsideAndANearMissOnlyTugsAtIt() {
         var right = Recoil.rammed(blow(Style.BOSS, LANE), 1, 180, 1, 5); var left = Recoil.rammed(blow(Style.BOSS, LANE), -1, 180, 1, 5); assertEquals(-left.yaw(), right.yaw(), .01); assertEquals(-left.roll(), right.roll(), .01);
-        assertTrue(Math.abs(right.yaw()) > 3 * Math.abs(right.pitch()), "Sideways, not down the lane"); assertTrue(right.size() > Recoil.of(blow(Style.BOSS, LANE), 0, 4, 180, 1, 0).size());
-        var tug = Recoil.brushed(blow(Style.BOSS, LANE), 2.4, 180, 1, 5); assertTrue(tug.size() > 0 && tug.size() < right.size() * .6F); assertTrue(tug.yaw() * right.yaw() < 0, "Towards the lane, not away from it");
+        assertTrue(Math.abs(right.roll()) > 3 * Math.abs(right.pitch()), "Sideways, not down the lane"); assertTrue(right.yaw() > 0 != right.roll() < 0, "The head is wrenched round to the side the body goes past on"); assertTrue(right.size() > Recoil.of(blow(Style.BOSS, LANE), 0, 4, 180, 1, 0).size());
+        var tug = Recoil.brushed(blow(Style.BOSS, LANE), 2.4, 180, 1, 5); assertTrue(tug.size() > 0 && tug.size() < right.size() * .6F); assertTrue(tug.roll() * right.roll() < 0, "Towards the lane, not away from it");
         assertEquals(0, Recoil.rammed(blow(Style.BOSS, LANE), 1, 180, 0, 5).size());
     }
 }

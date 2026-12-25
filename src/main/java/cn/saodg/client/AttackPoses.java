@@ -39,23 +39,23 @@ final class AttackPoses {
         var ending = CombatEffectsClient.ending(enemy.getId());
         // The swing leaves just before the hit, so the arm and the blow arrive together.
         // A charge is not a swing: it digs in until the body really goes.
-        if (winding) { next = attack != 2 && CombatEffectsClient.landing(enemy.getId(), AttackPose.STRIKE_TICKS) ? AttackPose.Move.STRIKE : AttackPose.Move.WINDUP; }
+        if (winding) { next = attack != 2 && CombatEffectsClient.landing(enemy.getId(), attack < 0 && role >= 0 ? AttackPose.swing(AttackPose.Kind.values()[role]) : AttackPose.STRIKE_TICKS) ? AttackPose.Move.STRIKE : AttackPose.Move.WINDUP; }
         else if (attack == 3) { next = CombatEffectsClient.running(enemy.getId(), 0) > 0 ? AttackPose.Move.WINDUP : AttackPose.Move.STRIKE; }
         else if (state == 3) { next = before == AttackPose.Move.WINDUP || before == AttackPose.Move.STRIKE ? ending == CombatEffectsClient.Ending.CALLED_OFF ? AttackPose.Move.RECOVER : AttackPose.Move.REEL : before == AttackPose.Move.REST ? AttackPose.Move.RECOVER : before; }
         else if (attack == 4 || state == 2) { next = before == AttackPose.Move.WINDUP ? ending == CombatEffectsClient.Ending.CALLED_OFF ? AttackPose.Move.RECOVER : AttackPose.Move.STRIKE : before == AttackPose.Move.REST ? AttackPose.Move.RECOVER : before; }
         else if (before == AttackPose.Move.WINDUP && ending == CombatEffectsClient.Ending.LANDED) { next = AttackPose.Move.STRIKE; }
-        else if (before != AttackPose.Move.STRIKE || clock - track.since > AttackPose.STRIKE_TICKS + AttackPose.HOLD_TICKS) { next = AttackPose.Move.REST; }
+        else if (before != AttackPose.Move.STRIKE || clock - track.since > AttackPose.lasting(track.kind)) { next = AttackPose.Move.REST; }
         // Only a body that is not already drawing back again or still charging is thrown off its swing.
         if (!winding && attack != 3 && before != AttackPose.Move.RECOIL && CombatEffectsClient.thrownBack(enemy.getId())) { next = AttackPose.Move.RECOIL; }
         else if (before == AttackPose.Move.RECOIL && !winding && state == 0 && attack < 0 && clock - track.since <= AttackPose.RECOIL_TICKS) { next = before; }
-        if (next == before && (next == AttackPose.Move.STRIKE && clock - track.since > AttackPose.STRIKE_TICKS + AttackPose.HOLD_TICKS + AttackPose.SETTLE_TICKS
+        if (next == before && (next == AttackPose.Move.STRIKE && clock - track.since > AttackPose.lasting(track.kind) + AttackPose.SETTLE_TICKS
                 || next == AttackPose.Move.RECOIL && clock - track.since > AttackPose.RECOIL_TICKS
                 || next == AttackPose.Move.REEL && clock - track.since > AttackPose.REEL_TICKS)) { next = AttackPose.Move.RECOVER; }
         var kind = attack >= 0 && attack <= 3 ? new AttackPose.Kind[] {AttackPose.Kind.CLEAVE, AttackPose.Kind.SLAM, AttackPose.Kind.CHARGE, AttackPose.Kind.CHARGE}[attack]
                 : winding && role >= 0 ? AttackPose.Kind.values()[role] : track.kind;
         if (next != before || winding && kind != track.kind) { track.from = pose(track, 0); track.since = clock; track.move = next; track.kind = kind; }
-        // A charge holds its lunge for as long as the body is still moving.
-        if (attack == 3 && clock - track.since > AttackPose.STRIKE_TICKS + 2) { track.since = clock - (int) AttackPose.STRIKE_TICKS - 2; }
+        // A charge holds its lunge for as long as the body is still seen moving.
+        if ((attack == 3 || track.move == AttackPose.Move.STRIKE && track.kind == AttackPose.Kind.CHARGE && CombatEffectsClient.charging(enemy.getId())) && clock - track.since > AttackPose.STRIKE_TICKS + 2) { track.since = clock - (int) AttackPose.STRIKE_TICKS - 2; }
         float shown = CombatEffectsClient.windup(enemy.getId()); track.tension = shown >= 0 ? shown : attack == 3 ? 1 : Math.min(1, (clock - track.since) / 30F);
     }
     static AttackPose of(DungeonEnemy enemy, float partial) {
@@ -64,7 +64,7 @@ final class AttackPoses {
     /** See {@link AttackPose#press}. */
     static float press(DungeonEnemy enemy, float partial) {
         var track = TRACKS.get(enemy.getId()); if (track == null) { return 0; }
-        return AttackPose.press(track.move, clock - track.since + partial, track.tension) + (track.kind == AttackPose.Kind.CHARGE && track.move == AttackPose.Move.WINDUP ? AttackPose.dip(CombatEffectsClient.running(enemy.getId(), partial), CombatEffectsClient.STROKES, CombatEffectsClient.STROKE) : 0);
+        return AttackPose.press(track.move, track.move == AttackPose.Move.STRIKE ? Math.max(0, clock - track.since + partial - AttackPose.swing(track.kind) + AttackPose.STRIKE_TICKS) : clock - track.since + partial, track.tension) + (track.kind == AttackPose.Kind.CHARGE && track.move == AttackPose.Move.WINDUP ? AttackPose.dip(CombatEffectsClient.running(enemy.getId(), partial), CombatEffectsClient.STROKES, CombatEffectsClient.STROKE) : 0);
     }
     /** See {@link AttackPose#scrape}. */
     static float scrape(DungeonEnemy enemy, float partial) {

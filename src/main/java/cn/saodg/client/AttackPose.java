@@ -12,9 +12,15 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
     /** Arms down, open to a counter attack. */
     private static final AttackPose OPEN = new AttackPose(1, .16F, 0, .38F, -.12F, 0, .10F, -.05F, 0, -.10F, .10F), REELING = new AttackPose(1, -.34F, .18F, -.55F, -.75F, .25F, 1.05F, -.55F, -.2F, -1.15F, -.35F),
             BOUNCED = new AttackPose(1, -.24F, .42F, -.22F, -2.25F, .30F, .62F, -.35F, -.1F, -.62F, -.40F);
-    /** The arm of a lunge trails low in front while the body already steps back. It begins with that step, see LungeDash. */
-    private static final AttackPose DRAGGED = new AttackPose(1, .14F, .42F, .26F, -.70F, -.42F, .16F, -.42F, .16F, -.46F, .22F);
-    private static final float LET_GO = 5, DRAG_TICKS = 6;
+    /** The weapon of a lunge hangs low in front while the body walks back, heavily, one step at a time. It begins with the first step, see LungeDash. */
+    private static final AttackPose DRAGGED = new AttackPose(1, .30F, .34F, .40F, -.46F, -.30F, .14F, -.30F, .12F, -.34F, .22F);
+    private static final float LET_GO = 5, DRAG_TICKS = 13;
+    /** A cast that has gone off leaves its caster reeling from it, arms hanging wide; it is slow to find its feet. */
+    private static final AttackPose SPENT = new AttackPose(1, -.24F, .34F, .34F, -.30F, .20F, .78F, -.20F, -.15F, -.84F, .46F);
+    private static final float DRAW_DOWN = 3.2F, SPENT_AT = DRAW_DOWN + 1, SPENT_TICKS = 9;
+    /** A charge comes to rest with both feet dug in, thrown back against its own weight, one hand on the floor and the head already round to whoever it passed. */
+    private static final AttackPose BRAKED = new AttackPose(1, -.30F, .82F, .30F, .35F, .10F, .95F, -.75F, -.2F, -.70F, .78F);
+    private static final float BRAKE_AT = 5, BRAKE_TICKS = 7;
     static final float RAISE_TICKS = 7, STRIKE_TICKS = 2.2F, HOLD_TICKS = 6, SETTLE_TICKS = 9, REEL_TICKS = 13, RECOIL_TICKS = 11;
 
     /** @param age ticks in this move  @param tension how close the windup is to landing, 0 to 1 */
@@ -27,14 +33,24 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
                 float raised = out(age / RAISE_TICKS) * .88F + .12F * tension + COIL * coil(tension), shake = tension * tension * .035F * (float) Math.sin(time * 2.4F);
                 yield windup(kind).scaled(raised, shake);
             }
-            // A lunge goes back to where it came from, and the arm that struck comes last.
-            case STRIKE -> kind == Kind.THRUST && age >= LET_GO ? age < LET_GO + DRAG_TICKS ? strike(kind).to(DRAGGED, smooth((age - LET_GO) / 3.2F)) : DRAGGED.to(OPEN, smooth((age - LET_GO - DRAG_TICKS) / 5))
-                    : age < STRIKE_TICKS ? windup(kind).scaled(1 + COIL, 0).to(strike(kind), snap(age / STRIKE_TICKS)) : age < STRIKE_TICKS + HOLD_TICKS ? strike(kind) : strike(kind).to(OPEN, smooth((age - STRIKE_TICKS - HOLD_TICKS) / SETTLE_TICKS));
+            // What a body does with the weight of its own blow: a lunge walks home with its weapon low, a caster staggers, a charge has to stop itself.
+            case STRIKE -> kind == Kind.THRUST && age >= LET_GO ? age < LET_GO + DRAG_TICKS ? strike(kind).to(DRAGGED, smooth((age - LET_GO) / 3.2F)).heavy(step(age - LET_GO)) : DRAGGED.to(OPEN, smooth((age - LET_GO - DRAG_TICKS) / 5))
+                    : kind == Kind.CAST && age >= SPENT_AT ? age < SPENT_AT + SPENT_TICKS ? strike(kind).to(SPENT, out((age - SPENT_AT) / 2.6F)).heavy(.5F * (float) Math.sin((age - SPENT_AT) * .9F)) : SPENT.heavy(.5F * (float) Math.sin(SPENT_TICKS * .9F)).to(OPEN, smooth((age - SPENT_AT - SPENT_TICKS) / 6))
+                    : kind == Kind.CHARGE && age >= BRAKE_AT ? age < BRAKE_AT + BRAKE_TICKS ? strike(kind).to(BRAKED, out((age - BRAKE_AT) / 2.4F)) : BRAKED.to(OPEN, smooth((age - BRAKE_AT - BRAKE_TICKS) / 7))
+                    : age < swing(kind) ? windup(kind).scaled(1 + COIL, 0).to(strike(kind), snap(age / swing(kind))) : age < STRIKE_TICKS + HOLD_TICKS ? strike(kind) : strike(kind).to(OPEN, smooth((age - STRIKE_TICKS - HOLD_TICKS) / SETTLE_TICKS));
             case RECOVER -> OPEN.scaled(1, .03F * (float) Math.sin(time * .22F));
             case RECOIL -> { float t = age / RECOIL_TICKS; var thrown = strike(kind).to(BOUNCED, heavy(kind) ? .55F : 1); yield t < .2F ? strike(kind).to(thrown, out(t / .2F)) : thrown.to(OPEN, smooth((t - .2F) / .8F)); }
             case REEL -> { float t = age / REEL_TICKS; yield t < .22F ? NONE.to(REELING, out(t / .22F)) : REELING.to(OPEN, smooth((t - .22F) / .78F)); }
         };
     }
+    /** Ticks between letting go and landing. A caster has to pull its light down out of the air, which takes longer than a swing. */
+    static float swing(Kind kind) { return kind == Kind.CAST ? DRAW_DOWN : STRIKE_TICKS; }
+    /** Ticks after which a body that has struck may stand as if nothing had happened. */
+    static float lasting(Kind kind) { return switch (kind) { case THRUST -> LET_GO + DRAG_TICKS; case CAST -> SPENT_AT + SPENT_TICKS; case CHARGE -> BRAKE_AT + BRAKE_TICKS; default -> STRIKE_TICKS + HOLD_TICKS; }; }
+    /** How far it sinks into each of the three steps of a way back, 0 to 1. */
+    private static float step(float age) { return age <= 0 || age >= DRAG_TICKS ? 0 : (float) Math.abs(Math.sin(Math.PI * 3 * age / DRAG_TICKS)) * (1 - .5F * age / DRAG_TICKS); }
+    /** The same pose under more weight: the back bends, the head and the arm that struck go down with it. */
+    private AttackPose heavy(float by) { return new AttackPose(amount, lean + .10F * by, twist, nod + .10F * by, rightX + .10F * by, rightY, rightZ, leftX, leftY, leftZ, stride); }
     /** Most of the last coil shows in the body going down, see {@link #press}. */
     private static final float COIL = .14F;
     /** It is done before the strike leaves, however short the windup. */

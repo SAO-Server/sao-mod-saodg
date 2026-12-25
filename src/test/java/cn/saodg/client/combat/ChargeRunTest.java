@@ -23,6 +23,14 @@ class ChargeRunTest {
         }
         double last = ChargeRun.towards(ChargeRun.way(EXTENT, 9, LENGTH), 6) - ChargeRun.towards(ChargeRun.way(EXTENT, 8, LENGTH), 6); assertTrue(last > .5, "It still comes on in the last tick: " + last); assertEquals(2, ChargeRun.HOLD);
     }
+    @Test void theFaceFillsTheViewOnlyWhenTheBlowIsFelt() {
+        // One tick before the word of the server the body still has most of a run to go.
+        int hit = 10; double along = ChargeRun.way(EXTENT, hit, LENGTH), before = ChargeRun.towards(ChargeRun.way(EXTENT, hit - ChargeRun.WORD, LENGTH), along); assertTrue(along - ChargeRun.GAP - before > .5, "Left to go: " + (along - ChargeRun.GAP - before));
+    }
+    @Test void theViewIsTakenAlongAndGivenBack() {
+        assertEquals(0, ChargeRun.drawn(0)); assertEquals(0, ChargeRun.drawn(ChargeRun.HOLD - 1)); assertEquals(1, ChargeRun.drawn(ChargeRun.HOLD + 2.5F)); assertEquals(0, ChargeRun.drawn(ChargeRun.HOLD + 9)); assertEquals(0, ChargeRun.drawn(-500)); assertEquals(0, ChargeRun.drawn(1.0E9F));
+        for (float age = 0; age < 14; age += .1F) { assertTrue(Math.abs(ChargeRun.drawn(age + .1F) - ChargeRun.drawn(age)) < .06F, "It never jerks, at " + age); }
+    }
     @Test void everyoneIsThrownToTheSideTheyStandOn() {
         assertEquals(1, ChargeRun.side(.6, 3)); assertEquals(-1, ChargeRun.side(-.6, 3)); assertEquals(ChargeRun.side(.05, 8), ChargeRun.side(-.05, 8), "In the very middle all clients agree"); assertNotEquals(ChargeRun.side(0, 8), ChargeRun.side(0, 9));
     }

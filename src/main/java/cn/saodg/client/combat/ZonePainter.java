@@ -104,21 +104,15 @@ final class ZonePainter {
      * own shadow, some leaning to the sky, all of them darker than a warning. {@code open} is how far it has broken up already.
      */
     static void broken(Drape floor, CombatCue cue, float open, float left) {
-        var zone = cue.effect.zone(); double extent = zone.extent(); boolean lane = zone.shape() == AttackZone.Shape.LANE; double half = lane ? zone.width() : zone.shape() == AttackZone.Shape.CONE ? zone.width() : Math.PI; int rows = Mth.clamp((int) Math.ceil(extent / .85), 3, 12);
-        for (int row = 0; row < rows; row++) {
-            if ((row + .5) / rows > open) { break; }
-            double near = extent * row / rows, far = extent * (row + 1) / rows, round = lane ? 2 * half : 2 * half * (near + far) / 2; int count = Math.max(1, (int) Math.round(round / (.8 + .3 * luck(cue, row, 1))));
-            for (int i = 0; i < count; i++) {
-                double own = luck(cue, row * 97 + i, 2), whole = Mth.clamp((left * 1.5 - .45 + .5 * own) * 1.8, 0, 1); if (whole <= 0) { continue; }
-                double from = 2.0 * i / count - 1, to = 2.0 * (i + 1) / count - 1, gap = .10 * luck(cue, row * 97 + i, 3), in = near + .05 + gap, out = far - .02 - (row + 1 == rows ? .25 * own * own : gap); boolean sky = own > .62;
-                floor.tint(sky ? STONE : INK, 1); double alpha = whole * (sky ? .34 : .42 + .30 * own), rim = 1 / Math.max(6, round * 9);
-                if (lane) { floor.quad((from + rim) * half, in, alpha, (to - rim) * half, in + gap, alpha, (to - rim) * half, out, alpha, (from + rim) * half, out - gap, alpha); continue; }
-                int parts = Math.max(1, (int) Math.ceil((to - from) * half * far / .9));
-                for (int part = 0; part < parts; part++) {
-                    double a = (from + rim + (to - from - 2 * rim) * part / parts) * half, b = (from + rim + (to - from - 2 * rim) * (part + 1) / parts) * half;
-                    floor.quad(Math.sin(a) * in, Math.cos(a) * in, alpha, Math.sin(b) * in, Math.cos(b) * in, alpha, Math.sin(b) * out, Math.cos(b) * out, alpha, Math.sin(a) * out, Math.cos(a) * out, alpha);
-                }
-            }
+        var zone = cue.effect.zone(); double extent = zone.extent(); boolean lane = zone.shape() == AttackZone.Shape.LANE; double half = zone.shape() == AttackZone.Shape.CIRCLE ? Math.PI : zone.width(), area = lane ? 2 * half * extent : half * extent * extent; int plates = Mth.clamp((int) Math.round(area / .62), 8, 190);
+        for (int i = 0; i < plates; i++) {
+            // Spread evenly, but along no line and no circle: broken stone knows no pattern.
+            double far = (i + .5) / plates, across = 2 * ((i * .6180340 + luck(cue, 1, 9)) % 1) - 1, own = luck(cue, i, 2), size = .30 + .30 * luck(cue, i, 3) * luck(cue, i, 4); far = lane ? far * extent : Math.sqrt(far) * extent; far += (luck(cue, i, 5) - .5) * .5;
+            double side = lane ? across * half : Math.sin(across * half) * far, along = lane ? far : Math.cos(across * half) * far; if (far / extent > open || zone.distance(side, along) > -size * .75) { continue; }
+            double whole = Mth.clamp((left * 1.5 - .45 + .5 * own) * 1.8, 0, 1); if (whole <= 0) { continue; }
+            boolean sky = own > .66; floor.tint(sky ? STONE : INK, 1); double alpha = whole * (sky ? .30 : .30 + .34 * luck(cue, i, 6)), turn = luck(cue, i, 7) * Math.PI * 2; double[][] corner = new double[5][];
+            for (int k = 0; k < 5; k++) { double at = turn + (k + .7 * (luck(cue, i * 5 + k, 8) - .5)) * Math.PI * 2 / 5, out = size * (.62 + .60 * luck(cue, i * 5 + k, 10)); corner[k] = new double[] {side + Math.sin(at) * out, along + Math.cos(at) * out}; }
+            floor.quad(corner[0][0], corner[0][1], alpha, corner[1][0], corner[1][1], alpha, corner[2][0], corner[2][1], alpha, corner[3][0], corner[3][1], alpha); floor.quad(corner[0][0], corner[0][1], alpha, corner[3][0], corner[3][1], alpha, corner[4][0], corner[4][1], alpha, corner[4][0], corner[4][1], alpha);
         }
     }
     private static double luck(CombatCue cue, int at, int salt) { return Math.floorMod(Mth.murmurHash3Mixer(cue.seed * 31 + at * 7919 + salt * 104729), 1000) / 1000.0; }

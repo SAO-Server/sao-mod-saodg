@@ -139,7 +139,7 @@ final class CombatCue {
     List<ZoneShapes.Cell> cells() { return cells == null ? cells = ZoneShapes.cells(effect.zone(), ZonePainter.CELL, seed) : cells; }
     List<ZoneShapes.Wall> walls() { return walls == null ? walls = ZoneShapes.walls(effect.zone(), ZonePainter.CELL) : walls; }
     /** A discharge breaks no stone: it burns the seams it ran through. */
-    List<ZoneShapes.Crack> cracks() { return cracks == null ? cracks = interruptible() ? ZoneShapes.seams(walls(), seed) : ZoneShapes.cracks(effect.zone(), seed) : cracks; }
+    List<ZoneShapes.Crack> cracks() { return cracks == null ? cracks = interruptible() ? ZoneShapes.seams(effect.zone(), bolts()) : ZoneShapes.cracks(effect.zone(), seed) : cracks; }
     List<List<double[]>> bolts() { return bolts == null ? bolts = ZoneShapes.bolts(effect.zone(), walls(), 9, seed) : bolts; }
     /** Ticks until a charge lets go, negative once it runs and NaN for everything else. It digs in for a moment after the warning has ended. */
     float running(int clock, float partial) {

@@ -63,10 +63,14 @@ public final class BlastLight {
         float heat = progress * progress; var color = mix(colors.tint(), colors.hot(), heat); if (!GlowPass.collecting()) { edge(); }
         var source = client.level.getEntity(effect.entity()); if (source == null) { return; }
         if (cue.interruptible()) {
-            // In the last two ticks it lets go of the light, which drops into the floor where the blow comes out.
-            var orb = CombatEffectsClient.orb(source, partial).subtract(camera); double fallen = cue.mode == CombatCue.Mode.WINDUP ? Mth.clamp(1 - (cue.length() - age) / 2, 0, 1) : 0; if (fallen <= 0) { gathering(orb, color); return; }
-            var aim = origin.add(0, .12, 0); double far = fallen * fallen, tail = Math.max(0, fallen - .55); tail *= tail; var at = falling(orb, aim, far); GlowPass.light(at, 3.2, color, .9 * opacity);
-            brush.with(LightBrush.STREAK, cue.seed).streak(falling(orb, aim, tail), at, .02, .30, color, 0, .9F * opacity, 0); brush.with(LightBrush.ORB, cue.seed).disc(at, 1.2 - .75 * far, mix(color, WHITE, .5 * far), .95F * opacity);
+            // In the last three ticks both hands drag the light down out of the air and into the floor, where the blow comes out.
+            var orb = CombatEffectsClient.orb(source, partial).subtract(camera); double fallen = cue.mode == CombatCue.Mode.WINDUP ? Mth.clamp(1 - (cue.length() - age) / 3, 0, 1) : 0; if (fallen <= 0) { gathering(orb, color); return; }
+            var aim = origin.add(0, .12, 0); var feet = source.getPosition(partial).subtract(camera); var ahead = new Vec3(aim.x - feet.x, 0, aim.z - feet.z); ahead = ahead.lengthSqr() < .04 ? source.getViewVector(partial).multiply(1, 0, 1).normalize() : ahead.normalize(); var beside = new Vec3(-ahead.z, 0, ahead.x);
+            var at = dragged(orb, feet, ahead, aim, fallen); GlowPass.light(at, 3.4, color, opacity); float power = .95F * opacity;
+            // It leaves a torn trail, and two thick strands tie it to the hands that pull.
+            brush.with(LightBrush.STREAK, cue.seed); for (int i = 0; i < 4; i++) { double from = Math.max(0, fallen - .12 * (4 - i)), to = Math.max(0, fallen - .12 * (3 - i)); if (to > from) { brush.streak(dragged(orb, feet, ahead, aim, from), dragged(orb, feet, ahead, aim, to), .05 + .06 * i, .11 + .06 * i, color, power * i / 4, power * (i + 1) / 4, i); } }
+            var palms = palms(feet, ahead, fallen); for (int side = -1; side <= 1; side += 2) { var palm = palms.add(beside.scale(.30 * side)); brush.with(LightBrush.STREAK, cue.seed + side * 9).streak(palm, at, .035, .10, mix(color, WHITE, .35), power, power, 0); brush.streak(palm, at, .012, .035, WHITE, power, power, 3); }
+            brush.with(LightBrush.ORB, cue.seed).disc(at, 1.2 - .55 * fallen * fallen, mix(color, WHITE, .5 * fallen), power);
         }
         else if (cue.mode == CombatCue.Mode.WINDUP) {
             // One gleam just before the blow: the moment to act, readable without looking at the floor.
@@ -79,7 +83,12 @@ public final class BlastLight {
             brush.streak(at, at.add(up.scale(wide * .55)), .045, .002, PALE, power, 0, 5); brush.streak(at, at.add(up.scale(-wide * .55)), .045, .002, PALE, power, 0, 7);
         }
     }
-    private static Vec3 falling(Vec3 from, Vec3 to, double share) { return from.lerp(to, share).add(0, .7 * Math.sin(Math.PI * share), 0); }
+    /** Where the hands of a casting body are while its arms come down, see AttackPose. */
+    private static Vec3 palms(Vec3 feet, Vec3 ahead, double share) { double arm = Mth.lerp(lazy(share), 2.70, .95); return feet.add(0, 1.38 - Math.cos(arm) * .72, 0).add(ahead.scale(Math.sin(arm) * .72 + .12)); }
+    /** The light goes with the hands at first and is flung out of them into the floor at the end. */
+    private static Vec3 dragged(Vec3 orb, Vec3 feet, Vec3 ahead, Vec3 aim, double share) {
+        var held = palms(feet, ahead, share).add(ahead.scale(.45)); var way = orb.lerp(held, lazy(share * 2.4)); double flung = Mth.clamp((share - .42) / .58, 0, 1); return way.lerp(aim, flung * flung);
+    }
     /** A cast that can be stopped: a boiling core that feeds on strands of light pulled in from around it. */
     private void gathering(Vec3 at, Vector3f color) {
         brush.with(LightBrush.ORB, cue.seed).disc(at, .55 + .65 * progress, color, .95F * opacity); GlowPass.light(at, 2.2 + progress, color, (.35 + .55 * progress) * opacity);
@@ -163,11 +172,12 @@ public final class BlastLight {
         sparks(point(0, tip, 1), effect.point(0, 1).subtract(effect.origin()), 12, .5, .04, 12, SPARK, 50, 0);
     }
 
-    /** The same end of a lunge for whoever it hit: a fist in the face, not a light at their feet. */
+    /**
+     * The same end of a lunge for whoever it hit: a fist in the face, three fingers across the view, and nothing on the attacker that
+     * could be taken for a hit of their own. Where it came from shows on the edge of the picture, see {@link HurtEdge}.
+     */
     private void struck(Vec3 fist) {
-        var client = this.client.gameRenderer.getMainCamera(); var look = new Vec3(client.getLookVector()); var up = new Vec3(client.getUpVector()); var left = new Vec3(client.getLeftVector()); float glare = .30F + .70F * flash;
-        HitStar.paint(brush, fist, up.scale(-.8).subtract(left.scale(.6)), .24, weight(), age, HitStar.HOLD, .4F + .6F * glare, cue.seed);
-        if (age < 5) { float rest = 1 - age / 5; brush.with(LightBrush.RING, cue.seed + 29).ring(fist, left, up, .08 + .30 * ease(age / 3), .02 + .02 * age / 5, mix(PALE, colors.blast(), .45), rest * rest * .75F); }
+        var client = this.client.gameRenderer.getMainCamera(); var look = new Vec3(client.getLookVector()); var up = new Vec3(client.getUpVector()); var left = new Vec3(client.getLeftVector());
         // Three fingers across the view, from the shoulder the arm came over down to the other side, and gone after two ticks.
         for (int i = 0; i < 3; i++) {
             float t = age - i * .18F; if (t <= 0 || t >= 2.6F) { continue; } double lift = .16 - i * .15, head = ease(t / 1.1), tail = lazy((t - .7) / 1.9); int parts = 6; float power = Math.min(1, 2.6F - t);
@@ -176,7 +186,7 @@ public final class BlastLight {
                 brush.with(LightBrush.STREAK, cue.seed + i * 5).streak(a, b, wide, wide, mix(colors.blast(), PALE, .30 + .5 * k / parts), power * .85F * k / parts, power * .85F * (k + 1) / parts, from * 4);
             }
         }
-        var random = random(53); int count = FxSettings.pieces(20) + FxSettings.extra(8);
+        var random = random(53); int count = FxSettings.pieces(9) + FxSettings.extra(4);
         for (int i = 0; i < count && brush.room(); i++) {
             double turn = random.nextDouble() * Math.PI * 2, speed = .05 + .09 * random.nextDouble(); var go = left.scale(Math.cos(turn) * speed).add(up.scale(Math.sin(turn) * speed * .8 + .03)).add(look.scale(.03 * random.nextDouble())); float lasts = 4 + 5 * random.nextFloat(), t = age - random.nextFloat() * .6F; if (t <= 0 || t >= lasts) { continue; }
             float share = t / lasts; brush.with(LightBrush.STREAK, i).streak(flight(fist, go, .012, Math.max(0, t - 1.1), fist.y - 1.3), flight(fist, go, .012, t, fist.y - 1.3), .001, .007 + .006 * random.nextDouble(), share < .3 ? PALE : SPARK, 0, 1 - share * share, i);
@@ -259,31 +269,41 @@ public final class BlastLight {
     }
 
     /**
-     * A body at full speed runs into someone: red and white at their chest, held as long as the body stands still there, then torn
-     * off to the side they are thrown to.
+     * A body at full speed runs into someone: a star on them in the red of the attack, held as long as the body stands still there,
+     * then torn off to the side they are thrown to. Whoever is hit sees the shoulder itself, on one side of their view and hiding
+     * nothing in the middle of it, and afterwards only the wind of the body going past there.
      */
     private void ram(ChargeRun.Hit hit, int clock) {
         float t = clock - hit.clock() + partial, held = Math.max(0, t - ChargeRun.HOLD); if (t < 0 || t > 16) { return; }
-        var at = hit.own() ? hit.at() : hit.at().subtract(camera); double size = hit.own() ? .20 : 1; float rest = (float) Math.exp(-held * .8), glare = .30F + .70F * flash; var aside = effect.point(hit.side(), 0).subtract(effect.origin()); var up = new Vec3(0, 1, 0);
+        var at = hit.own() ? hit.at() : hit.at().subtract(camera); double size = hit.own() ? .20 : .8; float rest = (float) Math.exp(-held * .8), glare = .30F + .70F * flash; var aside = effect.point(hit.side(), 0).subtract(effect.origin()); var up = new Vec3(0, 1, 0);
         GlowPass.light(at, 5.5, colors.blast(), 1.9 * rest * (.4F + .6F * flash)); if (t < 7) { GlowPass.warp(at, size * (.5 + 2.2 * ease(t / 6)), 6 * Math.pow(1 - t / 7, 1.5)); }
-        if (rest > .02F) {
+        if (!hit.own() && rest > .02F) {
             brush.with(LightBrush.RAYS, cue.seed).disc(at, size * (.85 + .55 * ease(t / 2)), colors.blast(), rest * glare * .45F);
         }
-        if (t < 7) { float left = 1 - t / 7; brush.with(LightBrush.RING, cue.seed + 3).ring(at, aside, up, size * (.25 + 1.25 * ease(t / 5)), size * (.07 + .10 * t / 7), mix(PALE, colors.blast(), .5 + .5 * t / 7), left * left * .85F); }
-        HitStar.paint(brush, at, aside.add(0, .35, 0).normalize(), hit.own() ? .23 : 1.25, 1, t, ChargeRun.HOLD, .4F + .6F * glare, cue.seed);
+        if (!hit.own() && t < 7) { float left = 1 - t / 7; brush.with(LightBrush.RING, cue.seed + 3).ring(at, aside, up, size * (.25 + 1.25 * ease(t / 5)), size * (.07 + .10 * t / 7), mix(PALE, colors.blast(), .5 + .5 * t / 7), left * left * .85F); }
+        if (hit.own()) { swept(hit, at, held); return; }
+        HitStar.paint(brush, colors, at, aside.add(0, .35, 0).normalize(), .95, 1, t, ChargeRun.HOLD, .4F + .6F * glare, cue.seed);
         // Torn off sideways once it lets go of them.
-        var random = random(140); int torn = FxSettings.pieces(16) + FxSettings.extra(8);
+        var random = random(140); int torn = FxSettings.pieces(8) + FxSettings.extra(4);
         for (int i = 0; i < torn && brush.room(); i++) {
             float late = random.nextFloat() * 1.2F, lasts = 3.5F + 3 * random.nextFloat(), age = held - late; double high = (random.nextDouble() - .5) * 1.3 * size, ahead = random.nextDouble() * .5 * size, far = size * (1.2 + 2.4 * random.nextDouble()); if (age <= 0 || age >= lasts) { continue; }
             var from = at.add(0, high, 0).add(effect.point(0, ahead).subtract(effect.origin())); double head = ease(age / 2.2), tail = lazy(age / lasts); float power = 1 - age / lasts;
             brush.with(LightBrush.STREAK, cue.seed + i * 13).streak(from.add(aside.scale(far * tail)).add(0, high * tail, 0), from.add(aside.scale(far * head)).add(0, high * head, 0), .003, (i % 3 == 0 ? .05 : .025) * size, mix(colors.blast(), PALE, random.nextDouble()), 0, power * .9F, i);
         }
-        // Further off than the star: a grain right before the eye is a brick.
-        sparks(hit.own() ? at.scale(2.4) : at, aside.add(0, .35, 0).normalize(), hit.own() ? 26 : 40, hit.own() ? .34 : .58, .045, 13, SPARK, 150, t < age ? age - t : 0);
+        sparks(at, aside.add(0, .35, 0).normalize(), 20, .58, .045, 13, SPARK, 150, t < age ? age - t : 0);
+    }
+    /** The wind and the splinters that a passing body drags along beside this player's head: down the lane, on its own side, thin. */
+    private void swept(ChargeRun.Hit hit, Vec3 at, float held) {
+        if (held <= 0 || held > 8) { return; } var random = random(140); var on = effect.point(0, 1).subtract(effect.origin()); var past = effect.point(-hit.side(), 0).subtract(effect.origin()); int count = FxSettings.pieces(9) + FxSettings.extra(5);
+        for (int i = 0; i < count && brush.room(); i++) {
+            float late = random.nextFloat() * 2.2F, lasts = 2.6F + 2 * random.nextFloat(), age = held - late; double high = (random.nextDouble() - .62) * .9, out = .42 + .55 * random.nextDouble(), from = -2.6 + .8 * random.nextDouble(); if (age <= 0 || age >= lasts) { continue; }
+            var root = past.scale(out).add(0, high, 0); double head = from + 1.5 * age, tail = head - 1.1 * Math.min(1, age); float power = (float) Math.sin(Math.PI * age / lasts); boolean hot = i % 3 == 0;
+            brush.with(LightBrush.STREAK, cue.seed + i * 13).streak(root.add(on.scale(tail)), root.add(on.scale(head)), .001, hot ? .010 : .006, hot ? mix(colors.blast(), PALE, .5) : WIND, 0, power * (hot ? .8F : .5F), i);
+        }
     }
     /** Where a blow that strikes a whole area met someone in it. */
     private void wound(HitStar.Wound wound, int clock) {
-        float t = clock - wound.clock() + partial; double size = wound.own() ? .22 + .08 * weight() : cue.boss() ? .95 : .60; HitStar.paint(brush, wound.own() ? wound.at() : wound.at().subtract(camera), wound.way(), size, weight(), t, HitStar.HOLD, .4F + .6F * (.30F + .70F * flash), cue.seed + wound.id());
+        float t = clock - wound.clock() + partial; double size = cue.boss() ? .70 : .46; HitStar.paint(brush, colors, wound.at().subtract(camera), wound.way(), size, weight(), t, HitStar.HOLD, .4F + .6F * (.30F + .70F * flash), cue.seed + wound.id());
     }
     /** How heavy this blow is, 0 to 1. */
     private double weight() { return Mth.clamp((Recoil.weight(effect) - .8) / 1.2, 0, 1); }

@@ -62,6 +62,8 @@ public final class CombatEffectsClient {
         for (var cue : CUES.values()) { if (cue.mode == CombatCue.Mode.WINDUP && cue.effect.entity() == entity) { return cue.length() - cue.age(clock, 0) <= ticks; } }
         return false;
     }
+    /** Whether this boss is still seen running, which goes on for a moment after the server has it standing. */
+    public static boolean charging(int entity) { return ChargeRun.running(entity); }
     /** Ticks until this boss lets go for its charge, negative while it runs, NaN when it has none. */
     public static float running(int entity, float partial) {
         for (var cue : CUES.values()) { if (cue.effect.entity() == entity && (cue.mode == CombatCue.Mode.WINDUP || cue.mode == CombatCue.Mode.DASH)) { float due = cue.running(clock, partial); if (!Float.isNaN(due)) { return due; } } }
@@ -114,14 +116,14 @@ public final class CombatEffectsClient {
         return new Vec3(look.x * ahead + left.x * side + up.x * high, look.y * ahead + left.y * side + up.y * high, look.z * ahead + left.z * side + up.z * high);
     }
     private static void observe(ClientLevel current) {
-        if (level != current) { level = current; CUES.clear(); SHELLS.clear(); ENDINGS.clear(); THROWN_BACK.clear(); SwingSounds.clear(); BlastChip.clear(); LungeDash.clear(); ChargeRun.clear(); shake = 0; recoil = Recoil.NONE; hurt = 0; }
+        if (level != current) { level = current; CUES.clear(); SHELLS.clear(); ENDINGS.clear(); THROWN_BACK.clear(); SwingSounds.clear(); BlastChip.clear(); LungeDash.clear(); ChargeRun.clear(); HurtEdge.clear(); shake = 0; recoil = Recoil.NONE; hurt = 0; }
     }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) { return; }
         var client = Minecraft.getInstance(); observe(client.level);
         if (client.level == null || client.isPaused()) { return; }
-        clock++; struck(client); wounded(client.level); BlastChip.tidy();
+        clock++; HurtEdge.tick(clock); struck(client); wounded(client.level); BlastChip.tidy();
         for (var iterator = CUES.values().iterator(); iterator.hasNext();) {
             var cue = iterator.next(); cue.expire(clock);
             if (cue.finished(clock)) { iterator.remove(); continue; }
@@ -148,6 +150,7 @@ public final class CombatEffectsClient {
     }
 
     @SubscribeEvent public static void camera(ViewportEvent.ComputeCameraAngles event) {
+        float turned = ChargeRun.turned(clock + (float) event.getPartialTick()); if (turned != 0) { event.setYaw(event.getYaw() + turned); }
         float thrown = Recoil.swing(clock - recoil.start() + (float) event.getPartialTick());
         if (thrown != 0) { event.setPitch(event.getPitch() + recoil.pitch() * thrown); event.setYaw(event.getYaw() + recoil.yaw() * thrown); event.setRoll(event.getRoll() + recoil.roll() * thrown); }
         float age = clock - shakeStart + (float) event.getPartialTick(); if (shake <= 0 || age >= SHAKE_TICKS) { return; }
@@ -164,12 +167,18 @@ public final class CombatEffectsClient {
             boolean landing = cue.mode == CombatCue.Mode.IMPACT && cue.age(clock, 0) <= 4 || cue.mode == CombatCue.Mode.DASH; double[] at = local(cue.effect, player.position());
             if (landing && cue.effect.zone().distance(at[0], at[1]) < .7 && (blow == null || Recoil.weight(cue.effect) > Recoil.weight(blow.effect))) { blow = cue; }
         }
-        if (blow == null) { return; } double[] at = local(blow.effect, player.position());
+        if (blow == null) { return; } double[] at = local(blow.effect, player.position()); came(client, blow, player);
         // A charge stands still at whoever it hits for two ticks, and so does the picture; then it throws them aside.
         if (blow.mode == CombatCue.Mode.DASH) { ChargeRun.struck(blow, player, clock); feel(Recoil.rammed(blow.effect, ChargeRun.side(at[0], blow.seed), player.getYRot(), FxSettings.shake(), clock + ChargeRun.HOLD)); return; }
         if (blow.effect.zone().shape() == AttackZone.Shape.LANE) { blow.felt = seen(.62, -.20, .07); }
-        if (blow.felt == null) { wound(blow, player, at, seen(.90, -.24, .04)); }
+        // From inside nothing marks the attacker. Only whoever watches themself from outside sees where on their body it landed.
+        if (!client.options.getCameraType().isFirstPerson()) { wound(blow, player, at); }
         feel(Recoil.of(blow.effect, at[0], at[1], player.getYRot(), FxSettings.shake(), clock));
+    }
+    /** Shows on the edge of the picture where a blow came from: a slam from its middle, everything else from whoever dealt it. */
+    private static void came(Minecraft client, CombatCue blow, net.minecraft.world.entity.player.Player player) {
+        var from = blow.effect.origin().subtract(player.position()); var source = client.level.getEntity(blow.effect.entity()); if (from.horizontalDistanceSqr() < .36 && source != null) { from = source.position().subtract(player.position()); }
+        if (blow.mode == CombatCue.Mode.DASH) { from = blow.effect.point(0, -1).subtract(blow.effect.origin()); } HurtEdge.add(from.x, from.z, clock);
     }
     /** The same for everybody else in sight, as far as it shows on them. */
     private static void wounded(ClientLevel level) {
@@ -177,15 +186,14 @@ public final class CombatEffectsClient {
             if (cue.mode != CombatCue.Mode.IMPACT || cue.age(clock, 0) > 4) { continue; }
             for (var player : level.players()) {
                 if (player == Minecraft.getInstance().player || player.hurtTime <= 0 || player.hurtTime < player.hurtDuration - 1 || cue.wounds.stream().anyMatch(wound -> wound.id() == player.getId())) { continue; }
-                double[] at = local(cue.effect, player.position()); if (cue.effect.zone().distance(at[0], at[1]) < .7) { wound(cue, player, at, null); }
+                double[] at = local(cue.effect, player.position()); if (cue.effect.zone().distance(at[0], at[1]) < .7) { wound(cue, player, at); }
             }
         }
     }
-    /** @param view where they see it themselves, from the eye, null for everyone who looks at them */
-    private static void wound(CombatCue cue, net.minecraft.world.entity.player.Player player, double[] at, Vec3 view) {
+    private static void wound(CombatCue cue, net.minecraft.world.entity.player.Player player, double[] at) {
         var way = Recoil.way(cue.effect, at[0], at[1]); var chest = player.position().add(0, player.getBbHeight() * .62, 0).subtract(way.scale(player.getBbWidth() * .5));
         // Out of the floor it goes up, everything else is swung down.
-        var gone = way.add(0, cue.effect.zone().shape() == AttackZone.Shape.CIRCLE ? .9 : -.45, 0).normalize(); cue.wounds.add(new HitStar.Wound(player.getId(), view != null ? view : chest, gone, clock, view != null));
+        var gone = way.add(0, cue.effect.zone().shape() == AttackZone.Shape.CIRCLE ? .9 : -.45, 0).normalize(); cue.wounds.add(new HitStar.Wound(player.getId(), chest, gone, clock));
     }
     /** The stronger of two throws of the view wins. */
     private static void feel(Recoil next) { if (next.size() >= recoil.size() * Math.abs(Recoil.swing(clock - recoil.start()))) { recoil = next; } }
@@ -265,6 +273,18 @@ public final class CombatEffectsClient {
             for (int i = 0; i < count(3); i++) { debris(level, cue, side * cue.effect.zone().width() * (.4 + RANDOM.nextDouble() * .4), front, new Vec3(side * .12, 0, -.04), .16 + RANDOM.nextDouble() * .16, i == 0 ? .12F + RANDOM.nextFloat() * .12F : .05F + RANDOM.nextFloat() * .05F); }
             for (int i = 0; i < count(3); i++) { dust(level, cue, side * (.35 + RANDOM.nextDouble() * .5), front, new Vec3(side * (.10 + RANDOM.nextDouble() * .16), 0, -.05), .02 + RANDOM.nextDouble() * .08, .42F + RANDOM.nextFloat() * .42F, .85F, 16 + RANDOM.nextInt(16), .35F); }
         }
+    }
+    /** A charge that comes to rest digs both feet in: what lies on the floor goes on without it. @param age ticks since it began to brake */
+    static void skid(ClientLevel level, CombatCue cue, double side, double along, int age) {
+        double left = Math.max(0, 1 - age / 5.0); if (left <= 0) { return; }
+        for (int i = 0, count = count((int) Math.ceil(12 * left)); i < count; i++) { double out = RANDOM.nextDouble() * 2 - 1; dust(level, cue, side + out * .55, along + .35, new Vec3(out * .20, 0, .10 + RANDOM.nextDouble() * .26 * left), .02 + RANDOM.nextDouble() * .09, .40F + RANDOM.nextFloat() * .55F, .88F, 16 + RANDOM.nextInt(14), .15F); }
+        for (int i = 0, count = count((int) Math.ceil(7 * left)); i < count; i++) { double out = RANDOM.nextDouble() * 2 - 1; debris(level, cue, side + out * .45, along + .4, new Vec3(out * .12, 0, .10 + RANDOM.nextDouble() * .18), .14 + RANDOM.nextDouble() * .18, .05F + RANDOM.nextFloat() * .13F); }
+    }
+    /** It went past: the floor beside whoever stepped aside is swept along with it. */
+    static void gust(ClientLevel level, CombatCue cue, double side, double along) {
+        double sign = side < 0 ? -1 : 1, flank = sign * Math.min(Math.abs(side) - .45, cue.effect.zone().width() * .9);
+        for (int i = 0, count = count(14); i < count; i++) { dust(level, cue, flank + (RANDOM.nextDouble() - .5) * .5, along - 1.6 + RANDOM.nextDouble() * 2.6, new Vec3(sign * (.02 + RANDOM.nextDouble() * .07), 0, .22 + RANDOM.nextDouble() * .24), .03 + RANDOM.nextDouble() * .11, .30F + RANDOM.nextFloat() * .40F, .80F, 12 + RANDOM.nextInt(10), .1F); }
+        for (int i = 0, count = count(6); i < count; i++) { debris(level, cue, flank, along - 1 + RANDOM.nextDouble() * 1.6, new Vec3(sign * .03, 0, .16 + RANDOM.nextDouble() * .16), .16 + RANDOM.nextDouble() * .16, .05F + RANDOM.nextFloat() * .08F); }
     }
     /** One foot of a boss about to charge drags back over the floor, see {@link cn.saodg.client.AttackPoses}, and throws up what lies there. When it lets go, more of it. */
     private static void scrape(ClientLevel level, CombatCue cue) {

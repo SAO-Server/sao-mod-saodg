@@ -54,10 +54,10 @@ final class ZoneShapes {
         } }
         return result;
     }
-    /** What a discharge leaves of the cell walls: whole near the middle, with more and more of them missing towards the edge. */
-    static List<Crack> seams(List<Wall> walls, int seed) {
-        var result = new ArrayList<Crack>(); var random = new Random(seed * 31L + 13);
-        for (var wall : walls) { double wide = .075 - .045 * wall.sweep(); if (random.nextDouble() > .18 + .75 * wall.sweep()) { result.add(new Crack(wall.side(), wall.along(), wall.toSide(), wall.toAlong(), wide, wide, wall.sweep())); } }
+    /** What a discharge burns into the floor: the ways its lightning took, whole from the middle to the edge and thinner on the way there. */
+    static List<Crack> seams(AttackZone zone, List<List<double[]>> bolts) {
+        var result = new ArrayList<Crack>();
+        for (var way : bolts) { for (int i = 0; i + 1 < way.size(); i++) { var a = way.get(i); var b = way.get(i + 1); double from = zone.sweep(a[0], a[1]), to = zone.sweep(b[0], b[1]); result.add(new Crack(a[0], a[1], b[0], b[1], .15 - .10 * from, .15 - .10 * to, Math.min(from, to))); } }
         return result;
     }
     /** Ways of lightning along the cell walls, from the middle out to the edge. Each one is a list of corners {side, along}. */

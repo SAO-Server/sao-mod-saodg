@@ -37,13 +37,14 @@ record Recoil(float pitch, float yaw, float roll, int start) {
         return new Recoil((float) -ahead * power, (float) right * power * .55F, (float) -right * power * .9F, clock);
     }
     /**
-     * A charge throws whoever it hits off its shoulder, not down its lane: the view goes over to one side, far more than any other
-     * blow does. It starts once the body has stood still at them, see {@link ChargeRun#HOLD}.
+     * A charge throws whoever it hits off its shoulder, not down its lane: the view tips over to one side, far more than after any
+     * other blow, while the head is wrenched round to the side where the body goes past, see {@link ChargeRun#turned}. It starts once
+     * that body has stood still at them, see {@link ChargeRun#HOLD}.
      * @param side where to, as seen by the charge
      */
-    static Recoil rammed(CombatEffect effect, int side, float yaw, float strength, int clock) { return thrown(effect.point(side, .30).subtract(effect.origin()).normalize(), yaw, DEGREES * weight(effect) * strength, clock); }
+    static Recoil rammed(CombatEffect effect, int side, float yaw, float strength, int clock) { var tipped = thrown(effect.point(side, .30).subtract(effect.origin()).normalize(), yaw, DEGREES * weight(effect) * strength, clock); return new Recoil(tipped.pitch, -tipped.yaw * .35F, tipped.roll, clock); }
     /** It went past: the air it drags along tugs at the view for a moment, towards the lane. */
-    static Recoil brushed(CombatEffect effect, double side, float yaw, float strength, int clock) { return thrown(effect.point(-Math.signum(side), .30).subtract(effect.origin()).normalize(), yaw, DEGREES * .55F * strength, clock); }
+    static Recoil brushed(CombatEffect effect, double side, float yaw, float strength, int clock) { return thrown(effect.point(-Math.signum(side), .30).subtract(effect.origin()).normalize(), yaw, DEGREES * .85F * strength, clock); }
     private static Recoil thrown(Vec3 way, float yaw, float power, int clock) {
         double lookX = -Math.sin(Math.toRadians(yaw)), lookZ = Math.cos(Math.toRadians(yaw)), ahead = way.x * lookX + way.z * lookZ, right = way.z * lookX - way.x * lookZ;
         return new Recoil((float) -ahead * power, (float) right * power * 1.2F, (float) -right * power * 1.5F, clock);

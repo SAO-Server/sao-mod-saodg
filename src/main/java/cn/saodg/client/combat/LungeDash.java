@@ -12,18 +12,22 @@ import java.util.Map;
 
 /**
  * Throws the body of a lunging enemy down its lane: out within two ticks, so that it arrives together with the blow, two ticks at
- * the end of its reach, then back. The server leaves the attacker where it stands and tests the hit from there. This client only
+ * the end of its reach, right in front of whoever it struck, then back in three heavy steps, most of the way with the first. The server leaves the attacker where it stands and tests the hit from there. This client only
  * moves its own copy, so picture, shadow and the box under the crosshair stay in one place, and it always returns to where the
  * server has it. Nothing is sent, and nothing about the hit depends on it.
  */
 public final class LungeDash {
-    static final int OUT = 2, HOLD = 2, BACK = 6;
+    static final int OUT = 2, HOLD = 2, BACK = 13;
     /** Ticks after which the body goes back although no outcome was heard. */
     private static final int PATIENCE = 14, GHOST = 6;
     /** It stops an arm and a blade in front of whoever it reaches, close enough to touch and far enough to be seen whole. */
     static final double GAP = 1.75, FARTHEST = 3;
     /** A raised shield keeps it this much farther off, so that sparks and rim are seen in front of it. */
     private static final double SHIELD = .5;
+    /** Blocks a tick it follows someone whom its blow has pushed away. */
+    private static final double FOLLOW = .45;
+    /** How much of the way back is done after each step. Its place is the server's again as early as before, only the last of it is slow. */
+    private static final double[] STEPS = {0, .56, .84, 1};
     /** Share of the lane it covers when nobody stands in it. */
     private static final double FREE = .55;
 
@@ -52,16 +56,18 @@ public final class LungeDash {
             boolean done = dash.landed >= 0 && clock - Math.max(dash.landed, dash.start + OUT - 1) > HOLD, called = !struck && mode != CombatCue.Mode.WINDUP;
             if (done || called || age > PATIENCE) { dash.back = clock; dash.from = dash.share; }
         }
-        if (dash.back < 0) { if (age <= OUT) { dash.far = reach(level, body, dash); } dash.share = out(age); } else {
+        if (dash.back < 0) { if (age <= OUT) { dash.far = reach(level, body, dash); } else if (dash.landed >= 0) { dash.far = Mth.clamp(reach(level, body, dash), dash.far, dash.far + FOLLOW); } dash.share = out(age); } else {
             dash.share = dash.from * (1 - back(clock - dash.back + 1));
             // It walks back. The game moves legs only for what it moves itself.
-            if (dash.far > .5 && dash.share > .02) { body.walkAnimation.setSpeed(.55F); }
+            if (dash.far > .5 && dash.share > .02) { body.walkAnimation.setSpeed(.34F); }
         }
         var at = dash.home.add(dash.way.scale(dash.far * dash.share)); body.setPos(at.x, at.y, at.z); return dash.back >= 0 && dash.share <= 0;
     }
     /** Share of the dash that is done after this many ticks. */
     static double out(int age) { return age <= 0 ? 0 : age >= OUT ? 1 : .42; }
-    static double back(int age) { return Mth.smoothstep(Mth.clamp(age / (double) BACK, 0, 1)); }
+    static double back(int age) {
+        double at = Mth.clamp(age / (double) BACK, 0, 1) * (STEPS.length - 1); int step = Math.min(STEPS.length - 2, (int) at); return Mth.lerp(Mth.smoothstep(Mth.clamp((at - step) / .75, 0, 1)), STEPS[step], STEPS[step + 1]);
+    }
     /** Where the last word of the server has it. */
     private static Vec3 served(Entity body) { return body.getPositionCodec().decode(0, 0, 0); }
     private static double reach(ClientLevel level, Entity body, Dash dash) {
