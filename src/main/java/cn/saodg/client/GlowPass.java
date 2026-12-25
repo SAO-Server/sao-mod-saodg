@@ -217,10 +217,21 @@ public final class GlowPass {
     }
     /** The shared picture is only needed in a world: a client level that goes away takes the buffers with it. */
     @SubscribeEvent public static void unload(LevelEvent.Unload event) { if (event.getLevel().isClientSide()) { ready = open = false; release(); } }
+    /**
+     * Gives all pictures back. The game leaves no picture bound at all after freeing one, and this happens in the middle of a frame:
+     * whatever comes next, the held weapon first of all, would be drawn past the world and be missing for that frame.
+     */
     private static void release() {
-        LightBrush.depth(0, 0); if (light != null) { light.free(); } light = null; idle = 0;
+        LightBrush.depth(0, 0); idle = 0; if (light == null && world == null) { return; } int bound = GlStateManager.getBoundFramebuffer();
+        if (freed(bound)) { bound = Minecraft.getInstance().getMainRenderTarget().frameBufferId; }
+        if (light != null) { light.free(); } light = null;
         for (int i = 0; i < LEVELS; i++) { if (SMALLER[i] != null) { SMALLER[i].free(); } if (WIDER[i] != null) { WIDER[i].free(); } SMALLER[i] = WIDER[i] = null; }
-        if (world != null) { world.destroyBuffers(); } world = null;
+        if (world != null) { world.destroyBuffers(); } world = null; GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+    }
+    /** Whether this is one of the pictures that are about to go. */
+    private static boolean freed(int frame) {
+        if (light != null && light.frame == frame || world != null && world.frameBufferId == frame) { return true; }
+        for (int i = 0; i < LEVELS; i++) { if (SMALLER[i] != null && SMALLER[i].frame == frame || WIDER[i] != null && WIDER[i].frame == frame) { return true; } } return false;
     }
 
     /** How many pixels the offscreen pictures hold right now, 0 when there are none. */
