@@ -142,7 +142,9 @@ public final class BlastLight {
             // The sheet is seen edge-on at eye level; its cutting edge has a body of its own there.
             if (i % 2 == 0) {
                 double u2 = Math.min(1, u0 + 2D / steps); var a = blade(u0, 0, tail, head, half, outer, height, rise); var b = blade(u2, 0, tail, head, half, outer, height, rise);
-                brush.with(LightBrush.STREAK, seed).streak(a, b, .10 * thick(u0), .10 * thick(u2), mix(colors.blast(), PALE, .35), power * (float) (u0 * .95), power * (float) (u2 * .95), u0 * 9);
+                double width = LightBrush.detailed() ? .10 : .063;
+                Vector3f rim = LightBrush.detailed() ? mix(colors.blast(), PALE, .35) : new Vector3f(1, .60F, .09F);
+                brush.with(LightBrush.STREAK, seed).streak(a, b, width * thick(u0), width * thick(u2), rim, power * (float) (u0 * .95), power * (float) (u2 * .95), u0 * 9);
             }
         }
         // Hair-thin lines that the blade drags along behind its edge, each a little late and at its own depth.
@@ -156,12 +158,13 @@ public final class BlastLight {
     }
     private static double thick(double u) { return Math.pow(u, .65) * (1 - Math.pow(u, 12)); }
     private Vec3 blade(double u, double v, double tail, double head, double half, double outer, double height, double rise) {
-        double s = tail + (head - tail) * u, angle = half * (1 - 2 * s), depth = outer * .58 * thick(u), radius = outer - depth * v;
+        double s = tail + (head - tail) * u, angle = half * (1 - 2 * s), depth = outer * (cue.boss() ? .54 : .33) * thick(u), radius = outer - depth * v;
         return point(Math.sin(angle) * radius, Math.cos(angle) * radius, SweepBlade.edgeHeight(cue.boss(), height, rise, s) - depth * v * .22);
     }
     private void blade(double u, double v, double tail, double head, double half, double outer, double height, double rise, float power) {
         float plain = LightBrush.detailed() ? power : power * (float) ((1 - v) * (1 - v) * Math.min(1, u * 1.6)) * .8F;
-        brush.vertex(blade(u, v, tail, head, half, outer, height, rise), mix(mix(colors.hot(), PALE, .25), colors.tint(), v * 1.5), plain, u, v);
+        var edge = LightBrush.detailed() ? mix(colors.hot(), PALE, .25) : new Vector3f(1, .66F, .13F);
+        brush.vertex(blade(u, v, tail, head, half, outer, height, rise), mix(edge, colors.tint(), Math.min(1, v * 1.5)), plain, u, v);
     }
 
     /**

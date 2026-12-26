@@ -13,6 +13,15 @@ class RecoilTest {
     /** Every attack comes from the north and strikes towards positive z. */
     private static CombatEffect blow(Style style, AttackZone zone) { return new CombatEffect(CombatEffect.Kind.IMPACT, style, 1, 2, Vec3.ZERO, 0, 1, zone, 0, 0); }
 
+    @Test void lowSweepTugsSidewaysAndHighCleavePressesDown() {
+        var low = Recoil.of(blow(Style.HEAVY, SWEEP), 0, 2, 180, 1, 0);
+        var high = Recoil.of(blow(Style.BOSS, SWEEP), 0, 2, 180, 1, 0);
+        assertTrue(low.yaw() > low.pitch() && high.pitch() > high.yaw());
+        assertTrue(high.pitch() > low.pitch() * 2);
+        assertEquals(0, Recoil.of(blow(Style.BOSS, SWEEP), 0, 2, 180, 0, 0).size());
+        assertTrue(SweepBlade.edgeHeight(true, 1.42, 1.77, .12) > 2.5);
+        assertTrue(SweepBlade.edgeHeight(true, 1.42, 1.77, .93) < .25);
+    }
     @Test void theHeadSnapsOnceAndComesToRest() {
         assertEquals(0, Recoil.swing(0)); assertEquals(1, Recoil.swing(1.5F), 1.0E-4); assertEquals(0, Recoil.swing(Recoil.TICKS)); assertEquals(0, Recoil.swing(500));
         float low = 0; for (float age = 1.5F; age < Recoil.TICKS; age += .1F) { low = Math.min(low, Recoil.swing(age)); assertTrue(Math.abs(Recoil.swing(age + .1F) - Recoil.swing(age)) < .12F); } assertTrue(low < -.05F && low > -.5F);

@@ -1,5 +1,6 @@
 package cn.saodg.client.combat;
 
+import cn.saodg.domain.encounter.AttackZone;
 import cn.saodg.platform.forge.network.CombatEffect;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -33,6 +34,11 @@ record Recoil(float pitch, float yaw, float roll, int start) {
     /** @param yaw where the player looks, in degrees */
     static Recoil of(CombatEffect effect, double side, double along, float yaw, float strength, int clock) {
         var way = way(effect, side, along); double lookX = -Math.sin(Math.toRadians(yaw)), lookZ = Math.cos(Math.toRadians(yaw)), ahead = way.x * lookX + way.z * lookZ, right = way.z * lookX - way.x * lookZ; float power = DEGREES * weight(effect) * strength;
+        if (effect.zone().shape() == AttackZone.Shape.CONE) {
+            boolean high = effect.style() == CombatEffect.Style.BOSS;
+            return new Recoil((float) -ahead * power * (high ? 1.25F : .47F),
+                    (float) right * power * (high ? .42F : .85F), (float) -right * power * (high ? .65F : .52F), clock);
+        }
         // Struck from the front the body folds over the blow and the view drops; struck in the back the head is left behind.
         return new Recoil((float) -ahead * power, (float) right * power * .55F, (float) -right * power * .9F, clock);
     }

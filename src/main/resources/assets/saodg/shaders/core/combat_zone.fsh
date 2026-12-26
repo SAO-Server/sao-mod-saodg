@@ -179,6 +179,8 @@ void main() {
         float rise = progress * progress;
         // The last ticks have to be seen coming: the edge grows broad and bright towards the blow, in the colour it always had.
         float due = smoothstep(0.82, 1.0, progress);
+        shown *= Tint.a;
+        shadow *= Tint.a;
         // The surface churns outwards from the attacker, as if the floor were heating up.
         // In a cone or lane it is drawn out along the way the weapon will travel.
         vec2 grain = Zone.x > 1.5 ? vec2(local.x * 2.3, local.y * 0.50) : Zone.x > 0.5 ? vec2(atan(local.x, local.y) * 5.5, radius * 0.55) : local;
@@ -207,7 +209,7 @@ void main() {
         body = inside * (0.15 + 0.20 * filled + 0.14 * rise) * (0.55 + 0.9 * churn);
         light = inside * (bands * (0.26 + 0.5 * filled) + hot * (0.10 + (0.42 + 0.30 * rise) * filled) + front * (0.35 + 0.9 * churn)
                 + exp(d * 3.2) * (0.22 + 0.16 * rise) * (0.5 + run) + 0.10 * rise)
-                + edge * (0.85 + 0.55 * run) + due * inside * ((1.0 - smoothstep(0.16, 0.28 + aa, -d)) * 0.65 + exp(d * 3.0) * 0.10)
+                + edge * (0.85 + 0.55 * run + (1.0 - Tint.a) * due * 0.42) + due * inside * ((1.0 - smoothstep(0.16, 0.28 + aa, -d)) * 0.65 + exp(d * 3.0) * 0.10)
                 // Short licks of heat over the edge; the line itself never moves.
                 + (1.0 - inside) * smoothstep(0.0, 0.30, 0.34 * fbm(local * 3.1 + vec2(seconds * 1.3, -seconds * 1.1) + seed) - d * 0.75) * (0.20 + 0.45 * rise);
         ink = max(outline, max(shadow * 0.62, band * (1.0 - tape) * 0.60));

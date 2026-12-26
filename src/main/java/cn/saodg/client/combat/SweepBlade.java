@@ -70,12 +70,14 @@ public final class SweepBlade {
     }
 
     static double edgeHeight(boolean boss, double height, double rise, double through) {
-        double drop = boss ? .42 * smooth((through - .49) / .51) : 0;
-        return height + rise * (.5 - through) - drop;
+        if (!boss) { return height + rise * (.5 - through); }
+        // Keep a steep middle stroke and flatten the last handspan just above the ground.
+        return Math.max(.12, height + rise * (.5 - through) + .63 * (1 - smooth(through / .58))
+                - .64 * smooth((through - .36) / .51));
     }
 
     static double rise(boolean boss, boolean near) {
-        return boss ? (near ? 1.42 : 1.30) : (near ? .49 : .42);
+        return boss ? (near ? 1.77 : 1.73) : (near ? .29 : .26);
     }
 
     static double outer(double age) {
@@ -103,7 +105,7 @@ public final class SweepBlade {
         var forward = new Vec3(cue.effect.facingX(), 0, cue.effect.facingZ()).normalize();
         var side = new Vec3(-forward.z, 0, forward.x);
         double angle = (1 - 2 * sweep) * (cue.boss() ? 1.28 : 1.04);
-        double pitch = Mth.lerp(sweep, cue.boss() ? .70 : .46, cue.boss() ? -.31 : -.21);
+        double pitch = Mth.lerp(sweep, cue.boss() ? .94 : .46, cue.boss() ? -.48 : -.21);
         Vec3 heading = side.scale(Math.sin(angle)).add(forward.scale(Math.cos(angle)));
         Vec3 axis = heading.scale(Math.cos(pitch)).add(0, Math.sin(pitch), 0);
         Vec3 front = front(cue, camera, tick);

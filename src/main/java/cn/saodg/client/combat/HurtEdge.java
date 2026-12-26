@@ -81,7 +81,7 @@ final class HurtEdge {
             if (quality > FxSettings.LIGHT) { bleed(.52F * flash * (float) Math.pow(left, 1.7) * Math.min(1, .55F + age * .45F)); }
             slash(age, way, .074F + above, .70F, .058F, seed, flash);
             // A short one after it, as if dragged along by the weapon.
-            if (quality > FxSettings.LIGHT) { slash(age - .8F, way, .148F + above, .38F, .024F, seed + 5, flash); }
+            if (quality > FxSettings.LIGHT) { slash(age - .8F, way, .109F + above, .33F, .017F, seed + 5, flash); }
             splinters(age, way, seed);
         }
         private void bleed(float alpha) {

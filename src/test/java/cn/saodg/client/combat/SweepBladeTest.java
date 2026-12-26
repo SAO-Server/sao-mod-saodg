@@ -10,6 +10,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class SweepBladeTest {
     private static final Vec3 FORWARD = new Vec3(0, 0, 1);
 
+    @Test void aClippedShoulderDoesNotSuppressTheFloorWarning() {
+        var from = new Vec3(0, -1.62, 2.4);
+        var left = new Vec3(1, 0, 0);
+        var up = new Vec3(0, 1, 0);
+        assertEquals(1, GuardTell.inFrame(from, FORWARD, left, up, .81, 1.43));
+        assertEquals(0, GuardTell.inFrame(from, FORWARD.scale(-1), left.scale(-1), up, .81, 1.43));
+        assertEquals(0, GuardTell.inFrame(from, FORWARD, left, up, 3, 5));
+        assertEquals(0, GuardTell.inFrame(from, left, FORWARD.scale(-1), up, .81, 1.43));
+    }
+
     @Test void drawsBackBeforeImpactAndTravelsWithTheCrescent() {
         assertEquals(0, SweepBlade.turn(-4));
         assertEquals(.12, SweepBlade.turn(0), 1e-6);
@@ -42,8 +52,8 @@ class SweepBladeTest {
         var far = SweepBlade.front(cue, outside, -SweepBlade.LEAD).add(outside);
         assertEquals((4 - .95) * .93, near.horizontalDistance(), 1e-6);
         assertEquals(6 * .93, far.horizontalDistance(), 1e-6);
-        assertEquals(1.42 + 1.42 / 2, near.y, 1e-6);
-        assertEquals(1.55 + 1.30 / 2, far.y, 1e-6);
+        assertEquals(1.42 + 1.77 / 2 + .63, near.y, 1e-6);
+        assertEquals(1.55 + 1.73 / 2 + .63, far.y, 1e-6);
         assertTrue(near.x < 0 && far.x < 0);
         assertTrue(SweepBlade.front(cue, inside, 0).x < 0);
         assertTrue(SweepBlade.front(cue, inside, 1D / 3).x > 0);

@@ -136,6 +136,19 @@ public final class CombatEffectsRenderer {
         var level = Minecraft.getInstance().level; Entity body = level == null ? null : level.getEntity(cue.effect.entity()); if (body == null) { return cue.travelled(Double.NaN, clock, partial); }
         var way = body.getPosition(partial).subtract(cue.effect.origin()); return cue.travelled(way.x * cue.effect.facingX() + way.z * cue.effect.facingZ(), clock, partial);
     }
+    /** Trade a clipped floor shield for the complete shoulder icon when the player is looking level. */
+    static float floorSymbol(CombatCue cue) {
+        var client = Minecraft.getInstance();
+        if (cue.mode != CombatCue.Mode.WINDUP || !client.options.getCameraType().isFirstPerson() || client.level == null) { return 1; }
+        var eye = client.gameRenderer.getMainCamera();
+        float raised = GuardTell.visibility(cue.effect, eye.getPosition(), eye.getXRot());
+        if (raised <= 0) { return 1; }
+        var source = client.level.getEntity(cue.effect.entity());
+        if (source == null || source.isInvisible()) { return 1; }
+        var projection = RenderSystem.getProjectionMatrix();
+        return 1 - raised * GuardTell.inFrame(cue.effect.origin().subtract(eye.getPosition()), new Vec3(eye.getLookVector()),
+                new Vec3(eye.getLeftVector()), new Vec3(eye.getUpVector()), projection.m00(), projection.m11());
+    }
     static WarningMark mark(CombatCue cue) {
         var effect = cue.effect;
         // Looking straight down has no level direction, but the top of the screen still points somewhere.
@@ -161,7 +174,7 @@ public final class CombatEffectsRenderer {
         shader.safeGetUniform("Timing").set(mode == SCAR_MODE ? open(cue, clock, partial) : progress(cue, clock, partial), mode == SCAR_MODE ? cue.scar(clock, partial) : cue.opacity(clock, partial), seconds(clock, partial), mode == SCAR_MODE ? cue.interruptible() ? -1 : cue.run() : pattern(cue));
         shader.safeGetUniform("Mark").set((float) mark.side(), (float) mark.along(), (float) mark.size(), mark.answer().ordinal() + 1F);
         shader.safeGetUniform("Age").set(cue.age(clock, partial) / (mode == SCAR_MODE ? cue.lasting : 1), (cue.seed & 1023) * .173F, (float) mark.upSide(), (float) mark.upAlong()); shader.safeGetUniform("Hot").set(hot.x * light, hot.y * light, hot.z * light, FxSettings.flash());
-        shader.safeGetUniform("Tint").set(colors.tint().x, colors.tint().y, colors.tint().z, 1F);
+        shader.safeGetUniform("Tint").set(colors.tint().x, colors.tint().y, colors.tint().z, floorSymbol(cue));
         RenderSystem.setShader(() -> shader);
         var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR); LightBrush.count(cue.ground.patches().size());
         float x = (float) (effect.origin().x - camera.x), y = (float) (effect.origin().y - camera.y), z = (float) (effect.origin().z - camera.z);
