@@ -25,6 +25,8 @@ import java.util.Random;
 final class HurtEdge {
     static final float LIFE = 8;
     private static final int LIMIT = 4, CUTS = 30;
+    /** A blow from behind is shown this much higher, in pixels of the interface: above the hotbar, health and armour, not underneath. */
+    private static final float SHELF = 36;
     /** The red the pack interface shows the direction of a hit in. */
     private static final int DARK = 0x24030A, DEEP = 0xB8081A, HOT = 0xF01C2A, CORE = 0xFF4A3C, PALE = 0xFFDCD0, BLEED = 0xC4060F;
     /** The pack interface shows it for damage of every kind. With it installed there is no second one, and a player who has switched it off there wants none. */
@@ -66,20 +68,20 @@ final class HurtEdge {
     private static final class Edge {
         private final VertexConsumer out;
         private final Matrix4f matrix;
-        private final float unit, x, y, tx, ty, nx, ny;
+        private final float unit, x, y, tx, ty, nx, ny, above;
 
         Edge(VertexConsumer out, Matrix4f matrix, int width, int height, float angle) {
             this.out = out; this.matrix = matrix; unit = height; float a = width * .5F, b = height * .5F, dx = Mth.sin(angle), dy = -Mth.cos(angle);
             // A frame with round corners: it lies against all four sides and leans across from one to the next.
             float px = Math.abs(dx) / a, py = Math.abs(dy) / b, far = (float) Math.pow(Math.pow(px, 5) + Math.pow(py, 5), -.2); x = a + dx * far; y = b + dy * far;
-            float gx = Math.signum(dx) * (float) Math.pow(px * far, 4) / a, gy = Math.signum(dy) * (float) Math.pow(py * far, 4) / b, length = Mth.sqrt(gx * gx + gy * gy); nx = -gx / length; ny = -gy / length; tx = -ny; ty = nx;
+            float gx = Math.signum(dx) * (float) Math.pow(px * far, 4) / a, gy = Math.signum(dy) * (float) Math.pow(py * far, 4) / b, length = Mth.sqrt(gx * gx + gy * gy); nx = -gx / length; ny = -gy / length; tx = -ny; ty = nx; above = SHELF / height * Math.max(0, -ny) * Math.max(0, -ny);
         }
         void draw(float age, int seed, float flash, int quality) {
             if (age < 0 || age >= LIFE) { return; } float left = 1 - age / LIFE; int way = (seed & 1) == 0 ? 1 : -1;
             if (quality > FxSettings.LIGHT) { bleed(.52F * flash * (float) Math.pow(left, 1.7) * Math.min(1, .55F + age * .45F)); }
-            slash(age, way, .074F, .70F, .058F, seed, flash);
+            slash(age, way, .074F + above, .70F, .058F, seed, flash);
             // A short one after it, as if dragged along by the weapon.
-            if (quality > FxSettings.LIGHT) { slash(age - .8F, way, .148F, .38F, .024F, seed + 5, flash); }
+            if (quality > FxSettings.LIGHT) { slash(age - .8F, way, .148F + above, .38F, .024F, seed + 5, flash); }
             splinters(age, way, seed);
         }
         private void bleed(float alpha) {
@@ -115,7 +117,7 @@ final class HurtEdge {
             var random = new Random(seed * 7919L);
             for (int i = 0, count = 2 + FxSettings.pieces(8); i < count; i++) {
                 float s = (random.nextFloat() - .5F) * .44F, wait = (s + .22F) * 2.2F, own = 3.2F + 2 * random.nextFloat(), k = (age - wait) / own, reach = .05F + .09F * random.nextFloat(), lean = (.5F + random.nextFloat()) * way, thick = .0022F + .0028F * random.nextFloat(); if (k <= 0 || k >= 1) { continue; }
-                float from = reach * out(Math.max(0, k - .28F)), to = reach * out(k), x0 = way * s + lean * from, x1 = way * s + lean * to, y = .078F + s * s * .55F, middle = Mth.lerp(.65F, x0, x1), level = y + Mth.lerp(.65F, from, to);
+                float from = reach * out(Math.max(0, k - .28F)), to = reach * out(k), x0 = way * s + lean * from, x1 = way * s + lean * to, y = .078F + above + s * s * .55F, middle = Mth.lerp(.65F, x0, x1), level = y + Mth.lerp(.65F, from, to);
                 quad(x0, y + from, middle - thick, level + thick * lean, x1, y + to, middle + thick, level - thick * lean, k < .35F ? PALE : CORE, 0, 1 - k, 1 - k, 1 - k);
             }
         }

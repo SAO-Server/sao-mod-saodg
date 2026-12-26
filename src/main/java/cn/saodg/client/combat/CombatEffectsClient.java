@@ -177,11 +177,13 @@ public final class CombatEffectsClient {
         hurt = now; if (blow == null) { return; } double[] at = local(blow.effect, player.position()); came(client, blow, player);
         // A charge stands still at whoever it hits for two ticks, and so does the picture; then it throws them aside.
         if (blow.mode == CombatCue.Mode.DASH) { ChargeRun.struck(blow, player, clock); feel(Recoil.rammed(blow.effect, ChargeRun.side(at[0], blow.seed), player.getYRot(), FxSettings.shake(), clock + ChargeRun.HOLD)); return; }
-        if (blow.effect.zone().shape() == AttackZone.Shape.LANE) { blow.felt = seen(.62, -.24, .17 * striking(blow.effect)); }
+        if (blow.effect.zone().shape() == AttackZone.Shape.LANE && facing(blow.effect)) { blow.felt = seen(.62, -.24, .17 * striking(blow.effect)); }
         // From inside nothing marks the attacker. Only whoever watches themself from outside sees where on their body it landed.
         if (!client.options.getCameraType().isFirstPerson()) { wound(blow, player, at); }
         feel(Recoil.of(blow.effect, at[0], at[1], player.getYRot(), FxSettings.shake(), clock));
     }
+    /** Whether this player looks at whoever runs at them. Struck from behind or the side they see no fist, and no claws either: the edge of the picture says where it came from. */
+    private static boolean facing(CombatEffect effect) { var way = effect.point(0, 1).subtract(effect.origin()); var look = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector(); return way.x * look.x + way.z * look.z < -.4 * Math.hypot(look.x, look.z); }
     /** On which side of the view the right hand of whoever struck this player is, the one every lunge ends with: 1 on the left, as long as they face each other. */
     static int striking(CombatEffect effect) { var hand = effect.point(1, 0).subtract(effect.origin()); var left = Minecraft.getInstance().gameRenderer.getMainCamera().getLeftVector(); return hand.x * left.x + hand.z * left.z < -.15 ? -1 : 1; }
     /** Shows on the edge of the picture where a blow came from: a slam from its middle, everything else from whoever dealt it. */
