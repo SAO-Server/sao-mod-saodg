@@ -9,6 +9,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
+import java.util.function.DoubleBinaryOperator;
 import java.util.function.Supplier;
 
 /** A short-lived blade of light in the raised hand. Its edge casts the longer crescent across the cone. */
@@ -65,8 +66,42 @@ public final class SweepBlade {
         double radius = (near ? passing : zone.extent()) * outer(age);
         double height = near ? (cue.boss() ? 1.42 : 1.22) : (cue.boss() ? 1.55 : 1.12);
         double rise = rise(cue.boss(), near);
+        double lift = cue.boss() && !near && cue.paving != null ? cue.paving.lift(share) : 0;
         return cue.effect.point(Math.sin(angle) * radius, Math.cos(angle) * radius)
-                .subtract(camera).add(0, edgeHeight(cue.boss(), height, rise, share), 0);
+                .subtract(camera).add(0, edgeHeight(cue.boss(), height, rise, share) + lift, 0);
+    }
+
+    /** One profile of reachable steps under the outer cleave. Only the cutting edge rides onto them. */
+    record Paving(double[] offsets, double contact) {
+        private static final int SAMPLES = 64;
+
+        static Paving trace(CombatEffect effect, DoubleBinaryOperator ground) {
+            double[] offsets = new double[SAMPLES + 1];
+            double contact = -1;
+            // Only the descending half can reach a step. Keep the profile fixed as the ribbon widens.
+            for (int i = SAMPLES / 2; i <= SAMPLES; i++) {
+                double s = i / (double) SAMPLES;
+                double angle = effect.zone().width() * 1.06 * (1 - 2 * s);
+                double radius = effect.zone().extent() * .975;
+                Vec3 at = effect.point(Math.sin(angle) * radius, Math.cos(angle) * radius).subtract(effect.origin());
+                double top = ground.applyAsDouble(at.x, at.z);
+                if (top <= 0 || top > 1) { continue; }
+                double lift = top + .16 - edgeHeight(true, 1.55, rise(true, false), s);
+                if (lift <= 0) { continue; }
+                if (contact < 0) { contact = s; }
+                // Ease up both sides of a riser without lifting over a wall or disabling depth testing.
+                for (int j = Math.max(0, i - 4); j <= Math.min(SAMPLES, i + 4); j++) {
+                    offsets[j] = Math.max(offsets[j], lift * (1 - smooth(Math.abs(i - j) / 5D)));
+                }
+            }
+            return new Paving(offsets, contact);
+        }
+
+        double lift(double through) {
+            double sample = Mth.clamp(through, 0, 1) * SAMPLES;
+            int index = Math.min(SAMPLES - 1, (int) sample);
+            return Mth.lerp(sample - index, offsets[index], offsets[index + 1]);
+        }
     }
 
     static double edgeHeight(boolean boss, double height, double rise, double through) {
@@ -104,8 +139,9 @@ public final class SweepBlade {
         double sweep = turn(tick);
         var forward = new Vec3(cue.effect.facingX(), 0, cue.effect.facingZ()).normalize();
         var side = new Vec3(-forward.z, 0, forward.x);
-        double angle = (1 - 2 * sweep) * (cue.boss() ? 1.28 : 1.04);
-        double pitch = Mth.lerp(sweep, cue.boss() ? .94 : .46, cue.boss() ? -.48 : -.21);
+        double draw = winding ? smooth((age / cue.length() - .63) / .26) : 1;
+        double angle = (1 - 2 * sweep) * (cue.boss() ? 1.14 + .26 * draw : 1.24 + .33 * draw);
+        double pitch = Mth.lerp(sweep, cue.boss() ? .51 + .58 * draw : .39 - .38 * draw, cue.boss() ? -.48 : -.21);
         Vec3 heading = side.scale(Math.sin(angle)).add(forward.scale(Math.cos(angle)));
         Vec3 axis = heading.scale(Math.cos(pitch)).add(0, Math.sin(pitch), 0);
         Vec3 front = front(cue, camera, tick);

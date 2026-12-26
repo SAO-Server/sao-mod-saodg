@@ -17,7 +17,8 @@ import java.util.Map;
 final class AttackPoses {
     private static final int BLEND_TICKS = 3;
     private static final class Track {
-        AttackPose.Kind kind = AttackPose.Kind.SWEEP; AttackPose.Move move = AttackPose.Move.REST; int since; AttackPose from = AttackPose.NONE; float tension; boolean seen;
+        AttackPose.Kind kind = AttackPose.Kind.SWEEP; AttackPose.Move move = AttackPose.Move.REST; int since; AttackPose from = AttackPose.NONE; float tension, nextTension; boolean seen;
+        boolean cut() { return kind == AttackPose.Kind.CLEAVE || kind == AttackPose.Kind.SWEEP; }
     }
     private static final Map<Integer, Track> TRACKS = new HashMap<>();
     private static ClientLevel level;
@@ -61,6 +62,8 @@ final class AttackPoses {
         // A charge holds its lunge for as long as the body is still seen moving.
         if ((attack == 3 || track.move == AttackPose.Move.STRIKE && track.kind == AttackPose.Kind.CHARGE && CombatEffectsClient.charging(enemy.getId())) && clock - track.since > AttackPose.STRIKE_TICKS + 2) { track.since = clock - (int) AttackPose.STRIKE_TICKS - 2; }
         float shown = CombatEffectsClient.windup(enemy.getId()); track.tension = shown >= 0 ? shown : attack == 3 ? 1 : Math.min(1, (clock - track.since) / 30F);
+        track.nextTension = shown >= 0 && track.cut() && track.move == AttackPose.Move.WINDUP
+                ? CombatEffectsClient.windup(enemy.getId(), 1) : track.tension;
     }
     static AttackPose of(DungeonEnemy enemy, float partial) {
         var track = TRACKS.get(enemy.getId()); return track == null ? AttackPose.NONE : pose(track, partial);
@@ -68,6 +71,8 @@ final class AttackPoses {
     /** See {@link AttackPose#press}. */
     static float press(DungeonEnemy enemy, float partial) {
         var track = TRACKS.get(enemy.getId()); if (track == null) { return 0; }
+        // The cut already lowers the hips and braces each leg. Whole-body squash would move both feet.
+        if (track.cut()) { return 0; }
         return AttackPose.press(track.move, track.move == AttackPose.Move.STRIKE ? Math.max(0, clock - track.since + partial - AttackPose.swing(track.kind) + AttackPose.STRIKE_TICKS) : clock - track.since + partial, track.tension) + (track.kind == AttackPose.Kind.CHARGE && track.move == AttackPose.Move.WINDUP ? AttackPose.dip(CombatEffectsClient.running(enemy.getId(), partial), CombatEffectsClient.STROKES, CombatEffectsClient.STROKE) : 0);
     }
     /** See {@link AttackPose#scrape}. */
@@ -75,7 +80,9 @@ final class AttackPoses {
         var track = TRACKS.get(enemy.getId()); return track == null || track.kind != AttackPose.Kind.CHARGE || track.move != AttackPose.Move.WINDUP ? 0 : AttackPose.scrape(CombatEffectsClient.running(enemy.getId(), partial), CombatEffectsClient.STROKES, CombatEffectsClient.STROKE);
     }
     private static AttackPose pose(Track track, float partial) {
-        float age = clock - track.since + partial; var pose = AttackPose.of(track.kind, track.move, age, track.tension, clock % 24000 + partial);
+        float age = clock - track.since + partial;
+        float tension = track.tension + partial * (track.nextTension - track.tension);
+        var pose = AttackPose.of(track.kind, track.move, age, tension, clock % 24000 + partial);
         // A blow has to snap; everything else eases out of whatever the body was doing.
         return track.move == AttackPose.Move.STRIKE ? pose : track.from.to(pose, AttackPose.smooth(age / BLEND_TICKS));
     }

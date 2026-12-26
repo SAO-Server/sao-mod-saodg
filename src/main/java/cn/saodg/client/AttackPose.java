@@ -4,7 +4,35 @@ package cn.saodg.client;
  * Body language of a dungeon enemy: raise and hold through the windup, strike when it lands, hang open while recovering,
  * reel when broken. Angles are radians in the humanoid model's own axes; {@link #amount} blends over the vanilla pose.
  */
-record AttackPose(float amount, float lean, float twist, float nod, float rightX, float rightY, float rightZ, float leftX, float leftY, float leftZ, float stride) {
+record AttackPose(float amount, float lean, float twist, float nod, float rightX, float rightY, float rightZ, float leftX, float leftY, float leftZ, float stride, Stance stance) {
+    private AttackPose(float amount, float lean, float twist, float nod, float rightX, float rightY, float rightZ,
+                       float leftX, float leftY, float leftZ, float stride) {
+        this(amount, lean, twist, nod, rightX, rightY, rightZ, leftX, leftY, leftZ, stride, Stance.NONE);
+    }
+
+    /** Model pixels. Shift the hips across the planted left foot, then step through with the right. */
+    record Stance(float weight, float across, float forward, float drop, float spread, float step, float lift) {
+        static final Stance NONE = new Stance(0, 0, 0, 0, 0, 0, 0);
+
+        Stance to(Stance next, float t) {
+            if (this == next) { return this; }
+            return new Stance(mix(weight, next.weight, t), mix(across, next.across, t), mix(forward, next.forward, t),
+                    mix(drop, next.drop, t), mix(spread, next.spread, t), mix(step, next.step, t), mix(lift, next.lift, t));
+        }
+
+        /** Aim each rigid leg at its sole after undoing the pitch of the torso about the hips. */
+        Leg leg(boolean right, float lean) {
+            float x = (right ? -spread : spread) - across;
+            float z = (right ? step : -2 * weight) - forward;
+            // A boot touches down on a corner before the centre of the sole reaches the floor.
+            float down = 12 - drop - (right ? lift : 0) - (Math.abs(x) + Math.abs(z)) / 6;
+            double y = down * Math.cos(lean) - z * Math.sin(lean);
+            double back = -z * Math.cos(lean) - down * Math.sin(lean);
+            return new Leg((float) Math.atan2(back, Math.hypot(x, y)), (float) Math.atan2(-x, y),
+                    (float) Math.sqrt(x * x + z * z + down * down) / 12);
+        }
+    }
+    record Leg(float pitch, float roll, float length) {}
     enum Move { REST, WINDUP, STRIKE, RECOVER, REEL, /** The weapon bounced off a guard. */ RECOIL }
     /** Attacks a pose exists for. The first three match the roles of ordinary enemies, the rest the boss' attack kinds. */
     enum Kind { SWEEP, THRUST, CAST, CLEAVE, SLAM, CHARGE }
@@ -31,18 +59,17 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
                 // Up quickly so the threat is seen at once, then a slow draw that never quite stops, with a tremor near the end.
                 // Just before it lets go it coils once more, further than it has been: that is the "now" a player reads.
                 float raised = out(age / RAISE_TICKS) * .88F + .12F * tension + COIL * coil(tension), shake = tension * tension * .035F * (float) Math.sin(time * 2.4F);
-                var draw = windup(kind);
-                // Load the rear foot progressively. The broad cleave ends overhead, the short sweep at the hip.
                 if (kind == Kind.CLEAVE || kind == Kind.SWEEP) {
-                    float gather = smooth((tension - .35F) / .52F);
-                    float load = (kind == Kind.CLEAVE ? .34F : .25F) * (1 - gather);
-                    // Keep the opening silhouette broad while the shoulders are still turning.
-                    raised += .11F * out(age / RAISE_TICKS) * (1 - gather);
-                    draw = new AttackPose(1, draw.lean * (1 - load), draw.twist * (1 - load), draw.nod,
-                            draw.rightX + load * .58F, draw.rightY, draw.rightZ, draw.leftX - load * .58F, draw.leftY, draw.leftZ,
-                            draw.stride * (1 - load));
+                    // The off hand closes over the chest, clear of the face and the guard prompt.
+                    float load = .18F * smooth(tension / .63F) + .82F * smooth((tension - .63F) / .26F);
+                    var guard = kind == Kind.CLEAVE
+                            ? new AttackPose(1, -.04F, .51F, .08F, -2.10F, .47F, -.44F, -1.43F, .18F, -.15F, .30F,
+                                    new Stance(1, 0, 0, .45F, 1.35F, 1, 0))
+                            : new AttackPose(1, .07F, .48F, .10F, -1.86F, .54F, -.12F, -1.30F, .25F, -.16F, .36F,
+                                    new Stance(1, 0, 0, .55F, 1.85F, 1, 0));
+                    yield guard.to(windup(kind), load).scaled(out(age / RAISE_TICKS), shake * (1 - load));
                 }
-                yield draw.scaled(raised, shake);
+                yield windup(kind).scaled(raised, shake);
             }
             // What a body does with the weight of its own blow: a lunge walks home with its weapon low, a caster staggers, a charge has to stop itself.
             case STRIKE -> kind == Kind.THRUST && age >= LET_GO ? age < LET_GO + DRAG_TICKS ? strike(kind).to(DRAGGED, smooth((age - LET_GO) / 3.2F)).heavy(step(age - LET_GO)) : DRAGGED.to(OPEN, smooth((age - LET_GO - DRAG_TICKS) / 5))
@@ -55,19 +82,22 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
             case REEL -> { float t = age / REEL_TICKS; yield t < .22F ? NONE.to(REELING, out(t / .22F)) : REELING.to(OPEN, smooth((t - .22F) / .78F)); }
         };
     }
-    /** A cleave starts a tick sooner. Its shoulder turns before the blade drops, and the weight follows the edge. */
+    /** A cleave starts a tick sooner. The foot plants before the shoulders finish turning. */
     private static AttackPose cut(Kind kind, float age) {
         boolean cleave = kind == Kind.CLEAVE;
         float after = age - swing(kind);
         var land = strike(kind);
         if (after < 0) {
             float t = age / swing(kind);
-            var ready = windup(kind).scaled(1 + COIL, 0);
+            var ready = windup(kind);
             var swing = ready.to(land, snap(t));
-            if (!cleave) { return swing; }
-            float turn = smooth(t);
+            float turn = smooth(t), plant = smooth(t / .74F);
+            var hips = ready.stance.to(land.stance, turn);
+            float lift = 4 * plant * (1 - plant);
+            var step = new Stance(1, hips.across, hips.forward, hips.drop - .55F * lift, hips.spread,
+                    mix(ready.stance.step, land.stance.step, plant), mix(ready.stance.lift, 0, plant) + 1.25F * lift);
             return new AttackPose(1, mix(ready.lean, land.lean, turn), mix(ready.twist, land.twist, turn), swing.nod,
-                    swing.rightX, swing.rightY, swing.rightZ, swing.leftX, swing.leftY, swing.leftZ, swing.stride);
+                    swing.rightX, swing.rightY, swing.rightZ, swing.leftX, swing.leftY, swing.leftZ, swing.stride, step);
         }
         if (cleave) {
             float press = smooth(after / .85F) * (1 - smooth((after - 2.8F) / 2.8F));
@@ -82,7 +112,7 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
     /** How far it sinks into each of the three steps of a way back, 0 to 1. */
     private static float step(float age) { return age <= 0 || age >= DRAG_TICKS ? 0 : (float) Math.abs(Math.sin(Math.PI * 3 * age / DRAG_TICKS)) * (1 - .5F * age / DRAG_TICKS); }
     /** The same pose under more weight: the back bends, the head and the arm that struck go down with it. */
-    private AttackPose heavy(float by) { return new AttackPose(amount, lean + .10F * by, twist, nod + .10F * by, rightX + .10F * by, rightY, rightZ, leftX, leftY, leftZ, stride); }
+    private AttackPose heavy(float by) { return new AttackPose(amount, lean + .10F * by, twist, nod + .10F * by, rightX + .10F * by, rightY, rightZ, leftX, leftY, leftZ, stride, stance); }
     /** Most of the last coil shows in the body going down, see {@link #press}. */
     private static final float COIL = .14F;
     /** It is done before the strike leaves, however short the windup. */
@@ -115,30 +145,34 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
     private static boolean heavy(Kind kind) { return kind == Kind.CLEAVE || kind == Kind.SLAM || kind == Kind.CHARGE; }
     private static AttackPose windup(Kind kind) {
         return switch (kind) {
-            case SWEEP -> new AttackPose(1, -.10F, .75F, -.08F, -1.93F, .35F, -.45F, -.95F, -.35F, -.10F, .28F);
+            case SWEEP -> new AttackPose(1, .25F, 1.36F, .01F, -1.22F, .57F, .12F, -.82F, .50F, -.27F, .51F,
+                    new Stance(1, 1.85F, -1.25F, 1.92F, 3.25F, -3.2F, .65F));
             case THRUST -> new AttackPose(1, -.05F, .95F, .02F, .55F, .10F, .22F, -1.50F, -.20F, 0, .42F);
             case CAST -> new AttackPose(1, -.10F, 0, -.42F, -2.70F, 0, -.46F, -2.70F, 0, .46F, .08F);
-            case CLEAVE -> new AttackPose(1, -.16F, .95F, -.05F, -2.55F, .45F, -.30F, -2.20F, .75F, .15F, .38F);
+            case CLEAVE -> new AttackPose(1, -.26F, 1.19F, .06F, -2.80F, .47F, -.50F, -.78F, .55F, -.15F, .43F,
+                    new Stance(1, 1.48F, -1.85F, 1.24F, 2.45F, -2.5F, 1.05F));
             case SLAM -> new AttackPose(1, -.24F, 0, -.36F, -2.95F, -.10F, -.16F, -2.95F, .10F, .16F, .22F);
             case CHARGE -> new AttackPose(1, .42F, .35F, -.30F, .95F, 0, .30F, .95F, 0, -.30F, .62F);
         };
     }
     private static AttackPose strike(Kind kind) {
         return switch (kind) {
-            case SWEEP -> new AttackPose(1, .18F, -.75F, .10F, -1.25F, -.95F, -.10F, .45F, .20F, -.35F, -.45F);
+            case SWEEP -> new AttackPose(1, .32F, -.99F, .06F, -1.36F, -.95F, -.10F, .60F, .20F, -.48F, -.45F,
+                    new Stance(1, -1.7F, 1.48F, 1.65F, 3.25F, 4.6F, 0));
             case THRUST -> new AttackPose(1, .30F, -.55F, -.05F, -1.92F, -.05F, 0, .60F, .10F, -.25F, -.62F);
             case CAST -> new AttackPose(1, .26F, 0, .30F, -.95F, -.35F, .25F, -.95F, .35F, -.25F, -.22F);
-            case CLEAVE -> new AttackPose(1, .30F, -.95F, .18F, -1.05F, -1.10F, -.15F, -1.30F, -.55F, -.25F, -.55F);
+            case CLEAVE -> new AttackPose(1, .50F, -1.05F, .13F, -1.16F, -.99F, -.15F, -.18F, -.10F, -.22F, -.55F,
+                    new Stance(1, -1.23F, 2.3F, 1.18F, 2.45F, 5.55F, 0));
             case SLAM -> new AttackPose(1, .62F, 0, .42F, -.80F, -.30F, .06F, -.80F, .30F, -.06F, .30F);
             case CHARGE -> new AttackPose(1, .60F, -.45F, -.45F, -1.35F, -.75F, .10F, .95F, 0, -.35F, 0);
         };
     }
     private AttackPose scaled(float part, float shake) {
-        return new AttackPose(Math.min(1, part * 1.25F), lean * part, twist * part, nod * part + shake, rightX * part + shake, rightY * part, rightZ * part, leftX * part - shake, leftY * part, leftZ * part, stride * part);
+        return new AttackPose(Math.min(1, part * 1.25F), lean * part, twist * part, nod * part + shake, rightX * part + shake, rightY * part, rightZ * part, leftX * part - shake, leftY * part, leftZ * part, stride * part, Stance.NONE.to(stance, part));
     }
     AttackPose to(AttackPose next, float t) {
         return new AttackPose(mix(amount, next.amount, t), mix(lean, next.lean, t), mix(twist, next.twist, t), mix(nod, next.nod, t), mix(rightX, next.rightX, t), mix(rightY, next.rightY, t), mix(rightZ, next.rightZ, t),
-                mix(leftX, next.leftX, t), mix(leftY, next.leftY, t), mix(leftZ, next.leftZ, t), mix(stride, next.stride, t));
+                mix(leftX, next.leftX, t), mix(leftY, next.leftY, t), mix(leftZ, next.leftZ, t), mix(stride, next.stride, t), stance.to(next.stance, t));
     }
     private static float mix(float from, float to, float t) { return from + (to - from) * t; }
     private static float clamp(float t) { return Math.max(0, Math.min(1, t)); }

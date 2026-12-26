@@ -32,12 +32,18 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
         float press = entity instanceof DungeonEnemy enemy && entity.deathTime == 0 ? AttackPoses.press(enemy, partialTick) : 0;
         pose.scale(modelScale * (1 + press * .45F), modelScale * (1 - press), modelScale * (1 + press * .45F));
     }
-    /** Leans the whole body from the feet; the model's own joints cannot do that without tearing at the hips. */
+    /** Planting a cut pivots the upper body at the hips. The other poses lean from the feet. */
     @Override
     protected void setupRotations(Zombie entity, PoseStack pose, float age, float yaw, float partialTick) {
         super.setupRotations(entity, pose, age, yaw, partialTick);
-        float lean = entity instanceof DungeonEnemy enemy && entity.deathTime == 0 ? AttackPoses.of(enemy, partialTick).lean() : 0;
-        if (lean != 0) { pose.mulPose(Axis.XP.rotation(-lean)); }
+        if (!(entity instanceof DungeonEnemy enemy) || entity.deathTime > 0) { return; }
+        var attack = AttackPoses.of(enemy, partialTick);
+        var stance = attack.stance();
+        float unit = modelScale / 16;
+        float pivot = 12 * stance.weight() * unit;
+        if (pivot > 0) { pose.translate(-stance.across() * unit, pivot - stance.drop() * unit, -stance.forward() * unit); }
+        if (attack.lean() != 0) { pose.mulPose(Axis.XP.rotation(-attack.lean())); }
+        if (pivot > 0) { pose.translate(0, -pivot, 0); }
     }
 
     /** A lunge leaves one afterimage behind: the same body in the pose it has now, warm, thin and soon gone. */
@@ -68,6 +74,9 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
     static final class Model extends ZombieModel<Zombie> {
         Model(ModelPart root) { super(root); }
         @Override public void setupAnim(Zombie entity, float walk, float walked, float age, float headYaw, float headPitch) {
+            // Shared model. Vanilla resets the walk angles but keeps per-part scale.
+            rightLeg.yScale = leftLeg.yScale = 1;
+            rightLeg.zRot = leftLeg.zRot = 0;
             super.setupAnim(entity, walk, walked, age, headYaw, headPitch);
             if (!(entity instanceof DungeonEnemy enemy) || entity.deathTime > 0) { return; }
             var pose = AttackPoses.of(enemy, Mth.clamp(age - entity.tickCount, 0, 1)); float part = pose.amount(); if (part <= 0) { return; }
@@ -80,7 +89,18 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
             // Counter the lean at the hips so the feet stay under the body.
             float still = 1 - Math.min(1, walked); rightLeg.xRot += (pose.stride() + pose.lean() * .35F) * part * still; leftLeg.xRot += (pose.lean() * .35F - pose.stride()) * part * still;
             rightLeg.xRot += AttackPoses.scrape(enemy, Mth.clamp(age - entity.tickCount, 0, 1));
+            float plant = pose.stance().weight() * still;
+            if (plant > 0) {
+                plant(rightLeg, pose.stance().leg(true, pose.lean()), plant);
+                plant(leftLeg, pose.stance().leg(false, pose.lean()), plant);
+            }
             hat.copyFrom(head);
+        }
+
+        private static void plant(ModelPart leg, AttackPose.Leg target, float weight) {
+            leg.xRot = Mth.lerp(weight, leg.xRot, target.pitch());
+            leg.zRot = Mth.lerp(weight, leg.zRot, target.roll());
+            leg.yScale = Mth.lerp(weight, 1, target.length());
         }
     }
 }

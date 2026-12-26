@@ -118,9 +118,32 @@ public final class BlastLight {
         // The arc lies at the edge of the zone, behind whoever is hit. They see the weapon pass in front of them as well.
         if (cue.passing < 0) { double[] eyes = CombatEffectsClient.local(effect, camera); cue.passing = passing(zone, eyes[0], eyes[1]); }
         if (cue.passing > 0) { crescent(-SweepBlade.LEAD, boss ? 1.42 : 1.22, SweepBlade.rise(boss, true), cue.passing / extent, boss ? 6.5F : 5.5F, .9F); }
+        if (cue.paving != null && cue.paving.contact() >= 0) { scrape(cue.paving.contact()); }
         if (age < 5) { ball(point(0, extent * .62, boss ? 1.3 : 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * 1.2) * .48F); }
         for (int i = 0; i < 3; i++) {
             double angle = (i - 1) * zone.width() * .62; sparks(point(Math.sin(angle) * extent * .7, Math.cos(angle) * extent * .7, .5), effect.point(-Math.cos(angle), Math.sin(angle)).subtract(effect.origin()), boss ? 16 : 7, boss ? .62 : .42, .045, boss ? 15 : 11, SPARK, 40 + i, (2 - i) * .8F);
+        }
+    }
+    /** A brief fan of chips at the first riser, following the tangent of the cutting edge. */
+    private void scrape(double contact) {
+        double t = age + SweepBlade.LEAD - 2.6 * (1 - Math.cbrt(1 - contact));
+        if (t <= 0 || t >= 4) { return; }
+        double angle = zone.width() * 1.06 * (1 - 2 * contact);
+        double radius = extent * .975;
+        double height = SweepBlade.edgeHeight(true, 1.55, SweepBlade.rise(true, false), contact) + cue.paving.lift(contact);
+        var at = point(Math.sin(angle) * radius, Math.cos(angle) * radius, height);
+        if (at.lengthSqr() < 1) { return; }
+        var tangent = effect.point(-Math.cos(angle), Math.sin(angle)).subtract(effect.origin());
+        var random = random(301);
+        brush.with(LightBrush.STREAK, cue.seed);
+        for (int i = 0, count = FxSettings.pieces(9); i < count && brush.room(); i++) {
+            double speed = .18 + .35 * random.nextDouble(), up = .24 + .35 * random.nextDouble();
+            double span = .48 * (random.nextDouble() - .5);
+            var way = tangent.scale(speed).add(-tangent.z * span, up, tangent.x * span);
+            double tail = Math.max(0, t - .85);
+            float power = (float) ((1 - t / 4) * (.6 + .4 * flash));
+            brush.streak(at.add(way.scale(tail)).add(0, -.077 * tail * tail, 0),
+                    at.add(way.scale(t)).add(0, -.077 * t * t, 0), .006, .042, SPARK, 0, power, i);
         }
     }
     /** How far from the attacker a swing crosses the view of someone at this place of its frame; 0 for everyone it does not reach. */
@@ -159,7 +182,9 @@ public final class BlastLight {
     private static double thick(double u) { return Math.pow(u, .65) * (1 - Math.pow(u, 12)); }
     private Vec3 blade(double u, double v, double tail, double head, double half, double outer, double height, double rise) {
         double s = tail + (head - tail) * u, angle = half * (1 - 2 * s), depth = outer * (cue.boss() ? .54 : .33) * thick(u), radius = outer - depth * v;
-        return point(Math.sin(angle) * radius, Math.cos(angle) * radius, SweepBlade.edgeHeight(cue.boss(), height, rise, s) - depth * v * .22);
+        // Leave the shallow echo and the shorter, first-person crescent on their own paths.
+        double lift = cue.paving != null && outer > extent * .90 ? cue.paving.lift(s) * (1 - v) : 0;
+        return point(Math.sin(angle) * radius, Math.cos(angle) * radius, SweepBlade.edgeHeight(cue.boss(), height, rise, s) + lift - depth * v * .22);
     }
     private void blade(double u, double v, double tail, double head, double half, double outer, double height, double rise, float power) {
         float plain = LightBrush.detailed() ? power : power * (float) ((1 - v) * (1 - v) * Math.min(1, u * 1.6)) * .8F;

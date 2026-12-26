@@ -39,6 +39,8 @@ final class CombatCue {
     double[] sign;
     /** Where its swing crosses the player's own view, see {@link BlastLight#passing}; negative until the blow lands. */
     double passing = -1;
+    /** Clearance over raised floor on the outer edge of a descending cleave. */
+    SweepBlade.Paving paving;
     /** World position sampled during the current entity pass. Consumed once by the light pass. */
     net.minecraft.world.phys.Vec3 wrist;
     /** Where the guard of a stopped blow was seen when it was first drawn. */
@@ -69,6 +71,10 @@ final class CombatCue {
         }
         if (next.kind() == CombatEffect.Kind.FADE) { stop(clock); return; }
         effect = next; start = clock - next.elapsed();
+        if (boss() && mode != Mode.IMPACT && next.kind() == CombatEffect.Kind.IMPACT
+                && effect.zone().shape() == AttackZone.Shape.CONE && ground != null) {
+            paving = SweepBlade.Paving.trace(effect, ground::height);
+        }
         switch (next.kind()) {
             case WINDUP -> { set(Mode.WINDUP, Math.max(1, next.duration())); sweep = new WindupClock(clock, next.elapsed(), length); unheard = false; }
             case IMPACT -> { if (next.duration() > 0) { set(Mode.DASH, next.duration()); scar = next.duration() + Math.round(scarTicks(next.zone().shape()) * lasting); } else { set(Mode.IMPACT, boss() ? 18 : 12); scar = Math.round(scarTicks(next.zone().shape()) * lasting); } }

@@ -10,6 +10,31 @@ import static org.junit.jupiter.api.Assertions.*;
 class SweepBladeTest {
     private static final Vec3 FORWARD = new Vec3(0, 0, 1);
 
+    @Test void cleaveRidesOverAStepWithoutClimbingWallsOrLiftingTheNearWave() {
+        var zone = new AttackZone(AttackZone.Shape.CONE, 6, Math.acos(.35));
+        var impact = new CombatEffect(CombatEffect.Kind.IMPACT, CombatEffect.Style.BOSS, 2, 1,
+                Vec3.ZERO, 0, 1, zone, 0, 0);
+        var cue = new CombatCue(impact, null, 0);
+        var inside = new Vec3(0, 1.62, 4);
+        var outside = new Vec3(5, 3, 7);
+        double tick = 1.3 - SweepBlade.LEAD;
+        var near = SweepBlade.front(cue, inside, tick);
+        var far = SweepBlade.front(cue, outside, tick);
+        cue.paving = SweepBlade.Paving.trace(impact, (x, z) -> x >= 3 && z >= 2 ? 1 : 0);
+        assertTrue(cue.paving.contact() > .65 && cue.paving.contact() < .80);
+        assertEquals(near, SweepBlade.front(cue, inside, tick));
+        assertTrue(SweepBlade.front(cue, outside, tick).y > far.y + .7);
+        assertEquals(0, cue.paving.lift(.5));
+        for (int i = 1; i <= 1000; i++) {
+            assertTrue(Math.abs(cue.paving.lift(i / 1000D) - cue.paving.lift((i - 1) / 1000D)) < .025);
+        }
+        for (double height : new double[] {-1, 0, 2}) {
+            var level = SweepBlade.Paving.trace(impact, (x, z) -> height);
+            assertEquals(-1, level.contact());
+            assertEquals(0, level.lift(.9));
+        }
+    }
+
     @Test void aClippedShoulderDoesNotSuppressTheFloorWarning() {
         var from = new Vec3(0, -1.62, 2.4);
         var left = new Vec3(1, 0, 0);

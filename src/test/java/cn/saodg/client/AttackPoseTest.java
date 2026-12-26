@@ -5,6 +5,46 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AttackPoseTest {
+    @Test void cleaveDrawsOverheadAsSweepDropsToTheHip() {
+        for (var kind : new AttackPose.Kind[] {AttackPose.Kind.CLEAVE, AttackPose.Kind.SWEEP}) {
+            var before = AttackPose.of(kind, AttackPose.Move.WINDUP, 18, .60F, 0);
+            var ready = AttackPose.of(kind, AttackPose.Move.WINDUP, 27, .90F, 0);
+            assertTrue(ready.twist() > before.twist() + .50F);
+            assertTrue(ready.leftX() > before.leftX() + .35F, "The free hand comes down");
+            assertTrue(ready.stance().across() > 1 && ready.stance().forward() < -1);
+            assertTrue(ready.stance().spread() > before.stance().spread() + .8F);
+            if (kind == AttackPose.Kind.CLEAVE) {
+                assertTrue(ready.rightX() < before.rightX() - .50F);
+            } else {
+                assertTrue(ready.rightX() > before.rightX() + .50F);
+            }
+        }
+    }
+
+    @Test void leadBootPlantsBeforeContactAndBothStayDownThroughTheFollowThrough() {
+        for (var kind : new AttackPose.Kind[] {AttackPose.Kind.CLEAVE, AttackPose.Kind.SWEEP}) {
+            float contact = AttackPose.swing(kind);
+            var high = AttackPose.of(kind, AttackPose.Move.STRIKE, contact * .35F, 1, 0);
+            var plant = AttackPose.of(kind, AttackPose.Move.STRIKE, contact * .75F, 1, 0);
+            assertTrue(high.stance().lift() > 1.5F);
+            assertEquals(0, plant.stance().lift(), 1e-5);
+            assertTrue(plant.stance().step() > 4);
+            for (float t = contact * .75F; t < contact + 2; t += .10F) {
+                var pose = AttackPose.of(kind, AttackPose.Move.STRIKE, t, 1, 0);
+                var stance = pose.stance();
+                for (boolean right : new boolean[] {false, true}) {
+                    var leg = stance.leg(right, pose.lean());
+                    double length = 12 * leg.length();
+                    double down = Math.cos(leg.roll()) * Math.cos(leg.pitch()) * length;
+                    double back = Math.sin(leg.pitch()) * length;
+                    double tip = stance.forward() - down * Math.sin(pose.lean()) - back * Math.cos(pose.lean());
+                    assertEquals(right ? plant.stance().step() : -2, tip, .001, "No sliding as the body leans");
+                }
+            }
+            assertEquals(0, AttackPose.of(kind, AttackPose.Move.STRIKE, 22, 1, 0).stance().weight(), 1e-6);
+        }
+    }
+
     @Test void cleaveStartsSoonerAndFollowsThroughLowerThanSweep() {
         var cleave = AttackPose.Kind.CLEAVE;
         var sweep = AttackPose.Kind.SWEEP;

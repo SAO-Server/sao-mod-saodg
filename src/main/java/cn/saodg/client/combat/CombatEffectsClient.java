@@ -54,7 +54,10 @@ public final class CombatEffectsClient {
     public static boolean thrownBack(int entity) { var at = THROWN_BACK.get(entity); return at != null && clock - at <= 2; }
     /** Progress of this enemy's current windup, or -1 when none is shown. */
     public static float windup(int entity) {
-        for (var cue : CUES.values()) { if (cue.mode == CombatCue.Mode.WINDUP && cue.effect.entity() == entity) { return cue.progress(clock, 0); } }
+        return windup(entity, 0);
+    }
+    public static float windup(int entity, float partial) {
+        for (var cue : CUES.values()) { if (cue.mode == CombatCue.Mode.WINDUP && cue.effect.entity() == entity) { return cue.progress(clock, partial); } }
         return -1;
     }
     /** Whether this enemy's windup is due within the given ticks, by the clock its warning is drawn with. */
