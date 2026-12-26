@@ -1,0 +1,180 @@
+package cn.saodg.client.combat;
+
+import cn.saodg.client.GlowPass;
+import cn.saodg.client.LightBrush;
+import cn.saodg.domain.encounter.AttackZone;
+import cn.saodg.platform.forge.network.CombatEffect;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+
+import java.util.function.Supplier;
+
+/** A short-lived blade of light in the raised hand. Its edge casts the longer crescent across the cone. */
+public final class SweepBlade {
+    private static final Vector3f INK = new Vector3f(.065F, .047F, .070F);
+    private static final Vector3f BRONZE = new Vector3f(.40F, .18F, .055F);
+    private static final Vector3f GOLD = new Vector3f(1, .59F, .09F);
+    private static final Vector3f IVORY = new Vector3f(1, .97F, .93F);
+    private static final Vector3f EDGE = new Vector3f(1, .85F, .47F);
+    private static final Vec3 UP = new Vec3(0, 1, 0);
+
+    private SweepBlade() {}
+
+    public static void capture(Entity enemy, Supplier<Vec3> wrist) {
+        for (var cue : CombatEffectsClient.CUES.values()) {
+            if (cue.effect.entity() == enemy.getId() && cue.effect.zone().shape() == AttackZone.Shape.CONE
+                    && cue.effect.answer() == CombatEffect.Answer.BLOCK
+                    && (cue.mode == CombatCue.Mode.WINDUP || cue.mode == CombatCue.Mode.IMPACT && cue.age(CombatEffectsClient.clock(), 0) < 7)) {
+                cue.wrist = wrist.get();
+            }
+        }
+    }
+
+    private static double smooth(double x) {
+        double t = Mth.clamp(x, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    /** Front of the crescent, shared with BlastLight. */
+    static double arc(double tick) {
+        double left = 1 - Mth.clamp(tick / 2.6, 0, 1);
+        return 1 - left * left * left;
+    }
+
+    /** Start turning with the shoulder. A stalled warning can wind up but cannot follow through. */
+    static double turn(double tick) {
+        return .12 * smooth((tick + 2.2) / 2.2) + .88 * arc(tick);
+    }
+
+    /** The edge of the same crescent that BlastLight draws, including the smaller one in front of a defender. */
+    static Vec3 front(CombatCue cue, Vec3 camera, double tick) {
+        var zone = cue.effect.zone();
+        double passing = cue.passing;
+        if (passing < 0) {
+            var eyes = CombatEffectsClient.local(cue.effect, camera);
+            passing = BlastLight.passing(zone, eyes[0], eyes[1]);
+        }
+        boolean near = passing > 0;
+        double age = Math.max(0, tick - (near ? .2 : 0));
+        double share = arc(age);
+        double angle = zone.width() * 1.06 * (1 - 2 * share);
+        double radius = (near ? passing : zone.extent()) * outer(age);
+        double height = near ? (cue.boss() ? 1.42 : 1.22) : (cue.boss() ? 1.55 : 1.12);
+        double rise = near ? (cue.boss() ? 1.1 : .8) : (cue.boss() ? .95 : .62);
+        return cue.effect.point(Math.sin(angle) * radius, Math.cos(angle) * radius)
+                .subtract(camera).add(0, height + rise * (.5 - share), 0);
+    }
+
+    static double outer(double age) {
+        double left = 1 - Mth.clamp(age / 3, 0, 1);
+        return .98 - .05 * left * left * left;
+    }
+
+    /** Keep the near end of the swing off the camera, even at the inner edge of a melee group. */
+    static double reach(Vec3 grip, Vec3 axis, double length) {
+        if (grip.lengthSqr() < .78 * .78) { return 0; }
+        double along = -grip.dot(axis);
+        if (along <= 0) { return length; }
+        double miss = Math.sqrt(Math.max(0, grip.lengthSqr() - along * along));
+        return Mth.lerp(smooth((miss - .52) / .65), Math.min(length, Math.max(0, along - .78)), length);
+    }
+
+    static void paint(LightBrush brush, CombatCue cue, Vec3 camera, float age) {
+        boolean winding = cue.mode == CombatCue.Mode.WINDUP;
+        if (!winding && cue.mode != CombatCue.Mode.IMPACT) { return; }
+        double tick = winding ? Math.min(0, age - cue.length()) : age;
+        double life = winding ? smooth(age / 5) : 1 - smooth((age - 2.4) / 4.6);
+        if (life <= .01) { return; }
+        Vec3 hand = cue.wrist.subtract(camera);
+        double sweep = turn(tick);
+        var forward = new Vec3(cue.effect.facingX(), 0, cue.effect.facingZ()).normalize();
+        var side = new Vec3(-forward.z, 0, forward.x);
+        double angle = (1 - 2 * sweep) * (cue.boss() ? 1.28 : 1.04);
+        double pitch = Mth.lerp(sweep, cue.boss() ? .70 : .46, cue.boss() ? -.31 : -.21);
+        Vec3 heading = side.scale(Math.sin(angle)).add(forward.scale(Math.cos(angle)));
+        Vec3 axis = heading.scale(Math.cos(pitch)).add(0, Math.sin(pitch), 0);
+        Vec3 front = front(cue, camera, tick);
+        Vec3 toWave = front.subtract(hand);
+        double bind = smooth((tick + 2.1) / 2.3) * (1 - smooth((tick - 1.7) / 1.8));
+        // A target pressed against the hand can put the near crescent behind the wrist.
+        if (toWave.horizontalDistanceSqr() < .18 || toWave.dot(axis) <= 0) { bind = 0; }
+        axis = axis.lerp(toWave.normalize(), bind).normalize();
+        Vec3 spine = UP.subtract(axis.scale(axis.y)).normalize();
+        Vec3 flat = axis.cross(spine);
+        double size = cue.boss() ? 1.24 : 1;
+        double full = (cue.boss() ? 2.22 : 1.52) * life;
+        double length = reach(hand, axis, Mth.lerp(bind, full, Math.min(full, toWave.length())));
+        if (length < .12) { return; }
+        double width = size * .104 * Math.min(1, length * 2);
+        var guard = hand.add(axis.scale(length * .12));
+        var heel = hand.add(axis.scale(length * .23));
+        var point = hand.add(axis.scale(length));
+        var shoulder = hand.add(axis.scale(length * .78));
+        var edge = spine.scale(width);
+        var ridge = flat.scale(width * .48);
+        float alpha = (float) Math.min(1, life * 2);
+        if (!winding && tick < 2.6 && point.distanceToSqr(front) > .01 && bind > 0) {
+            cast(brush, cue, tick, point, front);
+        }
+        // No depth writes in this pass. Draw the far side first and leave the near bevel on top.
+        brush.with(LightBrush.SPIKE, 0);
+        int visible = flat.dot(hand) < 0 ? 1 : -1;
+        for (int face = -1; face <= 1; face += 2) {
+            var offset = ridge.scale(face * visible);
+            var base = heel.add(offset);
+            var high = shoulder.add(offset.scale(.62));
+            var back = shoulder.add(edge.scale(.73));
+            var cutting = shoulder.subtract(edge);
+            var lip = heel.subtract(edge.scale(1.18));
+            var bevel = lip.lerp(base, .36);
+            var rim = cutting.lerp(high, .28);
+            // The fuller is dark on the inside. A gold step separates it from the white bevel.
+            pane(brush, guard, heel.add(edge), back, point, BRONZE, EDGE, alpha);
+            pane(brush, guard, base, high, point, INK, BRONZE, alpha);
+            pane(brush, base, heel.add(edge.scale(.82)), shoulder.add(edge.scale(.58)), high, INK, BRONZE, alpha);
+            pane(brush, high, back, point, point, GOLD, IVORY, alpha);
+            pane(brush, base, bevel, rim, high, BRONZE, GOLD, alpha);
+            pane(brush, bevel, lip, cutting, rim, EDGE, IVORY, alpha);
+            pane(brush, high, cutting, point, point, EDGE, IVORY, alpha);
+            pane(brush, guard, lip, base, heel.add(edge), GOLD, BRONZE, alpha);
+            pane(brush, base, base.add(edge.scale(.21)), high, high, IVORY, GOLD, alpha);
+        }
+        // One swept crossguard with a lit stone in the socket.
+        var cap = axis.scale(width * 1.4);
+        for (int sign = -1; sign <= 1; sign += 2) {
+            var wing = guard.add(edge.scale(sign * 2.55)).add(cap.scale(.55));
+            var root = guard.add(edge.scale(sign * .96)).subtract(cap.scale(.32));
+            pane(brush, guard, root, wing, heel, BRONZE, GOLD, alpha);
+            pane(brush, heel, guard.add(edge.scale(sign)), wing, wing, EDGE, IVORY, alpha);
+        }
+        pane(brush, guard.subtract(cap.scale(.47)), guard.add(edge.scale(.71)), heel, guard.subtract(edge.scale(.71)), INK, BRONZE, alpha);
+        brush.spike(guard, hand.subtract(axis.scale(.28)), width * .42, GOLD, alpha);
+        brush.spike(guard, heel, width * .35, IVORY, alpha);
+        var gleam = heel.lerp(point, smooth((tick + 7.5) / 6));
+        float charge = (float) (smooth((tick + 8) / 5) * (1 - smooth((tick + 2) / 3)));
+        GlowPass.light(heel, size * 2.1, GOLD, alpha * (.56 + .44 * charge));
+        brush.with(LightBrush.STREAK, cue.seed).streak(heel.subtract(edge), point, width * .42, .016, EDGE, alpha * .78F, alpha * .35F, 0);
+        if (charge > 0) {
+            brush.with(LightBrush.RAYS, cue.seed).rays(gleam, .65 * size, IVORY, charge * (.38F + .5F * FxSettings.flash()));
+        }
+    }
+
+    /** Carry the cutting edge into the wave while keeping the connecting light clear of the eyes. */
+    private static void cast(LightBrush brush, CombatCue cue, double tick, Vec3 tip, Vec3 front) {
+        Vec3 direction = front.subtract(tip);
+        if (reach(tip, direction.normalize(), direction.length()) < direction.length()) { return; }
+        float heat = (float) (smooth(tick * 4) * (1 - smooth((tick - .8) / 1.8)));
+        brush.with(LightBrush.STREAK, cue.seed).streak(tip, front, .08, .19, GOLD, heat, heat * .28F, 0);
+        brush.streak(tip, front, .032, .008, IVORY, heat, heat * .6F, 3);
+    }
+
+    private static void pane(LightBrush brush, Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vector3f from, Vector3f to, float alpha) {
+        // SPIKE is opaque at its widest point. All four vertices use that section.
+        brush.vertex(a, from, alpha, .1, 0);
+        brush.vertex(b, from, alpha, .1, 0);
+        brush.vertex(c, to, alpha, .1, 0);
+        brush.vertex(d, to, alpha, .1, 0);
+    }
+}

@@ -1,0 +1,64 @@
+package cn.saodg.client.combat;
+
+import cn.saodg.domain.encounter.AttackZone;
+import cn.saodg.platform.forge.network.CombatEffect;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class SweepBladeTest {
+    private static final Vec3 FORWARD = new Vec3(0, 0, 1);
+
+    @Test void drawsBackBeforeImpactAndTravelsWithTheCrescent() {
+        assertEquals(0, SweepBlade.turn(-4));
+        assertEquals(.12, SweepBlade.turn(0), 1e-6);
+        assertEquals(0, SweepBlade.arc(0));
+        assertEquals(1, SweepBlade.arc(2.6));
+        assertEquals(1, SweepBlade.turn(4));
+        for (int step = -22; step < 26; step++) {
+            assertTrue(SweepBlade.turn(step / 10D) < SweepBlade.turn((step + 1) / 10D));
+        }
+    }
+
+    @Test void pointNeverTravelsThroughTheCamera() {
+        assertEquals(0, SweepBlade.reach(Vec3.ZERO, FORWARD, 2));
+        for (double far = .8; far < 4; far += .05) {
+            Vec3 grip = new Vec3(0, 0, -far);
+            double length = SweepBlade.reach(grip, FORWARD, 2.22);
+            assertTrue(length >= 0 && length <= 2.22);
+            assertTrue(grip.add(FORWARD.scale(length)).length() >= .7799);
+        }
+    }
+
+    @Test void defenderSeesTheNearWaveWhileBystanderSeesTheFullCone() {
+        var zone = new AttackZone(AttackZone.Shape.CONE, 6, Math.acos(.35));
+        var impact = new CombatEffect(CombatEffect.Kind.IMPACT, CombatEffect.Style.BOSS, 2, 1,
+                Vec3.ZERO, 0, 1, zone, 0, 0);
+        var cue = new CombatCue(impact, null, 0);
+        var inside = new Vec3(0, 1.62, 4);
+        var outside = new Vec3(5, 3, 7);
+        var near = SweepBlade.front(cue, inside, .2).add(inside);
+        var far = SweepBlade.front(cue, outside, 0).add(outside);
+        assertEquals((4 - .95) * .93, near.horizontalDistance(), 1e-6);
+        assertEquals(6 * .93, far.horizontalDistance(), 1e-6);
+        assertEquals(1.42 + 1.1 / 2, near.y, 1e-6);
+        assertEquals(1.55 + .95 / 2, far.y, 1e-6);
+        assertTrue(near.x < 0 && far.x < 0);
+        var end = SweepBlade.front(cue, inside, 3.2).add(inside);
+        assertTrue(end.x > 0 && end.y < near.y);
+        assertEquals((4 - .95) * .98, end.horizontalDistance(), 1e-6);
+    }
+
+    @Test void fullLengthAwayFromTheEyesAndSmoothlyShorterOnApproach() {
+        assertEquals(2, SweepBlade.reach(new Vec3(0, 0, 1), FORWARD, 2));
+        assertEquals(2, SweepBlade.reach(new Vec3(2, 0, -1), FORWARD, 2));
+        double last = 0;
+        for (int step = 0; step <= 150; step++) {
+            double length = SweepBlade.reach(new Vec3(step / 100D, 0, -1.4), FORWARD, 2);
+            assertTrue(length >= last);
+            if (step > 0) { assertTrue(length - last < .04); }
+            last = length;
+        }
+    }
+}

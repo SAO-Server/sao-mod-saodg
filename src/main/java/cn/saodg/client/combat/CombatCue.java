@@ -39,6 +39,8 @@ final class CombatCue {
     double[] sign;
     /** Where its swing crosses the player's own view, see {@link BlastLight#passing}; negative until the blow lands. */
     double passing = -1;
+    /** World position sampled during the current entity pass. Consumed once by the light pass. */
+    net.minecraft.world.phys.Vec3 wrist;
     /** Where the guard of a stopped blow was seen when it was first drawn. */
     net.minecraft.world.phys.Vec3 guard;
     /** Where this blow was seen to land from inside the player's own view, measured from the eye, null for everyone else. */

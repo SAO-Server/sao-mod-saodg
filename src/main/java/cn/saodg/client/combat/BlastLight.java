@@ -42,11 +42,15 @@ public final class BlastLight {
     static void edge(LightBrush brush, Minecraft client, Vec3 camera, CombatCue cue, int clock, float partial) { new BlastLight(brush, client, camera, cue, clock, partial).edge(); }
     static void paint(LightBrush brush, Minecraft client, Vec3 camera, CombatCue cue, int clock, float partial) {
         var light = new BlastLight(brush, client, camera, cue, clock, partial);
+        if (cue.wrist != null) {
+            SweepBlade.paint(brush, cue, camera, light.age);
+        }
         switch (cue.mode) {
             case WINDUP, FADE -> light.windup();
             case IMPACT -> { switch (light.zone.shape()) { case CONE -> light.slash(); case LANE -> light.thrust(); case CIRCLE -> { if (cue.interruptible()) { light.discharge(); } else { light.slam(); } } } for (var wound : cue.wounds) { light.wound(wound, clock); } }
             case DASH -> { light.dash(); for (var hit : cue.hits) { light.ram(hit, clock); } light.passed(clock); } case BREAK -> light.shatter(); case ARRIVAL -> light.arrival(); case SHOCKWAVE -> light.shockwave(); case BLOCK -> light.guard();
         }
+        cue.wrist = null;
     }
     /** Light a blow throws on everything around it: full for two ticks, then a faint warm rest that dies away with the cracks. */
     private double fading() { return (.80 + .20 * Math.exp(-age)) * CombatCue.alight(age) + .16 * Math.exp(-age * .16) * (1 - CombatCue.alight(age)); }
@@ -74,7 +78,7 @@ public final class BlastLight {
             var palms = palms(feet, ahead, fallen); for (int side = -1; side <= 1; side += 2) { var palm = palms.add(beside.scale(.30 * side)); brush.with(LightBrush.STREAK, cue.seed + side * 9).streak(palm, at, .035, .10, mix(color, WHITE, .35), power, power, 0); brush.streak(palm, at, .012, .035, WHITE, power, power, 3); }
             brush.with(LightBrush.ORB, cue.seed).disc(at, 1.2 - .55 * fallen * fallen, mix(color, WHITE, .5 * fallen), power);
         }
-        else if (cue.mode == CombatCue.Mode.WINDUP) {
+        else if (cue.mode == CombatCue.Mode.WINDUP && cue.wrist == null) {
             // One gleam just before the blow: the moment to act, readable without looking at the floor.
             float due = cue.length() - age, t = 1 - (due - 1.5F) / 6; if (t <= 0 || t >= 1) { return; }
             var at = source.getPosition(partial).add(0, source.getBbHeight() * 1.02, 0).subtract(camera); at = at.subtract(at.normalize().scale(.6)); float power = (float) Math.sin(Math.PI * Math.sqrt(t)) * (.35F + .65F * flash); double size = cue.boss() ? 1.9 : 1.15;
@@ -105,7 +109,7 @@ public final class BlastLight {
 
     /** A swung blade: one torn crescent that whips across the cone and is eaten from its tail. */
     private void slash() {
-        boolean boss = cue.boss(); double swept = zone.width() * (1 - 2 * ease(age / 2.6)); GlowPass.light(point(Math.sin(swept) * extent * .6, Math.cos(swept) * extent * .6, boss ? 1.5 : 1.1), extent * (boss ? 1.25 : 1.1) + 1, colors.blast(), (boss ? 1.9 : 1.3) * fading());
+        boolean boss = cue.boss(); double swept = zone.width() * (1 - 2 * SweepBlade.arc(age)); GlowPass.light(point(Math.sin(swept) * extent * .6, Math.cos(swept) * extent * .6, boss ? 1.5 : 1.1), extent * (boss ? 1.25 : 1.1) + 1, colors.blast(), (boss ? 1.9 : 1.3) * fading());
         crescent(0, boss ? 1.55 : 1.12, boss ? .95 : .62, 1, boss ? 7 : 6, 1);
         if (boss && FxSettings.quality() > FxSettings.LIGHT) { crescent(.7F, .95, .55, .82, 6, .75F); }
         // The arc lies at the edge of the zone, behind whoever is hit. They see the weapon pass in front of them as well.
@@ -122,9 +126,9 @@ public final class BlastLight {
     }
     private void crescent(float late, double height, double rise, double reach, float life, float strength) {
         float t = age - late; if (t <= 0 || t >= life) { return; }
-        double half = zone.width() * 1.06, head = ease(t / 2.6), tail = Math.pow(Mth.clamp((t - 1.4) / (life - 1.4), 0, 1), .8) * .92; if (head - tail < .02) { return; }
+        double half = zone.width() * 1.06, head = SweepBlade.arc(t), tail = Math.pow(Mth.clamp((t - 1.4) / (life - 1.4), 0, 1), .8) * .92; if (head - tail < .02) { return; }
         float power = (float) (strength * (1 - .85 * Math.pow(Mth.clamp((t - 2.2) / (life - 2.2), 0, 1), 1.5))); int steps = 34; double[] rows = {0, .06, .22, .55, 1};
-        double outer = extent * reach * (.93 + .05 * ease(t / 3)); int seed = cue.seed + (int) (late * 10);
+        double outer = extent * reach * SweepBlade.outer(t); int seed = cue.seed + (int) (late * 10);
         for (int i = 0; i < steps; i++) {
             double u0 = i / (double) steps, u1 = (i + 1) / (double) steps;
             for (int row = 0; row + 1 < rows.length; row++) {

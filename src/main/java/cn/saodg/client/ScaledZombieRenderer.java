@@ -1,6 +1,7 @@
 package cn.saodg.client;
 
 import cn.saodg.client.combat.LungeDash;
+import cn.saodg.client.combat.SweepBlade;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -43,6 +44,19 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
     @Override
     public void render(Zombie entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         super.render(entity, yaw, partialTick, pose, buffers, light);
+        // Capture the animated wrist before the shared model is reused for the next enemy.
+        if (entity.isAlive() && !entity.isInvisible() && entity.getMainHandItem().isEmpty()) {
+            SweepBlade.capture(entity, () -> {
+                var transform = new PoseStack();
+                setupRotations(entity, transform, entity.tickCount + partialTick, Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot), partialTick);
+                transform.scale(-1, -1, 1);
+                scale(entity, transform, partialTick);
+                transform.translate(0, -1.501F, 0);
+                model.rightArm.translateAndRotate(transform);
+                var hand = transform.last().pose().transformPosition(-1 / 16F, 8.5F / 16F, 0, new org.joml.Vector3f());
+                return entity.getPosition(partialTick).add(hand.x, hand.y, hand.z);
+            });
+        }
         var ghost = LungeDash.ghost(entity, partialTick); if (ghost == null || entity.isInvisible()) { return; }
         pose.pushPose(); pose.translate(ghost.offset().x, ghost.offset().y, ghost.offset().z);
         setupRotations(entity, pose, entity.tickCount + partialTick, Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot), partialTick);
