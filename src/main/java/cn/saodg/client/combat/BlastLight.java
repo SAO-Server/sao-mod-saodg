@@ -68,6 +68,9 @@ public final class BlastLight {
     private void windup() {
         float heat = progress * progress; var color = mix(colors.tint(), colors.hot(), heat); if (!GlowPass.collecting()) { edge(); }
         var source = client.level.getEntity(effect.entity()); if (source == null) { return; }
+        if (cue.mode == CombatCue.Mode.WINDUP && !source.isInvisible() && client.options.getCameraType().isFirstPerson()) {
+            GuardTell.paint(brush, effect, camera, client.gameRenderer.getMainCamera().getXRot(), opacity, progress);
+        }
         if (cue.interruptible()) {
             // In the last three ticks both hands drag the light down out of the air and into the floor, where the blow comes out.
             var orb = CombatEffectsClient.orb(source, partial).subtract(camera); double fallen = cue.mode == CombatCue.Mode.WINDUP ? Mth.clamp(1 - (cue.length() - age) / 3, 0, 1) : 0; if (fallen <= 0) { gathering(orb, color); return; }
@@ -109,13 +112,13 @@ public final class BlastLight {
 
     /** A swung blade: one torn crescent that whips across the cone and is eaten from its tail. */
     private void slash() {
-        boolean boss = cue.boss(); double swept = zone.width() * (1 - 2 * SweepBlade.arc(age)); GlowPass.light(point(Math.sin(swept) * extent * .6, Math.cos(swept) * extent * .6, boss ? 1.5 : 1.1), extent * (boss ? 1.25 : 1.1) + 1, colors.blast(), (boss ? 1.9 : 1.3) * fading());
-        crescent(0, boss ? 1.55 : 1.12, boss ? .95 : .62, 1, boss ? 7 : 6, 1);
+        boolean boss = cue.boss(); double swept = zone.width() * (1 - 2 * SweepBlade.arc(age + SweepBlade.LEAD)); GlowPass.light(point(Math.sin(swept) * extent * .6, Math.cos(swept) * extent * .6, boss ? 1.5 : 1.1), extent * (boss ? 1.25 : 1.1) + 1, colors.blast(), (boss ? 1.35 : 1.05) * fading());
+        crescent(-SweepBlade.LEAD, boss ? 1.55 : 1.12, SweepBlade.rise(boss, false), 1, boss ? 7 : 6, 1);
         if (boss && FxSettings.quality() > FxSettings.LIGHT) { crescent(.7F, .95, .55, .82, 6, .75F); }
         // The arc lies at the edge of the zone, behind whoever is hit. They see the weapon pass in front of them as well.
         if (cue.passing < 0) { double[] eyes = CombatEffectsClient.local(effect, camera); cue.passing = passing(zone, eyes[0], eyes[1]); }
-        if (cue.passing > 0) { crescent(.2F, boss ? 1.42 : 1.22, boss ? 1.1 : .8, cue.passing / extent, boss ? 6.5F : 5.5F, .9F); }
-        if (age < 5) { ball(point(0, extent * .62, boss ? 1.3 : 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * .8) * .8F); }
+        if (cue.passing > 0) { crescent(-SweepBlade.LEAD, boss ? 1.42 : 1.22, SweepBlade.rise(boss, true), cue.passing / extent, boss ? 6.5F : 5.5F, .9F); }
+        if (age < 5) { ball(point(0, extent * .62, boss ? 1.3 : 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * 1.2) * .48F); }
         for (int i = 0; i < 3; i++) {
             double angle = (i - 1) * zone.width() * .62; sparks(point(Math.sin(angle) * extent * .7, Math.cos(angle) * extent * .7, .5), effect.point(-Math.cos(angle), Math.sin(angle)).subtract(effect.origin()), boss ? 16 : 7, boss ? .62 : .42, .045, boss ? 15 : 11, SPARK, 40 + i, (2 - i) * .8F);
         }

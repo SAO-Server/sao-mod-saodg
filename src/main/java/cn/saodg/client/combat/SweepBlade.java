@@ -18,6 +18,8 @@ public final class SweepBlade {
     private static final Vector3f GOLD = new Vector3f(1, .59F, .09F);
     private static final Vector3f IVORY = new Vector3f(1, .97F, .93F);
     private static final Vector3f EDGE = new Vector3f(1, .85F, .47F);
+    /** The weapon is moving when the contact arrives. At the first third of a tick it crosses the center. */
+    static final float LEAD = .27F;
     private static final Vec3 UP = new Vec3(0, 1, 0);
 
     private SweepBlade() {}
@@ -57,14 +59,18 @@ public final class SweepBlade {
             passing = BlastLight.passing(zone, eyes[0], eyes[1]);
         }
         boolean near = passing > 0;
-        double age = Math.max(0, tick - (near ? .2 : 0));
+        double age = Math.max(0, tick + LEAD);
         double share = arc(age);
         double angle = zone.width() * 1.06 * (1 - 2 * share);
         double radius = (near ? passing : zone.extent()) * outer(age);
         double height = near ? (cue.boss() ? 1.42 : 1.22) : (cue.boss() ? 1.55 : 1.12);
-        double rise = near ? (cue.boss() ? 1.1 : .8) : (cue.boss() ? .95 : .62);
+        double rise = rise(cue.boss(), near);
         return cue.effect.point(Math.sin(angle) * radius, Math.cos(angle) * radius)
                 .subtract(camera).add(0, height + rise * (.5 - share), 0);
+    }
+
+    static double rise(boolean boss, boolean near) {
+        return boss ? (near ? 1.42 : 1.30) : (near ? .49 : .42);
     }
 
     static double outer(double age) {
@@ -97,7 +103,7 @@ public final class SweepBlade {
         Vec3 axis = heading.scale(Math.cos(pitch)).add(0, Math.sin(pitch), 0);
         Vec3 front = front(cue, camera, tick);
         Vec3 toWave = front.subtract(hand);
-        double bind = smooth((tick + 2.1) / 2.3) * (1 - smooth((tick - 1.7) / 1.8));
+        double bind = smooth((tick + 2.1) / 2.1) * (1 - smooth((tick - 1.7) / 1.8));
         // A target pressed against the hand can put the near crescent behind the wrist.
         if (toWave.horizontalDistanceSqr() < .18 || toWave.dot(axis) <= 0) { bind = 0; }
         axis = axis.lerp(toWave.normalize(), bind).normalize();
@@ -157,7 +163,7 @@ public final class SweepBlade {
         GlowPass.light(heel, size * 2.1, GOLD, alpha * (.56 + .44 * charge));
         brush.with(LightBrush.STREAK, cue.seed).streak(heel.subtract(edge), point, width * .42, .016, EDGE, alpha * .78F, alpha * .35F, 0);
         if (charge > 0) {
-            brush.with(LightBrush.RAYS, cue.seed).rays(gleam, .65 * size, IVORY, charge * (.38F + .5F * FxSettings.flash()));
+            brush.with(LightBrush.RAYS, cue.seed).rays(gleam, Math.min(.54 * size, .115 * gleam.length()), IVORY, charge * (.38F + .5F * FxSettings.flash()));
         }
     }
 

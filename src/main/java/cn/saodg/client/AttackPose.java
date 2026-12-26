@@ -31,7 +31,18 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
                 // Up quickly so the threat is seen at once, then a slow draw that never quite stops, with a tremor near the end.
                 // Just before it lets go it coils once more, further than it has been: that is the "now" a player reads.
                 float raised = out(age / RAISE_TICKS) * .88F + .12F * tension + COIL * coil(tension), shake = tension * tension * .035F * (float) Math.sin(time * 2.4F);
-                yield windup(kind).scaled(raised, shake);
+                var draw = windup(kind);
+                // Load the rear foot progressively. The broad cleave ends overhead, the short sweep at the hip.
+                if (kind == Kind.CLEAVE || kind == Kind.SWEEP) {
+                    float gather = smooth((tension - .35F) / .52F);
+                    float load = (kind == Kind.CLEAVE ? .34F : .25F) * (1 - gather);
+                    // Keep the opening silhouette broad while the shoulders are still turning.
+                    raised += .11F * out(age / RAISE_TICKS) * (1 - gather);
+                    draw = new AttackPose(1, draw.lean * (1 - load), draw.twist * (1 - load), draw.nod,
+                            draw.rightX + load * .58F, draw.rightY, draw.rightZ, draw.leftX - load * .58F, draw.leftY, draw.leftZ,
+                            draw.stride * (1 - load));
+                }
+                yield draw.scaled(raised, shake);
             }
             // What a body does with the weight of its own blow: a lunge walks home with its weapon low, a caster staggers, a charge has to stop itself.
             case STRIKE -> kind == Kind.THRUST && age >= LET_GO ? age < LET_GO + DRAG_TICKS ? strike(kind).to(DRAGGED, smooth((age - LET_GO) / 3.2F)).heavy(step(age - LET_GO)) : DRAGGED.to(OPEN, smooth((age - LET_GO - DRAG_TICKS) / 5))
@@ -83,7 +94,7 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
     private static boolean heavy(Kind kind) { return kind == Kind.CLEAVE || kind == Kind.SLAM || kind == Kind.CHARGE; }
     private static AttackPose windup(Kind kind) {
         return switch (kind) {
-            case SWEEP -> new AttackPose(1, -.10F, .75F, -.08F, -2.30F, .35F, -.45F, -.95F, -.35F, -.10F, .28F);
+            case SWEEP -> new AttackPose(1, -.10F, .75F, -.08F, -1.93F, .35F, -.45F, -.95F, -.35F, -.10F, .28F);
             case THRUST -> new AttackPose(1, -.05F, .95F, .02F, .55F, .10F, .22F, -1.50F, -.20F, 0, .42F);
             case CAST -> new AttackPose(1, -.10F, 0, -.42F, -2.70F, 0, -.46F, -2.70F, 0, .46F, .08F);
             case CLEAVE -> new AttackPose(1, -.16F, .95F, -.05F, -2.55F, .45F, -.30F, -2.20F, .75F, .15F, .38F);
