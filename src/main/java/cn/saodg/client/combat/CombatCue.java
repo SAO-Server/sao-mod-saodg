@@ -41,6 +41,8 @@ final class CombatCue {
     double passing = -1;
     /** Clearance over raised floor on the outer edge of a descending cleave. */
     SweepBlade.Paving paving;
+    /** Present only during a landed Sentinel cleave, shared by the light and stone passes. */
+    CleaveTrace cleave;
     /** World position sampled during the current entity pass. Consumed once by the light pass. */
     net.minecraft.world.phys.Vec3 wrist;
     /** Where the guard of a stopped blow was seen when it was first drawn. */
@@ -75,6 +77,8 @@ final class CombatCue {
                 && effect.zone().shape() == AttackZone.Shape.CONE && ground != null) {
             paving = SweepBlade.Paving.trace(effect, ground::height);
         }
+        cleave = next.kind() == CombatEffect.Kind.IMPACT && next.duration() == 0 && boss()
+                && next.zone().shape() == AttackZone.Shape.CONE ? new CleaveTrace(next.zone(), seed) : null;
         switch (next.kind()) {
             case WINDUP -> { set(Mode.WINDUP, Math.max(1, next.duration())); sweep = new WindupClock(clock, next.elapsed(), length); unheard = false; }
             case IMPACT -> { if (next.duration() > 0) { set(Mode.DASH, next.duration()); scar = next.duration() + Math.round(scarTicks(next.zone().shape()) * lasting); } else { set(Mode.IMPACT, boss() ? 18 : 12); scar = Math.round(scarTicks(next.zone().shape()) * lasting); } }
@@ -100,6 +104,9 @@ final class CombatCue {
         return mode == Mode.IMPACT && effect.style() == CombatEffect.Style.HEAVY
                 && effect.zone().shape() == AttackZone.Shape.CONE;
     }
+    /** These blows leave the path of the blade in the stone instead of a filled sector. */
+    boolean bladeTrace() { return swept() || cleave != null; }
+
     boolean boss() { return effect.style() == CombatEffect.Style.BOSS; }
     boolean interruptible() { return effect.style() == CombatEffect.Style.INTERRUPTIBLE; }
     /** The end of a boss, as opposed to one of its attacks. */

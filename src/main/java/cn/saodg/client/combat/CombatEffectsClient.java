@@ -130,6 +130,9 @@ public final class CombatEffectsClient {
         for (var iterator = CUES.values().iterator(); iterator.hasNext();) {
             var cue = iterator.next(); cue.expire(clock);
             if (cue.finished(clock)) { iterator.remove(); continue; }
+            if (cue.cleave != null && cue.age(clock, 0) <= 2) {
+                cleave(level, cue, (int) cue.age(clock, 0));
+            }
             if (cue.mode == CombatCue.Mode.WINDUP || cue.mode == CombatCue.Mode.DASH || cue.mode == CombatCue.Mode.IMPACT && cue.age(clock, 0) < 4) { HealthBands.makeWay(cue.effect.entity(), 4); }
             if (cue.mode == CombatCue.Mode.WINDUP) {
                 Entity source = client.level.getEntity(cue.effect.entity());
@@ -233,6 +236,8 @@ public final class CombatEffectsClient {
 
     /** Matter that has to be simulated: stone and dust. Light is drawn from the cue's age, see {@link BlastLight}. */
     private static void burst(ClientLevel level, CombatCue cue) {
+        // Cleave debris starts on the first tick that the blade reaches each lip.
+        if (cue.cleave != null) { return; }
         if (cue.swept()) { skim(level, cue); }
         else if (cue.effect.kind() == CombatEffect.Kind.IMPACT && cue.mode != CombatCue.Mode.DASH) { if (!cue.interruptible()) { rubble(level, cue); wall(level, cue); } }
         else if (cue.effect.kind() == CombatEffect.Kind.SPAWN || cue.effect.kind() == CombatEffect.Kind.PHASE) { ringOfDust(level, cue); }
@@ -257,6 +262,41 @@ public final class CombatEffectsClient {
             }
         }
     }
+    /** The hard lip lifts on one side of the cut. Dust rolls away from it, below the knee. */
+    private static void cleave(ClientLevel level, CombatCue cue, int tick) {
+        var edge = cue.cleave.edge();
+        for (int i = 1; i < edge.size() - 1; i++) {
+            var p = edge.get(i);
+            if (Math.ceil(p.tick()) != tick) { continue; }
+            var at = p.contact(cue);
+            if (at == null || tooFar(at)) { continue; }
+            var ahead = edge.get(i + 1);
+            var tangent = new Vec3(ahead.side() - p.side(), 0, ahead.along() - p.along()).normalize();
+            var away = new Vec3(tangent.z, 0, -tangent.x).scale(i % 3 == 0 ? -1 : 1);
+            if (i == 4 || i == 8 || i == 6 && FxSettings.quality() > FxSettings.LIGHT) {
+                var out = cue.effect.point(away.x, away.z).subtract(cue.effect.origin());
+                float size = i == 4 ? .52F : i == 8 ? .84F : .65F;
+                var landing = at.add(out.scale(size * .83)).subtract(cue.effect.origin());
+                double height = cue.ground.surface(landing.x, landing.z);
+                var block = BlockPos.containing(at.x, at.y - .05, at.z);
+                var state = level.getBlockState(block);
+                if (!BlastChip.full() && state.getRenderShape() != RenderShape.INVISIBLE
+                        && Math.abs(height - landing.y) < .05) {
+                    Minecraft.getInstance().particleEngine.add(new RaisedSlab(level, cue, at, out, state, block, size));
+                }
+            }
+            var push = away.scale(.20).add(tangent.scale(.14));
+            if (i > 2 && (i % 2 == 0 || FxSettings.quality() == FxSettings.MAXIMUM)) {
+                dust(level, cue, at, push, .03, .51F + .31F * RANDOM.nextFloat(), .72F, 16 + RANDOM.nextInt(10), .48F);
+            }
+            for (int n = 0, pieces = count(4); n < pieces; n++) {
+                var velocity = push.scale(.37 + RANDOM.nextDouble() * .61);
+                float size = n == 0 ? .17F + .12F * RANDOM.nextFloat() : .05F + .04F * RANDOM.nextFloat();
+                debris(level, cue, at, velocity, .19 + RANDOM.nextDouble() * .25, size);
+            }
+        }
+    }
+
     /** Pieces of the struck floor: fine chips everywhere, jagged rocks thrown to head height, and slabs that stand up around a crater. */
     private static void rubble(ClientLevel level, CombatCue cue) {
         var zone = cue.effect.zone(); boolean boss = cue.boss(), circle = zone.shape() == AttackZone.Shape.CIRCLE;
@@ -347,14 +387,20 @@ public final class CombatEffectsClient {
     }
     /** A piece of the actual floor. {@code push} is in the zone's frame; a {@code lump} of zero size is a flat chip. */
     private static void debris(ClientLevel level, CombatCue cue, double side, double along, Vec3 push, double up, float lump) {
-        var at = struck(cue, side, along); var block = BlockPos.containing(at.x, at.y - .05, at.z); var state = level.getBlockState(block);
+        debris(level, cue, struck(cue, side, along), push, up, lump);
+    }
+    private static void debris(ClientLevel level, CombatCue cue, Vec3 at, Vec3 push, double up, float lump) {
+        var block = BlockPos.containing(at.x, at.y - .05, at.z); var state = level.getBlockState(block);
         if (state.getRenderShape() == RenderShape.INVISIBLE || tooFar(at) || BlastChip.full()) { return; }
         var velocity = cue.effect.point(push.x, push.z).subtract(cue.effect.origin()).add(0, up, 0);
         Minecraft.getInstance().particleEngine.add(new BlastChunk(level, cue, at.add(0, .05, 0), velocity, state, block, lump));
     }
     /** @param warm how strongly the blow itself lights this cloud at first */
     private static void dust(ClientLevel level, CombatCue cue, double side, double along, Vec3 push, double up, float size, float alpha, int ticks, float warm) {
-        var at = struck(cue, side, along); var block = BlockPos.containing(at.x, at.y - .05, at.z); if (tooFar(at)) { return; }
+        dust(level, cue, struck(cue, side, along), push, up, size, alpha, ticks, warm);
+    }
+    private static void dust(ClientLevel level, CombatCue cue, Vec3 at, Vec3 push, double up, float size, float alpha, int ticks, float warm) {
+        var block = BlockPos.containing(at.x, at.y - .05, at.z); if (tooFar(at)) { return; }
         int stone = level.getBlockState(block).getMapColor(level, block).col; var velocity = cue.effect.point(push.x, push.z).subtract(cue.effect.origin()).add(0, up, 0); var from = at.add(0, size * .28, 0);
         if (FxSettings.quality() == FxSettings.LIGHT && CUES.values().stream().mapToInt(other -> other.dust.size()).sum() >= LIGHT_CLOUDS) { return; }
         cue.dust.add(new BlastDust(from, velocity, at.y, size, alpha, clock + RANDOM.nextFloat() * 1.4F, ticks, RANDOM.nextInt(256), BlastDust.tint(stone, .86F + RANDOM.nextFloat() * .14F), warm));

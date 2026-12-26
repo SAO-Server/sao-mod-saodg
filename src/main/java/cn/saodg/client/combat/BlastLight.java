@@ -120,7 +120,7 @@ public final class BlastLight {
     private void slash() {
         boolean boss = cue.boss(); double swept = zone.width() * (1 - 2 * SweepBlade.arc(age + SweepBlade.LEAD)); GlowPass.light(point(Math.sin(swept) * extent * .6, Math.cos(swept) * extent * .6, boss ? 1.5 : 1.1), extent * (boss ? 1.25 : 1.1) + 1, colors.blast(), (boss ? 1.35 : 1.05) * fading());
         crescent(-SweepBlade.LEAD, boss ? 1.55 : 1.12, SweepBlade.rise(boss, false), 1, boss ? 7 : 6, 1);
-        if (boss && FxSettings.quality() > FxSettings.LIGHT) { crescent(.7F, .95, .55, .82, 6, .75F); }
+        if (boss && FxSettings.quality() > FxSettings.LIGHT) { crescent(.7F, .95, .55, .82, 4, .44F); }
         // The arc lies at the edge of the zone, behind whoever is hit. They see the weapon pass in front of them as well.
         if (cue.passing < 0) { double[] eyes = CombatEffectsClient.local(effect, camera); cue.passing = passing(zone, eyes[0], eyes[1]); }
         if (cue.passing > 0) {
@@ -128,11 +128,35 @@ public final class BlastLight {
                     cue.passing / extent, boss ? 6.5F : 5.5F, cue.swept() ? .69F : .9F);
         }
         if (cue.paving != null && cue.paving.contact() >= 0) { scrape(cue.paving.contact()); }
-        if (age < 5) { ball(point(0, extent * .62, boss ? 1.3 : 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * 1.2) * .48F); }
+        if (cue.cleave != null) {
+            strikeStone();
+            return;
+        }
+        if (age < 5) { ball(point(0, extent * .62, 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * 1.2) * .48F); }
         for (int i = 0; i < 3; i++) {
-            double angle = (i - 1) * zone.width() * .62; sparks(point(Math.sin(angle) * extent * .7, Math.cos(angle) * extent * .7, .5), effect.point(-Math.cos(angle), Math.sin(angle)).subtract(effect.origin()), boss ? 16 : 7, boss ? .62 : .42, .045, boss ? 15 : 11, SPARK, 40 + i, (2 - i) * .8F);
+            double angle = (i - 1) * zone.width() * .62; sparks(point(Math.sin(angle) * extent * .7, Math.cos(angle) * extent * .7, .5), effect.point(-Math.cos(angle), Math.sin(angle)).subtract(effect.origin()), 7, .42, .045, 11, SPARK, 40 + i, (2 - i) * .8F);
         }
     }
+    /** The flare moves down the cut. No fixed orb between the defender and the attacking arm. */
+    private void strikeStone() {
+        var edge = cue.cleave.edge();
+        for (int i = 2; i < edge.size() - 1; i += 2) {
+            var p = edge.get(i);
+            double since = age - p.tick();
+            if (since <= 0 || since >= 16) { continue; }
+            var at = p.contact(cue);
+            if (at == null) { continue; }
+            var floor = at.subtract(camera);
+            var next = edge.get(i + 1);
+            var way = effect.point(next.side(), next.along()).subtract(effect.point(p.side(), p.along())).normalize();
+            sparks(floor.add(0, .09, 0), way.add(0, .32, 0), 8, .59, .051, 11, SPARK, 40 + i, (float) p.tick(), floor.y);
+            if (since < 1.25 && floor.lengthSqr() > 1) {
+                float heat = (float) ((1 - since / 1.25) * flash);
+                ball(floor.add(0, .06, 0), .51 * ease(since * 4), colors.blast(), .32F * heat);
+            }
+        }
+    }
+
     /** A brief fan of chips at the first riser, following the tangent of the cutting edge. */
     private void scrape(double contact) {
         double t = age + SweepBlade.LEAD - 2.6 * (1 - Math.cbrt(1 - contact));
@@ -165,6 +189,10 @@ public final class BlastLight {
         float power = (float) (strength * (1 - .85 * Math.pow(Mth.clamp((t - 2.2) / (life - 2.2), 0, 1), 1.5))); int steps = 34; double[] rows = {0, .06, .22, .55, 1};
         double outer = extent * reach * SweepBlade.outer(t); int seed = cue.seed + (int) (late * 10);
         boolean closeSweep = cue.swept() && reach < 1;
+        if (cue.cleave != null) {
+            power *= (float) (1 - lazy((t - 2.2) / 2.5));
+            if (power < .005F) { return; }
+        }
         double width = (LightBrush.detailed() ? .10 : .063) * (closeSweep ? .56 : 1);
         for (int i = 0; i < steps; i++) {
             double u0 = i / (double) steps, u1 = (i + 1) / (double) steps;
