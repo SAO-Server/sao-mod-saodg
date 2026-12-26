@@ -42,9 +42,9 @@ final class Drape {
         for (int stepX = fromX; stepX <= toX; stepX++) { for (int stepZ = fromZ; stepZ <= toZ; stepZ++) {
             for (var patch : ground.column(stepX, stepZ)) {
                 System.arraycopy(px, 0, x, 0, 4); System.arraycopy(pz, 0, z, 0, 4); System.arraycopy(alpha, 0, a, 0, 4);
-                if (minX >= patch.minX() && maxX <= patch.maxX() && minZ >= patch.minZ() && maxZ <= patch.maxZ()) { emit(4, patch.y()); continue; }
+                if (minX >= patch.minX() && maxX <= patch.maxX() && minZ >= patch.minZ() && maxZ <= patch.maxZ()) { emit(4, patch); continue; }
                 int count = cut(4, 1, 0, patch.maxX()); count = cut(count, -1, 0, -patch.minX()); count = cut(count, 0, 1, patch.maxZ()); count = cut(count, 0, -1, -patch.minZ());
-                if (count >= 3) { emit(count, patch.y()); }
+                if (count >= 3) { emit(count, patch); }
             }
         } }
     }
@@ -61,8 +61,31 @@ final class Drape {
         double[] swap = x; x = nextX; nextX = swap; swap = z; z = nextZ; nextZ = swap; swap = a; a = nextA; nextA = swap;
         return kept;
     }
-    private void emit(int count, float y) {
+    private void emit(int count, GroundPatches.Patch patch) {
+        float y = patch.y();
         for (int i = 1; i + 1 < count; i += 2) { vertex(0, y); vertex(i, y); vertex(i + 1, y); vertex(Math.min(i + 2, count - 1), y); }
+        if (ground.steps().isEmpty()) { return; }
+        for (var step : ground.steps(patch)) {
+            // The clipped footprint already contains the segment on the edge of the upper tread.
+            double[] across = step.dx() == 0 ? z : x, along = step.dx() == 0 ? x : z;
+            for (int i = 0; i < count; i++) {
+                int j = (i + 1) % count;
+                if (Math.abs(across[i] - step.edge()) > 1E-5 || Math.abs(across[j] - step.edge()) > 1E-5) { continue; }
+                int low = along[i] < along[j] ? i : j, high = low == i ? j : i;
+                double from = Math.max(step.from(), along[low]), to = Math.min(step.to(), along[high]);
+                if (to - from < 1E-5) { continue; }
+                double slope = (a[high] - a[low]) / (along[high] - along[low]);
+                double first = a[low] + slope * (from - along[low]), last = a[low] + slope * (to - along[low]);
+                riser(step, (float) from, step.bottom(), first);
+                riser(step, (float) to, step.bottom(), last);
+                riser(step, (float) to, step.top(), last);
+                riser(step, (float) from, step.top(), first);
+            }
+        }
+    }
+    private void riser(GroundPatches.Step step, float along, float y, double alpha) {
+        out.vertex(matrix, (float) (baseX + step.x(along)), (float) (baseY + y), (float) (baseZ + step.z(along)))
+                .color(color.x, color.y, color.z, (float) Math.max(0, Math.min(1, alpha * opacity))).endVertex();
     }
     private void vertex(int i, float y) {
         out.vertex(matrix, (float) (baseX + x[i]), (float) (baseY + y), (float) (baseZ + z[i])).color(color.x, color.y, color.z, (float) Math.max(0, Math.min(1, a[i] * opacity))).endVertex();

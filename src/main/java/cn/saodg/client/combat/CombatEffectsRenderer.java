@@ -67,8 +67,16 @@ public final class CombatEffectsRenderer {
             });
         } else {
             GlowPass.paint(() -> blended(true, () -> {
-                for (var cue : cues) { if (cue.scar(clock, partial) > 0) { decal(matrix, camera, cue, clock, partial, SCAR_MODE); } }
+                for (var cue : cues) { if (cue.scar(clock, partial) > 0 && !cue.swept()) { decal(matrix, camera, cue, clock, partial, SCAR_MODE); } }
                 for (var cue : cues) { if (!warning(cue) && !(glow && fading(cue)) && shown(cue, clock, partial)) { decal(matrix, camera, cue, clock, partial, surface(cue)); } }
+                // Draw the same tapered strokes in both paths. Vanilla alpha blending comes last in this pass.
+                if (cues.stream().anyMatch(CombatCue::swept)) {
+                    plain(out -> {
+                        for (var cue : cues) {
+                            if (cue.swept()) { SweepTrace.paint(new Drape(out, matrix, camera, cue), cue, clock, partial); }
+                        }
+                    });
+                }
             }));
             LightBrush.draw(matrix, brush -> dust((at, floor, radius, color, alpha, seed) -> brush.with(LightBrush.DUST, seed).puff(at, floor, radius, color, alpha), client, camera, cues, clock + partial, partial));
             // The next attack may already be announced while the dust of the last one still hangs there: it must stay readable.
@@ -94,7 +102,7 @@ public final class CombatEffectsRenderer {
             for (Entity entity : client.level.entitiesForRendering()) { if (entity instanceof DungeonEnemy boss && boss.isAlive() && boss.sentinelPhase() == 3) { BlastLight.aura(brush, boss, camera, clock % 24000 + partial, partial); } }
             for (var cue : cues) { BlastLight.paint(brush, client, camera, cue, clock, partial); }
         });
-        if (plain) { blended(true, () -> plain(out -> { for (var cue : cues) { if (cue.mode != CombatCue.Mode.BLOCK) { ZonePainter.contour(new Drape(out, matrix, camera, cue), cue, clock, partial); } } })); }
+        if (plain) { blended(true, () -> plain(out -> { for (var cue : cues) { if (cue.mode != CombatCue.Mode.BLOCK && !cue.swept()) { ZonePainter.contour(new Drape(out, matrix, camera, cue), cue, clock, partial); } } })); }
     }
     /** After {@link GlowPass} has finished the picture. */
     @SubscribeEvent(priority = EventPriority.LOWEST) public static void warnings(RenderLevelStageEvent event) {
@@ -106,7 +114,7 @@ public final class CombatEffectsRenderer {
     private static int surface(CombatCue cue) { return cue.mode == CombatCue.Mode.FADE ? 0 : cue.mode.ordinal(); }
     private static boolean fading(CombatCue cue) { return cue.mode == CombatCue.Mode.FADE; }
     /** After its burst an impact leaves only the scar and the dust; a stopped blow never touched the floor. */
-    private static boolean shown(CombatCue cue, int clock, float partial) { return cue.mode != CombatCue.Mode.BLOCK && (cue.mode != CombatCue.Mode.IMPACT || cue.progress(clock, partial) < 1); }
+    private static boolean shown(CombatCue cue, int clock, float partial) { return cue.mode != CombatCue.Mode.BLOCK && !cue.swept() && (cue.mode != CombatCue.Mode.IMPACT || cue.progress(clock, partial) < 1); }
     /** Transparent, hidden by blocks but hiding nothing. On the floor, offset toward the camera instead of lifting further: the decal keeps its place at any distance. */
     private static void blended(boolean floor, Runnable shapes) {
         RenderSystem.enableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableCull(); RenderSystem.enableBlend(); RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
@@ -176,11 +184,17 @@ public final class CombatEffectsRenderer {
         shader.safeGetUniform("Age").set(cue.age(clock, partial) / (mode == SCAR_MODE ? cue.lasting : 1), (cue.seed & 1023) * .173F, (float) mark.upSide(), (float) mark.upAlong()); shader.safeGetUniform("Hot").set(hot.x * light, hot.y * light, hot.z * light, FxSettings.flash());
         shader.safeGetUniform("Tint").set(colors.tint().x, colors.tint().y, colors.tint().z, floorSymbol(cue));
         RenderSystem.setShader(() -> shader);
-        var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR); LightBrush.count(cue.ground.patches().size());
+        var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR); LightBrush.count(cue.ground.patches().size() + cue.ground.steps().size());
         float x = (float) (effect.origin().x - camera.x), y = (float) (effect.origin().y - camera.y), z = (float) (effect.origin().z - camera.z);
         for (var patch : cue.ground.patches()) {
             ground(buffer, matrix, effect, x, y, z, patch.minX(), patch.y(), patch.minZ()); ground(buffer, matrix, effect, x, y, z, patch.minX(), patch.y(), patch.maxZ());
             ground(buffer, matrix, effect, x, y, z, patch.maxX(), patch.y(), patch.maxZ()); ground(buffer, matrix, effect, x, y, z, patch.maxX(), patch.y(), patch.minZ());
+        }
+        for (var step : cue.ground.steps()) {
+            ground(buffer, matrix, effect, x, y, z, step.x(step.from()), step.bottom(), step.z(step.from()));
+            ground(buffer, matrix, effect, x, y, z, step.x(step.to()), step.bottom(), step.z(step.to()));
+            ground(buffer, matrix, effect, x, y, z, step.x(step.to()), step.top(), step.z(step.to()));
+            ground(buffer, matrix, effect, x, y, z, step.x(step.from()), step.top(), step.z(step.from()));
         }
         BufferUploader.drawWithShader(buffer.end());
     }
@@ -228,6 +242,7 @@ public final class CombatEffectsRenderer {
     private static float open(CombatCue cue, int clock, float partial) { return cue.mode == CombatCue.Mode.DASH ? Math.min(1, progress(cue, clock, partial)) : Math.min(1, .45F + cue.age(clock, partial) * .4F); }
     /** Cracks open outwards at once, glow while the stone is hot and stay as dark scars in broken floor. */
     private static void scar(Drape floor, CombatCue cue, int clock, float partial) {
+        if (cue.swept()) { SweepTrace.paint(floor, cue, clock, partial); return; }
         float age = cue.age(clock, partial), left = cue.scar(clock, partial), open = open(cue, clock, partial), glare = (.35F + .65F * FxSettings.flash()) * cue.floorLight(age); var embers = CombatPalette.embers(cue); if (!cue.interruptible()) { ZonePainter.broken(floor, cue, open, left); }
         for (var crack : cue.cracks()) {
             if (crack.from() > open) { continue; } float since = age - (cue.run() == 0 ? 0 : cue.run() * (float) SentinelCharge.reached(crack.from())), heat = Math.max(CombatCue.alight(since), cue.interruptible() ? .78F * (float) Math.exp(-since * .09) : .42F * (float) Math.exp(-since * .16)) * glare;

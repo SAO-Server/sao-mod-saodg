@@ -10,7 +10,12 @@ import net.minecraft.world.phys.Vec3;
  * where and how hard, which a shaking picture does not. The game tilts the view for any damage by the same amount; this goes the
  * same way, so the two add up instead of cancelling out, and it carries the weight.
  */
-record Recoil(float pitch, float yaw, float roll, int start) {
+record Recoil(float pitch, float yaw, float roll, int start, boolean quick) {
+    private Recoil(float pitch, float yaw, float roll, int start) { this(pitch, yaw, roll, start, false); }
+
+    /** A low cut tugs the head sideways and lets go before the heavy overhead recovery. */
+    float motion(float age) { return swing(quick ? age * 1.52F : age); }
+
     static final int TICKS = 11;
     static final Recoil NONE = new Recoil(0, 0, 0, Integer.MIN_VALUE / 2);
     private static final float DEGREES = 2.6F;
@@ -36,6 +41,10 @@ record Recoil(float pitch, float yaw, float roll, int start) {
         var way = way(effect, side, along); double lookX = -Math.sin(Math.toRadians(yaw)), lookZ = Math.cos(Math.toRadians(yaw)), ahead = way.x * lookX + way.z * lookZ, right = way.z * lookX - way.x * lookZ; float power = DEGREES * weight(effect) * strength;
         if (effect.zone().shape() == AttackZone.Shape.CONE) {
             boolean high = effect.style() == CombatEffect.Style.BOSS;
+            if (effect.style() == CombatEffect.Style.HEAVY) {
+                return new Recoil((float) -ahead * power * .20F, (float) right * power * 1.14F,
+                        (float) -right * power * .38F, clock, true);
+            }
             return new Recoil((float) -ahead * power * (high ? 1.25F : .47F),
                     (float) right * power * (high ? .42F : .85F), (float) -right * power * (high ? .65F : .52F), clock);
         }

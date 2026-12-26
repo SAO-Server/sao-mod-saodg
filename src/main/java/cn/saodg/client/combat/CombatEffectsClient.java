@@ -155,7 +155,7 @@ public final class CombatEffectsClient {
 
     @SubscribeEvent public static void camera(ViewportEvent.ComputeCameraAngles event) {
         float turned = ChargeRun.turned(clock + (float) event.getPartialTick()); if (turned != 0) { event.setYaw(event.getYaw() + turned); }
-        float thrown = Recoil.swing(clock - recoil.start() + (float) event.getPartialTick());
+        float thrown = recoil.motion(clock - recoil.start() + (float) event.getPartialTick());
         if (thrown != 0) { event.setPitch(event.getPitch() + recoil.pitch() * thrown); event.setYaw(event.getYaw() + recoil.yaw() * thrown); event.setRoll(event.getRoll() + recoil.roll() * thrown); }
         float age = clock - shakeStart + (float) event.getPartialTick(); if (shake <= 0 || age >= SHAKE_TICKS) { return; }
         float left = 1 - age / SHAKE_TICKS, strength = shake * left * left;
@@ -210,7 +210,7 @@ public final class CombatEffectsClient {
         var gone = way.add(0, cue.effect.zone().shape() == AttackZone.Shape.CIRCLE ? .9 : -.45, 0).normalize(); cue.wounds.add(new HitStar.Wound(player.getId(), chest, gone, clock));
     }
     /** The stronger of two throws of the view wins. */
-    private static void feel(Recoil next) { if (next.size() >= recoil.size() * Math.abs(Recoil.swing(clock - recoil.start()))) { recoil = next; } }
+    private static void feel(Recoil next) { if (next.size() >= recoil.size() * Math.abs(recoil.motion(clock - recoil.start()))) { recoil = next; } }
     /** A charge went past this player, {@code side} blocks beside its lane. */
     static void brushed(CombatEffect effect, double side) { feel(Recoil.brushed(effect, side, Minecraft.getInstance().player.getYRot(), FxSettings.shake(), clock)); }
     /** A place in an attack's own frame: to the right of its facing, and ahead. */
@@ -233,12 +233,30 @@ public final class CombatEffectsClient {
 
     /** Matter that has to be simulated: stone and dust. Light is drawn from the cue's age, see {@link BlastLight}. */
     private static void burst(ClientLevel level, CombatCue cue) {
-        if (cue.effect.kind() == CombatEffect.Kind.IMPACT && cue.mode != CombatCue.Mode.DASH) { if (!cue.interruptible()) { rubble(level, cue); wall(level, cue); } }
+        if (cue.swept()) { skim(level, cue); }
+        else if (cue.effect.kind() == CombatEffect.Kind.IMPACT && cue.mode != CombatCue.Mode.DASH) { if (!cue.interruptible()) { rubble(level, cue); wall(level, cue); } }
         else if (cue.effect.kind() == CombatEffect.Kind.SPAWN || cue.effect.kind() == CombatEffect.Kind.PHASE) { ringOfDust(level, cue); }
     }
     /** Clouds the light version keeps in the air at once. */
     private static final int LIGHT_CLOUDS = 60;
     private static int count(int full) { return FxSettings.pieces(full); }
+    /** A low ribbon of grit follows the tangent of the slash. Most of it spills off the exit side. */
+    private static void skim(ClientLevel level, CombatCue cue) {
+        var zone = cue.effect.zone();
+        for (int i = 0, grains = count(18); i < grains; i++) {
+            double share = (i + RANDOM.nextDouble()) / grains;
+            double angle = zone.width() * (.50 - 1.35 * share);
+            double r = zone.extent() * (.47 + .39 * RANDOM.nextDouble());
+            double x = Math.sin(angle), z = Math.cos(angle);
+            var tangent = new Vec3(-z, 0, x);
+            double speed = .15 + .14 * RANDOM.nextDouble();
+            debris(level, cue, r * x, r * z, tangent.scale(speed), .09 + .13 * RANDOM.nextDouble(), .04F + .045F * RANDOM.nextFloat());
+            if ((i & 1) == 0) {
+                dust(level, cue, r * x, r * z, tangent.scale(speed * .86), .014 + .038 * RANDOM.nextDouble(),
+                        .34F + .26F * RANDOM.nextFloat(), .48F, 13 + RANDOM.nextInt(8), .48F);
+            }
+        }
+    }
     /** Pieces of the struck floor: fine chips everywhere, jagged rocks thrown to head height, and slabs that stand up around a crater. */
     private static void rubble(ClientLevel level, CombatCue cue) {
         var zone = cue.effect.zone(); boolean boss = cue.boss(), circle = zone.shape() == AttackZone.Shape.CIRCLE;

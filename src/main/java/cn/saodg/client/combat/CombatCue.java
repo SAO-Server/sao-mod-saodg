@@ -95,6 +95,11 @@ final class CombatCue {
         return .32F + .68F * t * t * (3 - 2 * t);
     }
 
+    /** The vanguard's level swing leaves narrow furrows, the sentinel's descending edge splits stone. */
+    boolean swept() {
+        return mode == Mode.IMPACT && effect.style() == CombatEffect.Style.HEAVY
+                && effect.zone().shape() == AttackZone.Shape.CONE;
+    }
     boolean boss() { return effect.style() == CombatEffect.Style.BOSS; }
     boolean interruptible() { return effect.style() == CombatEffect.Style.INTERRUPTIBLE; }
     /** The end of a boss, as opposed to one of its attacks. */
@@ -154,7 +159,13 @@ final class CombatCue {
     List<ZoneShapes.Cell> cells() { return cells == null ? cells = ZoneShapes.cells(effect.zone(), ZonePainter.CELL, seed) : cells; }
     List<ZoneShapes.Wall> walls() { return walls == null ? walls = ZoneShapes.walls(effect.zone(), ZonePainter.CELL) : walls; }
     /** A discharge breaks no stone: it burns the seams it ran through. */
-    List<ZoneShapes.Crack> cracks() { return cracks == null ? cracks = interruptible() ? ZoneShapes.seams(effect.zone(), bolts()) : ZoneShapes.cracks(effect.zone(), seed) : cracks; }
+    List<ZoneShapes.Crack> cracks() {
+        if (cracks == null) {
+            if (swept()) { cracks = SweepTrace.grooves(effect.zone(), seed); }
+            else { cracks = interruptible() ? ZoneShapes.seams(effect.zone(), bolts()) : ZoneShapes.cracks(effect.zone(), seed); }
+        }
+        return cracks;
+    }
     List<List<double[]>> bolts() { return bolts == null ? bolts = ZoneShapes.bolts(effect.zone(), walls(), 9, seed) : bolts; }
     /** Ticks until a charge lets go, negative once it runs and NaN for everything else. It digs in for a moment after the warning has ended. */
     float running(int clock, float partial) {

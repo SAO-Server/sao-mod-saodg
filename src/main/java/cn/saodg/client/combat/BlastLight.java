@@ -470,13 +470,32 @@ public final class BlastLight {
     /** @param passed how far along the attack its light has already gone out */
     private void curtain(double height, Vector3f color, float alpha, double passed) {
         var points = cue.rim(); int size = points.size(); if (alpha <= .003F) { return; } double along = 0;
-        var base = new Vec3[size]; for (int i = 0; i < size; i++) { var flat = effect.point(points.get(i)[0], points.get(i)[1]).subtract(effect.origin()); base[i] = flat.add(0, cue.ground.height(flat.x, flat.z), 0); }
+        var base = new Vec3[size];
+        boolean stepped = !cue.ground.steps().isEmpty();
+        for (int i = 0; i < size; i++) {
+            var flat = effect.point(points.get(i)[0], points.get(i)[1]).subtract(effect.origin());
+            double top = stepped ? cue.ground.surface(flat.x, flat.z) : Double.NaN;
+            base[i] = flat.add(0, Double.isFinite(top) ? top : cue.ground.height(flat.x, flat.z), 0);
+        }
         brush.with(LightBrush.FLAME, cue.seed);
         for (int i = 0; i < size; i++) {
             var from = base[i]; var to = base[(i + 1) % size]; double step = from.distanceTo(to);
             // Skip the riser between two floor levels: a slanted strip there reads as a tear.
             if (Math.abs(from.y - to.y) <= .6) { brush.sheet(origin.add(from), origin.add(to), height, along, along + step, color, alpha * level(base, i) * ahead(points.get(i), passed), alpha * level(base, (i + 1) % size) * ahead(points.get((i + 1) % size), passed)); }
             along += step;
+        }
+        if (stepped) {
+            // A narrow thread of light along the rim makes the change of level visible from above as well.
+            brush.with(LightBrush.STREAK, cue.seed);
+            for (int i = 0; i < size && brush.room(); i++) {
+                Vec3 a = base[i], b = base[(i + 1) % size];
+                if (Math.abs(a.y - b.y) < .24 || Math.abs(a.y - b.y) > 1.001) { continue; }
+                if (!Double.isFinite(cue.ground.surface(a.x, a.z)) || !Double.isFinite(cue.ground.surface(b.x, b.z))) { continue; }
+                Vec3 low = a.y < b.y ? a : b, high = a.y < b.y ? b : a;
+                Vec3 crest = origin.add(low.lerp(high, .52)).add(0, (high.y - low.y) * .48 + .09, 0);
+                brush.streak(origin.add(low), crest, .033, .058, color, alpha * .35F, alpha, i);
+                brush.streak(crest, origin.add(high), .058, .031, color, alpha, alpha * .50F, i);
+            }
         }
     }
     private static float ahead(double[] point, double passed) { return (float) Mth.clamp((point[1] - passed - .2) / .5, 0, 1); }

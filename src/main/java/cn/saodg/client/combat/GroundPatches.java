@@ -11,8 +11,10 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.DoubleBinaryOperator;
 
 /**
  * Walkable tops under a zone, sampled once when the cue arrives. Drawing on real block tops keeps stairs, slabs and
@@ -25,6 +27,17 @@ final class GroundPatches {
     private static final double REACH = 2.5;
     private static final double LIFT = .012;
     record Patch(float minX, float minZ, float maxX, float maxZ, float y) {}
+
+    /** Exposed face of a walkable step. Its normal points towards the lower tread. */
+    record Step(int dx, int dz, float edge, float from, float to, float bottom, float top) {
+        float x(float along) { return dx == 0 ? along : edge + dx * .003F; }
+        float z(float along) { return dz == 0 ? along : edge + dz * .003F; }
+    }
+
+    private final List<Step> steps = new ArrayList<>();
+    private final Map<Patch, List<Step>> joins = new IdentityHashMap<>();
+    List<Step> steps() { return steps; }
+    List<Step> steps(Patch high) { return joins.getOrDefault(high, List.of()); }
 
     private final List<Patch> patches = new ArrayList<>();
     private final Map<Long, Float> heights = new HashMap<>();
@@ -55,8 +68,56 @@ final class GroundPatches {
                 result.column(level, viewer, eye, x, z);
             }
         }
+        if (zone.shape() == AttackZone.Shape.CONE
+                && (effect.style() == CombatEffect.Style.HEAVY || effect.style() == CombatEffect.Style.BOSS)) {
+            result.joinSteps();
+        }
         return result;
     }
+
+    /** Exact local top of a stair tread. A gap is different from a floor at height zero. */
+    double surface(double x, double z) {
+        double y = Double.NEGATIVE_INFINITY;
+        for (var patch : column((int) Math.floor(x + insideX()), (int) Math.floor(z + insideZ()))) {
+            if (x >= patch.minX() && x < patch.maxX() && z >= patch.minZ() && z < patch.maxZ()) {
+                y = Math.max(y, patch.y());
+            }
+        }
+        return y;
+    }
+
+    private void joinSteps() {
+        if (patches.isEmpty() || patches.stream().allMatch(p -> p.y == patches.get(0).y)) { return; }
+        for (var patch : patches) {
+            int start = steps.size();
+            join(steps, patch, this::surface);
+            if (steps.size() > start) { joins.put(patch, List.copyOf(steps.subList(start, steps.size()))); }
+        }
+    }
+
+    static void join(List<Step> result, Patch top, DoubleBinaryOperator surface) {
+        for (int sign = -1; sign <= 1; sign += 2) {
+            edge(result, top, surface, sign, 0, sign < 0 ? top.minX : top.maxX, top.minZ, top.maxZ);
+            edge(result, top, surface, 0, sign, sign < 0 ? top.minZ : top.maxZ, top.minX, top.maxX);
+        }
+    }
+
+    /** Vanilla stair corners can change height halfway down a face. Inspect both halves against
+     * the existing sample and never bridge a void, a hidden tread or a drop of more than one block. */
+    private static void edge(List<Step> result, Patch top, DoubleBinaryOperator surface, int dx, int dz,
+                             float edge, float start, float end) {
+        int parts = end - start > .501F ? 2 : 1;
+        for (int i = 0; i < parts; i++) {
+            float from = start + (end - start) * i / parts, to = start + (end - start) * (i + 1) / parts;
+            double mid = (from + to) / 2, x = dx == 0 ? mid : edge, z = dz == 0 ? mid : edge;
+            double low = surface.applyAsDouble(x + dx * .002, z + dz * .002);
+            double drop = top.y - low;
+            if (drop > .02 && drop <= 1.001 && surface.applyAsDouble(x - dx * .002, z - dz * .002) == top.y) {
+                result.add(new Step(dx, dz, edge, from, to, (float) low, top.y));
+            }
+        }
+    }
+
     private void column(Level level, Entity viewer, Vec3 eye, int x, int z) {
         var at = new BlockPos.MutableBlockPos(); int found = Integer.MIN_VALUE; double best = Double.MAX_VALUE;
         for (int y = (int) Math.floor(origin.y + REACH); y >= Math.floor(origin.y - REACH) - 1; y--) {
