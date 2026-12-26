@@ -9,7 +9,6 @@ import net.minecraftforge.fml.common.Mod;
 import cn.saodg.platform.forge.SaodgNetwork;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.renderer.entity.ZombieRenderer;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
@@ -30,9 +29,22 @@ public final class ClientRegistration {
         SaodgNetwork.clientReceiver(ClientState::accept);
         SaodgNetwork.noticeReceiver(DungeonNotifications::receiveScoped);
         SaodgNetwork.configReceiver(AdminConfigClient::accept);
+        SaodgNetwork.effectReceiver(cn.saodg.client.combat.CombatEffectsClient::receive);
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.BLOOD_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
         net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(SaodgRegistries.EXIT_PORTAL.get(), net.minecraft.client.renderer.RenderType.translucent());
     }); }
+    @SubscribeEvent public static void shaders(net.minecraftforge.client.event.RegisterShadersEvent event) {
+        shader(event, "combat_zone", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR, cn.saodg.client.combat.CombatEffectsRenderer::shader);
+        shader(event, "combat_light", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP, LightBrush::shader);
+        shader(event, "combat_glow", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION, GlowPass::shader);
+    }
+    /** A shader the driver rejects must not stop the game from starting: its effects have a simpler look without it. */
+    private static void shader(net.minecraftforge.client.event.RegisterShadersEvent event, String name, com.mojang.blaze3d.vertex.VertexFormat format, java.util.function.Consumer<net.minecraft.client.renderer.ShaderInstance> use) {
+        use.accept(null);
+        try { event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), new net.minecraft.resources.ResourceLocation(Saodg.MOD_ID, name), format), use); }
+        catch (java.io.IOException | RuntimeException error) { com.mojang.logging.LogUtils.getLogger().warn("Shader {} could not be loaded, its effects are drawn more simply", name, error); }
+    }
+    @SubscribeEvent public static void models(net.minecraftforge.client.event.ModelEvent.ModifyBakingResult event) { PortalModel.install(event); }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.register(MENU); }
     @SubscribeEvent public static void overlays(RegisterGuiOverlaysEvent event) { event.registerAboveAll("dungeon", DungeonOverlay::render); }
     @SubscribeEvent
@@ -40,10 +52,10 @@ public final class ClientRegistration {
         event.registerEntityRenderer(SaodgRegistries.ARCHER.get(), net.minecraft.client.renderer.entity.SkeletonRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.BRUTE.get(), net.minecraft.client.renderer.entity.RavagerRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.END_GOLEM.get(), context -> new ScaledZombieRenderer(context, 3.1F, 1.2F));
-        event.registerEntityRenderer(SaodgRegistries.WARDEN.get(), ZombieRenderer::new);
-        event.registerEntityRenderer(SaodgRegistries.ENEMY.get(), ZombieRenderer::new);
-        event.registerEntityRenderer(SaodgRegistries.DUELIST.get(), ZombieRenderer::new);
-        event.registerEntityRenderer(SaodgRegistries.CHANNELER.get(), ZombieRenderer::new);
+        event.registerEntityRenderer(SaodgRegistries.WARDEN.get(), context -> new ScaledZombieRenderer(context, 1, .5F));
+        event.registerEntityRenderer(SaodgRegistries.ENEMY.get(), context -> new ScaledZombieRenderer(context, 1, .5F));
+        event.registerEntityRenderer(SaodgRegistries.DUELIST.get(), context -> new ScaledZombieRenderer(context, 1, .5F));
+        event.registerEntityRenderer(SaodgRegistries.CHANNELER.get(), context -> new ScaledZombieRenderer(context, 1, .5F));
         event.registerEntityRenderer(SaodgRegistries.MARKER.get(), DungeonMarkerRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.DUNGEON_KEY.get(), DungeonKeyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.REWARD_CHEST_ENTITY.get(), DungeonRewardChestRenderer::new);

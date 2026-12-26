@@ -1,0 +1,72 @@
+package cn.saodg.client;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class AttackPoseTest {
+    @Test void cleaveStartsSoonerAndFollowsThroughLowerThanSweep() {
+        var cleave = AttackPose.Kind.CLEAVE;
+        var sweep = AttackPose.Kind.SWEEP;
+        float contact = AttackPose.swing(cleave);
+        assertEquals(AttackPose.swing(sweep) + 1, contact);
+        var land = AttackPose.of(cleave, AttackPose.Move.STRIKE, contact, 1, 0);
+        var held = AttackPose.of(cleave, AttackPose.Move.STRIKE, contact + 2, 1, 0);
+        assertTrue(held.rightX() > land.rightX() && held.lean() > land.lean() + .12F);
+        assertTrue(held.lean() > AttackPose.of(sweep, AttackPose.Move.STRIKE, contact + 2, 1, 0).lean() + .20F);
+    }
+
+    @Test void everyAttackIsRaisedWithinHalfASecondAndThenKeepsBuilding() {
+        for (var kind : AttackPose.Kind.values()) {
+            var start = AttackPose.of(kind, AttackPose.Move.WINDUP, 0, 0, 0); var raised = AttackPose.of(kind, AttackPose.Move.WINDUP, 8, .3F, 0); var held = AttackPose.of(kind, AttackPose.Move.WINDUP, 28, 1, 0);
+            assertEquals(0, start.amount(), 1.0E-6, kind + " starts from the vanilla pose"); assertEquals(1, raised.amount(), 1.0E-6);
+            assertTrue(size(raised) > size(held) * .8, kind + " is readable early"); assertTrue(size(raised) < size(held), kind + " never stops drawing back");
+        }
+    }
+    @Test void theStrikeLeavesFromTheWindupAndEndsOpen() {
+        for (var kind : AttackPose.Kind.values()) {
+            var first = AttackPose.of(kind, AttackPose.Move.STRIKE, 0, 1, 0); var windup = AttackPose.of(kind, AttackPose.Move.WINDUP, 40, 1, 0); var hit = AttackPose.of(kind, AttackPose.Move.STRIKE, 3, 1, 0);
+            assertEquals(windup.twist(), first.twist(), .05, kind + " twist"); assertEquals(windup.rightX(), first.rightX(), .1, kind + " arm");
+            assertTrue(Math.abs(hit.rightX() - first.rightX()) + Math.abs(hit.twist() - first.twist()) + Math.abs(hit.lean() - first.lean()) > .6, kind + " visibly strikes within three ticks");
+            assertEquals(AttackPose.of(kind, AttackPose.Move.RECOVER, 0, 0, 0).nod(), AttackPose.of(kind, AttackPose.Move.STRIKE, 60, 0, 0).nod(), 1.0E-6);
+        }
+    }
+    @Test void itCrouchesRightBeforeItStrikesAndDropsItsWeightIntoTheBlow() {
+        assertEquals(0, AttackPose.press(AttackPose.Move.WINDUP, 12, .6F), "The hold itself is quiet"); assertEquals(.10F, AttackPose.press(AttackPose.Move.WINDUP, 20, .88F), 1.0E-6);
+        assertEquals(AttackPose.press(AttackPose.Move.WINDUP, 22, 1), AttackPose.press(AttackPose.Move.STRIKE, 0, 1), 1.0E-6, "No jump where the strike leaves");
+        assertTrue(AttackPose.press(AttackPose.Move.STRIKE, AttackPose.STRIKE_TICKS, 1) < 0); assertTrue(AttackPose.press(AttackPose.Move.STRIKE, AttackPose.STRIKE_TICKS + 1, 1) > .12F);
+        assertTrue(AttackPose.press(AttackPose.Move.STRIKE, 20, 1) < .005F); assertEquals(0, AttackPose.press(AttackPose.Move.REST, 3, 0));
+    }
+    @Test void aGuardThrowsTheWeaponBackAndABossGivesWayLess() {
+        var swung = AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.STRIKE, 4, 1, 0); var thrown = AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.RECOIL, 2.5F, 0, 0); assertTrue(thrown.lean() < 0 && swung.lean() > 0); assertTrue(thrown.rightX() < swung.rightX() - .5F);
+        assertTrue(AttackPose.of(AttackPose.Kind.CLEAVE, AttackPose.Move.RECOIL, 2.5F, 0, 0).lean() > thrown.lean());
+        assertEquals(AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.RECOVER, 0, 0, 0).nod(), AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.RECOIL, AttackPose.RECOIL_TICKS, 0, 0).nod(), 1.0E-6);
+    }
+    @Test void beingBrokenThrowsTheHeadBackAndRestIsVanilla() {
+        assertTrue(AttackPose.of(AttackPose.Kind.CAST, AttackPose.Move.REEL, 3, 0, 0).nod() < -.4F); assertEquals(0, AttackPose.of(AttackPose.Kind.CAST, AttackPose.Move.REST, 9, 0, 0).amount());
+    }
+    @Test void beforeAChargeAFootIsDraggedBackThreeTimesAndTheBodyGoesDownWithIt() {
+        float before = Float.NaN, most = 0, down = 0; int strokes = 0; boolean back = false;
+        for (float due = 18; due > 0; due -= .1F) {
+            float leg = AttackPose.scrape(due, 3, 6); if (leg > .6F && !back) { strokes++; back = true; } if (leg < 0) { back = false; }
+            if (!Float.isNaN(before)) { assertTrue(Math.abs(leg - before) < .35F, "The foot never jumps, " + due); } before = leg; most = Math.max(most, Math.abs(leg)); down = Math.max(down, AttackPose.dip(due, 3, 6));
+        }
+        assertEquals(3, strokes); assertTrue(most <= .76F && down > .10F); assertTrue(AttackPose.dip(.2F, 3, 6) > .10F, "It leaves from its lowest");
+        assertEquals(0, AttackPose.scrape(30, 3, 6)); assertEquals(0, AttackPose.scrape(-1, 3, 6)); assertEquals(0, AttackPose.scrape(Float.NaN, 3, 6)); assertEquals(0, AttackPose.dip(Float.NaN, 3, 6));
+    }
+    @Test void aLungeDragsItsArmHomeAndNothingJumps() {
+        var bite = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, 4, 1, 0); var dragged = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, 10, 1, 0); assertTrue(dragged.rightX() > bite.rightX() + .8F, "The arm hangs behind"); AttackPose before = null;
+        for (float age = 2.5F; age < 30; age += .1F) { var now = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, age, 1, 0); if (before != null) { assertTrue(Math.abs(now.rightX() - before.rightX()) < .3F, "at " + age); } before = now; }
+    }
+    @Test void aLungeWalksHomeWithItsWeaponLowForAsLongAsItIsOpen() {
+        var bite = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, 3, 1, 0); for (float age = 3; age < 7; age += .5F) { assertEquals(bite, AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, age, 1, 0), "The fist stays out for four ticks after the blow, " + age); }
+        for (float age = 11; age < 17; age += .5F) { var home = AttackPose.of(AttackPose.Kind.THRUST, AttackPose.Move.STRIKE, age, 1, 0); assertTrue(home.rightX() > -.60F && home.lean() > .25F && home.nod() > .35F, "Bent over its weapon at " + age); }
+        assertTrue(AttackPose.lasting(AttackPose.Kind.THRUST) >= 18);
+    }
+    @Test void aCasterStaggersFromItsOwnBlowAndAChargeHasToStopItself() {
+        assertTrue(AttackPose.swing(AttackPose.Kind.CAST) > 3 && AttackPose.swing(AttackPose.Kind.SWEEP) == AttackPose.STRIKE_TICKS); assertTrue(AttackPose.of(AttackPose.Kind.CAST, AttackPose.Move.STRIKE, AttackPose.swing(AttackPose.Kind.CAST), 1, 0).lean() > .2F, "Bent over the floor as it goes off");
+        assertTrue(AttackPose.of(AttackPose.Kind.CAST, AttackPose.Move.STRIKE, 8, 1, 0).lean() < -.1F); assertTrue(AttackPose.of(AttackPose.Kind.CHARGE, AttackPose.Move.STRIKE, 8, 1, 0).lean() < -.1F); assertTrue(AttackPose.of(AttackPose.Kind.CHARGE, AttackPose.Move.STRIKE, 4, 1, 0).lean() > .5F);
+        for (var kind : new AttackPose.Kind[] {AttackPose.Kind.CAST, AttackPose.Kind.CHARGE}) { AttackPose before = null; for (float age = 4; age < 32; age += .1F) { var now = AttackPose.of(kind, AttackPose.Move.STRIKE, age, 1, 0); if (before != null) { assertTrue(Math.abs(now.lean() - before.lean()) < .12F && Math.abs(now.rightX() - before.rightX()) < .3F, kind + " never jumps, at " + age); } before = now; } }
+    }
+    private static double size(AttackPose pose) { return Math.abs(pose.twist()) + Math.abs(pose.rightX()) + Math.abs(pose.leftX()) + Math.abs(pose.lean()) + Math.abs(pose.stride()); }
+}

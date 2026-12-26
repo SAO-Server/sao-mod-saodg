@@ -14,6 +14,8 @@ public final class ClientOptions {
     public static final ForgeConfigSpec.DoubleValue Y;
     /** 跳过动画: the chest opening plays its quick version. */
     public static final ForgeConfigSpec.BooleanValue QUICK_OPENING;
+    /** Boss impacts only; multiplies the vanilla distortion slider. 0 turns it off. */
+    public static final ForgeConfigSpec.DoubleValue CAMERA_SHAKE;
     /** Default preserves the current pack-following/dark fallback; standalone painters can choose either theme. */
     public static final ForgeConfigSpec.ConfigValue<String> THEME;
     static {
@@ -27,6 +29,8 @@ public final class ClientOptions {
         THEME = builder.defineInList("theme", "follow_pack", java.util.Arrays.asList("follow_pack", "light", "dark", "auto"));
         builder.pop(); builder.push("reward");
         QUICK_OPENING = builder.comment("跳过动画: play the quick chest opening").define("quickChestOpening", false);
+        builder.pop(); builder.push("combat");
+        CAMERA_SHAKE = builder.comment("镜头震动: how far impacts nearby and hits you take move the camera, 0 disables it").defineInRange("cameraShake", 1.0, 0, 1);
         builder.pop(); SPEC = builder.build();
     }
     private ClientOptions() {}

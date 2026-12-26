@@ -9,7 +9,6 @@ import cn.saodg.platform.forge.block.RewardChestTier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -122,31 +121,9 @@ public final class RewardChestScene {
     }
 
     private static void reveal(ServerLevel level, net.minecraft.world.phys.Vec3 at, RewardChestTier tier) {
-        for (int i = 0; i < 48; i++) {
-            double angle = i * Math.PI / 24;
-            level.sendParticles(color(tier), at.x + Math.cos(angle) * tier.scale(), at.y + .12,
-                    at.z + Math.sin(angle) * tier.scale(), 1, 0, .025, 0, 0);
-        }
-        level.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 1.2, at.z, 28, .45, .7, .45, .035);
-        level.playSound(null, BlockPos.containing(at), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1F, .7F);
-    }
-
-    /** Client-local decoration avoids permanent entities, shared inventories and continuous server particle packets. */
-    public static void animate(Level level, BlockPos at, RewardChestTier tier) { animate(level, at, tier, 1); }
-    public static void animate(Level level, BlockPos at, RewardChestTier tier, float scale) {
-        animate(level, net.minecraft.world.phys.Vec3.atBottomCenterOf(at), tier, scale);
-    }
-    public static void animate(Level level, net.minecraft.world.phys.Vec3 at, RewardChestTier tier, float scale) {
-        double halo = scale * .55;
-        double phase = level.getGameTime() * .035;
-        for (int i = 0; i < 4; i++) {
-            double angle = phase + i * Math.PI / 2;
-            level.addParticle(color(tier), at.x + Math.cos(angle) * 1.65 * halo, at.y + .12,
-                    at.z + Math.sin(angle) * 1.65 * halo, 0, .005, 0);
-            level.addParticle(color(tier), at.x + Math.cos(-angle) * .7 * scale, at.y + (1.1 + (Math.sin(angle * 2) + 1) * .35) * scale,
-                    at.z + Math.sin(-angle) * .7 * scale, 0, .012, 0);
-        }
-        level.addParticle(ParticleTypes.END_ROD, at.x, at.y + 1.2 * scale, at.z, 0, .025, 0);
+        // The light, ring and motes are drawn by each client, see RewardChestEffects.
+        // Each tier has its own note of one pentatonic scale: a full reveal lands as a chord, and rarer chests ring higher.
+        level.playSound(null, BlockPos.containing(at), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1F, new float[] {.70F, .786F, .882F, 1.049F, 1.177F}[tier.ordinal()]);
     }
 
     private RewardChestScene() {}

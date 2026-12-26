@@ -127,6 +127,8 @@ public final class ExitPortalScene {
                     throw new IOException("victory gate rolled back", error);
                 }
                 level.playSound(null, center, net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, net.minecraft.sounds.SoundSource.BLOCKS, .8F, 1.2F);
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, center.getX() + .5, center.getY() + 4.5, center.getZ() + .5, 70,
+                        dx == 0 ? 2 : .2, 2.2, dx == 0 ? .2 : 2, .06);
                 return new Placement(center, aperture);
             }
         }
