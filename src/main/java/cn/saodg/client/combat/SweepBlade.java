@@ -142,6 +142,7 @@ public final class SweepBlade {
         double draw = winding ? smooth((age / cue.length() - .63) / .26) : 1;
         double angle = (1 - 2 * sweep) * (cue.boss() ? 1.14 + .26 * draw : 1.24 + .33 * draw);
         double pitch = Mth.lerp(sweep, cue.boss() ? .51 + .58 * draw : .39 - .38 * draw, cue.boss() ? -.48 : -.21);
+        if (cue.boss() && tick > 2) { pitch -= .18 * smooth((tick - 2) / 1.8); }
         Vec3 heading = side.scale(Math.sin(angle)).add(forward.scale(Math.cos(angle)));
         Vec3 axis = heading.scale(Math.cos(pitch)).add(0, Math.sin(pitch), 0);
         Vec3 front = front(cue, camera, tick);
@@ -153,14 +154,18 @@ public final class SweepBlade {
         Vec3 spine = UP.subtract(axis.scale(axis.y)).normalize();
         Vec3 flat = axis.cross(spine);
         double size = cue.boss() ? 1.24 : 1;
-        double full = (cue.boss() ? 2.22 : 1.52) * life;
-        double length = reach(hand, axis, Mth.lerp(bind, full, Math.min(full, toWave.length())));
-        if (length < .12) { return; }
-        double width = size * .104 * Math.min(1, length * 2);
-        var guard = hand.add(axis.scale(length * .12));
-        var heel = hand.add(axis.scale(length * .23));
+        // Keep the crossguard at the wrist while the edge breaks up from the far end.
+        double full = (cue.boss() ? 2.22 : 1.52) * (winding ? life : 1);
+        double span = reach(hand, axis, Mth.lerp(bind, full, Math.min(full, toWave.length())));
+        if (span < .12) { return; }
+        double melt = winding ? 0 : smooth((tick - (cue.boss() ? 3.1 : 2.5)) / 2.9);
+        double length = span * (1 - .68 * melt);
+        double width = size * .104 * Math.min(1, span * 2) * (1 - .32 * melt);
+        var guard = hand.add(axis.scale(span * .12));
+        var heel = hand.add(axis.scale(span * .23));
         var point = hand.add(axis.scale(length));
-        var shoulder = hand.add(axis.scale(length * .78));
+        var shoulder = hand.add(axis.scale(Math.max(length * .78, span * .25)));
+        if (melt > 0) { shed(brush, cue, hand, axis, spine, flat, span, melt, life); }
         var edge = spine.scale(width);
         var ridge = flat.scale(width * .48);
         float alpha = (float) Math.min(1, life * 2);
@@ -207,6 +212,24 @@ public final class SweepBlade {
         brush.with(LightBrush.STREAK, cue.seed).streak(heel.subtract(edge), point, width * .42, .016, EDGE, alpha * .78F, alpha * .35F, 0);
         if (charge > 0) {
             brush.with(LightBrush.RAYS, cue.seed).rays(gleam, Math.min(.54 * size, .115 * gleam.length()), IVORY, charge * (.38F + .5F * FxSettings.flash()));
+        }
+    }
+
+    private static void shed(LightBrush brush, CombatCue cue, Vec3 hand, Vec3 axis, Vec3 spine, Vec3 flat,
+                             double span, double melt, double life) {
+        int count = switch (FxSettings.quality()) { case 0 -> 3; case 1 -> 6; default -> 10; };
+        for (int i = 0; i < count; i++) {
+            double start = .85 * i / count;
+            double age = melt - start;
+            if (age <= 0) { break; }
+            double drift = Math.sin(cue.seed + i * 5.3);
+            double loft = (.14 + .34 * Math.cos(i * 2.8)) * age + .32 * age * age;
+            Vec3 chip = hand.add(axis.scale(span * (1 - .68 * start)))
+                    .add(spine.scale(loft)).add(flat.scale(drift * .33 * age));
+            float alpha = (float) Math.min(life * 3.6, Math.min(1, age * 12) * (1 - .65 * age));
+            Vec3 tail = chip.add(spine.scale(.11 * drift)).add(axis.scale(.13 + .09 * drift));
+            brush.spike(chip, tail, .05 * (1 - .47 * age), GOLD, alpha);
+            if (i % 2 == 0) { brush.spike(chip, chip.lerp(tail, .7), .025, IVORY, alpha); }
         }
     }
 

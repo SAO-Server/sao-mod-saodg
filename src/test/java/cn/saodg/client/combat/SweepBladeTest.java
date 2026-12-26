@@ -45,6 +45,20 @@ class SweepBladeTest {
         assertEquals(0, GuardTell.inFrame(from, left, FORWARD.scale(-1), up, .81, 1.43));
     }
 
+    @Test void obliqueGuardRemainsAboveTheHotbarAndOutsideTheHeldSword() {
+        var left = new Vec3(1, 0, 0);
+        var up = new Vec3(0, 1, 0);
+        for (double x : new double[]{-1.96, 1.96}) {
+            var from = new Vec3(x, -1.62, 2);
+            var at = GuardTell.framed(from, FORWARD, left, up, .81, 1.43);
+            assertNotNull(at);
+            assertTrue(Math.abs(at.x) * .81 <= .541 * at.z);
+            assertTrue(at.y * 1.43 >= -.441 * at.z);
+            assertEquals(1, GuardTell.framedShare(from, FORWARD, left, up, .81, 1.43));
+            assertEquals(0, GuardTell.framedShare(from, FORWARD.scale(-1), left, up, .81, 1.43));
+        }
+    }
+
     @Test void drawsBackBeforeImpactAndTravelsWithTheCrescent() {
         assertEquals(0, SweepBlade.turn(-4));
         assertEquals(.12, SweepBlade.turn(0), 1e-6);

@@ -154,7 +154,7 @@ public final class CombatEffectsRenderer {
         var source = client.level.getEntity(cue.effect.entity());
         if (source == null || source.isInvisible()) { return 1; }
         var projection = RenderSystem.getProjectionMatrix();
-        return 1 - raised * GuardTell.inFrame(cue.effect.origin().subtract(eye.getPosition()), new Vec3(eye.getLookVector()),
+        return 1 - raised * GuardTell.framedShare(cue.effect.origin().subtract(eye.getPosition()), new Vec3(eye.getLookVector()),
                 new Vec3(eye.getLeftVector()), new Vec3(eye.getUpVector()), projection.m00(), projection.m11());
     }
     static WarningMark mark(CombatCue cue) {

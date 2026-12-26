@@ -61,6 +61,11 @@ public final class BlastLight {
     private Random random(int salt) { return new Random(cue.seed * 31L + salt); }
 
     private void edge() {
+        // Put these over the completed floor decal. Bloom and the bright floor would swallow them in the earlier pass.
+        if (cue.mode == CombatCue.Mode.WINDUP && client.options.getCameraType().isFirstPerson()) {
+            var source = client.level.getEntity(effect.entity());
+            if (source != null && source.isInvisible()) { GuardTell.floorBeat(brush, cue, camera, opacity, progress); }
+        }
         // Ahead of a charge the edge keeps burning as it did in the last tick of the warning, behind it there is nothing left to warn of.
         if (cue.mode == CombatCue.Mode.DASH) { curtain(.62, colors.hot(), .62F * opacity, progress * extent); return; }
         float heat = progress * progress; curtain(.34 + .46 * heat, mix(colors.tint(), colors.hot(), heat), (.34F + .46F * heat) * opacity);
@@ -69,7 +74,7 @@ public final class BlastLight {
         float heat = progress * progress; var color = mix(colors.tint(), colors.hot(), heat); if (!GlowPass.collecting()) { edge(); }
         var source = client.level.getEntity(effect.entity()); if (source == null) { return; }
         if (cue.mode == CombatCue.Mode.WINDUP && !source.isInvisible() && client.options.getCameraType().isFirstPerson()) {
-            GuardTell.paint(brush, effect, camera, client.gameRenderer.getMainCamera().getXRot(), opacity, progress);
+            GuardTell.paint(brush, effect, camera, client.gameRenderer.getMainCamera(), opacity, progress);
         }
         if (cue.interruptible()) {
             // In the last three ticks both hands drag the light down out of the air and into the floor, where the blow comes out.
