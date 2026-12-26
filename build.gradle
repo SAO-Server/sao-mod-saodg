@@ -84,7 +84,7 @@ minecraft {
             }
             if (providers.gradleProperty('combatEffectsPreview').isPresent()) {
                 def scene = providers.gradleProperty('combatEffectsPreview').get()
-                if (!(scene in ['combat', 'bright', 'poses', 'loot', 'first', 'first-bright', 'block', 'block-bright', 'levels', 'levels-bright'])) { throw new GradleException("Unknown combatEffectsPreview scene: ${scene}") }
+                if (!(scene in ['combat', 'bright', 'poses', 'loot', 'first', 'first-bright', 'block', 'block-bright', 'levels', 'levels-bright', 'cuts', 'cuts-bright'])) { throw new GradleException("Unknown combatEffectsPreview scene: ${scene}") }
                 def plain = providers.gradleProperty('combatEffectsPlain').isPresent()
                 workingDirectory project.file("run/client-${scene}-effects-preview")
                 property 'saodg.combatEffectsPreview', project.file("build/previews/${scene}-effects${plain ? '-plain' : ''}").absolutePath

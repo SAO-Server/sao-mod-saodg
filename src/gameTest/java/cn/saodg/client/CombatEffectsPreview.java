@@ -1,6 +1,7 @@
 package cn.saodg.client;
 
 import cn.saodg.domain.encounter.AttackZone;
+import cn.saodg.domain.encounter.SentinelCharge;
 import cn.saodg.platform.forge.CombatEffects;
 import cn.saodg.platform.forge.SaodgRegistries;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
@@ -42,18 +43,20 @@ import java.util.Map;
  * quartz, sand and snow, with clouds), poses (close-ups of attacking enemies), loot (chests, key, portals, locators) and
  * first or first-bright (what a player sees who stands in the middle of it and is struck), block or block-bright (the same behind
  * a raised shield, from inside and outside), levels or levels-bright (one crowded fight at each effect quality, with what it costs).
+ * Cuts and cuts-bright record sweep and cleave at 60 fps from both angles. Frame 036 sends the impact.
  * With {@code saodg.combatEffectsPlain} everything is drawn the way it is under a shader pack.
  */
 @Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
 public final class CombatEffectsPreview {
     private static final int FLOOR = -60;
     private static final String SCENE = System.getProperty("saodg.combatEffectsScene", "combat");
-    private static final boolean BRIGHT = SCENE.endsWith("bright"), FIRST = SCENE.startsWith("first") || SCENE.startsWith("block");
+    private static final boolean BRIGHT = SCENE.endsWith("bright"), FIRST = SCENE.startsWith("first") || SCENE.startsWith("block") || SCENE.startsWith("cuts");
     private static boolean locators;
     private record Step(int tick, Runnable server, String shot) {}
     private static final List<Step> STEPS = new ArrayList<>();
     private static final Map<String, Entity> ACTORS = new HashMap<>();
-    private static final Map<String, CombatEffect> CUES = new HashMap<>();
+    private record Windup(CombatEffect cue, int start) {}
+    private static final Map<String, Windup> CUES = new HashMap<>();
     private static int stage, waiting, ticks, next;
     private static ServerPlayer player;
 
@@ -75,11 +78,13 @@ public final class CombatEffectsPreview {
                 for (String choice : System.getProperty("saodg.combatEffectsSwitches", "").split(",")) {
                     if (!choice.isBlank()) { client.player.getPersistentData().putInt(choice.split("=")[0], choice.contains("=") ? Integer.parseInt(choice.split("=")[1]) : 1); }
                 }
-                var server = client.getSingleplayerServer(); switch (SCENE) { case "loot" -> loot(); case "poses" -> poses(); case "first", "first-bright" -> first(); case "block", "block-bright" -> block(); case "levels", "levels-bright" -> levels(); default -> script(); } stage = 2;
+                var server = client.getSingleplayerServer(); switch (SCENE) { case "cuts", "cuts-bright" -> cuts(client); case "loot" -> loot(); case "poses" -> poses(); case "first", "first-bright" -> first(); case "block", "block-bright" -> block(); case "levels", "levels-bright" -> levels(); default -> script(); } stage = 2;
                 server.execute(() -> { player = server.getPlayerList().getPlayers().get(0); build(player.serverLevel()); stage = 3; });
             }
             if (stage != 3) { return; }
             ticks++;
+            // Use the script clock even when software rendering takes longer than a server tick.
+            if (!CUES.isEmpty()) { client.getSingleplayerServer().submit(CombatEffectsPreview::repeatWindups).join(); }
             while (next < STEPS.size() && STEPS.get(next).tick() <= ticks) {
                 var step = STEPS.get(next++);
                 if (step.server() != null) { client.getSingleplayerServer().submit(step.server()).join(); continue; }
@@ -90,6 +95,7 @@ public final class CombatEffectsPreview {
         } catch (Exception error) { cn.saodg.bootstrap.Saodg.LOGGER.error("Combat effects preview failed", error); client.stop(); stage = 4; }
     }
 
+    private static FilmClock film;
     private static long frame;
     private static float pace = 50;
     /**
@@ -98,6 +104,11 @@ public final class CombatEffectsPreview {
      */
     @SubscribeEvent public static void pace(TickEvent.RenderTickEvent event) {
         if (stage != 3 || event.phase != TickEvent.Phase.END) { return; }
+        if (film != null) {
+            try { film.save(Minecraft.getInstance()); }
+            catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+            return;
+        }
         long now = System.nanoTime(); float took = Math.min(1500, (now - frame) / 1.0E6F); frame = now; pace += (Math.max(50, took * 2.5F) - pace) * .3F;
         try {
             var timer = Minecraft.class.getDeclaredField("timer"); timer.setAccessible(true); var rate = net.minecraft.client.Timer.class.getDeclaredField("msPerTick"); rate.setAccessible(true);
@@ -132,15 +143,97 @@ public final class CombatEffectsPreview {
     private static void attack(int attack) { ((DungeonEnemy) ACTORS.get("boss")).sentinelPresentation(2, attack); }
     private static void windup(String name, String actor, Style style, AttackZone zone, Vec3 center, Vec3 facing, int duration, int elapsed) {
         var unit = facing.normalize(); var cue = new CombatEffect(Kind.WINDUP, style, CombatEffects.nextId(), ACTORS.get(actor).getId(), center, (float) unit.x, (float) unit.z, zone, duration, elapsed);
-        CUES.put(name, cue); CombatEffects.send(List.of(player), cue);
+        CUES.put(name, new Windup(cue, ticks - elapsed)); CombatEffects.send(List.of(player), cue);
     }
-    private static void end(String name, Kind kind, int duration) { CombatEffects.send(List.of(player), CUES.get(name).as(kind, duration)); }
+    /** Production sends fresh progress throughout the windup. A single cue stalls after eight ticks. */
+    private static void repeatWindups() {
+        CUES.values().forEach(windup -> {
+            var cue = windup.cue();
+            int elapsed = ticks - windup.start();
+            if (elapsed < cue.duration()) { CombatEffects.send(List.of(player), cue.at(elapsed)); }
+        });
+    }
+    private static void end(String name, Kind kind, int duration) {
+        CombatEffects.send(List.of(player), CUES.remove(name).cue().as(kind, duration));
+    }
+    /** Like SentinelCombatService, take the first step on the impact tick. The first-person target stands six blocks away. */
+    private static void charge(int impact, boolean hitPlayer) {
+        for (int i = 1; i <= 12; i++) {
+            double from = 9 * SentinelCharge.covered((i - 1) / 12D);
+            double to = 9 * SentinelCharge.covered(i / 12D);
+            at(impact + i - 1, () -> {
+                ACTORS.get("boss").setPos(0, FLOOR, to);
+                if (hitPlayer && from < 6 && to >= 6) { strike("boss"); }
+            });
+        }
+        at(impact + 12, () -> attack(4));
+    }
     private static void burst(String actor, Kind kind, Style style, double radius, int duration) {
         var entity = ACTORS.get(actor); CombatEffects.send(List.of(player), new CombatEffect(kind, style, CombatEffects.nextId(), entity.getId(), entity.position(), 0, 1, AttackZone.circle(radius), duration, 0));
     }
     private static void at(int tick, Runnable run) { STEPS.add(new Step(tick, run, null)); }
     private static void shot(int tick, String name) { STEPS.add(new Step(tick, null, name)); }
     private static Vec3 floor(double x, double z) { return new Vec3(x, FLOOR, z); }
+
+    /** Film the same attack from inside and outside its cone, including the swing just before contact. */
+    private static void cuts(Minecraft client) throws ReflectiveOperationException {
+        var timer = Minecraft.class.getDeclaredField("timer");
+        timer.setAccessible(true);
+        film = new FilmClock();
+        timer.set(client, film);
+        for (int take = 0; take < 4; take++) {
+            boolean boss = take < 2, first = take % 2 == 0;
+            int start = 12 + take * 62;
+            String name = (boss ? "cleave" : "sweep") + (first ? "-first" : "-side");
+            var cone = new AttackZone(AttackZone.Shape.CONE, boss ? 6 : 3.5, boss ? Math.acos(.35) : Math.toRadians(50));
+            at(start, () -> {
+                clear();
+                player.setGameMode(first ? GameType.SURVIVAL : GameType.SPECTATOR);
+                player.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+                if (first) { camera(0, 1.62, boss ? 4 : 2.4, 0, boss ? 1.45 : 1.3, 0); }
+                else if (boss) { camera(5.4, 3.5, 7.5, 0, 1.2, 2.4); }
+                else { camera(3.2, 2.2, 4.6, 0, .95, 1.5); }
+                actor("attacker", boss ? SaodgRegistries.SENTINEL.get() : SaodgRegistries.ENEMY.get(), 0, 0, 0);
+            });
+            at(start + 10, () -> {
+                if (boss) { ((DungeonEnemy) ACTORS.get("attacker")).sentinelPresentation(2, 0); }
+                else { state("attacker", 0, 1); }
+                windup(name, "attacker", boss ? Style.BOSS : Style.HEAVY, cone, floor(0, 0), new Vec3(0, 0, 1), 30, 0);
+            });
+            at(start + 40, () -> {
+                if (boss) { ((DungeonEnemy) ACTORS.get("attacker")).sentinelPresentation(2, 4); }
+                else { state("attacker", 0, 2); }
+                end(name, Kind.IMPACT, 0);
+                if (first) { strike("attacker"); }
+            });
+        }
+        at(12 + 4 * 62, CombatEffectsPreview::clear);
+    }
+
+    /** Three samples per game tick even on a software renderer. Skip intermediate frames outside each filmed interval. */
+    private static final class FilmClock extends net.minecraft.client.Timer {
+        private int part;
+        FilmClock() { super(20, 0); }
+        @Override public int advanceTime(long now) {
+            int samples = recording() ? 3 : 1;
+            part = (part + 1) % samples;
+            partialTick = part / (float) samples;
+            tickDelta = 1F / samples;
+            return part == 0 ? 1 : 0;
+        }
+        private boolean recording() { return ticks >= 12 && (ticks - 12) % 62 >= 28 && (ticks - 12) % 62 < 56; }
+        void save(Minecraft client) throws java.io.IOException {
+            if (!recording()) { return; }
+            int take = (ticks - 12) / 62;
+            int index = ((ticks - 12) % 62 - 28) * 3 + part;
+            String name = (take < 2 ? "cleave" : "sweep") + (take % 2 == 0 ? "-first" : "-side");
+            var directory = Path.of(System.getProperty("saodg.combatEffectsPreview"), name);
+            Files.createDirectories(directory);
+            try (var image = Screenshot.takeScreenshot(client.getMainRenderTarget())) {
+                image.writeToFile(directory.resolve(String.format("%03d.png", index)));
+            }
+        }
+    }
 
     private static void script() {
         var cone = new AttackZone(AttackZone.Shape.CONE, 3.5, Math.toRadians(50)); var lane = new AttackZone(AttackZone.Shape.LANE, 5, .8); var circle = AttackZone.circle(2.75);
@@ -167,7 +260,7 @@ public final class CombatEffectsPreview {
         shot(372, "15-slam-windup"); at(380, () -> { attack(4); end("slam", Kind.IMPACT, 0); }); for (int i = 0; i < 12; i++) { shot(382 + i * 3, "16-slam-impact-" + (char) ('a' + i)); }
         // Announced while the dust of the slam still hangs there: from impact-i on, the lane has to stay readable through it.
         at(404, () -> { attack(2); windup("charge", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.LANE, 9, 1.5), floor(0, 0), new Vec3(0, 0, 1), 46, 0); });
-        shot(440, "18-charge-windup"); at(450, () -> { attack(3); end("charge", Kind.IMPACT, 12); }); at(463, () -> attack(4)); for (int i = 1; i <= 12; i++) { int step = i; at(450 + i, () -> ACTORS.get("boss").setPos(0, FLOOR, 9 * step / 12D)); }
+        shot(440, "18-charge-windup"); at(450, () -> { attack(3); end("charge", Kind.IMPACT, 12); }); charge(450, false);
         shot(458, "19-charge-dash"); STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
         // A new interface scale throws the main picture away and builds one of the same size: everything after this must still be hidden by blocks.
         at(478, () -> Minecraft.getInstance().execute(Minecraft.getInstance()::resizeDisplay));
@@ -202,7 +295,7 @@ public final class CombatEffectsPreview {
             at(start + 12, () -> { attack(kind); windup("cue", "boss", Style.BOSS, kind == 0 ? new AttackZone(AttackZone.Shape.CONE, 6, Math.acos(.35)) : kind == 1 ? AttackZone.circle(5) : new AttackZone(AttackZone.Shape.LANE, 9, 1.5), kind == 1 ? floor(0, 3) : floor(0, 0), new Vec3(0, 0, 1), 30, 0); });
             shot(start + 16, label + "-1-raise"); shot(start + 36, label + "-2-hold");
             at(start + 42, () -> { attack(kind == 2 ? 3 : 4); end("cue", Kind.IMPACT, kind == 2 ? 12 : 0); });
-            if (kind == 2) { for (int i = 1; i <= 12; i++) { int step = i; at(start + 42 + i, () -> ACTORS.get("boss").setPos(0, FLOOR, 9 * step / 12D)); } at(start + 55, () -> attack(4)); }
+            if (kind == 2) { charge(start + 42, false); }
             for (int i = 0; i < 8; i++) { shot(start + 42 + i * 2, label + "-3-end-" + (char) ('a' + i)); } shot(start + 76, label + "-4-open");
         }
         STEPS.sort(java.util.Comparator.comparingInt(Step::tick));
@@ -220,7 +313,7 @@ public final class CombatEffectsPreview {
         at(120, () -> { camera(0, 1.62, 4, 0, 1.45, 0); attack(0); windup("cleave", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.CONE, 6, Math.acos(.35)), floor(0, 0), new Vec3(0, 0, 1), 30, 0); }); shot(146, "04-cleave-windup");
         at(150, () -> { attack(4); end("cleave", Kind.IMPACT, 0); strike("boss"); }); for (int i = 0; i < 6; i++) { shot(151 + i * 2, "05-cleave-" + (char) ('a' + i)); }
         at(200, () -> { camera(0, 1.62, 6, 0, 1.45, 0); attack(2); windup("charge", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.LANE, 9, 1.5), floor(0, 0), new Vec3(0, 0, 1), 46, 0); }); shot(240, "06-charge-windup");
-        at(246, () -> { attack(3); end("charge", Kind.IMPACT, 12); }); for (int i = 1; i <= 12; i++) { int step = i; at(246 + i, () -> { ACTORS.get("boss").setPos(0, FLOOR, 9 * step / 12D); if (step == 8) { strike("boss"); } }); } for (int i = 0; i < 9; i++) { shot(249 + i * 2, "07-charge-" + (char) ('a' + i)); } at(259, () -> attack(4));
+        at(246, () -> { attack(3); end("charge", Kind.IMPACT, 12); }); charge(246, true); for (int i = 0; i < 9; i++) { shot(249 + i * 2, "07-charge-" + (char) ('a' + i)); }
         at(290, () -> { clear(); camera(0, 1.62, 2.4, 0, 1.3, 0); actor("vanguard", SaodgRegistries.ENEMY.get(), 0, 0, 0); });
         at(300, () -> { state("vanguard", 0, 1); windup("sweep", "vanguard", Style.HEAVY, new AttackZone(AttackZone.Shape.CONE, 3.5, Math.toRadians(50)), floor(0, 0), new Vec3(0, 0, 1), 30, 0); }); shot(324, "08-sweep-windup");
         at(330, () -> { state("vanguard", 0, 2); end("sweep", Kind.IMPACT, 0); strike("vanguard"); }); for (int i = 0; i < 7; i++) { shot(331 + i * 2, "09-sweep-" + (char) ('a' + i)); }
@@ -267,6 +360,7 @@ public final class CombatEffectsPreview {
                 CombatEffects.send(List.of(player), new CombatEffect(Kind.BLOCK, Style.BOSS, CombatEffects.nextId(), ACTORS.get("boss").getId(), floor(2.2, 5.5).add(0, CombatEffect.GUARD_HEIGHT, 0), 0, 1, AttackZone.circle(1), 0, 0)); });
             for (int i = 0; i < 4; i++) { shot(from + 52 + i * 2, name + "-b-hit-" + (char) ('a' + i)); }
             at(from + 60, () -> windup("charge", "boss", Style.BOSS, new AttackZone(AttackZone.Shape.LANE, 9, 1.5), floor(0, 0), new Vec3(0, 0, 1), 46, 0));
+            at(from + 80, () -> { state("channeler", 2, 3); end("cast", Kind.FADE, 0); });
             shot(from + 66, name + "-c-next"); shot(from + 80, name + "-d-settled"); shot(from + 98, name + "-e-cooled");
             at(from + 51, () -> measured = name); at(from + 78, () -> report());
             at(from + 106, () -> end("charge", Kind.FADE, 0)); at(from + 110, () -> ((DungeonEnemy) ACTORS.get("boss")).sentinelPresentation(1, -1)); shot(from + 140, name + "-f-shield");
