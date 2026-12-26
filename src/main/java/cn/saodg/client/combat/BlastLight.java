@@ -157,7 +157,7 @@ public final class BlastLight {
     private static double thick(double u) { return Math.pow(u, .65) * (1 - Math.pow(u, 12)); }
     private Vec3 blade(double u, double v, double tail, double head, double half, double outer, double height, double rise) {
         double s = tail + (head - tail) * u, angle = half * (1 - 2 * s), depth = outer * .58 * thick(u), radius = outer - depth * v;
-        return point(Math.sin(angle) * radius, Math.cos(angle) * radius, height + rise * (.5 - s) - depth * v * .22);
+        return point(Math.sin(angle) * radius, Math.cos(angle) * radius, SweepBlade.edgeHeight(cue.boss(), height, rise, s) - depth * v * .22);
     }
     private void blade(double u, double v, double tail, double head, double half, double outer, double height, double rise, float power) {
         float plain = LightBrush.detailed() ? power : power * (float) ((1 - v) * (1 - v) * Math.min(1, u * 1.6)) * .8F;

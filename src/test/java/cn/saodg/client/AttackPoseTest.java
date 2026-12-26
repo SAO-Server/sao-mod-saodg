@@ -5,6 +5,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AttackPoseTest {
+    @Test void cleaveStartsSoonerAndFollowsThroughLowerThanSweep() {
+        var cleave = AttackPose.Kind.CLEAVE;
+        var sweep = AttackPose.Kind.SWEEP;
+        float contact = AttackPose.swing(cleave);
+        assertEquals(AttackPose.swing(sweep) + 1, contact);
+        var land = AttackPose.of(cleave, AttackPose.Move.STRIKE, contact, 1, 0);
+        var held = AttackPose.of(cleave, AttackPose.Move.STRIKE, contact + 2, 1, 0);
+        assertTrue(held.rightX() > land.rightX() && held.lean() > land.lean() + .12F);
+        assertTrue(held.lean() > AttackPose.of(sweep, AttackPose.Move.STRIKE, contact + 2, 1, 0).lean() + .20F);
+    }
+
     @Test void everyAttackIsRaisedWithinHalfASecondAndThenKeepsBuilding() {
         for (var kind : AttackPose.Kind.values()) {
             var start = AttackPose.of(kind, AttackPose.Move.WINDUP, 0, 0, 0); var raised = AttackPose.of(kind, AttackPose.Move.WINDUP, 8, .3F, 0); var held = AttackPose.of(kind, AttackPose.Move.WINDUP, 28, 1, 0);

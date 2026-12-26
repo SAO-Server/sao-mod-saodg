@@ -39,7 +39,11 @@ final class AttackPoses {
         var ending = CombatEffectsClient.ending(enemy.getId());
         // The swing leaves just before the hit, so the arm and the blow arrive together.
         // A charge is not a swing: it digs in until the body really goes.
-        if (winding) { next = attack != 2 && CombatEffectsClient.landing(enemy.getId(), attack < 0 && role >= 0 ? AttackPose.swing(AttackPose.Kind.values()[role]) : AttackPose.STRIKE_TICKS) ? AttackPose.Move.STRIKE : AttackPose.Move.WINDUP; }
+        if (winding) {
+            float release = attack == 0 ? AttackPose.swing(AttackPose.Kind.CLEAVE)
+                    : attack < 0 && role >= 0 ? AttackPose.swing(AttackPose.Kind.values()[role]) : AttackPose.STRIKE_TICKS;
+            next = attack != 2 && CombatEffectsClient.landing(enemy.getId(), release) ? AttackPose.Move.STRIKE : AttackPose.Move.WINDUP;
+        }
         else if (attack == 3) { next = CombatEffectsClient.running(enemy.getId(), 0) > 0 ? AttackPose.Move.WINDUP : AttackPose.Move.STRIKE; }
         else if (state == 3) { next = before == AttackPose.Move.WINDUP || before == AttackPose.Move.STRIKE ? ending == CombatEffectsClient.Ending.CALLED_OFF ? AttackPose.Move.RECOVER : AttackPose.Move.REEL : before == AttackPose.Move.REST ? AttackPose.Move.RECOVER : before; }
         else if (attack == 4 || state == 2) { next = before == AttackPose.Move.WINDUP ? ending == CombatEffectsClient.Ending.CALLED_OFF ? AttackPose.Move.RECOVER : AttackPose.Move.STRIKE : before == AttackPose.Move.REST ? AttackPose.Move.RECOVER : before; }

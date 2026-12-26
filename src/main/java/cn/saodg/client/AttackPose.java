@@ -48,14 +48,35 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
             case STRIKE -> kind == Kind.THRUST && age >= LET_GO ? age < LET_GO + DRAG_TICKS ? strike(kind).to(DRAGGED, smooth((age - LET_GO) / 3.2F)).heavy(step(age - LET_GO)) : DRAGGED.to(OPEN, smooth((age - LET_GO - DRAG_TICKS) / 5))
                     : kind == Kind.CAST && age >= SPENT_AT ? age < SPENT_AT + SPENT_TICKS ? strike(kind).to(SPENT, out((age - SPENT_AT) / 2.6F)).heavy(.5F * (float) Math.sin((age - SPENT_AT) * .9F)) : SPENT.heavy(.5F * (float) Math.sin(SPENT_TICKS * .9F)).to(OPEN, smooth((age - SPENT_AT - SPENT_TICKS) / 6))
                     : kind == Kind.CHARGE && age >= BRAKE_AT ? age < BRAKE_AT + BRAKE_TICKS ? strike(kind).to(BRAKED, out((age - BRAKE_AT) / 2.4F)) : BRAKED.to(OPEN, smooth((age - BRAKE_AT - BRAKE_TICKS) / 7))
+                    : kind == Kind.CLEAVE || kind == Kind.SWEEP ? cut(kind, age)
                     : age < swing(kind) ? windup(kind).scaled(1 + COIL, 0).to(strike(kind), snap(age / swing(kind))) : age < STRIKE_TICKS + HOLD_TICKS ? strike(kind) : strike(kind).to(OPEN, smooth((age - STRIKE_TICKS - HOLD_TICKS) / SETTLE_TICKS));
             case RECOVER -> OPEN.scaled(1, .03F * (float) Math.sin(time * .22F));
             case RECOIL -> { float t = age / RECOIL_TICKS; var thrown = strike(kind).to(BOUNCED, heavy(kind) ? .55F : 1); yield t < .2F ? strike(kind).to(thrown, out(t / .2F)) : thrown.to(OPEN, smooth((t - .2F) / .8F)); }
             case REEL -> { float t = age / REEL_TICKS; yield t < .22F ? NONE.to(REELING, out(t / .22F)) : REELING.to(OPEN, smooth((t - .22F) / .78F)); }
         };
     }
+    /** A cleave starts a tick sooner. Its shoulder turns before the blade drops, and the weight follows the edge. */
+    private static AttackPose cut(Kind kind, float age) {
+        boolean cleave = kind == Kind.CLEAVE;
+        float after = age - swing(kind);
+        var land = strike(kind);
+        if (after < 0) {
+            float t = age / swing(kind);
+            var ready = windup(kind).scaled(1 + COIL, 0);
+            var swing = ready.to(land, snap(t));
+            if (!cleave) { return swing; }
+            float turn = smooth(t);
+            return new AttackPose(1, mix(ready.lean, land.lean, turn), mix(ready.twist, land.twist, turn), swing.nod,
+                    swing.rightX, swing.rightY, swing.rightZ, swing.leftX, swing.leftY, swing.leftZ, swing.stride);
+        }
+        if (cleave) {
+            float press = smooth(after / .85F) * (1 - smooth((after - 2.8F) / 2.8F));
+            return land.heavy(1.58F * press).to(OPEN, smooth((after - 5) / SETTLE_TICKS));
+        }
+        return land.to(OPEN, smooth((after - 2.4F) / 6));
+    }
     /** Ticks between letting go and landing. A caster has to pull its light down out of the air, which takes longer than a swing. */
-    static float swing(Kind kind) { return kind == Kind.CAST ? DRAW_DOWN : STRIKE_TICKS; }
+    static float swing(Kind kind) { return kind == Kind.CAST ? DRAW_DOWN : kind == Kind.CLEAVE ? STRIKE_TICKS + 1 : STRIKE_TICKS; }
     /** Ticks after which a body that has struck may stand as if nothing had happened. */
     static float lasting(Kind kind) { return switch (kind) { case THRUST -> LET_GO + DRAG_TICKS; case CAST -> SPENT_AT + SPENT_TICKS; case CHARGE -> BRAKE_AT + BRAKE_TICKS; default -> STRIKE_TICKS + HOLD_TICKS; }; }
     /** How far it sinks into each of the three steps of a way back, 0 to 1. */

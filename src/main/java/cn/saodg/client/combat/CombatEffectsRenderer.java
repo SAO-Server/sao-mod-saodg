@@ -156,10 +156,11 @@ public final class CombatEffectsRenderer {
         var mark = mark(cue);
         shader.safeGetUniform("Zone").set((float) zone.shape().ordinal(), (float) zone.extent(), (float) zone.width(), (float) mode);
         var hot = cue.mode == CombatCue.Mode.IMPACT ? colors.blast() : colors.hot();
+        float light = cue.floorLight(cue.age(clock, partial));
         // Its second value is how much of the broken floor is left.
         shader.safeGetUniform("Timing").set(mode == SCAR_MODE ? open(cue, clock, partial) : progress(cue, clock, partial), mode == SCAR_MODE ? cue.scar(clock, partial) : cue.opacity(clock, partial), seconds(clock, partial), mode == SCAR_MODE ? cue.interruptible() ? -1 : cue.run() : pattern(cue));
         shader.safeGetUniform("Mark").set((float) mark.side(), (float) mark.along(), (float) mark.size(), mark.answer().ordinal() + 1F);
-        shader.safeGetUniform("Age").set(cue.age(clock, partial) / (mode == SCAR_MODE ? cue.lasting : 1), (cue.seed & 1023) * .173F, (float) mark.upSide(), (float) mark.upAlong()); shader.safeGetUniform("Hot").set(hot.x, hot.y, hot.z, FxSettings.flash());
+        shader.safeGetUniform("Age").set(cue.age(clock, partial) / (mode == SCAR_MODE ? cue.lasting : 1), (cue.seed & 1023) * .173F, (float) mark.upSide(), (float) mark.upAlong()); shader.safeGetUniform("Hot").set(hot.x * light, hot.y * light, hot.z * light, FxSettings.flash());
         shader.safeGetUniform("Tint").set(colors.tint().x, colors.tint().y, colors.tint().z, 1F);
         RenderSystem.setShader(() -> shader);
         var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR); LightBrush.count(cue.ground.patches().size());
@@ -214,7 +215,7 @@ public final class CombatEffectsRenderer {
     private static float open(CombatCue cue, int clock, float partial) { return cue.mode == CombatCue.Mode.DASH ? Math.min(1, progress(cue, clock, partial)) : Math.min(1, .45F + cue.age(clock, partial) * .4F); }
     /** Cracks open outwards at once, glow while the stone is hot and stay as dark scars in broken floor. */
     private static void scar(Drape floor, CombatCue cue, int clock, float partial) {
-        float age = cue.age(clock, partial), left = cue.scar(clock, partial), open = open(cue, clock, partial), glare = .35F + .65F * FxSettings.flash(); var embers = CombatPalette.embers(cue); if (!cue.interruptible()) { ZonePainter.broken(floor, cue, open, left); }
+        float age = cue.age(clock, partial), left = cue.scar(clock, partial), open = open(cue, clock, partial), glare = (.35F + .65F * FxSettings.flash()) * cue.floorLight(age); var embers = CombatPalette.embers(cue); if (!cue.interruptible()) { ZonePainter.broken(floor, cue, open, left); }
         for (var crack : cue.cracks()) {
             if (crack.from() > open) { continue; } float since = age - (cue.run() == 0 ? 0 : cue.run() * (float) SentinelCharge.reached(crack.from())), heat = Math.max(CombatCue.alight(since), cue.interruptible() ? .78F * (float) Math.exp(-since * .09) : .42F * (float) Math.exp(-since * .16)) * glare;
             strip(floor.tint(SOOT, .40F * left), crack, 2.6); strip(floor.tint(SOOT, .90F * left), crack, 1);

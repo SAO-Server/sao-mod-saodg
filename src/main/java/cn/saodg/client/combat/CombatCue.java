@@ -82,6 +82,13 @@ final class CombatCue {
     private int scarTicks(AttackZone.Shape shape) {
         return switch (shape) { case CIRCLE -> boss() ? 44 : 26; case CONE -> boss() ? 32 : 22; case LANE -> boss() ? 28 : 20; };
     }
+    /** Let the blade cross first. Fractures start dark, then the floor catches the light. */
+    float floorLight(float age) {
+        if (mode != Mode.IMPACT || effect.zone().shape() != AttackZone.Shape.CONE) { return 1; }
+        float t = Math.min(1, Math.max(0, age / 1.55F));
+        return .32F + .68F * t * t * (3 - 2 * t);
+    }
+
     boolean boss() { return effect.style() == CombatEffect.Style.BOSS; }
     boolean interruptible() { return effect.style() == CombatEffect.Style.INTERRUPTIBLE; }
     /** The end of a boss, as opposed to one of its attacks. */

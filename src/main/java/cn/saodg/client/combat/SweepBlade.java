@@ -66,7 +66,12 @@ public final class SweepBlade {
         double height = near ? (cue.boss() ? 1.42 : 1.22) : (cue.boss() ? 1.55 : 1.12);
         double rise = rise(cue.boss(), near);
         return cue.effect.point(Math.sin(angle) * radius, Math.cos(angle) * radius)
-                .subtract(camera).add(0, height + rise * (.5 - share), 0);
+                .subtract(camera).add(0, edgeHeight(cue.boss(), height, rise, share), 0);
+    }
+
+    static double edgeHeight(boolean boss, double height, double rise, double through) {
+        double drop = boss ? .42 * smooth((through - .49) / .51) : 0;
+        return height + rise * (.5 - through) - drop;
     }
 
     static double rise(boolean boss, boolean near) {

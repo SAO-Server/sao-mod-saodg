@@ -36,7 +36,10 @@ final class GuardTell {
         Vec3 aside = new Vec3(-from.z, 0, from.x).normalize();
         // Depth tested, on the open side of the swing. The blade itself crosses the other shoulder.
         double lift = Mth.clamp((eye.y - effect.origin().y) * .80, .92, 1.47);
-        Vec3 center = from.multiply(.89, 1, .89).add(0, lift, 0).add(aside.scale(Math.min(.90, .245 * distance)));
+        // At arm's length the free forearm projects past the shoulder. Leave room for the inner pointer too.
+        double clearance = Mth.clamp((3.85 - distance) / 1.45, 0, 1);
+        double offset = Math.min(.90, distance * (.245 + .124 * clearance));
+        Vec3 center = from.multiply(.89, 1, .89).add(0, lift, 0).add(aside.scale(offset));
         double radius = Math.min(.245, distance * .062) * (1 + .12 * progress * progress);
         double[] shape = WarningMark.of(effect, from.x, from.z).glyph();
         brush.with(LightBrush.SPIKE, 0);

@@ -99,7 +99,7 @@ final class ZonePainter {
     /** Two ticks of light over the whole zone, then every colour of the warning is gone: a zone that kept its edge or its cracks alight would look like the next blow. */
     private void impact() {
         float hot = CombatCue.alight(age); if (hot <= 0) { return; }
-        float left = (1 - progress) * hot, burst = left * left * left, full = hot * (1 - Mth.clamp(age / 2.6F, 0, 1)), seams = hot; var color = colors.blast();
+        float left = (1 - progress) * hot, burst = left * left * left, full = hot * (1 - Mth.clamp(age / 2.6F, 0, 1)), seams = hot; var color = new Vector3f(colors.blast()).mul(cue.floorLight(age));
         double travel = (1 - (1 - progress) * (1 - progress)) * Math.min(1.35, extent * .25);
         outline(burst * .8F);
         floor.tint(color, 1); fill(0, 1, .45 * full, .30 * full);
