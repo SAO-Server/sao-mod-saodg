@@ -84,10 +84,18 @@ final class ZonePainter {
         if (visible < .01F) { return; }
         var mark = CombatEffectsRenderer.mark(cue); double[] glyph = mark.glyph();
         boolean leave = mark.answer() == CombatEffect.Answer.DODGE; double gap = mark.size() * WarningMark.GAP; int rows = leave ? (int) Math.max(1, Math.floor(extent / gap)) : 1; double start = leave ? (extent - rows * gap) / 2 + gap / 2 : 0;
+        boolean shield = mark.answer() == CombatEffect.Answer.BLOCK && zone.shape() == AttackZone.Shape.CONE;
         for (int layer = 0; layer < 2; layer++) {
-            if (layer == 0) { floor.tint(INK, opacity); } else { floor.tint(mix(color, new Vector3f(1, 1, 1), .55F + .2F * rise), opacity); } double grow = layer == 0 ? 1.16 : 1, alpha = (layer == 0 ? .55 : .95) * visible;
+            if (layer == 0) { floor.tint(INK, opacity); } else { floor.tint(mix(color, new Vector3f(1, 1, 1), .55F + .2F * rise), opacity); }
+            double grow = layer == 0 ? 1.16 : 1;
+            double alpha = (layer == 0 ? (shield ? .92 : .55) : .95) * visible;
             for (int row = 0; row < rows; row++) { for (int side = leave ? -1 : 1; side <= 1; side += 2) { for (int i = 0; i < glyph.length; i += 8) {
-                double[][] at = new double[4][]; for (int k = 0; k < 4; k++) { at[k] = mark.place(glyph[i + k * 2] * grow, glyph[i + k * 2 + 1] * grow); }
+                double[][] at = new double[4][];
+                for (int k = 0; k < 4; k++) {
+                    double x = glyph[i + k * 2];
+                    if (shield && layer == 0 && Math.abs(x) < .1) { x = 0; }
+                    at[k] = mark.place(x * grow, glyph[i + k * 2 + 1] * grow);
+                }
                 double move = start + row * gap; if (move < from) { continue; } floor.quad(at[0][0] * side, at[0][1] + move, alpha, at[1][0] * side, at[1][1] + move, alpha, at[2][0] * side, at[2][1] + move, alpha, at[3][0] * side, at[3][1] + move, alpha);
             } } }
         }

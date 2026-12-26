@@ -56,6 +56,26 @@ class WarningMarkTest {
             double[] glyph = mark.glyph(); var moved = mark.at(place); for (int i = 0; i < glyph.length; i += 2) { double[] at = moved.place(glyph[i], glyph[i + 1]); assertTrue(zone.distance(at[0], at[1]) < -.05); }
         } }
     }
+    @Test void closeConeSignKeepsItsAnchorAndLeavesTheFrontVisible() {
+        for (var zone : new AttackZone[] {SWEEP, CLEAVE}) {
+            var sign = WarningMark.of(warning(Style.HEAVY, zone), 1, 0);
+            var close = sign.fitted(zone, 4.5, 1.43);
+            assertEquals(sign.side(), close.side());
+            assertEquals(sign.along(), close.along());
+            assertEquals(sign.upSide(), close.upSide());
+            assertEquals(sign.upAlong(), close.upAlong());
+            assertTrue(close.size() < sign.size());
+            assertTrue(close.size() * 1.43 / 4.5 <= .176);
+            assertTrue(sign.fitted(zone, .1, 1.43).size() > .4 * sign.size());
+            assertEquals(sign, sign.fitted(zone, 15, 1.43));
+            assertEquals(sign, sign.fitted(zone, 4, 0));
+        }
+        var bolt = WarningMark.of(warning(Style.INTERRUPTIBLE, SWEEP), 1, 0);
+        var arrows = WarningMark.of(warning(Style.BOSS, CHARGE), 1, 0);
+        assertEquals(bolt, bolt.fitted(SWEEP, 2, 1.43));
+        assertEquals(arrows, arrows.fitted(CHARGE, 2, 1.43));
+    }
+
     @Test void aShieldStandsUprightForWhoeverLooksAtIt() {
         var effect = warning(Style.HEAVY, AttackZone.circle(3)); var mark = WarningMark.of(effect, 1, 0); double[] top = mark.place(0, 1), right = mark.place(1, 0);
         var up = effect.point(top[0], top[1]); var across = effect.point(right[0], right[1]); assertTrue(up.x > 1); assertEquals(0, up.z, 1.0E-5); assertEquals(0, across.x, 1.0E-5); assertTrue(across.z > .5, "The player's right when looking east is south");

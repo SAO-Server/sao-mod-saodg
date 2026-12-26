@@ -42,14 +42,15 @@ public final class BlastLight {
     static void edge(LightBrush brush, Minecraft client, Vec3 camera, CombatCue cue, int clock, float partial) { new BlastLight(brush, client, camera, cue, clock, partial).edge(); }
     static void paint(LightBrush brush, Minecraft client, Vec3 camera, CombatCue cue, int clock, float partial) {
         var light = new BlastLight(brush, client, camera, cue, clock, partial);
-        if (cue.wrist != null) {
-            SweepBlade.paint(brush, cue, camera, light.age);
-        }
+        // The sweep crosses the grip in projection. Lay its solid bevel over the translucent sheet.
+        boolean bladeLast = cue.wrist != null && cue.swept();
+        if (cue.wrist != null && !bladeLast) { SweepBlade.paint(brush, cue, camera, light.age); }
         switch (cue.mode) {
             case WINDUP, FADE -> light.windup();
             case IMPACT -> { switch (light.zone.shape()) { case CONE -> light.slash(); case LANE -> light.thrust(); case CIRCLE -> { if (cue.interruptible()) { light.discharge(); } else { light.slam(); } } } for (var wound : cue.wounds) { light.wound(wound, clock); } }
             case DASH -> { light.dash(); for (var hit : cue.hits) { light.ram(hit, clock); } light.passed(clock); } case BREAK -> light.shatter(); case ARRIVAL -> light.arrival(); case SHOCKWAVE -> light.shockwave(); case BLOCK -> light.guard();
         }
+        if (bladeLast) { SweepBlade.paint(brush, cue, camera, light.age); }
         cue.wrist = null;
     }
     /** Light a blow throws on everything around it: full for two ticks, then a faint warm rest that dies away with the cracks. */
@@ -122,7 +123,10 @@ public final class BlastLight {
         if (boss && FxSettings.quality() > FxSettings.LIGHT) { crescent(.7F, .95, .55, .82, 6, .75F); }
         // The arc lies at the edge of the zone, behind whoever is hit. They see the weapon pass in front of them as well.
         if (cue.passing < 0) { double[] eyes = CombatEffectsClient.local(effect, camera); cue.passing = passing(zone, eyes[0], eyes[1]); }
-        if (cue.passing > 0) { crescent(-SweepBlade.LEAD, boss ? 1.42 : 1.22, SweepBlade.rise(boss, true), cue.passing / extent, boss ? 6.5F : 5.5F, .9F); }
+        if (cue.passing > 0) {
+            crescent(-SweepBlade.LEAD, boss ? 1.42 : 1.22, SweepBlade.rise(boss, true),
+                    cue.passing / extent, boss ? 6.5F : 5.5F, cue.swept() ? .69F : .9F);
+        }
         if (cue.paving != null && cue.paving.contact() >= 0) { scrape(cue.paving.contact()); }
         if (age < 5) { ball(point(0, extent * .62, boss ? 1.3 : 1), extent * .22 * ease(age / 2), colors.blast(), flash * (float) Math.exp(-age * 1.2) * .48F); }
         for (int i = 0; i < 3; i++) {
@@ -160,6 +164,8 @@ public final class BlastLight {
         double half = zone.width() * 1.06, head = SweepBlade.arc(t), tail = Math.pow(Mth.clamp((t - 1.4) / (life - 1.4), 0, 1), .8) * .92; if (head - tail < .02) { return; }
         float power = (float) (strength * (1 - .85 * Math.pow(Mth.clamp((t - 2.2) / (life - 2.2), 0, 1), 1.5))); int steps = 34; double[] rows = {0, .06, .22, .55, 1};
         double outer = extent * reach * SweepBlade.outer(t); int seed = cue.seed + (int) (late * 10);
+        boolean closeSweep = cue.swept() && reach < 1;
+        double width = (LightBrush.detailed() ? .10 : .063) * (closeSweep ? .56 : 1);
         for (int i = 0; i < steps; i++) {
             double u0 = i / (double) steps, u1 = (i + 1) / (double) steps;
             for (int row = 0; row + 1 < rows.length; row++) {
@@ -170,13 +176,12 @@ public final class BlastLight {
             // The sheet is seen edge-on at eye level; its cutting edge has a body of its own there.
             if (i % 2 == 0) {
                 double u2 = Math.min(1, u0 + 2D / steps); var a = blade(u0, 0, tail, head, half, outer, height, rise); var b = blade(u2, 0, tail, head, half, outer, height, rise);
-                double width = LightBrush.detailed() ? .10 : .063;
                 Vector3f rim = LightBrush.detailed() ? mix(colors.blast(), PALE, .35) : new Vector3f(1, .60F, .09F);
                 brush.with(LightBrush.STREAK, seed).streak(a, b, width * thick(u0), width * thick(u2), rim, power * (float) (u0 * .95), power * (float) (u2 * .95), u0 * 9);
             }
         }
         // Hair-thin lines that the blade drags along behind its edge, each a little late and at its own depth.
-        for (int line = 0, lines = FxSettings.extra(5); line < lines; line++) {
+        for (int line = 0, lines = FxSettings.extra(closeSweep ? 2 : 5); line < lines; line++) {
             var random = random(seed + 200 + line); double depth = .10 + .75 * random.nextDouble(), begin = random.nextDouble() * .45, end = Math.min(1, begin + .25 + .35 * random.nextDouble()), lift = (random.nextDouble() - .5) * .16; int parts = 9;
             for (int i = 0; i < parts; i++) {
                 double u0 = begin + (end - begin) * i / parts, u1 = begin + (end - begin) * (i + 1) / parts; float from = (float) Math.sin(Math.PI * i / parts), to = (float) Math.sin(Math.PI * (i + 1) / parts);

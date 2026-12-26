@@ -31,6 +31,28 @@ class SweepTraceTest {
         }
     }
 
+    @Test void gapsStayFixedAsShallowCutsFillFirst() {
+        for (int seed = 0; seed < 50; seed++) {
+            var cuts = SweepTrace.grooves(CONE, seed);
+            assertEquals(cuts, SweepTrace.grooves(CONE, seed));
+            int gaps = 0;
+            var previous = cuts.get(0);
+            float deepest = 0;
+            for (var cut : cuts) {
+                if (cut.width() != 0 && cut.side() != previous.toSide()) { gaps++; }
+                assertEquals(1, SweepTrace.residue(cut, 2.5F));
+                float atSix = SweepTrace.residue(cut, 6);
+                if (Math.hypot(cut.side(), cut.along()) < CONE.extent() * .55) { assertTrue(atSix < .45F); }
+                deepest = Math.max(deepest, atSix);
+                assertTrue(SweepTrace.residue(cut, 10) <= atSix);
+                assertEquals(0, SweepTrace.residue(cut, 16));
+                previous = cut;
+            }
+            assertEquals(3, gaps);
+            assertTrue(deepest > .65F);
+        }
+    }
+
     @Test void onlyTheSweepUsesTheShortSidewaysRecoil() {
         var sweep = effect(CombatEffect.Style.HEAVY);
         var cleave = effect(CombatEffect.Style.BOSS);

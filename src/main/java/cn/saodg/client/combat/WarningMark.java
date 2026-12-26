@@ -43,6 +43,14 @@ record WarningMark(CombatEffect.Answer answer, double side, double along, double
         }
         return own;
     }
+    /** Keep a nearby cone shield small enough to see the moving front around it.
+     * Distance to the fixed sign, independent of camera turn. Leave room for its central seam at very close range. */
+    WarningMark fitted(AttackZone zone, double distance, double projectionY) {
+        if (answer != CombatEffect.Answer.BLOCK || zone.shape() != AttackZone.Shape.CONE || projectionY <= 0) { return this; }
+        double limit = Math.max(.48 * size, .175 * distance / projectionY);
+        return limit >= size ? this : new WarningMark(answer, side, along, limit, upSide, upAlong);
+    }
+
     double[] glyph() { return switch (answer) { case BLOCK -> SHIELD; case DODGE -> ARROWS; case INTERRUPT -> BOLT; }; }
     /** A point of the glyph in the attack's frame. */
     double[] place(double x, double y) {

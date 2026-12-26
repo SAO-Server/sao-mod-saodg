@@ -166,8 +166,14 @@ public final class CombatEffectsRenderer {
         var mark = WarningMark.of(effect, aheadX, aheadZ);
         // Chosen once: a sign that slid along with the player would not look like part of the floor.
         if (cue.sign == null) { double[] at = CombatEffectsClient.local(effect, eyes.getPosition()); cue.sign = mark.stand(effect.zone(), at[0], at[1]); }
-        mark = mark.at(cue.sign); var away = effect.point(mark.side(), mark.along()).subtract(eyes.getPosition()); double far = Math.hypot(away.x, away.z), share = Math.max(0, Math.min(.8, (far - 1.5) / 4)); if (share == 0) { return mark; }
-        return WarningMark.of(effect, aheadX * (1 - share) + away.x / far * share, aheadZ * (1 - share) + away.z / far * share).at(cue.sign);
+        mark = mark.at(cue.sign);
+        var away = effect.point(mark.side(), mark.along()).subtract(eyes.getPosition());
+        double far = Math.hypot(away.x, away.z), share = Math.max(0, Math.min(.8, (far - 1.5) / 4));
+        if (share > 0) {
+            mark = WarningMark.of(effect, aheadX * (1 - share) + away.x / far * share,
+                    aheadZ * (1 - share) + away.z / far * share).at(cue.sign);
+        }
+        return mark.fitted(effect.zone(), away.length(), RenderSystem.getProjectionMatrix().m11());
     }
     /** Which kind of surface the shader draws, see Timing in combat_zone.fsh. */
     private static float pattern(CombatCue cue) { return cue.interruptible() ? 1 : cue.victory() ? 2 : cue.calm() ? 3 : 0; }

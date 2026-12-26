@@ -217,6 +217,16 @@ void main() {
         light = mix(light, 0.95 + 0.25 * rise, band * tape); light = mix(light, 0.12, band * (1.0 - tape));
         light = max(light, dash * 1.1); body = mix(body, 0.0, shadow * (1.0 - shown) * 0.6);
         color = mix(color, mix(Hot.rgb, vec3(1.0), 0.55), shown);
+        if (Zone.x == 1.0 && Mark.w < 1.5) {
+            // Keep a dark seam between the two faces, even where the moving gold front passes underneath.
+            float rim = (1.0 - smoothstep(0.075 * Mark.z, 0.135 * Mark.z + blur, off)) * inside * Tint.a;
+            float bevel = smoothstep(-0.14 * Mark.z - blur, -0.07 * Mark.z, off) * shown;
+            ink = max(ink, rim * 0.94);
+            float recess = rim * (1.0 - shown);
+            body *= 1.0 - recess;
+            light *= 1.0 - 0.90 * recess;
+            color = mix(color, Tint.rgb * 0.76, bevel);
+        }
         if (charge) {
             // The body eats it: colour and signs end at its feet, two ticks behind it there is only broken floor.
             float gap = (passed - swept) * Zone.y, smoke = fbm(vec2(local.x * 2.6, local.y * 0.8 - seconds * 5.0) + seed), ahead = 1.0 - smoothstep(-0.12, 0.22, gap + (smoke - 0.5) * 0.45);
