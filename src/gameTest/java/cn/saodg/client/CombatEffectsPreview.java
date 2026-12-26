@@ -70,8 +70,11 @@ public final class CombatEffectsPreview {
                 stage = 1; client.options.hideGui = !FIRST; client.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE); client.options.gamma().set(.6); client.options.pauseOnLostFocus = false; client.options.bobView().set(false); client.options.fov().set(70);
                 client.options.renderDistance().set(5); client.options.cloudStatus().set(BRIGHT ? net.minecraft.client.CloudStatus.FANCY : net.minecraft.client.CloudStatus.OFF);
                 ShaderPacks.forced = Boolean.getBoolean("saodg.combatEffectsPlain"); if (Boolean.getBoolean("saodg.combatEffectsFabulous")) { client.options.graphicsMode().set(net.minecraft.client.GraphicsStatus.FABULOUS); client.levelRenderer.allChanged(); }
+                // A slime spawned while the world was loading can reach the camera player during a survival take.
+                var rules = new GameRules();
+                rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
                 client.createWorldOpenFlows().createFreshLevel("combat-effects-" + System.currentTimeMillis(),
-                        new LevelSettings("combat effects", GameType.CREATIVE, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT), new WorldOptions(1, false, false),
+                        new LevelSettings("combat effects", GameType.CREATIVE, false, Difficulty.NORMAL, true, rules, WorldDataConfiguration.DEFAULT), new WorldOptions(1, false, false),
                         access -> access.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions());
             }
             if (stage == 1 && client.level != null && client.player != null && client.screen == null && ++waiting == 60) {
