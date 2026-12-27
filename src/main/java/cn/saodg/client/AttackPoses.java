@@ -18,8 +18,28 @@ final class AttackPoses {
     private static final int BLEND_TICKS = 3;
     private static final class Track {
         AttackPose.Kind kind = AttackPose.Kind.SWEEP; AttackPose.Move move = AttackPose.Move.REST; int since; AttackPose from = AttackPose.NONE; float tension, nextTension; boolean seen;
+        Counter counter;
         boolean cut() { return kind == AttackPose.Kind.CLEAVE || kind == AttackPose.Kind.SWEEP; }
     }
+    private record Counter(int start, float delay, float side) {
+        AttackPose apply(AttackPose pose, float partial) {
+            return pose.counter(clock - start + partial - delay, side);
+        }
+    }
+
+    /** The renderer has confirmed a local sword hit. Only extend the opening of a recovering Vanguard. */
+    static boolean counter(DungeonEnemy enemy, float delay, float side) {
+        var track = TRACKS.get(enemy.getId());
+        if (track == null || track.counter != null || track.kind != AttackPose.Kind.SWEEP || enemy.combatRole() != 0 || enemy.combatState() != 2
+                || enemy.sentinelAttack() >= 0 || track.move != AttackPose.Move.STRIKE && track.move != AttackPose.Move.RECOVER) {
+            return false;
+        }
+        // Preserve the sweep and its afterglow. A second hit keeps the shorter hip reaction.
+        if (track.move == AttackPose.Move.STRIKE && clock - track.since < AttackPose.swing(track.kind) + 7) { return false; }
+        track.counter = new Counter(clock, delay, side);
+        return true;
+    }
+
     private static final Map<Integer, Track> TRACKS = new HashMap<>();
     private static ClientLevel level;
     private static int clock;
@@ -59,6 +79,12 @@ final class AttackPoses {
         var kind = attack >= 0 && attack <= 3 ? new AttackPose.Kind[] {AttackPose.Kind.CLEAVE, AttackPose.Kind.SLAM, AttackPose.Kind.CHARGE, AttackPose.Kind.CHARGE}[attack]
                 : winding && role >= 0 ? AttackPose.Kind.values()[role] : track.kind;
         if (next != before || winding && kind != track.kind) { track.from = pose(track, 0); track.since = clock; track.move = next; track.kind = kind; }
+        // Return to rest through the step. Fresh attack cues and true breaks take priority.
+        if (track.counter != null && (clock - track.counter.start() >= AttackPose.COUNTER_TICKS + track.counter.delay()
+                || winding || attack >= 0 || role != 0 || state == 3 || next == AttackPose.Move.RECOIL)) {
+            if (winding && next != before) { track.from = track.counter.apply(track.from, 0); }
+            track.counter = null;
+        }
         // A charge holds its lunge for as long as the body is still seen moving.
         if ((attack == 3 || track.move == AttackPose.Move.STRIKE && track.kind == AttackPose.Kind.CHARGE && CombatEffectsClient.charging(enemy.getId())) && clock - track.since > AttackPose.STRIKE_TICKS + 2) { track.since = clock - (int) AttackPose.STRIKE_TICKS - 2; }
         float shown = CombatEffectsClient.windup(enemy.getId()); track.tension = shown >= 0 ? shown : attack == 3 ? 1 : Math.min(1, (clock - track.since) / 30F);
@@ -66,7 +92,10 @@ final class AttackPoses {
                 ? CombatEffectsClient.windup(enemy.getId(), 1) : track.tension;
     }
     static AttackPose of(DungeonEnemy enemy, float partial) {
-        var track = TRACKS.get(enemy.getId()); return track == null ? AttackPose.NONE : pose(track, partial);
+        var track = TRACKS.get(enemy.getId());
+        if (track == null) { return AttackPose.NONE; }
+        var body = pose(track, partial);
+        return track.counter == null ? body : track.counter.apply(body, partial);
     }
     /** See {@link AttackPose#press}. */
     static float press(DungeonEnemy enemy, float partial) {

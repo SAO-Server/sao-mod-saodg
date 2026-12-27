@@ -5,6 +5,31 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AttackPoseTest {
+    @Test void recoveredGuardReturnsToVanillaWithoutDroppingBothHands() {
+        var guard = AttackPose.NONE.counter(18, 1);
+        var returning = AttackPose.NONE.counter(21.5F, 1);
+        assertEquals(.5F, returning.amount(), .001F);
+        assertEquals(guard.rightX(), returning.rightX(), .001F);
+        assertEquals(guard.leftX(), returning.leftX(), .001F);
+    }
+
+    @Test void swordCounterTurnsBeforeTheFootLandsThenFoldsAndRecovers() {
+        var open = AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.RECOVER, 0, 0, 0);
+        for (int side : new int[]{-1, 1}) {
+            assertSame(open, open.counter(0, side));
+            var recoil = open.counter(1.5F, side);
+            assertTrue(recoil.lean() < -.3F && recoil.twist() * side > .7F);
+            assertTrue(open.counter(2.5F, side).stance().lift() > 1);
+            var plant = open.counter(5, side);
+            var folded = open.counter(8, side);
+            assertEquals(0, plant.stance().lift());
+            assertEquals(plant.stance().step(), folded.stance().step());
+            assertTrue(folded.lean() > .4F && folded.stance().drop() > plant.stance().drop());
+            assertTrue(open.counter(17, side).leftX() < -1.5F);
+            assertSame(AttackPose.NONE, AttackPose.NONE.counter(AttackPose.COUNTER_TICKS, side));
+        }
+    }
+
     @Test void cleaveDrawsOverheadAsSweepDropsToTheHip() {
         for (var kind : new AttackPose.Kind[] {AttackPose.Kind.CLEAVE, AttackPose.Kind.SWEEP}) {
             var before = AttackPose.of(kind, AttackPose.Move.WINDUP, 18, .60F, 0);

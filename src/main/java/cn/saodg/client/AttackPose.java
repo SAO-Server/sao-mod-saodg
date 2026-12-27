@@ -89,6 +89,33 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
             case REEL -> { float t = age / REEL_TICKS; yield t < .22F ? NONE.to(REELING, out(t / .22F)) : REELING.to(OPEN, smooth((t - .22F) / .78F)); }
         };
     }
+    /** A sword caught in the opening after a sweep turns the chest, then the rear boot catches the weight. */
+    static final int COUNTER_TICKS = 25;
+
+    AttackPose counter(float age, float side) {
+        if (age <= 0 || age >= COUNTER_TICKS) { return this; }
+        float step = smooth((age - .6F) / 4);
+        float sink = smooth((age - 3.6F) / 4);
+        float rise = smooth((age - 8) / 10);
+        float collect = smooth((age - 13) / 5);
+        var stance = new Stance(1, side * (1.4F - 2.8F * step + 1.6F * rise),
+                -2.4F * step + 2 * rise, .5F + 1.8F * sink - 1.9F * rise, 1.65F,
+                -4.6F * step + 5.6F * collect, 5 * step * (1 - step) + 3 * collect * (1 - collect));
+        var struck = new AttackPose(1, -.43F, side * .85F, -.40F, -.82F, .23F, .82F, -.09F, -.20F, -.43F, 0, stance);
+        var low = new AttackPose(1, .51F, side * -.43F, .43F, .52F, .13F, .31F, -1.05F, -.16F, -.29F, 0, stance);
+        var guard = new AttackPose(1, .13F, side * -.23F, -.13F, -1.18F, -.16F, .26F, -1.74F, .15F, -.25F, 0, stance);
+        var reaction = struck.to(low, smooth((age - 1.5F) / 6.7F)).to(guard, rise);
+        float weight = smooth(age / 1.45F) * (1 - smooth((age - 18) / (COUNTER_TICKS - 18)));
+        if (weight <= 0) { return this; }
+        if (weight >= 1) { return reaction; }
+        // The model blends the arms with vanilla using amount. Avoid fading them twice on the way out.
+        float strength = mix(amount, 1, weight);
+        var upper = to(reaction, weight / strength);
+        return new AttackPose(strength, mix(lean, reaction.lean, weight), upper.twist, upper.nod,
+                upper.rightX, upper.rightY, upper.rightZ, upper.leftX, upper.leftY, upper.leftZ,
+                upper.stride, this.stance.to(stance, weight));
+    }
+
     /** Load the back leg first. The shoulders follow the hips, then the lead foot tucks in for the step. */
     private static AttackPose drawSweep(float tension) {
         var guard = new AttackPose(1, .14F, .18F, -.03F, -1.90F, .23F, -.24F, -1.38F, .22F, -.18F, .24F,

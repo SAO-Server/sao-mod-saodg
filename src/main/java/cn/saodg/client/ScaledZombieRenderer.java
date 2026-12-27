@@ -35,13 +35,13 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
 
     // In vanilla the damage packet can precede the local sword by two ticks.
     // Latch once per confirmed hit so a camera change cannot replay the reaction.
-    private record Contact(int received, float delay, float side) {
+    private record Contact(int received, float delay, float side, boolean counter) {
         float age(Zombie target, float partialTick) { return target.tickCount - received + partialTick - delay; }
     }
     private final Map<UUID, Contact> contacts = new WeakHashMap<>();
 
     private Contact contact(Zombie target) {
-        if (!(target instanceof DungeonEnemy) || target.deathTime > 0 || !target.isAlive() || target.isInvisible() || target.hurtTime <= 0) { return null; }
+        if (!(target instanceof DungeonEnemy enemy) || target.deathTime > 0 || !target.isAlive() || target.isInvisible() || target.hurtTime <= 0) { return null; }
         int elapsed = target.hurtDuration - target.hurtTime;
         int received = target.tickCount - elapsed;
         Contact hit = contacts.get(target.getUUID());
@@ -54,7 +54,9 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
                 || !player.swinging || player.swingingArm != InteractionHand.MAIN_HAND || player.isUsingItem()
                 || player.getMainHandItem().getItem().getClass() != SwordItem.class || player.distanceToSqr(target) > 16) { return null; }
         float crossing = client.options.getCameraType().isFirstPerson() ? 1.25F : 2;
-        hit = new Contact(received, Mth.clamp(crossing - player.swingTime + elapsed, 0, 2), player.getMainArm() == HumanoidArm.LEFT ? -1 : 1);
+        float delay = Mth.clamp(crossing - player.swingTime + elapsed, 0, 2);
+        float side = player.getMainArm() == HumanoidArm.LEFT ? -1 : 1;
+        hit = new Contact(received, delay, side, AttackPoses.counter(enemy, delay - elapsed, side));
         contacts.put(target.getUUID(), hit);
         return hit;
     }
@@ -76,7 +78,7 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
         super.setupRotations(entity, pose, age, yaw, partialTick);
         if (!(entity instanceof DungeonEnemy enemy) || entity.deathTime > 0) { return; }
         Contact hit = contact(enemy);
-        if (hit != null) {
+        if (hit != null && !hit.counter()) {
             float since = hit.age(enemy, partialTick);
             if (since > 0 && since < 5) {
                 // Take the cut at the hips, then let the shoulder settle over the stance.
