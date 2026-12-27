@@ -209,6 +209,9 @@ public final class CombatEffectsClient {
         if (blow.effect.zone().shape() == AttackZone.Shape.LANE && facing(blow.effect)) { blow.felt = seen(.62, -.24, .17 * striking(blow.effect)); }
         // From inside nothing marks the attacker. Only whoever watches themself from outside sees where on their body it landed.
         if (!client.options.getCameraType().isFirstPerson()) { wound(blow, player, at); }
+        if (blow.effect.zone().shape() == AttackZone.Shape.CONE && facing(blow.effect)) {
+            CounterStroke.struck(player, blow.effect);
+        }
         feel(Recoil.of(blow.effect, at[0], at[1], player.getYRot(), FxSettings.shake(), clock));
     }
     /** Whether this player looks at whoever runs at them. Struck from behind or the side they see no fist, and no claws either: the edge of the picture says where it came from. */

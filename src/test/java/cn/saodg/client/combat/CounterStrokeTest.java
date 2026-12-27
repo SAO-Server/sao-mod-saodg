@@ -65,14 +65,14 @@ class CounterStrokeTest {
 
     @Test void lateContactPicksUpOnlyTheCurrentDipAndMeetsTheSameEdge() {
         for (float equip : new float[]{0, .1F, .25F, .4F, 1}) {
-            var first = CounterStroke.pickup(0, 1, equip);
+            var first = CounterStroke.pickup(0, 1, equip, false);
             assertEquals(-.52F - .6F * Math.min(equip, .4F), first.y(), 1E-6F);
             var previous = first;
             for (int i = 1; i <= 120 * CounterStroke.END; i++) {
                 float t = i / 120F;
                 var direct = CounterStroke.sample(t);
-                assertEquals(direct, CounterStroke.pickup(t, 0, equip));
-                var delayed = CounterStroke.pickup(t, 1, equip);
+                assertEquals(direct, CounterStroke.pickup(t, 0, equip, false));
+                var delayed = CounterStroke.pickup(t, 1, equip, false);
                 assertEquals(direct.x(), delayed.x());
                 assertEquals(direct.z(), delayed.z());
                 assertEquals(direct.pitch(), delayed.pitch());
@@ -83,6 +83,53 @@ class CounterStrokeTest {
                 if (t >= 1.45F) { assertEquals(direct, delayed); }
                 previous = delayed;
             }
+        }
+    }
+
+    @Test void cleaveSinksFartherThanASweepAndReducedMotionKeepsTheBeat() {
+        var rest = CounterStroke.sample(0);
+        assertEquals(rest, CounterStroke.received(0, true, 1));
+        assertEquals(rest, CounterStroke.received(-1, false, 1));
+        assertEquals(rest, CounterStroke.received(CounterStroke.END, true, 1));
+        var dip = CounterStroke.received(2.85F, true, 1);
+        var sweep = CounterStroke.received(1.83F, false, 1);
+        var quiet = CounterStroke.received(2.85F, true, 0);
+        assertTrue(dip.pitch() < sweep.pitch() && sweep.pitch() < 0);
+        assertTrue(dip.y() < sweep.y());
+        assertTrue(dip.pitch() < quiet.pitch() && quiet.pitch() < rest.pitch());
+        assertTrue(CounterStroke.received(7.25F, true, 1).y() > rest.y());
+    }
+
+    @Test void pointFirstDriveReachesFartherWhileStayingOnTheSwordSide() {
+        var contact = CounterStroke.drive(CounterStroke.CONTACT);
+        var reach = CounterStroke.drive(3.45F);
+        assertTrue(contact.z() < CounterStroke.sample(CounterStroke.CONTACT).z());
+        assertTrue(reach.z() < contact.z() && reach.x() > 0);
+        assertTrue(CounterStroke.drive(7).x() > reach.x());
+        assertEquals(contact, CounterStroke.pickup(CounterStroke.CONTACT, 1, .4F, true));
+        assertEquals(CounterStroke.sample(0), CounterStroke.drive(CounterStroke.END));
+    }
+
+    @Test void incomingAndReturningWristStayContinuousThroughEveryHandoff() {
+        for (int path = 0; path < 4; path++) {
+            var previous = CounterStroke.sample(0);
+            if (path == 3) { previous = CounterStroke.pickup(0, 1, .4F, true); }
+            for (int i = 1; i <= 120 * CounterStroke.END; i++) {
+                float age = i / 120F;
+                var p = switch (path) {
+                    case 0, 1 -> CounterStroke.received(age, path == 1, 1);
+                    case 2 -> CounterStroke.drive(age);
+                    default -> CounterStroke.pickup(age, 1, .4F, true);
+                };
+                assertTrue(Math.abs(p.x() - previous.x()) < .005F);
+                assertTrue(Math.abs(p.y() - previous.y()) < .006F);
+                assertTrue(Math.abs(p.z() - previous.z()) < .005F);
+                assertTrue(Math.abs(p.yaw() - previous.yaw()) < .5F);
+                assertTrue(Math.abs(p.pitch() - previous.pitch()) < .6F);
+                assertTrue(Math.abs(p.roll() - previous.roll()) < .4F);
+                previous = p;
+            }
+            assertEquals(CounterStroke.sample(0), previous);
         }
     }
 }
