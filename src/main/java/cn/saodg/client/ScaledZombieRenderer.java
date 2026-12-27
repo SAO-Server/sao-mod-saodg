@@ -1,10 +1,13 @@
 package cn.saodg.client;
 
+import cn.saodg.client.combat.FxSettings;
 import cn.saodg.client.combat.LungeDash;
 import cn.saodg.client.combat.SweepBlade;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ZombieModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
@@ -15,11 +18,46 @@ import net.minecraft.client.renderer.entity.AbstractZombieRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.SwordItem;
+import net.minecraftforge.fml.ModList;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
 
 /** The vanilla zombie body, proportional to taller dungeon enemies and posed by their attacks. */
 final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZombieRenderer.Model> {
     private final float modelScale;
+
+    // In vanilla the damage packet can precede the local sword by two ticks.
+    // Latch once per confirmed hit so a camera change cannot replay the reaction.
+    private record Contact(int received, float delay, float side) {
+        float age(Zombie target, float partialTick) { return target.tickCount - received + partialTick - delay; }
+    }
+    private final Map<UUID, Contact> contacts = new WeakHashMap<>();
+
+    private Contact contact(Zombie target) {
+        if (!(target instanceof DungeonEnemy) || target.deathTime > 0 || !target.isAlive() || target.isInvisible() || target.hurtTime <= 0) { return null; }
+        int elapsed = target.hurtDuration - target.hurtTime;
+        int received = target.tickCount - elapsed;
+        Contact hit = contacts.get(target.getUUID());
+        if (hit != null && hit.received() == received) { return hit; }
+        if (elapsed > 1 || ModList.get().isLoaded("bettercombat")) { return null; }
+        var client = Minecraft.getInstance();
+        var player = client.player;
+        var source = target.getLastDamageSource();
+        if (player == null || source == null || !source.is(DamageTypes.PLAYER_ATTACK) || source.getDirectEntity() != player || source.getEntity() != player
+                || !player.swinging || player.swingingArm != InteractionHand.MAIN_HAND || player.isUsingItem()
+                || player.getMainHandItem().getItem().getClass() != SwordItem.class || player.distanceToSqr(target) > 16) { return null; }
+        float crossing = client.options.getCameraType().isFirstPerson() ? 1.25F : 2;
+        hit = new Contact(received, Mth.clamp(crossing - player.swingTime + elapsed, 0, 2), player.getMainArm() == HumanoidArm.LEFT ? -1 : 1);
+        contacts.put(target.getUUID(), hit);
+        return hit;
+    }
 
     ScaledZombieRenderer(EntityRendererProvider.Context context, float modelScale, float shadowRadius) {
         super(context, new Model(context.bakeLayer(ModelLayers.ZOMBIE)), new Model(context.bakeLayer(ModelLayers.ZOMBIE_INNER_ARMOR)), new Model(context.bakeLayer(ModelLayers.ZOMBIE_OUTER_ARMOR)));
@@ -37,6 +75,20 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
     protected void setupRotations(Zombie entity, PoseStack pose, float age, float yaw, float partialTick) {
         super.setupRotations(entity, pose, age, yaw, partialTick);
         if (!(entity instanceof DungeonEnemy enemy) || entity.deathTime > 0) { return; }
+        Contact hit = contact(enemy);
+        if (hit != null) {
+            float since = hit.age(enemy, partialTick);
+            if (since > 0 && since < 5) {
+                // Take the cut at the hips, then let the shoulder settle over the stance.
+                float t = since < 1 ? since : (5 - since) / 4;
+                float kick = t * t * (3 - 2 * t);
+                float hips = modelScale * .76F;
+                pose.translate(0, hips, 0);
+                pose.mulPose(Axis.XP.rotation(.145F * kick));
+                pose.mulPose(Axis.ZP.rotation(.097F * hit.side() * kick));
+                pose.translate(0, -hips, 0);
+            }
+        }
         var attack = AttackPoses.of(enemy, partialTick);
         var stance = attack.stance();
         float unit = modelScale / 16;
@@ -49,7 +101,11 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
     /** A lunge leaves one afterimage behind: the same body in the pose it has now, warm, thin and soon gone. */
     @Override
     public void render(Zombie entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
-        super.render(entity, yaw, partialTick, pose, buffers, light);
+        Contact hit = contact(entity);
+        float since = hit == null ? 0 : hit.age(entity, partialTick);
+        model.muteHurt = hit != null && (since < 0 || since >= 2.5F || FxSettings.flash() < 1);
+        try { super.render(entity, yaw, partialTick, pose, buffers, light); }
+        finally { model.muteHurt = false; }
         // Capture the animated wrist before the shared model is reused for the next enemy.
         if (entity.isAlive() && !entity.isInvisible() && entity.getMainHandItem().isEmpty()) {
             SweepBlade.capture(entity, () -> {
@@ -72,7 +128,12 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
     }
 
     static final class Model extends ZombieModel<Zombie> {
+        private boolean muteHurt;
         Model(ModelPart root) { super(root); }
+        @Override public void renderToBuffer(PoseStack pose, VertexConsumer buffer, int light, int overlay, float red, float green, float blue, float alpha) {
+            if (muteHurt && overlay == OverlayTexture.pack(0, true)) { overlay = OverlayTexture.NO_OVERLAY; }
+            super.renderToBuffer(pose, buffer, light, overlay, red, green, blue, alpha);
+        }
         @Override public void setupAnim(Zombie entity, float walk, float walked, float age, float headYaw, float headPitch) {
             // Shared model. Vanilla resets the walk angles but keeps per-part scale.
             rightLeg.yScale = leftLeg.yScale = 1;
