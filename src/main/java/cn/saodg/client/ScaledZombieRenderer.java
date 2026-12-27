@@ -1,5 +1,6 @@
 package cn.saodg.client;
 
+import cn.saodg.client.combat.CounterStroke;
 import cn.saodg.client.combat.FxSettings;
 import cn.saodg.client.combat.LungeDash;
 import cn.saodg.client.combat.SweepBlade;
@@ -54,7 +55,7 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
         if (player == null || source == null || !source.is(DamageTypes.PLAYER_ATTACK) || source.getDirectEntity() != player || source.getEntity() != player
                 || !player.swinging || player.swingingArm != InteractionHand.MAIN_HAND || player.isUsingItem()
                 || player.getMainHandItem().getItem().getClass() != SwordItem.class || player.distanceToSqr(target) > 16) { return null; }
-        float crossing = client.options.getCameraType().isFirstPerson() ? 1.25F : 2;
+        float crossing = CounterStroke.confirm(player);
         float delay = Mth.clamp(crossing - player.swingTime + elapsed, 0, 2);
         float side = player.getMainArm() == HumanoidArm.LEFT ? -1 : 1;
         hit = new Contact(received, delay, side, AttackPoses.counter(enemy, delay - elapsed, side));
