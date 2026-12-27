@@ -52,7 +52,8 @@ public final class CombatEffectsRenderer {
     public static boolean plain() { return shader == null || !LightBrush.detailed(); }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        warnings = null; var matrix = WorldStage.begin(event); if (matrix == null || CombatEffectsClient.CUES.isEmpty() && CombatEffectsClient.SHELLS.isEmpty() && !CombatEffectsClient.burning) { if (matrix != null) { SightLines.clear(); LightBrush.spare(matrix, List.of()); } return; }
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) { SwordContact.beginFrame(); }
+        warnings = null; var matrix = WorldStage.begin(event); if (matrix == null || CombatEffectsClient.CUES.isEmpty() && CombatEffectsClient.SHELLS.isEmpty() && !CombatEffectsClient.burning && !SwordContact.pending()) { if (matrix != null) { SightLines.clear(); LightBrush.spare(matrix, List.of()); } return; }
         var client = Minecraft.getInstance(); if (client.level == null) { return; }
         var camera = event.getCamera().getPosition(); float partial = event.getPartialTick(); int clock = CombatEffectsClient.clock; boolean plain = plain(), glow = GlowPass.collecting();
         List<CombatCue> cues = new ArrayList<>(); for (var cue : CombatEffectsClient.CUES.values()) { if (visible(event, cue, camera)) { cues.add(cue); } }
@@ -101,6 +102,7 @@ public final class CombatEffectsRenderer {
         LightBrush.draw(matrix, brush -> {
             for (Entity entity : client.level.entitiesForRendering()) { if (entity instanceof DungeonEnemy boss && boss.isAlive() && boss.sentinelPhase() == 3) { BlastLight.aura(brush, boss, camera, clock % 24000 + partial, partial); } }
             for (var cue : cues) { BlastLight.paint(brush, client, camera, cue, clock, partial); }
+            SwordContact.paint(brush, camera);
         });
         if (plain) { blended(true, () -> plain(out -> { for (var cue : cues) { if (cue.mode != CombatCue.Mode.BLOCK && !cue.bladeTrace()) { ZonePainter.contour(new Drape(out, matrix, camera, cue), cue, clock, partial); } } })); }
     }

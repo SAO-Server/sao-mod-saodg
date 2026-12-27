@@ -151,7 +151,7 @@ public final class SweepBlade {
         boolean winding = cue.mode == CombatCue.Mode.WINDUP;
         if (!winding && cue.mode != CombatCue.Mode.IMPACT) { return; }
         double tick = winding ? Math.min(0, age - cue.length()) : age;
-        double life = winding ? smooth(age / 5) : 1 - smooth((age - 2.4) / 4.6);
+        double life = winding ? smooth(age / 5) : 1 - smooth((age - (cue.boss() ? 2.4 : 1.6)) / (cue.boss() ? 4.6 : 5.4));
         if (life <= .01) { return; }
         Vec3 hand = cue.wrist.subtract(camera);
         double sweep = turn(tick);
@@ -190,7 +190,13 @@ public final class SweepBlade {
         if (melt > 0) { shed(brush, cue, hand, axis, spine, flat, span, melt, life); }
         var edge = spine.scale(width);
         var ridge = flat.scale(width * .48);
-        float alpha = (float) Math.min(1, life * 2);
+        float alpha = (float) Math.min(1, life * (winding || cue.boss() ? 2 : 1.28));
+        // After the edge passes, let a short gold line pull away from the point.
+        if (!winding && !cue.boss() && melt > 0) {
+            double trail = (span - length) * melt;
+            brush.with(LightBrush.STREAK, cue.seed).streak(point, point.add(axis.scale(trail)),
+                    .043 * life, .004, GOLD, .68F * alpha, 0, 0);
+        }
         if (!winding && tick < 2.6 && point.distanceToSqr(front) > .01 && bind > 0) {
             cast(brush, cue, tick, point, front);
         }

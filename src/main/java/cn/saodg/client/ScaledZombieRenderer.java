@@ -3,6 +3,7 @@ package cn.saodg.client;
 import cn.saodg.client.combat.FxSettings;
 import cn.saodg.client.combat.LungeDash;
 import cn.saodg.client.combat.SweepBlade;
+import cn.saodg.client.combat.SwordContact;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -105,6 +106,9 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
     public void render(Zombie entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         Contact hit = contact(entity);
         float since = hit == null ? 0 : hit.age(entity, partialTick);
+        if (hit != null && entity instanceof DungeonEnemy enemy) {
+            SwordContact.show(enemy, since, partialTick, hit.side());
+        }
         model.muteHurt = hit != null && (since < 0 || since >= 2.5F || FxSettings.flash() < 1);
         try { super.render(entity, yaw, partialTick, pose, buffers, light); }
         finally { model.muteHurt = false; }
