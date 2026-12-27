@@ -51,6 +51,18 @@ public final class SweepBlade {
         return .12 * smooth((tick + 2.2) / 2.2) + .88 * arc(tick);
     }
 
+    /**
+     * Start aiming the heavy blade down through its arc during the last two ticks of the warning.
+     * Even a stalled warning stops short of center. The grip catches the real edge as it crosses,
+     * without moving the crescent, its ground contacts or the impact cue.
+     */
+    static double cleaveAim(double tick) {
+        double crossing = 1.0 / 3;
+        if (tick <= -2 || tick >= crossing) { return tick; }
+        double t = (tick + 2) / (crossing + 2);
+        return (crossing + LEAD) * t - LEAD;
+    }
+
     /** The edge of the same crescent that BlastLight draws, including the smaller one in front of a defender. */
     static Vec3 front(CombatCue cue, Vec3 camera, double tick) {
         var zone = cue.effect.zone();
@@ -155,7 +167,8 @@ public final class SweepBlade {
         Vec3 heading = side.scale(Math.sin(angle)).add(forward.scale(Math.cos(angle)));
         Vec3 axis = heading.scale(Math.cos(pitch)).add(0, Math.sin(pitch), 0);
         Vec3 front = front(cue, camera, tick);
-        Vec3 toWave = front.subtract(hand);
+        double aim = cue.boss() ? cleaveAim(tick) : tick;
+        Vec3 toWave = (aim == tick ? front : front(cue, camera, aim)).subtract(hand);
         double bind = smooth((tick + 2.1) / 2.1) * (1 - smooth((tick - 1.7) / 1.8));
         // A target pressed against the hand can put the near crescent behind the wrist.
         if (toWave.horizontalDistanceSqr() < .18 || toWave.dot(axis) <= 0) { bind = 0; }

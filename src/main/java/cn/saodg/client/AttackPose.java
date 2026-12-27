@@ -118,8 +118,9 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
         if (after < 0) {
             float t = age / swing(kind);
             var ready = windup(kind);
-            var swing = ready.to(land, snap(t));
             float turn = smooth(t), plant = smooth(t / .74F);
+            // On the overhead cut the hand starts down with the shoulder, then brakes at the plant.
+            var swing = ready.to(land, cleave ? turn : snap(t));
             var hips = ready.stance.to(land.stance, turn);
             float lift = 4 * plant * (1 - plant);
             var step = new Stance(1, hips.across, hips.forward, hips.drop - .55F * lift, hips.spread,
