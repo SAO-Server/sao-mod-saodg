@@ -1,5 +1,6 @@
 package cn.saodg.client.combat;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -25,18 +26,31 @@ public final class CounterStroke {
 
     private CounterStroke() {}
 
-    private record Stroke(WeakReference<LocalPlayer> owner, Item sword, int slot, int start) {}
+    private record Stroke(WeakReference<LocalPlayer> owner, Item sword, int slot, int start, int lead) {}
 
-    /** Called only by the contact filter. Late packets keep the ordinary swing. */
+    /** Called only by the contact filter. After the first lowered tick, leave the swing alone. */
     public static float confirm(LocalPlayer player) {
         var mc = Minecraft.getInstance();
         if (!mc.options.getCameraType().isFirstPerson()) { return 2; }
-        if (mc.getCameraEntity() != player || player.swingTime != 0 || !player.isAlive() || player.isSpectator()) { return 1.25F; }
-        stroke = new Stroke(new WeakReference<>(player), player.getMainHandItem().getItem(), player.getInventory().selected, player.tickCount);
-        return CONTACT;
+        int lead = player.swingTime;
+        if (mc.getCameraEntity() != player || lead < 0 || lead > 1 || !player.isAlive() || player.isSpectator()) { return 1.25F; }
+        // Different enemies can acknowledge the same sweep on successive ticks.
+        // Keep the first wrist clock so the second packet cannot replay the cut.
+        if (stroke == null || stroke.owner.get() != player || stroke.start - stroke.lead != player.tickCount - lead) {
+            stroke = new Stroke(new WeakReference<>(player), player.getMainHandItem().getItem(),
+                    player.getInventory().selected, player.tickCount, lead);
+        }
+        return CONTACT + stroke.lead;
     }
 
     record Pose(float x, float y, float z, float yaw, float roll, float pitch) {
+        void apply(PoseStack stack, int side) {
+            stack.translate(side * x, y, z);
+            stack.mulPose(Axis.YP.rotationDegrees(side * yaw));
+            stack.mulPose(Axis.ZP.rotationDegrees(side * roll));
+            stack.mulPose(Axis.XP.rotationDegrees(pitch));
+        }
+
         Pose to(Pose next, float u) {
             return new Pose(x + (next.x - x) * u, y + (next.y - y) * u, z + (next.z - z) * u,
                     yaw + (next.yaw - yaw) * u, roll + (next.roll - roll) * u, pitch + (next.pitch - pitch) * u);
@@ -74,6 +88,16 @@ public final class CounterStroke {
         return DRAW.to(READY, ease((t - 8) / (END - 8)));
     }
 
+    // At swing tick one the vanilla sword has started to lower but has not
+    // crossed yet. Carry that small dip into the lift, clear it before contact
+    // and play the same follow-through. Never intercept an older downswing.
+    static Pose pickup(float age, int lead, float equip) {
+        Pose p = sample(age);
+        if (lead == 0 || age >= 1.45F) { return p; }
+        float dip = .6F * Math.min(.4F, equip) * (1 - ease(age / 1.45F));
+        return new Pose(p.x, p.y - dip, p.z, p.yaw, p.roll, p.pitch);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void render(RenderHandEvent event) {
         if (stroke == null || event.getHand() != InteractionHand.MAIN_HAND) { return; }
@@ -82,7 +106,7 @@ public final class CounterStroke {
         if (me == null || stroke.owner.get() != me || mc.getCameraEntity() != me || !me.isAlive() || me.isSpectator()
                 || me.isUsingItem() || me.getInventory().selected != stroke.slot || !event.getItemStack().is(stroke.sword)
                 || !me.getMainHandItem().is(stroke.sword) || (me.swinging && (me.swingingArm != InteractionHand.MAIN_HAND
-                || me.tickCount - me.swingTime != stroke.start))) {
+                || me.tickCount - me.swingTime != stroke.start - stroke.lead))) {
             stroke = null;
             return;
         }
@@ -91,20 +115,21 @@ public final class CounterStroke {
         boolean left = me.getMainArm() == HumanoidArm.LEFT;
         int side = left ? -1 : 1;
         var context = left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
-        var p = sample(t);
+        var p = pickup(t, stroke.lead, event.getEquipProgress());
         var stack = event.getPoseStack();
         int light = event.getPackedLight();
         float rim = ease(Math.min(1, t / CONTACT)) * ease(Math.min(1, (END - t) / 7));
         int block = Math.max(LightTexture.block(light), Math.round(12 * rim * FxSettings.flash()));
         stack.pushPose();
         try {
-            stack.translate(side * p.x, p.y, p.z);
-            stack.mulPose(Axis.YP.rotationDegrees(side * p.yaw));
-            stack.mulPose(Axis.ZP.rotationDegrees(side * p.roll));
-            stack.mulPose(Axis.XP.rotationDegrees(p.pitch));
+            p.apply(stack, side);
             mc.getEntityRenderDispatcher().getItemInHandRenderer().renderItem(me, event.getItemStack(), context, left,
                     stack, event.getMultiBufferSource(), LightTexture.pack(block, LightTexture.sky(light)));
             event.setCanceled(true);
         } finally { stack.popPose(); }
+        var model = mc.getItemRenderer().getModel(event.getItemStack(), me.level(), me, me.getId() + context.ordinal());
+        if (!model.isCustomRenderer()) {
+            SwordArm.draw(me, left, stack, p, model, context, event.getMultiBufferSource(), light);
+        }
     }
 }
