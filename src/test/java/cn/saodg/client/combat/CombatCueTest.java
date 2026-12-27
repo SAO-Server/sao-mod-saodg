@@ -15,6 +15,23 @@ class CombatCueTest {
     private static CombatEffect effect(int elapsed) {
         return new CombatEffect(CombatEffect.Kind.WINDUP, CombatEffect.Style.BOSS, 3, 9, Vec3.ZERO, 0, 1, AttackZone.circle(4), 20, elapsed);
     }
+    @Test void onlyAnotherActorsLiveCleaveWarnsABystanderOnThisFloorInsideItsArc() {
+        var fan = new AttackZone(AttackZone.Shape.CONE, 6, Math.acos(.35));
+        var cleave = new CombatEffect(CombatEffect.Kind.WINDUP, CombatEffect.Style.BOSS, 3, 9, Vec3.ZERO, 0, 1, fan, 30, 0);
+        var guard = new CombatCue(cleave, null, 100);
+        var right = new Vec3(1, 0, 2);
+        float early = CombatEffectsClient.cleaveGuard(guard, 7, right, 0, 101);
+        assertTrue(early > 0);
+        assertTrue(CombatEffectsClient.cleaveGuard(guard, 7, right, 0, 108) > early);
+        assertEquals(-early, CombatEffectsClient.cleaveGuard(guard, 7, right, 180, 101));
+        assertEquals(0, CombatEffectsClient.cleaveGuard(guard, 9, right, 0, 101));
+        assertEquals(0, CombatEffectsClient.cleaveGuard(guard, 7, new Vec3(1, 0, -2), 0, 101));
+        assertEquals(0, CombatEffectsClient.cleaveGuard(guard, 7, right.add(0, 3, 0), 0, 101));
+        assertEquals(0, CombatEffectsClient.cleaveGuard(new CombatCue(effect(0), null, 100), 7, right, 0, 101));
+        guard.stop(109);
+        assertEquals(0, CombatEffectsClient.cleaveGuard(guard, 7, right, 0, 109));
+    }
+
     @Test void windupFillsExactlyWhenTheHitLands() {
         var cue = new CombatCue(effect(0), null, 100);
         for (int elapsed = 0; elapsed <= 20; elapsed++) {

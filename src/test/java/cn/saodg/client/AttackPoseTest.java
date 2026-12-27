@@ -5,6 +5,37 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AttackPoseTest {
+    @Test void cleaveGuardTurnsAwayAndRaisesOnlyTheExposedArm() {
+        assertSame(AttackPose.NONE, AttackPose.guard(0));
+        var right = AttackPose.guard(1);
+        var left = AttackPose.guard(-1);
+        assertEquals(right.rightX(), left.leftX());
+        assertEquals(right.leftX(), left.rightX());
+        assertTrue(right.rightX() < -2 && right.leftX() > -1.2F);
+        assertEquals(right.twist(), -left.twist());
+        assertEquals(right.stance().across(), -left.stance().across());
+        assertEquals(0, right.stance().lift());
+        assertTrue(right.stance().drop() > AttackPose.guard(.65F).stance().drop());
+        assertSame(right, right.counter(AttackPose.COUNTER_TICKS, 1));
+    }
+
+    @Test void movementClearsTheGuardSoonerThanStandingStill() {
+        for (int side : new int[]{-1, 1}) {
+            float guard = 0;
+            for (int i = 0; i < 10; i++) { guard = AttackPose.guardStep(guard, side, true); }
+            assertEquals((float) side, guard);
+            float walking = guard;
+            for (int i = 0; i < 4; i++) {
+                guard = AttackPose.guardStep(guard, 0, true);
+                walking = AttackPose.guardStep(walking, 0, false);
+            }
+            assertEquals(0, walking);
+            assertTrue(guard * side > .8F);
+            for (int i = 0; i < 26; i++) { guard = AttackPose.guardStep(guard, 0, true); }
+            assertEquals(0, guard);
+        }
+    }
+
     @Test void recoveredGuardReturnsToVanillaWithoutDroppingBothHands() {
         var guard = AttackPose.NONE.counter(18, 1);
         var returning = AttackPose.NONE.counter(21.5F, 1);

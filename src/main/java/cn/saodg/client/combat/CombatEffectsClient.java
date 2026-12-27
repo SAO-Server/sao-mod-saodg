@@ -60,6 +60,29 @@ public final class CombatEffectsClient {
         for (var cue : CUES.values()) { if (cue.mode == CombatCue.Mode.WINDUP && cue.effect.entity() == entity) { return cue.progress(clock, partial); } }
         return -1;
     }
+    /** Signed anticipation of a nearby Sentinel cleave. Only a live warning covering this position counts. */
+    public static float cleaveGuard(DungeonEnemy enemy) {
+        float strongest = 0;
+        for (var cue : CUES.values()) {
+            float load = cleaveGuard(cue, enemy.getId(), enemy.position(), enemy.yBodyRot, clock);
+            if (Math.abs(load) > Math.abs(strongest)) { strongest = load; }
+        }
+        return strongest;
+    }
+
+    static float cleaveGuard(CombatCue cue, int entity, Vec3 position, float bodyYaw, int tick) {
+        var effect = cue.effect;
+        if (cue.mode != CombatCue.Mode.WINDUP || !cue.boss() || effect.zone().shape() != AttackZone.Shape.CONE
+                || effect.entity() == entity || Math.abs(position.y - effect.origin().y) > 1.5) {
+            return 0;
+        }
+        var at = local(effect, position);
+        if (effect.zone().distance(at[0], at[1]) > 0) { return 0; }
+        float load = .28F + .72F * cue.progress(tick, 0);
+        var from = effect.origin().subtract(position);
+        double yaw = Math.toRadians(bodyYaw);
+        return from.x * Math.cos(yaw) + from.z * Math.sin(yaw) < 0 ? load : -load;
+    }
     /** Whether this enemy's windup is due within the given ticks, by the clock its warning is drawn with. */
     public static boolean landing(int entity, float ticks) {
         for (var cue : CUES.values()) { if (cue.mode == CombatCue.Mode.WINDUP && cue.effect.entity() == entity) { return cue.length() - cue.age(clock, 0) <= ticks; } }

@@ -89,6 +89,30 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
             case REEL -> { float t = age / REEL_TICKS; yield t < .22F ? NONE.to(REELING, out(t / .22F)) : REELING.to(OPEN, smooth((t - .22F) / .78F)); }
         };
     }
+    /** Ease out of cover over a breath, or yield quickly to real movement or a blow. */
+    static float guardStep(float current, float warning, boolean planted) {
+        float speed = !planted ? .25F : warning == 0 ? 1F / 29 : .12F;
+        return current + Math.max(-speed, Math.min(speed, warning - current));
+    }
+
+    /** Weight moves off the exposed shoulder. The high arm shields the face, the other stays below the ribs. */
+    static AttackPose guard(float warning) {
+        if (warning == 0) { return NONE; }
+        float load = Math.abs(warning);
+        float side = Math.signum(warning);
+        float feet = smooth(load / .65F);
+        float turn = smooth((load - .20F) / .72F);
+        float tuck = smooth((load - .52F) / .48F);
+        var stance = new Stance(feet, side * (1.75F * turn + .50F * tuck), -.85F * turn,
+                .58F * turn + 1.85F * tuck, 2.1F * feet, 1.85F * feet, 0);
+        float high = -1.52F - .87F * tuck;
+        float low = -.75F - .31F * turn;
+        float reach = -.10F - .28F * tuck;
+        return new AttackPose(smooth(load / .52F), .12F * turn + .29F * tuck, -.69F * turn * side, .30F * tuck,
+                side > 0 ? high : low, side > 0 ? reach : .25F, .28F,
+                side < 0 ? high : low, side < 0 ? -reach : -.25F, -.28F, 0, stance);
+    }
+
     /** A sword caught in the opening after a sweep turns the chest, then the rear boot catches the weight. */
     static final int COUNTER_TICKS = 25;
 

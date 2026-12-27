@@ -19,6 +19,7 @@ final class AttackPoses {
     private static final class Track {
         AttackPose.Kind kind = AttackPose.Kind.SWEEP; AttackPose.Move move = AttackPose.Move.REST; int since; AttackPose from = AttackPose.NONE; float tension, nextTension; boolean seen;
         Counter counter;
+        float guard, nextGuard;
         boolean cut() { return kind == AttackPose.Kind.CLEAVE || kind == AttackPose.Kind.SWEEP; }
     }
     private record Counter(int start, float delay, float side) {
@@ -54,7 +55,14 @@ final class AttackPoses {
     }
     private static void follow(DungeonEnemy enemy) {
         int attack = enemy.sentinelAttack(), state = enemy.combatState(), role = enemy.combatRole(); boolean winding = attack >= 0 && attack <= 2 || state == 1;
-        var track = TRACKS.get(enemy.getId()); if (track == null) { if (attack < 0 && state == 0) { return; } TRACKS.put(enemy.getId(), track = new Track()); }
+        boolean idleVanguard = role == 0 && state == 0 && attack < 0;
+        var track = TRACKS.get(enemy.getId());
+        float warning = idleVanguard ? CombatEffectsClient.cleaveGuard(enemy) : 0;
+        boolean planted = idleVanguard && (warning != 0 || track != null && track.nextGuard != 0) && planted(enemy);
+        if (track == null) {
+            if (attack < 0 && state == 0 && warning == 0) { return; }
+            TRACKS.put(enemy.getId(), track = new Track());
+        }
         track.seen = true; var before = track.move; var next = before;
         // The end of an attack is one state change; whether it landed, broke or was called off comes with its cue.
         var ending = CombatEffectsClient.ending(enemy.getId());
@@ -79,6 +87,13 @@ final class AttackPoses {
         var kind = attack >= 0 && attack <= 3 ? new AttackPose.Kind[] {AttackPose.Kind.CLEAVE, AttackPose.Kind.SLAM, AttackPose.Kind.CHARGE, AttackPose.Kind.CHARGE}[attack]
                 : winding && role >= 0 ? AttackPose.Kind.values()[role] : track.kind;
         if (next != before || winding && kind != track.kind) { track.from = pose(track, 0); track.since = clock; track.move = next; track.kind = kind; }
+        // An idle Vanguard braces for the Sentinel's arc. It never receives a hit or starts an attack here.
+        if (next == AttackPose.Move.REST && idleVanguard) {
+            track.guard = track.nextGuard;
+            track.nextGuard = AttackPose.guardStep(track.guard, planted ? warning : 0, planted);
+        } else {
+            track.guard = track.nextGuard = 0;
+        }
         // Return to rest through the step. Fresh attack cues and true breaks take priority.
         if (track.counter != null && (clock - track.counter.start() >= AttackPose.COUNTER_TICKS + track.counter.delay()
                 || winding || attack >= 0 || role != 0 || state == 3 || next == AttackPose.Move.RECOIL)) {
@@ -90,6 +105,13 @@ final class AttackPoses {
         float shown = CombatEffectsClient.windup(enemy.getId()); track.tension = shown >= 0 ? shown : attack == 3 ? 1 : Math.min(1, (clock - track.since) / 30F);
         track.nextTension = shown >= 0 && track.cut() && track.move == AttackPose.Move.WINDUP
                 ? CombatEffectsClient.windup(enemy.getId(), 1) : track.tension;
+    }
+    private static boolean planted(DungeonEnemy enemy) {
+        if (enemy.isPassenger() || enemy.isSwimming() || enemy.walkAnimation.speed() >= .15F || enemy.hurtTime > 0) {
+            return false;
+        }
+        // A stationary remote mob can stop sending movement before its ground flag settles. Check under its soles.
+        return enemy.onGround() || !enemy.level().noCollision(enemy, enemy.getBoundingBox().deflate(.04, 0, .04).move(0, -.05, 0));
     }
     static AttackPose of(DungeonEnemy enemy, float partial) {
         var track = TRACKS.get(enemy.getId());
@@ -111,7 +133,9 @@ final class AttackPoses {
     private static AttackPose pose(Track track, float partial) {
         float age = clock - track.since + partial;
         float tension = track.tension + partial * (track.nextTension - track.tension);
-        var pose = AttackPose.of(track.kind, track.move, age, tension, clock % 24000 + partial);
+        var pose = track.move == AttackPose.Move.REST && (track.guard != 0 || track.nextGuard != 0)
+                ? AttackPose.guard(track.guard + partial * (track.nextGuard - track.guard))
+                : AttackPose.of(track.kind, track.move, age, tension, clock % 24000 + partial);
         // A blow has to snap; everything else eases out of whatever the body was doing.
         return track.move == AttackPose.Move.STRIKE ? pose : track.from.to(pose, AttackPose.smooth(age / BLEND_TICKS));
     }
