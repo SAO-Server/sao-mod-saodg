@@ -10,6 +10,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class SweepBladeTest {
     private static final Vec3 FORWARD = new Vec3(0, 0, 1);
 
+    @Test void sweepDrawsThroughoutTheWarningAndMeetsTheSameImpactArc() {
+        double last = 0;
+        for (int frame = 18; frame <= 78; frame++) {
+            double draw = SweepBlade.sweepDraw(frame / 90D, (frame - 90) / 3D);
+            assertTrue(draw > last);
+            last = draw;
+        }
+        assertTrue(last > 1.6);
+        assertEquals(1, SweepBlade.sweepDraw(1, 0));
+        assertEquals(1, SweepBlade.sweepDraw(1, 2));
+    }
+
     @Test void cleaveRidesOverAStepWithoutClimbingWallsOrLiftingTheNearWave() {
         var zone = new AttackZone(AttackZone.Shape.CONE, 6, Math.acos(.35));
         var impact = new CombatEffect(CombatEffect.Kind.IMPACT, CombatEffect.Style.BOSS, 2, 1,

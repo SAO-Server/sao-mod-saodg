@@ -66,14 +66,14 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
                 // Up quickly so the threat is seen at once, then a slow draw that never quite stops, with a tremor near the end.
                 // Just before it lets go it coils once more, further than it has been: that is the "now" a player reads.
                 float raised = out(age / RAISE_TICKS) * .88F + .12F * tension + COIL * coil(tension), shake = tension * tension * .035F * (float) Math.sin(time * 2.4F);
-                if (kind == Kind.CLEAVE || kind == Kind.SWEEP) {
+                if (kind == Kind.SWEEP) {
+                    yield drawSweep(tension).scaled(out(age / RAISE_TICKS), 0);
+                }
+                if (kind == Kind.CLEAVE) {
                     // The off hand closes over the chest, clear of the face and the guard prompt.
                     float load = .18F * smooth(tension / .63F) + .82F * smooth((tension - .63F) / .26F);
-                    var guard = kind == Kind.CLEAVE
-                            ? new AttackPose(1, -.04F, .51F, .08F, -2.10F, .47F, -.44F, -1.43F, .18F, -.15F, .30F,
-                                    new Stance(1, 0, 0, .45F, 1.35F, 1, 0))
-                            : new AttackPose(1, .07F, .48F, .10F, -1.86F, .54F, -.12F, -1.30F, .25F, -.16F, .36F,
-                                    new Stance(1, 0, 0, .55F, 1.85F, 1, 0));
+                    var guard = new AttackPose(1, -.04F, .51F, .08F, -2.10F, .47F, -.44F, -1.43F, .18F, -.15F, .30F,
+                            new Stance(1, 0, 0, .45F, 1.35F, 1, 0));
                     yield guard.to(windup(kind), load).scaled(out(age / RAISE_TICKS), shake * (1 - load));
                 }
                 yield windup(kind).scaled(raised, shake);
@@ -89,6 +89,27 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
             case REEL -> { float t = age / REEL_TICKS; yield t < .22F ? NONE.to(REELING, out(t / .22F)) : REELING.to(OPEN, smooth((t - .22F) / .78F)); }
         };
     }
+    /** Load the back leg first. The shoulders follow the hips, then the lead foot tucks in for the step. */
+    private static AttackPose drawSweep(float tension) {
+        var guard = new AttackPose(1, .14F, .18F, -.03F, -1.90F, .23F, -.24F, -1.38F, .22F, -.18F, .24F,
+                new Stance(1, -.25F, .45F, .36F, 1.65F, 1.4F, 0));
+        var ready = windup(Kind.SWEEP);
+        float shift = smooth((tension - .10F) / .68F);
+        float turn = smooth((tension - .205F) / .695F);
+        float draw = smooth((tension - .385F) / .515F);
+        float step = smooth((tension - .39F) / .48F);
+        var hips = guard.stance.to(ready.stance, shift);
+        var feet = guard.stance.to(ready.stance, step);
+        var stance = new Stance(1, hips.across, hips.forward, hips.drop, feet.spread, feet.step,
+                feet.lift + .65F * 4 * step * (1 - step));
+        var shoulders = guard.to(ready, turn);
+        // Rock away from the target before folding forward over the loaded leg.
+        float lean = shoulders.lean - .24F * 4 * turn * (1 - turn);
+        return new AttackPose(1, lean, shoulders.twist, shoulders.nod,
+                mix(guard.rightX, ready.rightX, draw), shoulders.rightY, shoulders.rightZ,
+                mix(guard.leftX, ready.leftX, draw), shoulders.leftY, shoulders.leftZ, shoulders.stride, stance);
+    }
+
     /** A cleave starts a tick sooner. The foot plants before the shoulders finish turning. */
     private static AttackPose cut(Kind kind, float age) {
         boolean cleave = kind == Kind.CLEAVE;
@@ -160,8 +181,8 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
     private static boolean heavy(Kind kind) { return kind == Kind.CLEAVE || kind == Kind.SLAM || kind == Kind.CHARGE; }
     private static AttackPose windup(Kind kind) {
         return switch (kind) {
-            case SWEEP -> new AttackPose(1, .25F, 1.36F, .01F, -1.22F, .57F, .12F, -.82F, .50F, -.27F, .51F,
-                    new Stance(1, 1.85F, -1.25F, 1.92F, 3.25F, -3.2F, .65F));
+            case SWEEP -> new AttackPose(1, .24F, 1.55F, .12F, -1.06F, .68F, .19F, -.74F, .62F, -.39F, .56F,
+                    new Stance(1, 2.38F, -2.20F, 2.40F, 3.25F, -3.45F, .72F));
             case THRUST -> new AttackPose(1, -.05F, .95F, .02F, .55F, .10F, .22F, -1.50F, -.20F, 0, .42F);
             case CAST -> new AttackPose(1, -.10F, 0, -.42F, -2.70F, 0, -.46F, -2.70F, 0, .46F, .08F);
             case CLEAVE -> new AttackPose(1, -.26F, 1.19F, .06F, -2.80F, .47F, -.50F, -.78F, .55F, -.15F, .43F,

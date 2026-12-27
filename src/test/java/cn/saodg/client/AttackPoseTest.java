@@ -21,6 +21,25 @@ class AttackPoseTest {
         }
     }
 
+    @Test void sweepLoadsTheRearFootBeforeTurningAndTuckingTheLeadFoot() {
+        var kind = AttackPose.Kind.SWEEP;
+        var guard = AttackPose.of(kind, AttackPose.Move.WINDUP, 6, .20F, 0);
+        var shift = AttackPose.of(kind, AttackPose.Move.WINDUP, 12, .40F, 0);
+        var turn = AttackPose.of(kind, AttackPose.Move.WINDUP, 18, .60F, 0);
+        var load = AttackPose.of(kind, AttackPose.Move.WINDUP, 24, .80F, 0);
+        assertTrue(shift.stance().forward() < guard.stance().forward() - .8F);
+        assertTrue(shift.stance().across() > guard.stance().across() + .8F);
+        assertTrue(shift.stance().lift() < .01F);
+        assertTrue(turn.twist() > shift.twist() + .45F);
+        assertTrue(turn.lean() < 0 && load.lean() > .12F);
+        assertTrue(load.stance().drop() > turn.stance().drop() + .25F);
+        assertTrue(load.stance().step() < turn.stance().step() - 2);
+        var ready = AttackPose.of(kind, AttackPose.Move.WINDUP, 27, .90F, 0);
+        var release = AttackPose.of(kind, AttackPose.Move.STRIKE, 0, 1, 0);
+        assertEquals(ready.stance().forward(), release.stance().forward(), .001F);
+        assertEquals(ready.rightX(), release.rightX(), .001F);
+    }
+
     @Test void leadBootPlantsBeforeContactAndBothStayDownThroughTheFollowThrough() {
         for (var kind : new AttackPose.Kind[] {AttackPose.Kind.CLEAVE, AttackPose.Kind.SWEEP}) {
             float contact = AttackPose.swing(kind);

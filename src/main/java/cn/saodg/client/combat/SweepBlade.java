@@ -130,6 +130,11 @@ public final class SweepBlade {
         return Mth.lerp(smooth((miss - .52) / .65), Math.min(length, Math.max(0, along - .78)), length);
     }
 
+    /** Carry the tip past the shoulder and bring it back to the start of the crescent on release. */
+    static double sweepDraw(double progress, double tick) {
+        return smooth((progress - .12) / .76) * (1 + .70 * smooth(-tick / 2.2));
+    }
+
     static void paint(LightBrush brush, CombatCue cue, Vec3 camera, float age) {
         boolean winding = cue.mode == CombatCue.Mode.WINDUP;
         if (!winding && cue.mode != CombatCue.Mode.IMPACT) { return; }
@@ -140,9 +145,12 @@ public final class SweepBlade {
         double sweep = turn(tick);
         var forward = new Vec3(cue.effect.facingX(), 0, cue.effect.facingZ()).normalize();
         var side = new Vec3(-forward.z, 0, forward.x);
-        double draw = winding ? smooth((age / cue.length() - .63) / .26) : 1;
-        double angle = (1 - 2 * sweep) * (cue.boss() ? 1.14 + .26 * draw : 1.24 + .33 * draw);
-        double pitch = Mth.lerp(sweep, cue.boss() ? .51 + .58 * draw : .39 - .38 * draw, cue.boss() ? -.48 : -.21);
+        double progress = winding ? age / cue.length() : 1;
+        double draw = cue.boss() ? smooth((progress - .63) / .26) : sweepDraw(progress, tick);
+        double angle = (1 - 2 * sweep) * (cue.boss() ? 1.14 + .26 * draw : 1.04 + .53 * draw);
+        // Lower the edge quickly at first, then level it as the wrist goes behind the shoulder.
+        double raised = cue.boss() ? .51 + .58 * draw : .51 - draw * (.70 - .20 * draw);
+        double pitch = Mth.lerp(sweep, raised, cue.boss() ? -.48 : -.21);
         if (cue.boss() && tick > 2) { pitch -= .18 * smooth((tick - 2) / 1.8); }
         Vec3 heading = side.scale(Math.sin(angle)).add(forward.scale(Math.cos(angle)));
         Vec3 axis = heading.scale(Math.cos(pitch)).add(0, Math.sin(pitch), 0);
