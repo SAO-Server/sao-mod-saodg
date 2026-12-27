@@ -22,6 +22,23 @@ class SweepBladeTest {
         assertEquals(1, SweepBlade.sweepDraw(1, 2));
     }
 
+    @Test void sweepPointRisesAfterTheWristAndLevelsBeforeTheTurn() {
+        assertEquals(0, SweepBlade.sweepLift(.58, -12));
+        assertEquals(.16, SweepBlade.sweepLift(.76, -7.2), 1e-6);
+        for (int length = 1; length <= 40; length++) {
+            double last = 0;
+            for (int i = 0; i <= length * 60; i++) {
+                double tick = i / 60D - length;
+                double progress = i / (60D * length);
+                double lift = SweepBlade.sweepLift(progress, tick);
+                assertTrue(lift >= 0 && lift <= .16);
+                assertTrue(Math.abs(lift - last) < .006);
+                if (tick >= -2.2 || progress >= .90) { assertEquals(0, lift); }
+                last = lift;
+            }
+        }
+    }
+
     @Test void cleaveRidesOverAStepWithoutClimbingWallsOrLiftingTheNearWave() {
         var zone = new AttackZone(AttackZone.Shape.CONE, 6, Math.acos(.35));
         var impact = new CombatEffect(CombatEffect.Kind.IMPACT, CombatEffect.Style.BOSS, 2, 1,

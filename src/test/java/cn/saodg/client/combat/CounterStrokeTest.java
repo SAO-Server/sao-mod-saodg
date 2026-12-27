@@ -39,11 +39,15 @@ class CounterStrokeTest {
     // Same first-person display transform as minecraft:item/handheld, with
     // ItemTransform.apply's left-hand translation and signed rotations.
     private static Vector3f grip(float t, int side) {
+        return point(CounterStroke.sample(t), side, -.3125F);
+    }
+
+    private static Vector3f point(CounterStroke.Pose hand, int side, float pixel) {
         var pose = new PoseStack();
-        CounterStroke.sample(t).apply(pose, side);
+        hand.apply(pose, side);
         return pose.last().pose().translate(1.13F * side / 16, .2F, 1.13F / 16)
                 .rotateY((float) (-Math.PI / 2)).rotateZ((float) Math.toRadians(25))
-                .scale(.68F).transformPosition(new Vector3f(-.3125F, -.3125F, 0));
+                .scale(.68F).transformPosition(new Vector3f(pixel, pixel, 0));
     }
 
     @Test void bothHandsMirrorTheLeatherGripAndReturnBelowTheFrame() {
@@ -98,6 +102,22 @@ class CounterStrokeTest {
         assertTrue(dip.y() < sweep.y());
         assertTrue(dip.pitch() < quiet.pitch() && quiet.pitch() < rest.pitch());
         assertTrue(CounterStroke.received(7.25F, true, 1).y() > rest.y());
+    }
+
+    @Test void cleavePullsTheGripBackAndKeepsTheTipOffTheCounterattackLine() {
+        for (int side : new int[]{1, -1}) {
+            var idle = point(CounterStroke.sample(0), side, -.3125F);
+            var caught = point(CounterStroke.received(1.65F, true, 1), side, -.3125F);
+            var bent = point(CounterStroke.received(2.85F, true, 1), side, -.3125F);
+            assertTrue(bent.z > caught.z && caught.z > idle.z);
+            assertTrue(bent.y < caught.y - .04F);
+            assertTrue(point(CounterStroke.drive(3.45F), side, -.3125F).z < idle.z);
+            for (int i = 0; i <= 120 * CounterStroke.END; i++) {
+                var hand = CounterStroke.received(i / 120F, true, 1);
+                var tip = point(hand, side, .4375F);
+                assertTrue(side * tip.x > .10F * -tip.z);
+            }
+        }
     }
 
     @Test void pointFirstDriveReachesFartherWhileStayingOnTheSwordSide() {

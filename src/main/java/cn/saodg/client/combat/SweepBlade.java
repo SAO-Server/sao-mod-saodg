@@ -147,6 +147,12 @@ public final class SweepBlade {
         return smooth((progress - .12) / .76) * (1 + .70 * smooth(-tick / 2.2));
     }
 
+    /** The point follows the rising wrist and levels before even a short warning begins its turn. */
+    static double sweepLift(double progress, double tick) {
+        return .16 * smooth((progress - .58) / .18) * smooth((.90 - progress) / .14)
+                * smooth((-tick - 2.2) / 2.4);
+    }
+
     static void paint(LightBrush brush, CombatCue cue, Vec3 camera, float age) {
         boolean winding = cue.mode == CombatCue.Mode.WINDUP;
         if (!winding && cue.mode != CombatCue.Mode.IMPACT) { return; }
@@ -162,6 +168,7 @@ public final class SweepBlade {
         double angle = (1 - 2 * sweep) * (cue.boss() ? 1.14 + .26 * draw : 1.04 + .53 * draw);
         // Lower the edge quickly at first, then level it as the wrist goes behind the shoulder.
         double raised = cue.boss() ? .51 + .58 * draw : .51 - draw * (.70 - .20 * draw);
+        if (!cue.boss()) { raised += sweepLift(progress, tick); }
         double pitch = Mth.lerp(sweep, raised, cue.boss() ? -.48 : -.21);
         if (cue.boss() && tick > 2) { pitch -= .18 * smooth((tick - 2) / 1.8); }
         Vec3 heading = side.scale(Math.sin(angle)).add(forward.scale(Math.cos(angle)));

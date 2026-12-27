@@ -96,6 +96,16 @@ class AttackPoseTest {
         assertEquals(ready.rightX(), release.rightX(), .001F);
     }
 
+    @Test void sweepShouldersGatherWhileTheWeightGoesDownAndSettleBeforeRelease() {
+        var kind = AttackPose.Kind.SWEEP;
+        var gathered = AttackPose.of(kind, AttackPose.Move.WINDUP, 21.6F, .72F, 0);
+        var armed = AttackPose.of(kind, AttackPose.Move.WINDUP, 27, .90F, 0);
+        assertTrue(gathered.rightX() < armed.rightX() - .55F);
+        assertTrue(gathered.leftX() < armed.leftX() - .4F);
+        assertTrue(gathered.stance().drop() > 2);
+        assertEquals(armed, AttackPose.of(kind, AttackPose.Move.WINDUP, 30, 1, 0));
+    }
+
     @Test void leadBootPlantsBeforeContactAndBothStayDownThroughTheFollowThrough() {
         for (var kind : new AttackPose.Kind[] {AttackPose.Kind.CLEAVE, AttackPose.Kind.SWEEP}) {
             float contact = AttackPose.swing(kind);

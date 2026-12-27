@@ -120,7 +120,7 @@ public final class CounterStroke {
         return DRAW.to(READY, ease((t - 8) / (END - 8)));
     }
 
-    private static final Pose SINK = new Pose(.439F, -.53F, -.816F, 43, 19, -91);
+    private static final Pose SINK = new Pose(.414F, -.482F, -.655F, 23, 31, -112);
     private static final Pose LOOSE = new Pose(.524F, -.387F, -.749F, 16, -12, -42);
     private static final Pose RECOIL = new Pose(.463F, -.421F, -.76F, 27, 17, -61);
 
@@ -137,14 +137,22 @@ public final class CounterStroke {
             float u = t / fall;
             float arc = 4 * u * (1 - u);
             Pose hit = READY.to(low, u * (1.54F - .08F * u - .46F * u * u));
-            p = new Pose(hit.x + .044F * arc, hit.y + .043F * arc, hit.z + .095F * arc,
-                    hit.yaw + 4 * arc, hit.roll, hit.pitch);
+            // The overhead hit folds the elbow. Let the grip come closer
+            // as the point drops below the enemy, away from the thrust line.
+            p = cleave
+                    ? new Pose(hit.x + .048F * arc, hit.y + .095F * arc, hit.z + .013F * arc,
+                            hit.yaw + 7 * arc, hit.roll, hit.pitch)
+                    : new Pose(hit.x + .044F * arc, hit.y + .043F * arc, hit.z + .095F * arc,
+                            hit.yaw + 4 * arc, hit.roll, hit.pitch);
         } else if (t < rise) {
             float u = (t - fall) / (rise - fall);
             float arc = 4 * u * (1 - u);
             Pose lift = low.to(recovery, ease(u));
-            p = new Pose(lift.x - .021F * arc, lift.y - .038F * arc, lift.z - .042F * arc,
-                    lift.yaw, lift.roll - 7 * arc, lift.pitch - 6 * arc);
+            p = cleave
+                    ? new Pose(lift.x - .028F * arc, lift.y - .032F * arc, lift.z + .013F * arc,
+                            lift.yaw - 5 * arc, lift.roll - 9 * arc, lift.pitch - 6 * arc)
+                    : new Pose(lift.x - .021F * arc, lift.y - .038F * arc, lift.z - .042F * arc,
+                            lift.yaw, lift.roll - 7 * arc, lift.pitch - 6 * arc);
         } else {
             p = recovery.to(READY, ease((t - rise) / (END - rise)));
         }

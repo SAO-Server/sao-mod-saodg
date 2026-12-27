@@ -156,9 +156,12 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
         var shoulders = guard.to(ready, turn);
         // Rock away from the target before folding forward over the loaded leg.
         float lean = shoulders.lean - .24F * 4 * turn * (1 - turn);
+        // Gather both arms as the hips settle. Let them fall back to the
+        // low sweep line before the warning turns into the strike.
+        float gather = smooth((tension - .54F) / .18F) * smooth((.90F - tension) / .18F);
         return new AttackPose(1, lean, shoulders.twist, shoulders.nod,
-                mix(guard.rightX, ready.rightX, draw), shoulders.rightY, shoulders.rightZ,
-                mix(guard.leftX, ready.leftX, draw), shoulders.leftY, shoulders.leftZ, shoulders.stride, stance);
+                mix(guard.rightX, ready.rightX, draw) - .40F * gather, shoulders.rightY, shoulders.rightZ,
+                mix(guard.leftX, ready.leftX, draw) - .31F * gather, shoulders.leftY, shoulders.leftZ, shoulders.stride, stance);
     }
 
     /** A cleave starts a tick sooner. The foot plants before the shoulders finish turning. */
