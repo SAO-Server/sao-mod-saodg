@@ -189,6 +189,13 @@ public final class BlastLight {
         float power = (float) (strength * (1 - .85 * Math.pow(Mth.clamp((t - 2.2) / (life - 2.2), 0, 1), 1.5))); int steps = 34; double[] rows = {0, .06, .22, .55, 1};
         double outer = extent * reach * SweepBlade.outer(t); int seed = cue.seed + (int) (late * 10);
         boolean closeSweep = cue.swept() && reach < 1;
+        // Keep the travelling edge visible with flash reduced, without a wall of light behind it.
+        power *= .55F + .45F * flash;
+        if (cue.swept()) {
+            power *= (float) (1 - .33 * lazy((t - .7) / 1.8));
+        } else if (cue.cleave != null) {
+            power *= reach < 1 ? .86F : .74F;
+        }
         if (cue.cleave != null) {
             power *= (float) (1 - lazy((t - 2.2) / 2.5));
             if (power < .005F) { return; }

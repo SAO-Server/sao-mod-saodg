@@ -105,14 +105,15 @@ public final class SweepBlade {
     }
 
     static double edgeHeight(boolean boss, double height, double rise, double through) {
-        if (!boss) { return height + rise * (.5 - through); }
+        // A shallow rising belly keeps the edge above the guard as it turns towards the camera.
+        if (!boss) { return height + rise * (.5 - through) + .52 * through * (1 - through); }
         // Keep a steep middle stroke and flatten the last handspan just above the ground.
         return Math.max(.12, height + rise * (.5 - through) + .63 * (1 - smooth(through / .58))
                 - .64 * smooth((through - .36) / .51));
     }
 
     static double rise(boolean boss, boolean near) {
-        return boss ? (near ? 1.77 : 1.73) : (near ? .29 : .26);
+        return boss ? (near ? 1.77 : 1.73) : (near ? .48 : .42);
     }
 
     static double outer(double age) {
@@ -210,8 +211,9 @@ public final class SweepBlade {
         float charge = (float) (smooth((tick + 8) / 5) * (1 - smooth((tick + 2) / 3)));
         GlowPass.light(heel, size * 2.1, GOLD, alpha * (.56 + .44 * charge));
         brush.with(LightBrush.STREAK, cue.seed).streak(heel.subtract(edge), point, width * .42, .016, EDGE, alpha * .78F, alpha * .35F, 0);
-        if (charge > 0) {
-            brush.with(LightBrush.RAYS, cue.seed).rays(gleam, Math.min(.54 * size, .115 * gleam.length()), IVORY, charge * (.38F + .5F * FxSettings.flash()));
+        float glint = .88F * charge * FxSettings.flash();
+        if (glint > 0) {
+            brush.with(LightBrush.RAYS, cue.seed).rays(gleam, Math.min(.54 * size, .115 * gleam.length()), IVORY, glint);
         }
     }
 

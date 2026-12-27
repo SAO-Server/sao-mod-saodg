@@ -15,6 +15,18 @@ class CleaveTraceTest {
                 0, 1, zone, 0, 0), null, 0);
     }
 
+    @Test void branchesCoolFromTheTipWithoutASecondPulse() {
+        assertEquals(1, CleaveTrace.branchFade(1, 1.5F));
+        assertEquals(1, CleaveTrace.branchFade(0, 4.5F));
+        assertTrue(CleaveTrace.branchFade(1, 4.5F) < .02F);
+        for (float fraction : new float[]{0, .3F, .7F, 1}) {
+            for (int i = 1; i <= 27; i++) {
+                assertTrue(CleaveTrace.branchFade(fraction, i / 3F) <= CleaveTrace.branchFade(fraction, (i - 1) / 3F));
+            }
+            assertEquals(0, CleaveTrace.branchFade(fraction, 9));
+        }
+    }
+
     @Test void onlyTheLandedCleaveReplacesTheBossFloor() {
         var cue = cue(CombatEffect.Style.BOSS, CONE);
         assertNotNull(cue.cleave);

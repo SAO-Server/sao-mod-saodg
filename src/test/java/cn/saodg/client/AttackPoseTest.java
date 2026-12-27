@@ -45,6 +45,41 @@ class AttackPoseTest {
         }
     }
 
+    @Test void lowestBootCornerTracksTheFloorEvenAsTheBodyDips() {
+        for (var kind : new AttackPose.Kind[] {AttackPose.Kind.CLEAVE, AttackPose.Kind.SWEEP}) {
+            for (float t = 0; t < AttackPose.swing(kind) + 2; t += .05F) {
+                var pose = AttackPose.of(kind, AttackPose.Move.STRIKE, t, 1, 0);
+                var stance = pose.stance();
+                for (boolean right : new boolean[] {false, true}) {
+                    var leg = stance.leg(right, pose.lean());
+                    double lowest = 0;
+                    for (int x : new int[]{-2, 2}) {
+                        for (int z : new int[]{-2, 2}) {
+                            double y = 12 * leg.length() * Math.cos(leg.pitch()) - z * Math.sin(leg.pitch());
+                            double back = 12 * leg.length() * Math.sin(leg.pitch()) + z * Math.cos(leg.pitch());
+                            y = y * Math.cos(leg.roll()) + x * Math.sin(leg.roll());
+                            lowest = Math.max(lowest, y * Math.cos(pose.lean()) - back * Math.sin(pose.lean()));
+                        }
+                    }
+                    assertEquals(12 - stance.drop() - (right ? stance.lift() : 0), lowest, .002);
+                }
+            }
+        }
+    }
+
+    @Test void cleaveTransfersWeightToThePlantAndLetsTheShoulderRebound() {
+        var kind = AttackPose.Kind.CLEAVE;
+        float hit = AttackPose.swing(kind);
+        var land = AttackPose.of(kind, AttackPose.Move.STRIKE, hit, 1, 0);
+        var driven = AttackPose.of(kind, AttackPose.Move.STRIKE, hit + 1, 1, 0);
+        var rebound = AttackPose.of(kind, AttackPose.Move.STRIKE, hit + 2.5F, 1, 0);
+        assertEquals(land.stance().step(), driven.stance().step());
+        assertTrue(driven.stance().forward() > land.stance().forward() + .5F);
+        assertTrue(driven.stance().drop() > rebound.stance().drop());
+        assertTrue(driven.bank() > land.bank());
+        assertEquals(0, AttackPose.of(AttackPose.Kind.SWEEP, AttackPose.Move.STRIKE, hit, 1, 0).bank());
+    }
+
     @Test void cleaveStartsSoonerAndFollowsThroughLowerThanSweep() {
         var cleave = AttackPose.Kind.CLEAVE;
         var sweep = AttackPose.Kind.SWEEP;

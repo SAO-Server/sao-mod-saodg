@@ -76,13 +76,19 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
         @Override public void setupAnim(Zombie entity, float walk, float walked, float age, float headYaw, float headPitch) {
             // Shared model. Vanilla resets the walk angles but keeps per-part scale.
             rightLeg.yScale = leftLeg.yScale = 1;
-            rightLeg.zRot = leftLeg.zRot = 0;
+            rightLeg.zRot = leftLeg.zRot = body.zRot = 0;
+            rightArm.y = rightArm.getInitialPose().y;
+            leftArm.y = leftArm.getInitialPose().y;
             super.setupAnim(entity, walk, walked, age, headYaw, headPitch);
             if (!(entity instanceof DungeonEnemy enemy) || entity.deathTime > 0) { return; }
             var pose = AttackPoses.of(enemy, Mth.clamp(age - entity.tickCount, 0, 1)); float part = pose.amount(); if (part <= 0) { return; }
             // Shoulders travel around the turned chest, as they do in the vanilla swing.
             body.yRot += pose.twist() * part; float sin = Mth.sin(pose.twist() * part), cos = Mth.cos(pose.twist() * part);
             rightArm.z = sin * 5; rightArm.x = -cos * 5; leftArm.z = -sin * 5; leftArm.x = cos * 5;
+            float bank = pose.bank() * part;
+            body.zRot -= bank;
+            rightArm.y -= rightArm.x * Mth.sin(bank);
+            leftArm.y -= leftArm.x * Mth.sin(bank);
             head.xRot += (pose.nod() - pose.lean() * .6F) * part;
             rightArm.xRot = Mth.lerp(part, rightArm.xRot, pose.rightX()); rightArm.yRot = Mth.lerp(part, rightArm.yRot, pose.rightY() + pose.twist() * .5F); rightArm.zRot = Mth.lerp(part, rightArm.zRot, pose.rightZ());
             leftArm.xRot = Mth.lerp(part, leftArm.xRot, pose.leftX()); leftArm.yRot = Mth.lerp(part, leftArm.yRot, pose.leftY() + pose.twist() * .5F); leftArm.zRot = Mth.lerp(part, leftArm.zRot, pose.leftZ());

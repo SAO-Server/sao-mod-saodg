@@ -212,6 +212,13 @@ void main() {
                 + edge * (0.85 + 0.55 * run + (1.0 - Tint.a) * due * 0.42) + due * inside * ((1.0 - smoothstep(0.16, 0.28 + aa, -d)) * 0.65 + exp(d * 3.0) * 0.10)
                 // Short licks of heat over the edge; the line itself never moves.
                 + (1.0 - inside) * smoothstep(0.0, 0.30, 0.34 * fbm(local * 3.1 + vec2(seconds * 1.3, -seconds * 1.1) + seed) - d * 0.75) * (0.20 + 0.45 * rise);
+        // The broad gold floor goes out in a single frame on contact. With flash reduced,
+        // dim just the interior of a blockable cone. Keep the edge, guard and timing legible.
+        if (Zone.x == 1.0 && Mark.w < 1.5) {
+            float quiet = (1.0 - flash) * smoothstep(0.12, 0.48, -d);
+            body *= 1.0 - 0.52 * quiet;
+            light *= 1.0 - 0.64 * quiet;
+        }
         ink = max(outline, max(shadow * 0.62, band * (1.0 - tape) * 0.60));
         light = mix(light * (1.0 - shadow * 0.55), 1.15 + 0.35 * rise, shown);
         light = mix(light, 0.95 + 0.25 * rise, band * tape); light = mix(light, 0.12, band * (1.0 - tape));

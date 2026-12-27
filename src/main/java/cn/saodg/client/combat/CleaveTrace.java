@@ -31,7 +31,7 @@ final class CleaveTrace {
             return Double.isFinite(y) ? at.add(0, y, 0) : null;
         }
     }
-    private record Lip(Point at, double nx, double nz) {
+    private record Lip(Point at, double nx, double nz, float fraction) {
         double x(double offset) { return at.side + nx * offset; }
         double z(double offset) { return at.along + nz * offset; }
     }
@@ -90,7 +90,7 @@ final class CleaveTrace {
             var after = path.get(Math.min(path.size() - 1, i + 1));
             double x = after.side - before.side, z = after.along - before.along;
             double scale = path.get(i).half / Math.max(1e-6, Math.hypot(x, z));
-            var lip = new Lip(path.get(i), z * scale, -x * scale);
+            var lip = new Lip(path.get(i), z * scale, -x * scale, i / (float) Math.max(1, path.size() - 1));
             if (last != null) { splits.add(new Split(last, lip, deep)); }
             last = lip;
         }
@@ -99,6 +99,12 @@ final class CleaveTrace {
     static float exposed(Point a, Point b, float age) {
         double t = Mth.clamp((age - a.tick) / (b.tick - a.tick), 0, 1);
         return (float) (t * t * (3 - 2 * t));
+    }
+
+    /** Cool the thin tips first. Shared vertices recede together across bends. */
+    static float branchFade(float fraction, float age) {
+        float t = Mth.clamp((age + 3 * fraction - 4.5F) / 3.2F, 0, 1);
+        return 1 - t * t * (3 - 2 * t);
     }
 
     void paint(Drape floor, CombatCue cue, float age, float left) {
@@ -114,29 +120,31 @@ final class CleaveTrace {
             float depth = (float) Math.min(1, (a.half + b.half) * 3.6);
             float opacity = left * exposed(a, b, age) * Mth.clamp(1.5F - since / (5 + 10 * depth), 0, 1);
             if (opacity < .005F) { continue; }
-            band(floor.tint(CUT, .94F * opacity), cut, -1, 1, 1, 1);
-            band(floor.tint(STONE, .68F * opacity), cut, 1, 1.68, 1, 0);
-            if (cut.deep) { band(floor.tint(CUT, .56F * opacity), cut, -2.45, -1, 0, 1); }
+            band(floor.tint(CUT, .94F * opacity), cut, -1, 1, 1, 1, age);
+            band(floor.tint(STONE, .68F * opacity), cut, 1, 1.68, 1, 0, age);
+            if (cut.deep) { band(floor.tint(CUT, .56F * opacity), cut, -2.45, -1, 0, 1, age); }
             float heat = opacity * CombatCue.alight(age) * (.52F + .48F * flash);
             if (heat > .005F) {
-                band(floor.tint(colors.hot(), heat), cut, -.62, .78, .68, 1);
+                band(floor.tint(colors.hot(), heat), cut, -.62, .78, .68, 1, age);
                 if (!plain && cut.deep) {
-                    band(floor.tint(colors.blast(), .55F * heat), cut, .78, 2.45, 1, 0);
-                    band(floor.tint(IVORY, heat * flash), cut, .02, .53, 1, 1);
+                    band(floor.tint(colors.blast(), .55F * heat), cut, .78, 2.45, 1, 0, age);
+                    band(floor.tint(IVORY, heat * flash), cut, .02, .53, 1, 1, age);
                 }
             }
             // The hottest spots cool to dull copper as the two lips fall back together.
             if (cut.deep && since > .55F) {
                 float ember = opacity * depth * (1 - CombatCue.alight(age)) * Mth.clamp(1 - since / 8, 0, 1);
-                band(floor.tint(colors.tint(), ember), cut, -.32, .61, .62, 1);
+                band(floor.tint(colors.tint(), ember), cut, -.32, .61, .62, 1, age);
             }
         }
     }
 
-    private static void band(Drape floor, Split cut, double lo, double hi, double lowAlpha, double highAlpha) {
+    private static void band(Drape floor, Split cut, double lo, double hi, double lowAlpha, double highAlpha, float age) {
         var a = cut.a;
         var b = cut.b;
-        floor.quad(a.x(lo), a.z(lo), lowAlpha, b.x(lo), b.z(lo), lowAlpha,
-                b.x(hi), b.z(hi), highAlpha, a.x(hi), a.z(hi), highAlpha);
+        float from = cut.deep ? 1 : branchFade(a.fraction, age);
+        float to = cut.deep ? 1 : branchFade(b.fraction, age);
+        floor.quad(a.x(lo), a.z(lo), lowAlpha * from, b.x(lo), b.z(lo), lowAlpha * to,
+                b.x(hi), b.z(hi), highAlpha * to, a.x(hi), a.z(hi), highAlpha * from);
     }
 }

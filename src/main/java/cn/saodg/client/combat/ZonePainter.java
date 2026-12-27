@@ -53,13 +53,17 @@ final class ZonePainter {
     private void windup() {
         float rise = progress * progress; var color = mix(colors.tint(), colors.hot(), rise); boolean cells = cue.interruptible();
         outline(1);
-        floor.tint(color, opacity); fill(0, 1, .17 + .16 * rise, .17 + .16 * rise); fill(0, progress, .22 + .08 * rise, .28 + .08 * rise);
+        // Match the reduced-flash interior in combat_zone.fsh. Restore full strength for the rim and sign.
+        boolean shield = cue.effect.answer() == CombatEffect.Answer.BLOCK && zone.shape() == AttackZone.Shape.CONE;
+        floor.tint(color, shield ? opacity * (.45F + .55F * flash) : opacity);
+        fill(0, 1, .17 + .16 * rise, .17 + .16 * rise); fill(0, progress, .22 + .08 * rise, .28 + .08 * rise);
         if (cells) { lattice(color, progress, opacity); }
         else if (zone.shape() == AttackZone.Shape.LANE) { chevrons(0); }
         else {
             double gap = 1 / (1.1 * extent), shift = seconds * 1.2 % 1 * gap;
             for (double at = shift - gap; at < 1; at += gap) { stripe(at, gap * .27, at < progress ? .28 : .13); }
         }
+        if (shield) { floor.tint(color, opacity); }
         edge(-reach, 0, 0, .34 + .1 * rise); edge(0, .36, .24 + .18 * rise, 0);
         front(color, .55);
         floor.tint(mix(color, CREAM, .48F + .25F * rise), opacity); edge(-.09, -.01, 1, 1);

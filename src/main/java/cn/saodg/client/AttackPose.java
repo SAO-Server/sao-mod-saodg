@@ -24,10 +24,17 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
         Leg leg(boolean right, float lean) {
             float x = (right ? -spread : spread) - across;
             float z = (right ? step : -2 * weight) - forward;
-            // A boot touches down on a corner before the centre of the sole reaches the floor.
-            float down = 12 - drop - (right ? lift : 0) - (Math.abs(x) + Math.abs(z)) / 6;
-            double y = down * Math.cos(lean) - z * Math.sin(lean);
-            double back = -z * Math.cos(lean) - down * Math.sin(lean);
+            // Project the half-width and depth of the 4x4 sole onto world down. Shortening the leg
+            // changes both angles, so aim again with the new corner height while keeping x and z fixed.
+            double level = 12 - drop - (right ? lift : 0), down = level;
+            double c = Math.cos(lean), s = Math.sin(lean);
+            for (int i = 0; i < 5; i++) {
+                double y = down * c - z * s, back = -z * c - down * s;
+                double across = Math.sqrt(x * x + y * y), length = Math.sqrt(across * across + back * back);
+                down = level - 2 * (Math.abs(c * x / across) + Math.abs((c * y * back / across + s * across) / length));
+            }
+            double y = down * c - z * s;
+            double back = -z * c - down * s;
             return new Leg((float) Math.atan2(back, Math.hypot(x, y)), (float) Math.atan2(-x, y),
                     (float) Math.sqrt(x * x + z * z + down * down) / 12);
         }
@@ -100,8 +107,13 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
                     swing.rightX, swing.rightY, swing.rightZ, swing.leftX, swing.leftY, swing.leftZ, swing.stride, step);
         }
         if (cleave) {
-            float press = smooth(after / .85F) * (1 - smooth((after - 2.8F) / 2.8F));
-            return land.heavy(1.58F * press).to(OPEN, smooth((after - 5) / SETTLE_TICKS));
+            // Carry the hips over the planted boot and let the shoulders rebound before standing up.
+            float press = smooth(after / 1.05F) * (1 - .13F * smooth((after - 1.05F) / 1.5F))
+                    * (1 - smooth((after - 2.8F) / 2.8F));
+            var feet = land.stance;
+            var braced = new Stance(1, feet.across - .25F * press, feet.forward + .68F * press,
+                    feet.drop + .74F * press, feet.spread, feet.step, 0);
+            return land.heavy(1.58F * press, braced).to(OPEN, smooth((after - 5) / SETTLE_TICKS));
         }
         return land.to(OPEN, smooth((after - 2.4F) / 6));
     }
@@ -112,7 +124,10 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
     /** How far it sinks into each of the three steps of a way back, 0 to 1. */
     private static float step(float age) { return age <= 0 || age >= DRAG_TICKS ? 0 : (float) Math.abs(Math.sin(Math.PI * 3 * age / DRAG_TICKS)) * (1 - .5F * age / DRAG_TICKS); }
     /** The same pose under more weight: the back bends, the head and the arm that struck go down with it. */
-    private AttackPose heavy(float by) { return new AttackPose(amount, lean + .10F * by, twist, nod + .10F * by, rightX + .10F * by, rightY, rightZ, leftX, leftY, leftZ, stride, stance); }
+    private AttackPose heavy(float by) { return heavy(by, stance); }
+    private AttackPose heavy(float by, Stance stance) { return new AttackPose(amount, lean + .10F * by, twist, nod + .10F * by, rightX + .10F * by, rightY, rightZ, leftX, leftY, leftZ, stride, stance); }
+    /** Lower the striking shoulder as the cleave rolls over the front foot. */
+    float bank() { return .22F * stance.weight * smooth((lean - .34F) / .30F); }
     /** Most of the last coil shows in the body going down, see {@link #press}. */
     private static final float COIL = .14F;
     /** It is done before the strike leaves, however short the windup. */
