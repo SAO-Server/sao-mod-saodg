@@ -120,43 +120,40 @@ public final class CounterStroke {
         return DRAW.to(READY, ease((t - 8) / (END - 8)));
     }
 
-    private static final Pose SINK = new Pose(.414F, -.482F, -.655F, 23, 31, -112);
-    private static final Pose LOOSE = new Pose(.524F, -.387F, -.749F, 16, -12, -42);
-    private static final Pose RECOIL = new Pose(.463F, -.421F, -.76F, 27, 17, -61);
+    private static final Pose SINK = new Pose(.72F, -1.165F, -.667F, -4, -16, -53);
+    private static final Pose RECOIL = new Pose(.68F, -1.152F, -.682F, -2, -15, -34);
+    private static final Pose LOOSE = new Pose(.558F, -.492F, -.716F, 8, -5, -31);
 
-    // Move the point down with the blow, overshoot on the rebound and
-    // settle. Camera accessibility settings also tame the wrist travel.
+    // A hit knocked the weapon out of line. Drop the grip on its own side
+    // and keep the point below the passing blade before lifting it again.
     static Pose received(float t, boolean cleave, float amount) {
         if (t <= 0 || t >= END) { return READY; }
         float fall = cleave ? 2.85F : 1.83F;
-        float rise = cleave ? 7.25F : 5.12F;
+        float rise = 7.25F;
         Pose low = cleave ? SINK : RECOIL;
-        Pose recovery = cleave ? LOOSE : READY.to(LOOSE, .51F);
         Pose p;
         if (t < fall) {
             float u = t / fall;
             float arc = 4 * u * (1 - u);
             Pose hit = READY.to(low, u * (1.54F - .08F * u - .46F * u * u));
-            // The overhead hit folds the elbow. Let the grip come closer
-            // as the point drops below the enemy, away from the thrust line.
-            p = cleave
-                    ? new Pose(hit.x + .048F * arc, hit.y + .095F * arc, hit.z + .013F * arc,
-                            hit.yaw + 7 * arc, hit.roll, hit.pitch)
-                    : new Pose(hit.x + .044F * arc, hit.y + .043F * arc, hit.z + .095F * arc,
-                            hit.yaw + 4 * arc, hit.roll, hit.pitch);
+            p = new Pose(hit.x + .018F * arc, hit.y - .066F * arc, hit.z,
+                    hit.yaw, hit.roll + .5F * arc, hit.pitch - 2 * arc);
         } else if (t < rise) {
             float u = (t - fall) / (rise - fall);
+            // The horizontal edge crosses the sword side later in the swing.
+            if (!cleave) { u *= u; }
             float arc = 4 * u * (1 - u);
-            Pose lift = low.to(recovery, ease(u));
-            p = cleave
-                    ? new Pose(lift.x - .028F * arc, lift.y - .032F * arc, lift.z + .013F * arc,
-                            lift.yaw - 5 * arc, lift.roll - 9 * arc, lift.pitch - 6 * arc)
-                    : new Pose(lift.x - .021F * arc, lift.y - .038F * arc, lift.z - .042F * arc,
-                            lift.yaw, lift.roll - 7 * arc, lift.pitch - 6 * arc);
+            Pose lift = low.to(LOOSE, ease(u));
+            p = new Pose(lift.x + .005F * arc, lift.y - .052F * arc, lift.z - .006F * arc,
+                    lift.yaw - 3 * arc, lift.roll - 4 * arc, lift.pitch + 3 * arc);
         } else {
-            p = recovery.to(READY, ease((t - rise) / (END - rise)));
+            float remaining = (END - t) / (END - rise);
+            p = LOOSE.to(READY, ease(1 - remaining * remaining));
         }
-        return READY.to(p, .52F + .48F * amount);
+        // Reduce wrist rotation more than the clearance under the blade.
+        Pose quiet = READY.to(p, .52F + .48F * amount);
+        return new Pose(quiet.x, READY.y + (p.y - READY.y) * (.82F + .18F * amount), quiet.z,
+                quiet.yaw, quiet.roll, quiet.pitch);
     }
 
     private static final Pose POINT = new Pose(.33F, -.319F, -.99F, 40, 6, -85);

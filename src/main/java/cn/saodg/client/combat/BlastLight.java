@@ -125,7 +125,7 @@ public final class BlastLight {
         if (cue.passing < 0) { double[] eyes = CombatEffectsClient.local(effect, camera); cue.passing = passing(zone, eyes[0], eyes[1]); }
         if (cue.passing > 0) {
             crescent(-SweepBlade.LEAD, boss ? 1.42 : 1.22, SweepBlade.rise(boss, true),
-                    cue.passing / extent, boss ? 6.5F : 5.5F, cue.swept() ? .69F : .9F);
+                    cue.passing / extent, boss ? 6.5F : 5.5F, cue.swept() ? .80F : .9F);
         }
         if (cue.paving != null && cue.paving.contact() >= 0) { scrape(cue.paving.contact()); }
         if (cue.cleave != null) {
@@ -200,7 +200,7 @@ public final class BlastLight {
             power *= (float) (1 - lazy((t - 2.2) / 2.5));
             if (power < .005F) { return; }
         }
-        double width = (LightBrush.detailed() ? .10 : .063) * (closeSweep ? .56 : 1);
+        double width = (LightBrush.detailed() ? .10 : .063) * (closeSweep ? .75 : 1);
         for (int i = 0; i < steps; i++) {
             double u0 = i / (double) steps, u1 = (i + 1) / (double) steps;
             for (int row = 0; row + 1 < rows.length; row++) {

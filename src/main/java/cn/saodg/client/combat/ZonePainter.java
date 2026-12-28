@@ -53,9 +53,9 @@ final class ZonePainter {
     private void windup() {
         float rise = progress * progress; var color = mix(colors.tint(), colors.hot(), rise); boolean cells = cue.interruptible();
         outline(1);
-        // Match the reduced-flash interior in combat_zone.fsh. Restore full strength for the rim and sign.
+        // Keep the cone translucent like combat_zone.fsh. Restore full strength for the rim and sign.
         boolean shield = cue.effect.answer() == CombatEffect.Answer.BLOCK && zone.shape() == AttackZone.Shape.CONE;
-        floor.tint(color, shield ? opacity * (.45F + .55F * flash) : opacity);
+        floor.tint(color, shield ? opacity * (.45F + .23F * flash) : opacity);
         fill(0, 1, .17 + .16 * rise, .17 + .16 * rise); fill(0, progress, .22 + .08 * rise, .28 + .08 * rise);
         if (cells) { lattice(color, progress, opacity); }
         else if (zone.shape() == AttackZone.Shape.LANE) { chevrons(0); }

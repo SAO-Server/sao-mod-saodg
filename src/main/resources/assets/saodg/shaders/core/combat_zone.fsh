@@ -212,10 +212,10 @@ void main() {
                 + edge * (0.85 + 0.55 * run + (1.0 - Tint.a) * due * 0.42) + due * inside * ((1.0 - smoothstep(0.16, 0.28 + aa, -d)) * 0.65 + exp(d * 3.0) * 0.10)
                 // Short licks of heat over the edge; the line itself never moves.
                 + (1.0 - inside) * smoothstep(0.0, 0.30, 0.34 * fbm(local * 3.1 + vec2(seconds * 1.3, -seconds * 1.1) + seed) - d * 0.75) * (0.20 + 0.45 * rise);
-        // The broad gold floor goes out in a single frame on contact. With flash reduced,
-        // dim just the interior of a blockable cone. Keep the edge, guard and timing legible.
+        // Keep the stone visible through the cone. Preserve the bright boundary and the
+        // shield, and retain the dimmer interior when flash is reduced.
         if (Zone.x == 1.0 && Mark.w < 1.5) {
-            float quiet = (1.0 - flash) * smoothstep(0.12, 0.48, -d);
+            float quiet = (1.0 - 0.42 * flash) * smoothstep(0.12, 0.48, -d);
             body *= 1.0 - 0.52 * quiet;
             light *= 1.0 - 0.64 * quiet;
         }

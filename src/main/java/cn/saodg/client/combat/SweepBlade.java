@@ -51,16 +51,14 @@ public final class SweepBlade {
         return .12 * smooth((tick + 2.2) / 2.2) + .88 * arc(tick);
     }
 
-    /**
-     * Start aiming the heavy blade down through its arc during the last two ticks of the warning.
-     * Even a stalled warning stops short of center. The grip catches the real edge as it crosses,
-     * without moving the crescent, its ground contacts or the impact cue.
-     */
-    static double cleaveAim(double tick) {
+    /** Lead the sweep into the crescent over one tick, the heavier cleave over two.
+     * Even a stalled warning stops short of center. Both hands meet the same impact beat. */
+    static double aim(double tick, boolean cleave) {
         double crossing = 1.0 / 3;
-        if (tick <= -2 || tick >= crossing) { return tick; }
-        double t = (tick + 2) / (crossing + 2);
-        return (crossing + LEAD) * t - LEAD;
+        double lead = cleave ? 2 : 1;
+        if (tick <= -lead || tick >= crossing) { return tick; }
+        double t = (tick + lead) / (crossing + lead);
+        return (crossing + LEAD) * (cleave ? t : t * t) - LEAD;
     }
 
     /** The edge of the same crescent that BlastLight draws, including the smaller one in front of a defender. */
@@ -165,16 +163,20 @@ public final class SweepBlade {
         var side = new Vec3(-forward.z, 0, forward.x);
         double progress = winding ? age / cue.length() : 1;
         double draw = cue.boss() ? smooth((progress - .63) / .26) : sweepDraw(progress, tick);
-        double angle = (1 - 2 * sweep) * (cue.boss() ? 1.14 + .26 * draw : 1.04 + .53 * draw);
-        // Lower the edge quickly at first, then level it as the wrist goes behind the shoulder.
-        double raised = cue.boss() ? .51 + .58 * draw : .51 - draw * (.70 - .20 * draw);
+        // Keep the sweep broadside as its wrist goes back. Carry the long blade
+        // over the shoulder before turning it upright for the downward cut.
+        double load = smooth((-tick - 1) / 3);
+        double lift = smooth((progress - .26) / .62);
+        double angle = (1 - 2 * sweep) * (cue.boss() ? Mth.lerp(load, 1.14 + .26 * draw, 2.1 - .12 * lift)
+                : Mth.lerp(load, 1.04 + .53 * draw, 1.29 - .11 * draw));
+        double raised = cue.boss() ? Mth.lerp(load, .51 + .58 * draw, .15 + .36 * lift) : .51 - draw * (.70 - .20 * draw);
         if (!cue.boss()) { raised += sweepLift(progress, tick); }
         double pitch = Mth.lerp(sweep, raised, cue.boss() ? -.48 : -.21);
         if (cue.boss() && tick > 2) { pitch -= .18 * smooth((tick - 2) / 1.8); }
         Vec3 heading = side.scale(Math.sin(angle)).add(forward.scale(Math.cos(angle)));
         Vec3 axis = heading.scale(Math.cos(pitch)).add(0, Math.sin(pitch), 0);
         Vec3 front = front(cue, camera, tick);
-        double aim = cue.boss() ? cleaveAim(tick) : tick;
+        double aim = aim(tick, cue.boss());
         Vec3 toWave = (aim == tick ? front : front(cue, camera, aim)).subtract(hand);
         double bind = smooth((tick + 2.1) / 2.1) * (1 - smooth((tick - 1.7) / 1.8));
         // A target pressed against the hand can put the near crescent behind the wrist.
@@ -184,7 +186,7 @@ public final class SweepBlade {
         Vec3 flat = axis.cross(spine);
         double size = cue.boss() ? 1.24 : 1;
         // Keep the crossguard at the wrist while the edge breaks up from the far end.
-        double full = (cue.boss() ? 2.22 : 1.52) * (winding ? life : 1);
+        double full = (cue.boss() ? 2.22 : 1.74) * (winding ? life : 1);
         double span = reach(hand, axis, Mth.lerp(bind, full, Math.min(full, toWave.length())));
         if (span < .12) { return; }
         double melt = winding ? 0 : smooth((tick - (cue.boss() ? 3.1 : 2.5)) / 2.9);

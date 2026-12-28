@@ -99,6 +99,18 @@ class SweepBladeTest {
         }
     }
 
+    @Test void theSweepTurnsThroughTheLastWarningTickWithoutLeadingTheCrescentAcrossCenter() {
+        double last = 0;
+        for (int frame = -2; frame <= 0; frame++) {
+            double share = SweepBlade.arc(SweepBlade.aim(frame / 3D, false) + SweepBlade.LEAD);
+            assertTrue(share > last && share < .5);
+            last = share;
+        }
+        assertEquals(1D / 3, SweepBlade.aim(1D / 3, false));
+        assertEquals(1, SweepBlade.aim(1, false));
+        assertEquals(-2, SweepBlade.aim(-2, false));
+    }
+
     @Test void pointNeverTravelsThroughTheCamera() {
         assertEquals(0, SweepBlade.reach(Vec3.ZERO, FORWARD, 2));
         for (double far = .8; far < 4; far += .05) {

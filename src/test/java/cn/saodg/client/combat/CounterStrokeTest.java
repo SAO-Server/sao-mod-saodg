@@ -104,6 +104,26 @@ class CounterStrokeTest {
         assertTrue(CounterStroke.received(7.25F, true, 1).y() > rest.y());
     }
 
+    @Test void aReceivedHitDropsTheGripOutsideAndKeepsThePointUnderThePassingEdge() {
+        for (int side : new int[]{-1, 1}) {
+            var rest = point(CounterStroke.sample(0), side, -.3125F);
+            for (boolean cleave : new boolean[]{false, true}) {
+                for (float shake : new float[]{0, .5F, 1}) {
+                    for (int i = 1; i <= 12; i++) {
+                        var hand = CounterStroke.received(i / 3F, cleave, shake);
+                        var grip = point(hand, side, -.3125F);
+                        var tip = point(hand, side, .4375F);
+                        assertTrue(grip.y < rest.y && grip.x * side > rest.x * side);
+                        assertTrue(tip.x * side > .80F * -tip.z, "Keep the sword on its own side");
+                        if (i >= (cleave ? 5 : 3)) {
+                            assertTrue(tip.y < .30F * tip.z, "Pass below the striking edge");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test void cleavePullsTheGripBackAndKeepsTheTipOffTheCounterattackLine() {
         for (int side : new int[]{1, -1}) {
             var idle = point(CounterStroke.sample(0), side, -.3125F);
