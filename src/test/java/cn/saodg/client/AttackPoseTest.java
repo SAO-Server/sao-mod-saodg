@@ -1,5 +1,6 @@
 package cn.saodg.client;
 
+import cn.saodg.client.combat.CombatEffectsClient.Ending;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -58,6 +59,47 @@ class AttackPoseTest {
             assertTrue(folded.lean() > .4F && folded.stance().drop() > plant.stance().drop());
             assertTrue(open.counter(17, side).leftX() < -1.5F);
             assertSame(AttackPose.NONE, AttackPose.NONE.counter(AttackPose.COUNTER_TICKS, side));
+        }
+    }
+
+    @Test void aDriveRequiresALandedCleaveAndOnlyFinishesInRecoveryOrIdle() {
+        for (int phase : new int[]{0, 2, 3}) {
+            assertTrue(AttackPoses.cleaveRecovery(4, 0, phase, Ending.LANDED, false));
+            assertFalse(AttackPoses.cleaveRecovery(-1, 0, phase, Ending.LANDED, false));
+            assertTrue(AttackPoses.cleaveRecovery(-1, 0, phase, Ending.LANDED, true));
+        }
+        for (boolean continuing : new boolean[]{false, true}) {
+            for (int attack = 0; attack <= 3; attack++) {
+                assertFalse(AttackPoses.cleaveRecovery(attack, 0, 2, Ending.LANDED, continuing));
+            }
+            assertFalse(AttackPoses.cleaveRecovery(4, 3, 2, Ending.LANDED, continuing));
+            assertFalse(AttackPoses.cleaveRecovery(4, 0, 1, Ending.LANDED, continuing));
+            assertFalse(AttackPoses.cleaveRecovery(4, 0, 4, Ending.LANDED, continuing));
+            assertFalse(AttackPoses.cleaveRecovery(4, 0, 2, Ending.CALLED_OFF, continuing));
+            assertFalse(AttackPoses.cleaveRecovery(4, 0, 2, Ending.BROKEN, continuing));
+            assertFalse(AttackPoses.cleaveRecovery(4, 0, 2, null, continuing));
+        }
+    }
+
+    @Test void theSentinelReelsBeforeTheBootPlantsThenCoversAndYieldsToRest() {
+        var open = AttackPose.of(AttackPose.Kind.CLEAVE, AttackPose.Move.RECOVER, 0, 0, 0);
+        for (int side : new int[]{-1, 1}) {
+            assertSame(open, open.drivenBack(0, side));
+            var snap = open.drivenBack(1.6F, side);
+            assertTrue(snap.lean() < -.35F && snap.twist() * side > .6F && snap.nod() < -.25F);
+            assertTrue(open.drivenBack(2.6F, side).stance().lift() > 1);
+            var plant = open.drivenBack(4.5F, side);
+            var low = open.drivenBack(6.6F, side);
+            assertEquals(0, plant.stance().lift());
+            assertEquals(plant.stance().step(), low.stance().step());
+            assertTrue(low.lean() > .3F && low.stance().drop() > plant.stance().drop());
+            assertTrue(open.drivenBack(9, side).stance().lift() > .5F);
+            var guard = AttackPose.NONE.drivenBack(11.3F, side);
+            var fade = AttackPose.NONE.drivenBack(13, side);
+            assertTrue(guard.leftX() < -1.5F && guard.rightX() < -1.4F);
+            assertEquals(guard.leftX(), fade.leftX(), .001F);
+            assertEquals(.5F, fade.amount(), .001F);
+            assertSame(AttackPose.NONE, AttackPose.NONE.drivenBack(AttackPose.DRIVE_TICKS, side));
         }
     }
 

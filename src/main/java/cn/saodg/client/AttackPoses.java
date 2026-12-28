@@ -22,22 +22,44 @@ final class AttackPoses {
         float guard, nextGuard;
         boolean cut() { return kind == AttackPose.Kind.CLEAVE || kind == AttackPose.Kind.SWEEP; }
     }
-    private record Counter(int start, float delay, float side) {
+    private record Counter(int start, float delay, float side, AttackPose.Kind kind) {
         AttackPose apply(AttackPose pose, float partial) {
-            return pose.counter(clock - start + partial - delay, side);
+            float age = clock - start + partial - delay;
+            return kind == AttackPose.Kind.CLEAVE ? pose.drivenBack(age, side) : pose.counter(age, side);
+        }
+
+        boolean finished(DungeonEnemy enemy) {
+            float age = clock - start - delay;
+            if (kind == AttackPose.Kind.CLEAVE) {
+                return age >= AttackPose.DRIVE_TICKS || !cleaveRecovery(enemy.sentinelAttack(), enemy.combatState(),
+                        enemy.sentinelPhase(), CombatEffectsClient.ending(enemy.getId()), true);
+            }
+            return age >= AttackPose.COUNTER_TICKS || enemy.sentinelAttack() >= 0 || enemy.combatRole() != 0;
         }
     }
 
-    /** The renderer has confirmed a local sword hit. Only extend the opening of a recovering Vanguard. */
+    // After the opening closes the Sentinel may finish finding its feet in idle.
+    static boolean cleaveRecovery(int attack, int state, int phase, CombatEffectsClient.Ending ending, boolean continuing) {
+        return (attack == 4 || continuing && attack == -1) && state == 0 && phase != 1 && phase != 4
+                && ending == CombatEffectsClient.Ending.LANDED;
+    }
+
+    /** Only a confirmed local sword hit in an opening may take over the pose. */
     static boolean counter(DungeonEnemy enemy, float delay, float side) {
         var track = TRACKS.get(enemy.getId());
-        if (track == null || track.counter != null || track.kind != AttackPose.Kind.SWEEP || enemy.combatRole() != 0 || enemy.combatState() != 2
-                || enemy.sentinelAttack() >= 0 || track.move != AttackPose.Move.STRIKE && track.move != AttackPose.Move.RECOVER) {
+        if (track == null || track.counter != null || !track.cut()
+                || track.move != AttackPose.Move.STRIKE && track.move != AttackPose.Move.RECOVER) {
             return false;
         }
-        // Preserve the sweep and its afterglow. A second hit keeps the shorter hip reaction.
+        // Preserve the blade and its afterglow. A second hit keeps the shorter hip reaction.
         if (track.move == AttackPose.Move.STRIKE && clock - track.since < AttackPose.swing(track.kind) + 7) { return false; }
-        track.counter = new Counter(clock, delay, side);
+        if (track.kind == AttackPose.Kind.CLEAVE) {
+            if (!cleaveRecovery(enemy.sentinelAttack(), enemy.combatState(), enemy.sentinelPhase(),
+                    CombatEffectsClient.ending(enemy.getId()), false)) { return false; }
+        } else if (enemy.combatRole() != 0 || enemy.combatState() != 2 || enemy.sentinelAttack() >= 0) {
+            return false;
+        }
+        track.counter = new Counter(clock, delay, side, track.kind);
         return true;
     }
 
@@ -95,8 +117,7 @@ final class AttackPoses {
             track.guard = track.nextGuard = 0;
         }
         // Return to rest through the step. Fresh attack cues and true breaks take priority.
-        if (track.counter != null && (clock - track.counter.start() >= AttackPose.COUNTER_TICKS + track.counter.delay()
-                || winding || attack >= 0 || role != 0 || state == 3 || next == AttackPose.Move.RECOIL)) {
+        if (track.counter != null && (winding || state == 3 || next == AttackPose.Move.RECOIL || track.counter.finished(enemy))) {
             if (winding && next != before) { track.from = track.counter.apply(track.from, 0); }
             track.counter = null;
         }

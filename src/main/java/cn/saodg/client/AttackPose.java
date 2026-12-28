@@ -130,6 +130,29 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
         var guard = new AttackPose(1, .13F, side * -.23F, -.13F, -1.18F, -.16F, .26F, -1.74F, .15F, -.25F, 0, stance);
         var reaction = struck.to(low, smooth((age - 1.5F) / 6.7F)).to(guard, rise);
         float weight = smooth(age / 1.45F) * (1 - smooth((age - 18) / (COUNTER_TICKS - 18)));
+        return blendCounter(reaction, weight);
+    }
+
+    /** The point drives the Sentinel straight back. It catches its weight on one heel before covering its chest. */
+    static final int DRIVE_TICKS = 15;
+
+    AttackPose drivenBack(float age, float side) {
+        if (age <= 0 || age >= DRIVE_TICKS) { return this; }
+        float step = smooth((age - .75F) / 3.6F);
+        float catchWeight = smooth((age - 2.8F) / 3.6F);
+        float rise = smooth((age - 6.6F) / 4.6F);
+        float collect = smooth((age - 7.6F) / 3.4F);
+        var feet = new Stance(1, side * (.65F - 1.65F * step + .85F * rise),
+                -2.7F * step + 2.35F * rise, .40F + 1.85F * catchWeight - 1.95F * rise, 1.85F,
+                -4.85F * step + 5.85F * collect, 4.8F * step * (1 - step) + 3.2F * collect * (1 - collect));
+        var hit = new AttackPose(1, -.43F, side * .73F, -.38F, -.76F, .13F, .97F, -.24F, -.27F, -.72F, 0, feet);
+        var low = new AttackPose(1, .40F, side * -.42F, .42F, .36F, .16F, .52F, -1.16F, -.27F, -.19F, 0, feet);
+        var guard = new AttackPose(1, .09F, side * -.16F, -.11F, -1.50F, -.05F, .21F, -1.76F, .22F, -.23F, 0, feet);
+        var reaction = hit.to(low, smooth((age - 2) / 4.6F)).to(guard, rise);
+        return blendCounter(reaction, smooth(age / 1.55F) * (1 - smooth((age - 11) / (DRIVE_TICKS - 11))));
+    }
+
+    private AttackPose blendCounter(AttackPose reaction, float weight) {
         if (weight <= 0) { return this; }
         if (weight >= 1) { return reaction; }
         // The model blends the arms with vanilla using amount. Avoid fading them twice on the way out.
@@ -137,7 +160,7 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
         var upper = to(reaction, weight / strength);
         return new AttackPose(strength, mix(lean, reaction.lean, weight), upper.twist, upper.nod,
                 upper.rightX, upper.rightY, upper.rightZ, upper.leftX, upper.leftY, upper.leftZ,
-                upper.stride, this.stance.to(stance, weight));
+                upper.stride, stance.to(reaction.stance, weight));
     }
 
     /** Load the back leg first. The shoulders follow the hips, then the lead foot tucks in for the step. */
