@@ -162,6 +162,23 @@ final class AttackPoses {
         // A stationary remote mob can stop sending movement before its ground flag settles. Check under its soles.
         return enemy.onGround() || !enemy.level().noCollision(enemy, enemy.getBoundingBox().deflate(.04, 0, .04).move(0, -.05, 0));
     }
+    /** A confirmed local counter can steady the legs without changing the entity's walk clock. */
+    static float counterSupport(DungeonEnemy enemy, float partial) {
+        var track = TRACKS.get(enemy.getId());
+        if (track == null || track.counter == null || !enemy.isAlive() || enemy.isPassenger() || enemy.isSwimming()) {
+            return 0;
+        }
+        var hit = track.counter;
+        float age = clock - hit.start + partial - hit.delay;
+        int duration = hit.kind == AttackPose.Kind.CLEAVE ? AttackPose.DRIVE_TICKS : AttackPose.COUNTER_TICKS;
+        float strength = CounterFooting.support(age, duration, enemy.getX() - enemy.xo,
+                enemy.getY() - enemy.yo, enemy.getZ() - enemy.zo);
+        if (strength == 0) { return 0; }
+        boolean grounded = enemy.onGround()
+                || !enemy.level().noCollision(enemy, enemy.getBoundingBox().deflate(.04, 0, .04).move(0, -.05, 0));
+        return grounded ? strength : 0;
+    }
+
     static AttackPose of(DungeonEnemy enemy, float partial) {
         var track = TRACKS.get(enemy.getId());
         if (track == null) { return AttackPose.NONE; }

@@ -179,7 +179,19 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
                 plant(rightLeg, pose.stance().leg(true, pose.lean()), plant);
                 plant(leftLeg, pose.stance().leg(false, pose.lean()), plant);
             }
+            // The hurt packet also boosts the vanilla walk speed. Only correct a grounded, confirmed counter.
+            float support = AttackPoses.counterSupport(enemy, Mth.clamp(age - entity.tickCount, 0, 1));
+            if (support > 0) {
+                steady(rightLeg, CounterFooting.leg(pose, true), support);
+                steady(leftLeg, CounterFooting.leg(pose, false), support);
+            }
             hat.copyFrom(head);
+        }
+
+        private static void steady(ModelPart leg, AttackPose.Leg target, float weight) {
+            leg.xRot = Mth.lerp(weight, leg.xRot, target.pitch());
+            leg.zRot = Mth.lerp(weight, leg.zRot, target.roll());
+            leg.yScale = Mth.lerp(weight, leg.yScale, target.length());
         }
 
         private static void plant(ModelPart leg, AttackPose.Leg target, float weight) {
