@@ -117,8 +117,11 @@ public final class RewardChestEffects {
         // Needles of light shoot out through the open lid. They widen towards the middle, run ahead of their own tail and are gone within half a second.
         var random = new java.util.Random(seed * 31L);
         for (int i = 0, blades = 6 + rank * 5; i < blades; i++) {
-            double angle = (i + random.nextDouble() * .9) * Math.PI * 2 / blades, lean = .10 + .95 * random.nextDouble() * random.nextDouble(), length = (1.3 + 1.05 * rank) * size * (.35 + 1.05 * Math.pow(random.nextDouble(), 1.6)); float lasts = 4.5F + rank + 3 * random.nextFloat(), t = age - random.nextFloat() * 1.6F; if (t <= 0 || t >= lasts) { continue; }
-            var way = new Vec3(Math.cos(angle) * lean, 1, Math.sin(angle) * lean).normalize(); double share = t / lasts, tip = length * (1 - Math.pow(1 - Math.min(1, t / (lasts * .8)), 3)), root = tip * Math.pow(share, .8), middle = root + (tip - root) * .38, wide = (.055 + .026 * rank) * size * (.6 + .8 * random.nextDouble()) * (1 - .7 * share); float power = (float) Math.pow(1 - share, .7) * end;
+            double angle = (i + random.nextDouble() * .9) * Math.PI * 2 / blades, lean = .10 + .95 * random.nextDouble() * random.nextDouble(), length = (1.3 + 1.05 * rank) * size * (.35 + 1.05 * Math.pow(random.nextDouble(), 1.6)); float lasts = 4.5F + rank + 3 * random.nextFloat(), t = age - random.nextFloat() * 1.6F;
+            // Draw every needle's width so its neighbors and the later sparks keep the same paths.
+            double width = .6 + .8 * random.nextDouble();
+            if (t <= 0 || t >= lasts) { continue; }
+            var way = new Vec3(Math.cos(angle) * lean, 1, Math.sin(angle) * lean).normalize(); double share = t / lasts, tip = length * (1 - Math.pow(1 - Math.min(1, t / (lasts * .8)), 3)), root = tip * Math.pow(share, .8), middle = root + (tip - root) * .38, wide = (.055 + .026 * rank) * size * width * (1 - .7 * share); float power = (float) Math.pow(1 - share, .7) * end;
             brush.with(LightBrush.STREAK, seed + i * 7).streak(mouth.add(way.scale(root)), mouth.add(way.scale(middle)), .008, wide, i % 3 == 0 ? color : bright, power * .5F, power, i); brush.streak(mouth.add(way.scale(middle)), mouth.add(way.scale(tip)), wide, .004, color, power, power * .55F, i + .6);
         }
         brush.with(LightBrush.BEAM, seed + 7).beam(mouth, (.70 + .20 * rank) * size * burst * Math.pow(left, 1.3), (3.4 + 1.9 * rank) * burst, color, .95F * (float) Math.pow(left, .8) * fade);
