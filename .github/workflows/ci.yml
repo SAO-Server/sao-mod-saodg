@@ -48,6 +48,11 @@ jobs:
       - run: python -m pip install -r tools/requirements.txt
       - run: python -m unittest discover -s tools -t . -p 'test_*.py' -v
       - run: python tools/verification/content_audit.py --check
+      - name: Offline Node.js compatibility tests
+        run: |
+          node compat/tests/asset_fence_test.cjs
+          node compat/tests/material_policy_test.cjs
+          node tools/verification/verify_dungeon_null_globals.cjs
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/ci.yml .github/workflows/release.yml
 
   workflow-lint:

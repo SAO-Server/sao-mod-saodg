@@ -20,6 +20,7 @@ from tools.compat.story_access_manifest import inspect_bridge
 VERSION = re.compile(r"(?:[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z.-]+)?|[0-9]+\.[0-9]+(?:\.[0-9]+)?beta)\Z")
 REWARD_PACK = "saodg_rewards"
 REWARD_PACK_ENTRIES = ("pack.mcmeta", "data/saodg/reward_profiles/ruins_01.json")
+DEFAULT_RELEASE_REFS = ("refs/remotes/origin/main", "refs/heads/main")
 
 
 def is_prerelease(version):
@@ -39,7 +40,25 @@ def properties(root):
     return values
 
 
-def validate_tag(root, tag):
+def resolve_release_branch(root, target_ref=None):
+    def rev_exists(ref):
+        result = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+            cwd=root, text=True, capture_output=True,
+        )
+        return result.returncode == 0
+
+    if target_ref is not None:
+        if not rev_exists(target_ref):
+            raise ValueError(f"Release target ref {target_ref!r} does not exist")
+        return target_ref
+    for candidate in DEFAULT_RELEASE_REFS:
+        if rev_exists(candidate):
+            return candidate
+    raise ValueError("Cannot verify release ancestry: neither origin/main nor main ref exists")
+
+
+def validate_tag(root, tag, target_ref=None):
     version = properties(root)["mod_version"]
     if tag != f"v{version}":
         raise ValueError(f"Tag {tag!r} must equal v{version}; never override mod_version from a tag")
@@ -50,6 +69,16 @@ def validate_tag(root, tag):
     sha = git("rev-parse", f"refs/tags/{tag}^{{commit}}")
     if sha != git("rev-parse", "HEAD"):
         raise ValueError("Checkout does not match the release tag")
+    release_ref = resolve_release_branch(root, target_ref)
+    ancestry = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", sha, release_ref],
+        cwd=root, text=True, capture_output=True,
+    )
+    if ancestry.returncode != 0:
+        raise ValueError(
+            f"Release tag {tag!r} ({sha[:12]}) is not an ancestor of {release_ref}; "
+            "merge into main before tagging a release"
+        )
     return {"tag": tag, "version": version, "sha": sha,
             "prerelease": "true" if is_prerelease(version) else "false"}
 
@@ -159,12 +188,13 @@ def main():
     validate = sub.add_parser("validate-tag")
     validate.add_argument("--tag", required=True)
     validate.add_argument("--github-output", type=Path)
+    validate.add_argument("--target-ref", help="Release branch ref that must contain the tagged commit (default: origin/main or main)")
     package = sub.add_parser("prepare")
     package.add_argument("--output", type=Path, default=ROOT / "build/ci-artifacts")
     package.add_argument("--build-dir", type=Path, help="Read an explicitly isolated local Gradle output instead of build/")
     args = parser.parse_args()
     try:
-        result = validate_tag(ROOT, args.tag) if args.command == "validate-tag" else prepare(ROOT, args.output, args.build_dir)
+        result = validate_tag(ROOT, args.tag, args.target_ref) if args.command == "validate-tag" else prepare(ROOT, args.output, args.build_dir)
         if args.command == "validate-tag" and args.github_output:
             with args.github_output.open("a", encoding="utf-8") as stream:
                 stream.writelines(f"{key}={value}\n" for key, value in result.items())

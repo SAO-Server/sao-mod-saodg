@@ -370,12 +370,11 @@ public final class EncounterService {
                     cn.saodg.integration.NativeEncounterEntities.matches(enemy) || cn.saodg.platform.forge.RoomEnemyTypes.matchesSupport(enemy)
                             ? cn.saodg.integration.NativeEncounterEntities.equipmentHash(enemy) : "");
             instances.registerEnemy(run, registration);
-            CompoundTag tag = new CompoundTag(); tag.putInt("schema", 1); tag.putUUID("run_id", run.record.id);
-            tag.putInt("spawn_wave", progress.wave());
-            tag.putBoolean("tuned_arrows", !run.record.encounterTuning.profile().equals(cn.saodg.domain.encounter.EncounterProfile.LEGACY));
-            tag.putUUID("encounter_id", progress.id()); tag.putInt("room_id", roomId); tag.putString("role", boss ? "boss" : registration.miniboss() ? "miniboss" : required ? "required_enemy" : "ordinary_enemy");
-            tag.putLong("glow_at", level(run).getGameTime() + cn.saodg.platform.forge.SaodgConfig.ENEMY_GLOW_DELAY_TICKS.get());
-            tag.putString("reward_policy", "managed_completion"); tag.putBoolean("starred", required); tag.putString("role", boss ? "boss" : required ? "required_enemy" : "normal_enemy"); enemy.getPersistentData().put("saodg", tag);
+            CompoundTag tag = enemyMetadataTag(run.record.id, progress.id(), roomId, progress.wave(),
+                    !run.record.encounterTuning.profile().equals(cn.saodg.domain.encounter.EncounterProfile.LEGACY),
+                    level(run).getGameTime() + cn.saodg.platform.forge.SaodgConfig.ENEMY_GLOW_DELAY_TICKS.get(),
+                    boss, registration.miniboss(), required);
+            enemy.getPersistentData().put("saodg", tag);
             prepared.add(enemy);
         }
         progress.beginWave(prepared.stream().filter(enemy -> run.record.managed.get(enemy.getUUID()).required()).map(Entity::getUUID).collect(java.util.stream.Collectors.toSet()));
@@ -394,6 +393,26 @@ public final class EncounterService {
         if (placed.kind() == Layout.Kind.ELITE) { broadcast(run, "saodg.encounter.elite_round", roomId + 1, progress.wave() + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
         else if (placed.kind() == Layout.Kind.OUTPOST) { broadcast(run, "saodg.encounter.blood_round", roomId + 1, progress.wave() + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
         else if (!boss) { broadcast(run, "saodg.encounter.fixed", roomId + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
+    }
+
+    static String managedEntityRole(boolean boss, boolean miniboss, boolean required) {
+        return boss ? "boss" : miniboss ? "miniboss" : required ? "required_enemy" : "ordinary_enemy";
+    }
+
+    static CompoundTag enemyMetadataTag(UUID runId, UUID encounterId, int roomId, int spawnWave, boolean tunedArrows,
+            long glowAt, boolean boss, boolean miniboss, boolean required) {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("schema", 1);
+        tag.putUUID("run_id", runId);
+        tag.putInt("spawn_wave", spawnWave);
+        tag.putBoolean("tuned_arrows", tunedArrows);
+        tag.putUUID("encounter_id", encounterId);
+        tag.putInt("room_id", roomId);
+        tag.putString("role", managedEntityRole(boss, miniboss, required));
+        tag.putLong("glow_at", glowAt);
+        tag.putString("reward_policy", "managed_completion");
+        tag.putBoolean("starred", required);
+        return tag;
     }
 
     void applyProfile(InstanceService.RuntimeRun run, Mob enemy, String role, int room) {

@@ -74,6 +74,7 @@ public final class MinibossSpawnGameTest {
             var mini = record.managed.values().stream().filter(RunRecord.ManagedEntity::miniboss).findFirst().orElseThrow();
             var body = (LivingEntity) world.getEntity(mini.id());
             helper.assertTrue(mini.required() && !mini.boss() && cn.saodg.platform.forge.RoomEnemyTypes.matchesVanilla(body), "Miniboss must be a required approved vanilla star, not the final boss");
+            helper.assertTrue("miniboss".equals(body.getPersistentData().getCompound("saodg").getString("role")), "Miniboss persistent role tag must stay miniboss");
             var original = (LivingEntity) body.getType().create(world);
             helper.assertTrue(sameCombatStats(body, original) && body.getName().getString().contains("★"),
                     "Two-member starred miniboss must keep its native attributes without role/party multipliers");
@@ -91,6 +92,7 @@ public final class MinibossSpawnGameTest {
             spawn.invoke(runtime.encounters(), run, bossRoom, new EncounterProgress(UUID.randomUUID(), 1), true);
             var finalBoss = record.managed.values().stream().filter(RunRecord.ManagedEntity::boss).findFirst().orElseThrow();
             helper.assertTrue(!finalBoss.miniboss() && finalBoss.room() != mini.room() && world.getEntity(finalBoss.id()) != body, "Final boss has a separate actual body and room");
+            helper.assertTrue("boss".equals(world.getEntity(finalBoss.id()).getPersistentData().getCompound("saodg").getString("role")), "Final boss persistent role tag must be boss");
             helper.assertTrue(((LivingEntity) world.getEntity(finalBoss.id())).getMaxHealth()
                     == content.bosses().get(content.rooms().get(layout.rooms().get(bossRoom).definitionId()).boss()).health(),
                     "Standalone authored boss keeps its own configured health without a party multiplier");
