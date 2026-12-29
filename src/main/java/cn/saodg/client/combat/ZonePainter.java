@@ -162,7 +162,9 @@ final class ZonePainter {
         for (var cell : cue.cells()) {
             float left = cell.noise() * .75F + .25F - progress * 1.05F; if (left <= 0) { continue; }
             float dying = 1 - Mth.clamp(left / .22F, 0, 1); double size = CELL / 2 * (1 - .25 * dying);
-            floor.tint(mix(colors.hot(), colors.tint(), progress * 4), Math.min(1, left * 25)); hexagon(cell.side(), cell.along(), 0, size, .20 + .15 * dying, .20 + .15 * dying);
+            double fill = .20 + .15 * dying * flash;
+            floor.tint(mix(colors.hot(), colors.tint(), progress * 4), Math.min(1, left * 25));
+            hexagon(cell.side(), cell.along(), 0, size, fill, fill);
             floor.tint(colors.hot(), Math.min(1, left * 25)); hexagon(cell.side(), cell.along(), size * .87, size, .48, .48);
         }
         floor.tint(colors.tint(), 1 - progress); edge(-.09, -.01, .5, .5);

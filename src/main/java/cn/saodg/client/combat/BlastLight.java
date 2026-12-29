@@ -287,24 +287,26 @@ public final class BlastLight {
         GlowPass.light(origin.add(0, .9, 0), extent * 1.8, colors.blast(), 1.25 * fading());
         if (age < 6) { ball(origin.add(0, .30, 0), extent * (.14 + .22 * ease(age / 1.6)), mix(colors.hot(), WHITE, .5), (float) Math.exp(-age * .75) * (.3F + .7F * flash)); }
         if (age < 7) { float left = 1 - age / 7; brush.with(LightBrush.RING, cue.seed).flatRing(origin.add(0, .10, 0), extent * (.15 + .83 * ease(age / 3)), .10 + .16 * age / 7, colors.hot(), .8F * left * left); }
-        // The bolts find a new way every tick, and fewer of them each time.
-        var ways = cue.bolts(); int beat = (int) age, shown = Math.max(5, FxSettings.pieces(ways.size()));
+        // Floor arcs, airborne forks and the solid column share the same lightning setting.
+        float strength = .35F + .65F * flash;
+        var core = Discharge.core(flash);
+        var ways = cue.bolts(); int beat = Discharge.beat(age, flash), shown = Math.max(5, FxSettings.pieces(ways.size()));
         for (int i = 0; age < 4.5F && i < Math.min(shown, ways.size()); i++) {
-            var way = ways.get(i); var random = random(400 + i * 17 + beat * 101); if (beat > 1 && random.nextFloat() < .22F * beat) { continue; } double open = ease((age + .35) / 1.8) * (way.size() - 1); float power = (float) Math.pow(1 - age / 4.5F, .55) * (.7F + .3F * random.nextFloat());
+            var way = ways.get(i); var random = random(400 + i * 17 + beat * 101); if (beat > 1 && random.nextFloat() < .22F * beat) { continue; } double open = ease((age + .35) / 1.8) * (way.size() - 1); float power = (float) Math.pow(1 - age / 4.5F, .55) * (.7F + .3F * random.nextFloat()) * strength;
             Vec3 last = null; int seen = 0;
             for (int k = 0; k + 1 < way.size() && k < open; k++) {
                 var from = way.get(k); var to = way.get(k + 1); if (last == null) { last = point(from[0], from[1], .10); }
                 for (int half = 1; half <= 2; half++) {
                     // Corners lie on the floor, the middle of every wall kicks up: jagged from any side.
                     double share = half / 2D, jag = half == 1 ? .10 : .03; var next = point(Mth.lerp(share, from[0], to[0]) + (random.nextDouble() - .5) * jag, Mth.lerp(share, from[1], to[1]) + (random.nextDouble() - .5) * jag, half == 1 ? .10 + .42 * random.nextDouble() * random.nextDouble() : .06 + .08 * random.nextDouble());
-                    brush.with(LightBrush.STREAK, cue.seed + i * 7).streak(last, next, .085, .085, colors.blast(), power * .75F, power * .75F, seen); brush.streak(last, next, .024, .024, WHITE, power, power, seen++); last = next;
+                    brush.with(LightBrush.STREAK, cue.seed + i * 7).streak(last, next, .085, .085, colors.blast(), power * .75F, power * .75F, seen); brush.streak(last, next, .024, .024, core, power, power, seen++); last = next;
                 }
             }
         }
         // A few leap clear of the floor, so the blow has height from the side as well.
         for (int i = 0, arcs = FxSettings.pieces(7); age > .4F && age < 4.4F && i < arcs && !ways.isEmpty(); i++) {
-            var random = random(600 + i * 23 + beat * 131); var way = ways.get(random.nextInt(ways.size())); var from = way.get(random.nextInt(way.size())); var to = way.get(way.size() - 1); double high = .6 + .9 * random.nextDouble(); float power = (float) Math.pow(1 - age / 4.4F, .7) * .9F; Vec3 last = null;
-            for (int k = 0; k <= 7; k++) { double share = k / 7D, jag = k % 7 == 0 ? 0 : .22; var next = point(Mth.lerp(share, from[0], to[0]) + (random.nextDouble() - .5) * jag, Mth.lerp(share, from[1], to[1]) + (random.nextDouble() - .5) * jag, .06 + high * Math.sin(Math.PI * share) + (random.nextDouble() - .5) * jag); if (last != null) { brush.with(LightBrush.STREAK, i).streak(last, next, .05, .05, colors.blast(), power * .7F, power * .7F, k); brush.streak(last, next, .015, .015, WHITE, power, power, k); } last = next; }
+            var random = random(600 + i * 23 + beat * 131); var way = ways.get(random.nextInt(ways.size())); var from = way.get(random.nextInt(way.size())); var to = way.get(way.size() - 1); double high = .6 + .9 * random.nextDouble(); float power = (float) Math.pow(1 - age / 4.4F, .7) * .9F * strength; Vec3 last = null;
+            for (int k = 0; k <= 7; k++) { double share = k / 7D, jag = k % 7 == 0 ? 0 : .22; var next = point(Mth.lerp(share, from[0], to[0]) + (random.nextDouble() - .5) * jag, Mth.lerp(share, from[1], to[1]) + (random.nextDouble() - .5) * jag, .06 + high * Math.sin(Math.PI * share) + (random.nextDouble() - .5) * jag); if (last != null) { brush.with(LightBrush.STREAK, i).streak(last, next, .05, .05, colors.blast(), power * .7F, power * .7F, k); brush.streak(last, next, .015, .015, core, power, power, k); } last = next; }
         }
         sparks(origin.add(0, .2, 0), null, 22, .42, .030, 10, colors.blast(), 60, 0);
         // What is left of the cast rises out of the seams and goes out.

@@ -272,6 +272,9 @@ public final class CombatEffectsRenderer {
         double grown = radius * (.75 + .25 * size); boolean light = FxSettings.quality() == FxSettings.LIGHT; int rows = light ? 14 : 20, columns = light ? 28 : 40; LightBrush.count(rows * columns);
         shader.safeGetUniform("Zone").set(0F, 1F, 0F, (float) SHELL_MODE); shader.safeGetUniform("Timing").set(size, size, (time % 24000) / 20F, 0F);
         var tint = CombatPalette.SEAL.tint(); shader.safeGetUniform("Tint").set(tint.x, tint.y, tint.z, 1F);
+        // A shell can be the only surface drawn, before any decal sets the shared shader uniforms.
+        var hot = CombatPalette.SEAL.hot();
+        shader.safeGetUniform("Hot").set(hot.x, hot.y, hot.z, FxSettings.flash());
         RenderSystem.setShader(() -> shader);
         var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         for (int row = 0; row < rows; row++) { for (int column = 0; column < columns; column++) {

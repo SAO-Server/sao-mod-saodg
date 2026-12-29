@@ -335,7 +335,7 @@ void main() {
         color = mix(Hot.rgb, Tint.rgb, smoothstep(0.0, 0.22, progress));
         // Good news, but quieter than a blow that lands.
         body = inside * alive * (0.05 + 0.17 * tilt);
-        light = inside * alive * (hexLine * (0.28 + 0.42 * tilt) + 0.09 * tilt * tilt + glint * 0.16 + exp(-hex.z * 9.0) * 0.10) + inside * dying * 0.5
+        light = inside * alive * (hexLine * (0.28 + 0.42 * tilt) + 0.09 * tilt * tilt + glint * 0.16 * flash + exp(-hex.z * 9.0) * 0.10) + inside * dying * 0.5 * flash
                 + line(d + 0.05, 0.035, aa) * 0.5 * (1.0 - progress) * smoothstep(progress - 0.1, progress + 0.2, noise(local * 1.6 + seed));
         ink = outline * (1.0 - progress) * 0.7 + inside * alive * (1.0 - tilt) * 0.22;
     } else if (mode == ARRIVAL && Timing.w > 2.5) {
@@ -388,6 +388,9 @@ void main() {
         vec2 q = vec2(local.x * 0.9, local.y * 1.1); vec2 warp = vec2(fbm(q + seconds * 0.22), fbm(q + 7.7 - seconds * 0.30));
         float flow = fbm(q * 0.9 + warp * 1.5 - vec2(0.0, seconds * 0.55)), run = smoothstep(0.42, 0.74, flow), arc = veins(q * 1.1 + warp * 1.3 + vec2(seconds * 0.35, -seconds * 0.6));
         float sheen = smoothstep(0.30, 0.0, abs(fract(local.x * 0.11 + local.y * 0.2 + tilt * 0.35 - seconds * 0.12) - 0.5)), flick = step(0.93, hash(shell.xy + floor(seconds * 7.0)));
+        // Keep the outline and cell walls. With reduced flashes, remove random 7 Hz sparks.
+        flick *= step(1.0, flash);
+        sheen *= flash;
         color = mix(Tint.rgb, vec3(1.0), wall * run * 0.35 + sheen * tilt * 0.35);
         // Grown plate by plate, from the floor up.
         float built = smoothstep(0.0, 0.12, Timing.x * 1.35 - (local.y * 0.10 + 0.45) - hash(shell.xy) * 0.25);

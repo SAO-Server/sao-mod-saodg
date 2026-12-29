@@ -40,9 +40,22 @@ final class Discharge {
     private final CombatCue cue;
     private final float age;
     private final int beat;
+    private final float brightness;
+    private final Vector3f middle, core;
+
+    // A reduced cast grows and recedes along one path, including when vanilla hides lightning flashes.
+    static int beat(float age, float flash) { return flash < 1 ? 0 : (int) age; }
+    static float brightness(float flash) { return 1 + (BURNING - 1) * flash * flash; }
+    static Vector3f core(float flash) { return flash >= 1 ? WHITE : new Vector3f(.34F, .79F, .98F).lerp(WHITE, flash); }
 
     Discharge(Matrix4f matrix, Vec3 camera, CombatCue cue, int clock, float partial) {
-        this.matrix = matrix; this.camera = camera; this.cue = cue; age = cue.age(clock, partial); beat = (int) age; origin = cue.effect.origin().subtract(camera);
+        this.matrix = matrix; this.camera = camera; this.cue = cue; age = cue.age(clock, partial); origin = cue.effect.origin().subtract(camera);
+        float flash = FxSettings.flash();
+        beat = beat(age, flash);
+        brightness = brightness(flash);
+        // These solid colors also carry the setting when the plain pass has no glow multiplier.
+        middle = flash >= 1 ? CYAN : new Vector3f(.14F, .55F, .80F).lerp(CYAN, flash);
+        core = core(flash);
     }
     static boolean shown(CombatCue cue, int clock, float partial) { return cue.mode == CombatCue.Mode.IMPACT && cue.interruptible() && cue.age(clock, partial) < LIFE; }
 
@@ -91,11 +104,11 @@ final class Discharge {
      */
     private void flush(Batch batch) {
         var now = lines; lines = new ArrayList<>(); if (now.isEmpty()) { return; }
-        for (int layer = 0; layer < 3; layer++) { int which = layer; batch.draw(layer == 2 ? BURNING : 1, buffer -> { out = buffer; for (var line : now) { layer(line, which); } }); }
+        for (int layer = 0; layer < 3; layer++) { int which = layer; batch.draw(layer == 2 ? brightness : 1, buffer -> { out = buffer; for (var line : now) { layer(line, which); } }); }
     }
     /** Both pieces at a bend share the edge between them, so that the line has corners and no gaps. */
     private void layer(Line line, int layer) {
-        var at = line.at(); var width = line.width(); var turn = line.turn(); var color = layer == 0 ? DEEP : layer == 1 ? CYAN : WHITE; double more = layer == 2 ? .62 : 1, rim = layer == 0 ? .017 : 0;
+        var at = line.at(); var width = line.width(); var turn = line.turn(); var color = layer == 0 ? DEEP : layer == 1 ? middle : core; double more = layer == 2 ? .62 : 1, rim = layer == 0 ? .017 : 0;
         for (int i = 0; i + 1 < at.length; i++) {
             var a = turn[i].scale(width[i] * more + rim); var b = turn[i + 1].scale(width[i + 1] * more + (i + 2 == at.length ? 0 : rim));
             corner(at[i].subtract(a), color); corner(at[i].add(a), color); corner(at[i + 1].add(b), color); corner(at[i + 1].subtract(b), color);
