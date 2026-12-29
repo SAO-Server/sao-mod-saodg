@@ -288,6 +288,23 @@ public final class EncounterService {
         updateDoors(run);
     }
 
+    List<ServerPlayer> inRoom(InstanceService.RuntimeRun run, int room, List<ServerPlayer> players) {
+        return players.stream().filter(player -> { var at = roomAt(run, player.blockPosition()); return at != null && at.index() == room; }).toList();
+    }
+
+    /** Cosmetic arrival cue. One positioned sound per wave keeps a full room from stacking identical copies. */
+    private void arrived(InstanceService.RuntimeRun run, List<? extends Mob> enemies, boolean boss) {
+        if (enemies.isEmpty()) { return; }
+        for (Mob enemy : enemies) {
+            boolean starred = run.record.managed.get(enemy.getUUID()).required();
+            CombatEffects.burst(run, enemy, CombatEffect.Kind.SPAWN, boss ? CombatEffect.Style.BOSS : starred ? CombatEffect.Style.STARRED : CombatEffect.Style.NORMAL,
+                    Math.max(.8, enemy.getBbWidth() * (boss ? 2.4 : 1.4)), boss ? 40 : 24);
+        }
+        var center = enemies.stream().map(Entity::position).reduce(net.minecraft.world.phys.Vec3.ZERO, net.minecraft.world.phys.Vec3::add).scale(1D / enemies.size());
+        CombatEffects.sound(CombatEffects.audience(run, level(run), center), center, "arrive", boss ? 1.8F : .55F, boss ? 1 : 1.6F,
+                net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_CHARGE, boss ? 1.6F : 1, boss ? .5F : 1.3F);
+    }
+
     private void spawnWave(InstanceService.RuntimeRun run, int roomId, EncounterProgress progress, boolean boss) throws IOException {
         Layout.PlacedRoom placed = run.layout.rooms().get(roomId);
         var definition = run.snapshot.rooms().get(placed.definitionId());
@@ -397,23 +414,6 @@ public final class EncounterService {
         if (placed.kind() == Layout.Kind.ELITE) { broadcast(run, "saodg.encounter.elite_round", roomId + 1, progress.wave() + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
         else if (placed.kind() == Layout.Kind.OUTPOST) { broadcast(run, "saodg.encounter.blood_round", roomId + 1, progress.wave() + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
         else if (!boss) { broadcast(run, "saodg.encounter.fixed", roomId + 1, waveDefinition.starredCount(), count - waveDefinition.starredCount()); }
-    }
-
-    List<ServerPlayer> inRoom(InstanceService.RuntimeRun run, int room, List<ServerPlayer> players) {
-        return players.stream().filter(player -> { var at = roomAt(run, player.blockPosition()); return at != null && at.index() == room; }).toList();
-    }
-
-    /** Cosmetic arrival cue. One positioned sound per wave keeps a full room from stacking identical copies. */
-    private void arrived(InstanceService.RuntimeRun run, List<? extends Mob> enemies, boolean boss) {
-        if (enemies.isEmpty()) { return; }
-        for (Mob enemy : enemies) {
-            boolean starred = run.record.managed.get(enemy.getUUID()).required();
-            CombatEffects.burst(run, enemy, CombatEffect.Kind.SPAWN, boss ? CombatEffect.Style.BOSS : starred ? CombatEffect.Style.STARRED : CombatEffect.Style.NORMAL,
-                    Math.max(.8, enemy.getBbWidth() * (boss ? 2.4 : 1.4)), boss ? 40 : 24);
-        }
-        var center = enemies.stream().map(Entity::position).reduce(net.minecraft.world.phys.Vec3.ZERO, net.minecraft.world.phys.Vec3::add).scale(1D / enemies.size());
-        CombatEffects.sound(CombatEffects.audience(run, level(run), center), center, "arrive", boss ? 1.8F : .55F, boss ? 1 : 1.6F,
-                net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_CHARGE, boss ? 1.6F : 1, boss ? .5F : 1.3F);
     }
 
     void applyProfile(InstanceService.RuntimeRun run, Mob enemy, String role, int room) {
