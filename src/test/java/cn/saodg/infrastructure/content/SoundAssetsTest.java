@@ -59,16 +59,32 @@ class SoundAssetsTest {
             }
         }
         assertTrue(sent.size() >= 10, "The cue scan must discover the combat sounds, was " + sent);
+        // Confirmed sword counters play at the local crossing, without a server sound packet.
+        var counter = Files.readString(Path.of("src/main/java/cn/saodg/client/combat/CounterReach.java"));
+        var local = Pattern.compile("SoundEvent ([A-Z_]+) = cue\\(\"([a-z_]+)\"\\)").matcher(counter);
+        int counters = 0;
+        while (local.find()) {
+            assertTrue(counter.contains("Cues." + local.group(1)), "Unused counter recording " + local.group(2));
+            assertTrue(sent.add("combat_" + local.group(2)), "Duplicate counter recording " + local.group(2));
+            counters++;
+        }
+        assertEquals(2, counters, "Both sword counter sounds must be covered");
         assertEquals(sent, new java.util.TreeSet<>(sounds.keySet().stream().filter(id -> id.startsWith("combat_")).toList()), "Every sent cue is defined and every definition is used");
         int recordings = 0;
+        var names = new java.util.HashSet<String>();
         for (var id : sent) {
             var entry = sounds.getAsJsonObject(id);
             for (var locale : new String[] {"zh_cn", "en_us"}) {
                 var language = JsonParser.parseString(Files.readString(root.resolve("lang/" + locale + ".json"))).getAsJsonObject();
                 assertFalse(language.get(entry.get("subtitle").getAsString()).getAsString().isBlank(), id + " " + locale);
             }
-            for (var recording : entry.getAsJsonArray("sounds")) {
-                var data = Files.readAllBytes(root.resolve(recording.getAsString().replace("saodg:", "sounds/") + ".ogg")); recordings++;
+            var variants = entry.getAsJsonArray("sounds");
+            assertFalse(variants.isEmpty(), id);
+            for (var recording : variants) {
+                var name = recording.isJsonObject() ? recording.getAsJsonObject().get("name").getAsString() : recording.getAsString();
+                assertTrue(name.startsWith("saodg:combat/"), name);
+                assertTrue(names.add(name), "Duplicate combat recording " + name);
+                var data = Files.readAllBytes(root.resolve(name.replace("saodg:", "sounds/") + ".ogg")); recordings++;
                 int identification = new String(data, 0, 64, StandardCharsets.ISO_8859_1).indexOf("\u0001vorbis");
                 assertTrue(identification >= 0, "Missing Vorbis identification: " + recording);
                 assertEquals(1, data[identification + 11], "Positional audio must be mono: " + recording);

@@ -181,5 +181,31 @@
         "sounds": [
             "saodg:combat/arrive_1"
         ]
+    },
+    "combat_counter_cut": {
+        "subtitle": "subtitles.saodg.combat_counter_cut",
+        "sounds": [
+            {
+                "name": "saodg:combat/counter_cut_1",
+                "preload": true
+            },
+            {
+                "name": "saodg:combat/counter_cut_2",
+                "preload": true
+            }
+        ]
+    },
+    "combat_counter_drive": {
+        "subtitle": "subtitles.saodg.combat_counter_drive",
+        "sounds": [
+            {
+                "name": "saodg:combat/counter_drive_1",
+                "preload": true
+            },
+            {
+                "name": "saodg:combat/counter_drive_2",
+                "preload": true
+            }
+        ]
     }
 }

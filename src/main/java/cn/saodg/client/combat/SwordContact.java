@@ -50,18 +50,20 @@ public final class SwordContact {
         }
         if (age < 0 || age > 4 || cuts.size() >= 6) { return; }
         Vec3 center = enemy.getPosition(partial).add(0, enemy.getBbHeight() * .57, 0);
+        CounterReach.strike(me, enemy, age, center);
         Vec3 inward = me.getEyePosition(partial).subtract(center).multiply(1, 0, 1).normalize();
         Vec3 direction = new Vec3(-inward.z * side, -.65, inward.x * side).normalize();
         cuts.put(enemy.getId(), new Cut(center.add(inward.scale(enemy.getBbWidth() * .66)), direction, age));
     }
 
     // Shadow passes and interrupted renders must not carry an old contact into the next frame.
-    static void beginFrame() { cuts.clear(); }
+    static void beginFrame() { cuts.clear(); CounterReach.beginFrame(); }
 
-    static boolean pending() { return !cuts.isEmpty(); }
+    static boolean pending() { return !cuts.isEmpty() || CounterReach.pending(); }
 
     static void paint(LightBrush brush, Vec3 camera) {
         if (!pending()) { return; }
+        CounterReach.paint(brush, camera);
         float flash = FxSettings.flash();
         for (var entry : cuts.entrySet()) {
             Cut cut = entry.getValue();

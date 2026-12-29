@@ -51,14 +51,14 @@ public final class SweepBlade {
         return .12 * smooth((tick + 2.2) / 2.2) + .88 * arc(tick);
     }
 
-    /** Lead the sweep into the crescent over one tick, the heavier cleave over two.
+    /** Carry both edges into the crescent during the final two ticks.
      * Even a stalled warning stops short of center. Both hands meet the same impact beat. */
     static double aim(double tick, boolean cleave) {
         double crossing = 1.0 / 3;
-        double lead = cleave ? 2 : 1;
+        double lead = cleave ? 2 : 1.94;
         if (tick <= -lead || tick >= crossing) { return tick; }
         double t = (tick + lead) / (crossing + lead);
-        return (crossing + LEAD) * (cleave ? t : t * t) - LEAD;
+        return (crossing + LEAD) * (cleave ? t : Math.pow(t, 1.78)) - LEAD;
     }
 
     /** The edge of the same crescent that BlastLight draws, including the smaller one in front of a defender. */
@@ -142,7 +142,7 @@ public final class SweepBlade {
 
     /** Carry the tip past the shoulder and bring it back to the start of the crescent on release. */
     static double sweepDraw(double progress, double tick) {
-        return smooth((progress - .12) / .76) * (1 + .70 * smooth(-tick / 2.2));
+        return smooth((progress - .12) / .76) * (1 + .70 * smooth(-tick / 3.88));
     }
 
     /** The point follows the rising wrist and levels before even a short warning begins its turn. */
@@ -158,7 +158,8 @@ public final class SweepBlade {
         double life = winding ? smooth(age / 5) : 1 - smooth((age - (cue.boss() ? 2.4 : 1.6)) / (cue.boss() ? 4.6 : 5.4));
         if (life <= .01) { return; }
         Vec3 hand = cue.wrist.subtract(camera);
-        double sweep = turn(tick);
+        // Let the point leave the rear shoulder before the wrist commits.
+        double sweep = cue.boss() ? turn(tick) : .21 * smooth((tick + 3.9) / 3.9) + .79 * arc(tick);
         var forward = new Vec3(cue.effect.facingX(), 0, cue.effect.facingZ()).normalize();
         var side = new Vec3(-forward.z, 0, forward.x);
         double progress = winding ? age / cue.length() : 1;
@@ -178,7 +179,8 @@ public final class SweepBlade {
         Vec3 front = front(cue, camera, tick);
         double aim = aim(tick, cue.boss());
         Vec3 toWave = (aim == tick ? front : front(cue, camera, aim)).subtract(hand);
-        double bind = smooth((tick + 2.1) / 2.1) * (1 - smooth((tick - 1.7) / 1.8));
+        double release = cue.boss() ? 2.1 : 3.50;
+        double bind = smooth((tick + release) / release) * (1 - smooth((tick - 1.7) / 1.8));
         // A target pressed against the hand can put the near crescent behind the wrist.
         if (toWave.horizontalDistanceSqr() < .18 || toWave.dot(axis) <= 0) { bind = 0; }
         axis = axis.lerp(toWave.normalize(), bind).normalize();

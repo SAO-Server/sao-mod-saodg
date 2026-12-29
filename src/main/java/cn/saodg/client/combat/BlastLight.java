@@ -75,7 +75,7 @@ public final class BlastLight {
         float heat = progress * progress; var color = mix(colors.tint(), colors.hot(), heat); if (!GlowPass.collecting()) { edge(); }
         var source = client.level.getEntity(effect.entity()); if (source == null) { return; }
         if (cue.mode == CombatCue.Mode.WINDUP && !source.isInvisible() && client.options.getCameraType().isFirstPerson()) {
-            GuardTell.paint(brush, effect, camera, client.gameRenderer.getMainCamera(), opacity, progress);
+            GuardTell.paint(brush, cue, camera, client.gameRenderer.getMainCamera(), opacity, progress);
         }
         if (cue.interruptible()) {
             // In the last three ticks both hands drag the light down out of the air and into the floor, where the blow comes out.

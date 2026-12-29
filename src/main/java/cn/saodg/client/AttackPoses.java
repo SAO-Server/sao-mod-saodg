@@ -1,11 +1,15 @@
 package cn.saodg.client;
 
 import cn.saodg.client.combat.CombatEffectsClient;
+import cn.saodg.client.combat.CounterReach;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -44,9 +48,7 @@ final class AttackPoses {
                 && ending == CombatEffectsClient.Ending.LANDED;
     }
 
-    /** Only a confirmed local sword hit in an opening may take over the pose. */
-    static boolean counter(DungeonEnemy enemy, float delay, float side) {
-        var track = TRACKS.get(enemy.getId());
+    private static boolean opening(DungeonEnemy enemy, Track track) {
         if (track == null || track.counter != null || !track.cut()
                 || track.move != AttackPose.Move.STRIKE && track.move != AttackPose.Move.RECOVER) {
             return false;
@@ -59,6 +61,22 @@ final class AttackPoses {
         } else if (enemy.combatRole() != 0 || enemy.combatState() != 2 || enemy.sentinelAttack() >= 0) {
             return false;
         }
+        return true;
+    }
+
+    // The local sword can start moving while the server is still deciding the hit.
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    static void prepare(AttackEntityEvent event) {
+        if (event.getEntity() instanceof LocalPlayer me && event.getTarget() instanceof DungeonEnemy enemy
+                && me.level() == level && opening(enemy, TRACKS.get(enemy.getId()))) {
+            CounterReach.prepare(me, enemy);
+        }
+    }
+
+    /** Only a confirmed local sword hit in an opening may take over the pose. */
+    static boolean counter(DungeonEnemy enemy, float delay, float side) {
+        var track = TRACKS.get(enemy.getId());
+        if (!opening(enemy, track)) { return false; }
         track.counter = new Counter(clock, delay, side, track.kind);
         return true;
     }

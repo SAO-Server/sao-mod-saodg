@@ -95,7 +95,66 @@ final class GuardTell {
         return Double.isFinite(y) ? at.subtract(eye).add(0, y + .057, 0) : null;
     }
 
-    static void paint(LightBrush brush, CombatEffect effect, Vec3 eye, Camera camera, float opacity, float progress) {
+    private static final Vector3f WELL = new Vector3f(.115F, .067F, .041F);
+    private static final Vector3f AMBER = new Vector3f(.85F, .39F, .049F);
+
+    /** A dark field fills toward the crown. Hold the lightest enamel until the attack releases. */
+    static double fill(float progress) {
+        double value = Mth.clamp(progress, 0, 1);
+        return value * (.68 + .32 * value * value);
+    }
+
+    private static void enamel(LightBrush brush, Vec3 center, Vec3 across, Vec3 up,
+                               double radius, double[] shield, float progress, float alpha) {
+        double completed = fill(progress);
+        float heat = Mth.clamp((progress - .79F) / .21F, 0, 1);
+        var color = new Vector3f(AMBER).lerp(CREAM, heat * heat * (3 - 2 * heat));
+        for (int first = 0; first < shield.length; first += 8) {
+            boolean crown = shield[first + 1] > .01;
+            double fraction = Mth.clamp(completed * 2 - (crown ? 1 : 0), 0, 1);
+            if (fraction < .001) { continue; }
+            for (int j = 0; j < 4; j++) {
+                int top = first + 2 * j;
+                int bottom = first + 2 * (j < 2 ? 3 - j : j);
+                double x = Mth.lerp(fraction, shield[bottom], shield[top]);
+                double y = Mth.lerp(fraction, shield[bottom + 1], shield[top + 1]);
+                brush.vertex(center.add(across.scale(radius * x)).add(up.scale(radius * y)), color, alpha, .1, 0);
+            }
+        }
+    }
+
+    /** Lift small markers at both real cone boundaries if the near floor is below the defender's view. */
+    private static void borders(LightBrush brush, CombatCue cue, Vec3 eye, float alpha, float progress) {
+        double extent = cue.effect.zone().extent();
+        double angle = cue.effect.zone().width();
+        if (cue.ground == null || alpha < .01 || extent < 1.9) { return; }
+        double depth = eye.subtract(cue.effect.origin()).horizontalDistance();
+        double spread = Math.min(extent * .50, depth * .43);
+        double close = fill(progress);
+        for (int side : new int[]{-1, 1}) {
+            double width = Math.sin(angle) * side;
+            double along = Math.cos(angle);
+            for (int i = 0; i < 3; i++) {
+                double range = spread * (.70 + i * .30);
+                var point = cue.effect.point(width * range, along * range);
+                var offset = point.subtract(cue.effect.origin());
+                double floor = cue.ground.surface(offset.x, offset.z);
+                if (!Double.isFinite(floor)) { continue; }
+                Vec3 base = point.subtract(eye).add(0, floor + .036, 0);
+                if (base.horizontalDistance() < .90) { continue; }
+                // The tapered upper ends make a pair of brackets even when only the tips are visible.
+                double height = .48 + .16 * i + .19 * close;
+                Vec3 top = base.add(0, height, 0);
+                Vec3 pointIn = top.subtract(offset.normalize().scale(.135)).add(0, -.095, 0);
+                float lit = (.33F + .38F * (float) close) * alpha * (.72F + .28F * FxSettings.flash());
+                brush.with(LightBrush.STREAK, cue.seed + i).streak(base, top, .034, .017, GOLD, lit, lit * .85F, 0);
+                brush.spike(top, pointIn, .020, progress > .81F ? CREAM : GOLD, lit);
+            }
+        }
+    }
+
+    static void paint(LightBrush brush, CombatCue cue, Vec3 eye, Camera camera, float opacity, float progress) {
+        var effect = cue.effect;
         double pitch = camera.getXRot();
         float alpha = opacity * visibility(effect, eye, pitch);
         if (alpha < .02F) { return; }
@@ -107,6 +166,7 @@ final class GuardTell {
         if (alpha < .02F) { return; }
         Vec3 center = framed(from, look, left, up, sx, sy);
         if (center == null) { return; }
+        borders(brush, cue, eye, alpha, progress);
         Vec3 aside = left.scale(-1);
         double radius = Math.min(Math.min(.245, from.horizontalDistance() * .062), center.dot(look) * .115 / Math.max(sx, sy))
                 * (1 + .12 * progress * progress);
@@ -119,16 +179,16 @@ final class GuardTell {
                 // Join the halves of the backing, leaving a dark spine visible through the split.
                 if (Math.abs(x) < .1 && layer < 2) { x = layer == 0 ? 0 : Math.copySign(.085, x); }
                 Vec3 corner = center.add(aside.scale(x * size)).add(up.scale(y * size));
-                brush.vertex(corner, layer == 0 ? INK : layer == 1 ? GOLD : CREAM, alpha, .1, 0);
+                brush.vertex(corner, layer == 0 ? INK : layer == 1 ? GOLD : WELL, alpha, .1, 0);
             }
         }
-        // The two small pointers close on the shield in the last part of the draw.
-        double gap = 1.60 - .54 * progress * progress;
+        enamel(brush, center, aside, up, radius * .88, shape, progress, alpha);
+        double gap = 2.03 - .97 * fill(progress);
         for (int sign = -1; sign <= 1; sign += 2) {
             Vec3 tip = center.add(aside.scale(sign * gap * radius));
             Vec3 root = tip.add(aside.scale(sign * .54 * radius));
             brush.spike(root, tip, radius * .23, INK, alpha);
-            brush.spike(root, tip, radius * .14, CREAM, alpha);
+            brush.spike(root, tip, radius * .14, progress > .81F ? CREAM : GOLD, alpha);
         }
     }
 }

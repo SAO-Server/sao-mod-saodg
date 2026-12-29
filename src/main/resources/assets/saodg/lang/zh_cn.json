@@ -1270,5 +1270,7 @@
     "subtitles.saodg.combat_interrupt": "攻击被打断",
     "subtitles.saodg.combat_block": "格挡成功",
     "subtitles.saodg.combat_boss_roar": "首领咆哮",
-    "subtitles.saodg.combat_arrive": "强敌现身"
+    "subtitles.saodg.combat_arrive": "强敌现身",
+    "subtitles.saodg.combat_counter_cut": "挥剑反击",
+    "subtitles.saodg.combat_counter_drive": "突刺反击"
 }

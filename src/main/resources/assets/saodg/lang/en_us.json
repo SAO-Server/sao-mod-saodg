@@ -1270,5 +1270,7 @@
     "subtitles.saodg.combat_interrupt": "Attack interrupted",
     "subtitles.saodg.combat_block": "Attack blocked",
     "subtitles.saodg.combat_boss_roar": "Boss roars",
-    "subtitles.saodg.combat_arrive": "Powerful foe arrives"
+    "subtitles.saodg.combat_arrive": "Powerful foe arrives",
+    "subtitles.saodg.combat_counter_cut": "Sword counter cuts",
+    "subtitles.saodg.combat_counter_drive": "Sword counter pierces"
 }

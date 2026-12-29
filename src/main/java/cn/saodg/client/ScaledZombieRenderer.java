@@ -59,6 +59,9 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
         float delay = Mth.clamp(crossing - player.swingTime + elapsed, 0, 2);
         float side = player.getMainArm() == HumanoidArm.LEFT ? -1 : 1;
         hit = new Contact(received, delay, side, AttackPoses.counter(enemy, delay - elapsed, side));
+        if (hit.counter()) {
+            cn.saodg.client.combat.CounterReach.open(player, enemy, received, delay);
+        }
         contacts.put(target.getUUID(), hit);
         return hit;
     }
@@ -111,6 +114,14 @@ final class ScaledZombieRenderer extends AbstractZombieRenderer<Zombie, ScaledZo
             SwordContact.show(enemy, since, partialTick, hit.side());
         }
         model.muteHurt = hit != null && (since < 0 || since >= 2.5F || FxSettings.flash() < 1);
+        // Preserve night shading while keeping a close dungeon opponent readable between strikes.
+        var viewer = Minecraft.getInstance().player;
+        if (viewer != null && entity instanceof DungeonEnemy enemy && entity.isAlive() && !entity.isInvisible()) {
+            float near = Mth.clamp((12 - viewer.distanceTo(enemy)) / 5, 0, 1);
+            float strike = hit == null || since < 0 ? 0 : 1 - Mth.clamp(since / 5, 0, 1);
+            int bounce = Math.round((7 + 4 * strike * FxSettings.flash()) * near);
+            light = LightTexture.pack(Math.max(LightTexture.block(light), bounce), LightTexture.sky(light));
+        }
         try { super.render(entity, yaw, partialTick, pose, buffers, light); }
         finally { model.muteHurt = false; }
         // Capture the animated wrist before the shared model is reused for the next enemy.
