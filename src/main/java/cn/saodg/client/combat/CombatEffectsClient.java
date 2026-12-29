@@ -150,6 +150,7 @@ public final class CombatEffectsClient {
         var client = Minecraft.getInstance(); observe(client.level);
         if (client.level == null || client.isPaused()) { return; }
         clock++; HurtEdge.tick(clock); struck(client, false); wounded(client.level); BlastChip.tidy();
+        ImpactStance.tick(client.player);
         for (var iterator = CUES.values().iterator(); iterator.hasNext();) {
             var cue = iterator.next(); cue.expire(clock);
             if (cue.finished(clock)) { iterator.remove(); continue; }
@@ -208,7 +209,10 @@ public final class CombatEffectsClient {
         if (blow.mode == CombatCue.Mode.DASH) { ChargeRun.struck(blow, player, clock); feel(Recoil.rammed(blow.effect, ChargeRun.side(at[0], blow.seed), player.getYRot(), FxSettings.shake(), clock + ChargeRun.HOLD)); return; }
         if (blow.effect.zone().shape() == AttackZone.Shape.LANE && facing(blow.effect)) { blow.felt = seen(.62, -.24, .17 * striking(blow.effect)); }
         // From inside nothing marks the attacker. Only whoever watches themself from outside sees where on their body it landed.
-        if (!client.options.getCameraType().isFirstPerson()) { wound(blow, player, at); }
+        if (!client.options.getCameraType().isFirstPerson()) {
+            wound(blow, player, at);
+            if (blow.effect.zone().shape() == AttackZone.Shape.CONE) { ImpactStance.struck(player, blow.effect); }
+        }
         if (blow.effect.zone().shape() == AttackZone.Shape.CONE && facing(blow.effect)) {
             CounterStroke.struck(player, blow.effect);
         }

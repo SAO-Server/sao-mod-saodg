@@ -40,7 +40,7 @@ record CounterStance(float weight, float pitch, float turn, float forward, float
         return new Leg((float) Math.atan2(back, down), (float) (Math.hypot(down, back) / 12));
     }
 
-    private void leg(ModelPart part, boolean leading, float planted) {
+    void leg(ModelPart part, boolean leading, float planted) {
         var aim = leg(leading);
         part.y += drop;
         part.z -= forward;
@@ -48,7 +48,7 @@ record CounterStance(float weight, float pitch, float turn, float forward, float
         part.yScale *= aim.scale;
     }
 
-    private static void shoulder(ModelPart arm, Vector3f neck, Matrix3f chest, int sign) {
+    static void shoulder(ModelPart arm, Vector3f neck, Matrix3f chest, int sign) {
         var joint = chest.transform(new Vector3f(-5 * sign, 2, 0)).add(neck);
         arm.setPos(joint.x, joint.y, joint.z);
     }
