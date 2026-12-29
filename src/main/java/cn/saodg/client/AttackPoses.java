@@ -24,6 +24,7 @@ final class AttackPoses {
         AttackPose.Kind kind = AttackPose.Kind.SWEEP; AttackPose.Move move = AttackPose.Move.REST; int since; AttackPose from = AttackPose.NONE; float tension, nextTension; boolean seen;
         Counter counter;
         float guard, nextGuard;
+        float lead, nextLead;
         boolean cut() { return kind == AttackPose.Kind.CLEAVE || kind == AttackPose.Kind.SWEEP; }
     }
     private record Counter(int start, float delay, float side, AttackPose.Kind kind) {
@@ -144,6 +145,15 @@ final class AttackPoses {
         float shown = CombatEffectsClient.windup(enemy.getId()); track.tension = shown >= 0 ? shown : attack == 3 ? 1 : Math.min(1, (clock - track.since) / 30F);
         track.nextTension = shown >= 0 && track.cut() && track.move == AttackPose.Move.WINDUP
                 ? CombatEffectsClient.windup(enemy.getId(), 1) : track.tension;
+        if (track.cut() && next == AttackPose.Move.WINDUP && shown >= 0) {
+            track.lead = AttackPose.lead(kind, track.tension);
+            track.nextLead = AttackPose.lead(kind, track.nextTension);
+        } else if (track.cut() && next == AttackPose.Move.STRIKE) {
+            // Keep the wrist on the same curve across the tick that changes the tracked move.
+            track.lead = track.nextLead;
+        } else {
+            track.lead = track.nextLead = 0;
+        }
     }
     private static boolean planted(DungeonEnemy enemy) {
         if (enemy.isPassenger() || enemy.isSwimming() || enemy.walkAnimation.speed() >= .15F || enemy.hurtTime > 0) {
@@ -174,7 +184,8 @@ final class AttackPoses {
         float tension = track.tension + partial * (track.nextTension - track.tension);
         var pose = track.move == AttackPose.Move.REST && (track.guard != 0 || track.nextGuard != 0)
                 ? AttackPose.guard(track.guard + partial * (track.nextGuard - track.guard))
-                : AttackPose.of(track.kind, track.move, age, tension, clock % 24000 + partial);
+                : AttackPose.onCue(track.kind, track.move, age, tension, clock % 24000 + partial,
+                        track.lead + partial * (track.nextLead - track.lead));
         // A blow has to snap; everything else eases out of whatever the body was doing.
         return track.move == AttackPose.Move.STRIKE ? pose : track.from.to(pose, AttackPose.smooth(age / BLEND_TICKS));
     }

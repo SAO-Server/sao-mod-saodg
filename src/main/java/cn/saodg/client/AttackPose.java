@@ -82,7 +82,7 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
             case STRIKE -> kind == Kind.THRUST && age >= LET_GO ? age < LET_GO + DRAG_TICKS ? strike(kind).to(DRAGGED, smooth((age - LET_GO) / 3.2F)).heavy(step(age - LET_GO)) : DRAGGED.to(OPEN, smooth((age - LET_GO - DRAG_TICKS) / 5))
                     : kind == Kind.CAST && age >= SPENT_AT ? age < SPENT_AT + SPENT_TICKS ? strike(kind).to(SPENT, out((age - SPENT_AT) / 2.6F)).heavy(.5F * (float) Math.sin((age - SPENT_AT) * .9F)) : SPENT.heavy(.5F * (float) Math.sin(SPENT_TICKS * .9F)).to(OPEN, smooth((age - SPENT_AT - SPENT_TICKS) / 6))
                     : kind == Kind.CHARGE && age >= BRAKE_AT ? age < BRAKE_AT + BRAKE_TICKS ? strike(kind).to(BRAKED, out((age - BRAKE_AT) / 2.4F)) : BRAKED.to(OPEN, smooth((age - BRAKE_AT - BRAKE_TICKS) / 7))
-                    : kind == Kind.CLEAVE || kind == Kind.SWEEP ? cut(kind, age)
+                    : kind == Kind.CLEAVE || kind == Kind.SWEEP ? cut(kind, age, 0)
                     : age < swing(kind) ? windup(kind).scaled(1 + COIL, 0).to(strike(kind), snap(age / swing(kind))) : age < STRIKE_TICKS + HOLD_TICKS ? strike(kind) : strike(kind).to(OPEN, smooth((age - STRIKE_TICKS - HOLD_TICKS) / SETTLE_TICKS));
             case RECOVER -> OPEN.scaled(1, .03F * (float) Math.sin(time * .22F));
             case RECOIL -> { float t = age / RECOIL_TICKS; var thrown = strike(kind).to(BOUNCED, heavy(kind) ? .55F : 1); yield t < .2F ? strike(kind).to(thrown, out(t / .2F)) : thrown.to(OPEN, smooth((t - .2F) / .8F)); }
@@ -187,17 +187,41 @@ record AttackPose(float amount, float lean, float twist, float nod, float rightX
                 mix(guard.leftX, ready.leftX, draw) - .31F * gather, shoulders.leftY, shoulders.leftZ, shoulders.stride, stance);
     }
 
+    /** Only a live warning can start the shoulder turn. Its wrist stays behind the weight. */
+    static float lead(Kind kind, float tension) {
+        if (kind != Kind.SWEEP && kind != Kind.CLEAVE) { return 0; }
+        boolean cleave = kind == Kind.CLEAVE;
+        float u = clamp((tension - (cleave ? .74F : .77F)) / .16F);
+        return (cleave ? .27F : .31F) * u * u;
+    }
+
+    /** Ease out of the draw, carry that much motion into release, then meet the original plant and follow-through. */
+    static AttackPose onCue(Kind kind, Move move, float age, float tension, float time, float lead) {
+        if (lead > 0 && (kind == Kind.SWEEP || kind == Kind.CLEAVE)) {
+            if (move == Move.WINDUP) {
+                var draw = of(kind, move, age, tension, time);
+                return draw.to(cut(kind, 0, lead), smooth(lead / .14F));
+            }
+            if (move == Move.STRIKE && age < swing(kind)) { return cut(kind, age, lead); }
+        }
+        return of(kind, move, age, tension, time);
+    }
+
     /** A cleave starts a tick sooner. The foot plants before the shoulders finish turning. */
-    private static AttackPose cut(Kind kind, float age) {
+    private static AttackPose cut(Kind kind, float age, float lead) {
         boolean cleave = kind == Kind.CLEAVE;
         float after = age - swing(kind);
         var land = strike(kind);
         if (after < 0) {
             float t = age / swing(kind);
             var ready = windup(kind);
-            float turn = smooth(t), plant = smooth(t / .74F);
-            // On the overhead cut the hand starts down with the shoulder, then brakes at the plant.
-            var swing = ready.to(land, cleave ? turn : snap(t));
+            // The loaded shoulder is already in motion when the attack changes state.
+            float remain = 1 - t;
+            float carry = lead * remain * (1 - t * remain * remain * remain);
+            float shoulder = t + carry;
+            float wrist = t + .64F * carry;
+            float turn = smooth(shoulder), plant = smooth(shoulder / .74F);
+            var swing = ready.to(land, cleave ? smooth(wrist) : snap(wrist));
             var hips = ready.stance.to(land.stance, turn);
             float lift = 4 * plant * (1 - plant);
             var step = new Stance(1, hips.across, hips.forward, hips.drop - .55F * lift, hips.spread,
