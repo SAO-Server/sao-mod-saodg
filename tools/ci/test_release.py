@@ -24,7 +24,7 @@ class ReleaseTest(unittest.TestCase):
         return subprocess.check_output(["git", *args], cwd=self.root, stderr=subprocess.DEVNULL, text=True).strip()
 
     def repository(self):
-        self.git("init")
+        self.git("init", "-b", "main")
         self.git("config", "user.name", "Fixture")
         self.git("config", "user.email", "fixture@example.invalid")
         self.git("add", ".")
@@ -77,6 +77,48 @@ class ReleaseTest(unittest.TestCase):
         self.git("-c", "commit.gpgSign=false", "commit", "-m", "next")
         with self.assertRaisesRegex(ValueError, "Checkout"):
             validate_tag(self.root, "v1.2.3-dev")
+
+    def test_unmerged_branch_tag_is_rejected_by_main_ancestor_guard(self):
+        self.repository()
+        self.git("checkout", "-b", "codex/offline-v8")
+        path = self.root / "gradle.properties"
+        path.write_text(path.read_text().replace("1.2.3-dev", "8.0"), encoding="utf-8")
+        self.git("add", ".")
+        self.git("-c", "commit.gpgSign=false", "commit", "-m", "unmerged 8.0")
+        self.git("-c", "tag.gpgSign=false", "tag", "-a", "v8.0", "-m", "offline release")
+        with self.assertRaisesRegex(ValueError, "not an ancestor of refs/heads/main"):
+            validate_tag(self.root, "v8.0")
+        self.git("checkout", "main")
+        self.git("merge", "--ff-only", "codex/offline-v8")
+        (self.root / "post-release.txt").write_text("after", encoding="utf-8")
+        self.git("add", ".")
+        self.git("-c", "commit.gpgSign=false", "commit", "-m", "post-release commit on main")
+        self.git("checkout", "refs/tags/v8.0")
+        validated = validate_tag(self.root, "v8.0")
+        self.assertEqual(validated["version"], "8.0")
+        self.assertEqual(validated["prerelease"], "false")
+
+    def test_detached_checkout_validates_origin_main_and_fails_closed_without_main(self):
+        self.repository()
+        main_sha = self.git("rev-parse", "main")
+        self.git("checkout", "-b", "side")
+        (self.root / "side.txt").write_text("side", encoding="utf-8")
+        self.git("add", ".")
+        self.git("-c", "commit.gpgSign=false", "commit", "-m", "side commit")
+        self.git("-c", "tag.gpgSign=false", "tag", "-a", "v1.2.3-dev", "-m", "side tag")
+        self.git("update-ref", "refs/remotes/origin/main", main_sha)
+        self.git("checkout", "--detach", "refs/tags/v1.2.3-dev")
+        self.git("branch", "-D", "main")
+        with self.assertRaisesRegex(ValueError, "not an ancestor of refs/remotes/origin/main"):
+            validate_tag(self.root, "v1.2.3-dev")
+        side_sha = self.git("rev-parse", "HEAD")
+        self.git("update-ref", "refs/remotes/origin/main", side_sha)
+        self.assertEqual(validate_tag(self.root, "v1.2.3-dev")["sha"], side_sha)
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        with self.assertRaisesRegex(ValueError, "neither origin/main nor main"):
+            validate_tag(self.root, "v1.2.3-dev")
+        with self.assertRaisesRegex(ValueError, "does not exist"):
+            validate_tag(self.root, "v1.2.3-dev", target_ref="refs/heads/nonexistent")
 
     def test_two_component_release_tag_matches_the_requested_version(self):
         path = self.root / "gradle.properties"
