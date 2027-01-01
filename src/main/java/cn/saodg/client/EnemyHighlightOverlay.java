@@ -13,13 +13,17 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix4f;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Position-only fallback: no phantom entities, forced chunks, native AI or cross-instance tracking. */
 @Mod.EventBusSubscriber(modid = "saodg", value = Dist.CLIENT)
 public final class EnemyHighlightOverlay {
+    /** Farthest a locator is really placed. Kept short because shader packs apply their own fog by distance. */
+    private static final double RANGE = 48;
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) { return; }
+        var matrix = WorldStage.begin(event); if (matrix == null) { return; }
         var client = Minecraft.getInstance();
         if (client.player == null || client.level == null || client.options.hideGui
                 || !InstanceServiceDimension.isDungeon(client.level.dimension())
@@ -29,30 +33,39 @@ public final class EnemyHighlightOverlay {
         var values = run.getList("enemy_highlights", Tag.TAG_COMPOUND);
         if (values.isEmpty()) { return; }
         var camera = event.getCamera().getPosition();
-        RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc(); RenderSystem.disableDepthTest(); RenderSystem.depthMask(false);
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        var boxes = new ArrayList<AABB>();
+        for (int i = 0; i < Math.min(64, values.size()); i++) {
+            var value = values.getCompound(i); if (!value.hasUUID("id")) { continue; }
+            var entity = client.level.getEntity(value.getInt("entity"));
+            if (entity != null && entity.getUUID().equals(value.getUUID("id")) && entity.isCurrentlyGlowing()
+                    && entity.distanceToSqr(client.player) < 48 * 48
+                    && entity.shouldRenderAtSqrDistance(entity.distanceToSqr(client.player))) { continue; }
+            var box = box(value); if (box != null) { boxes.add(box); }
+        }
+        var pose = new PoseStack(); pose.mulPoseMatrix(matrix); brackets(pose.last(), camera, boxes);
+    }
+    static void brackets(PoseStack.Pose pose, Vec3 camera, List<AABB> boxes) {
+        if (boxes.isEmpty()) { return; }
+        // Lines become camera-facing quads of either winding, so culling would drop some of them.
+        RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc(); RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableCull();
+        RenderSystem.setShader(GameRenderer::getRendertypeLinesShader); RenderSystem.lineWidth(2.25F);
+        // The locator is drawn closer than it is, but still past a short view distance: without this the far ones take the fog's colour.
+        float fog = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd(); RenderSystem.setShaderFogStart(Float.MAX_VALUE); RenderSystem.setShaderFogEnd(Float.MAX_VALUE);
         try {
-            var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-            var matrix = event.getPoseStack().last().pose();
-            for (int i = 0; i < Math.min(64, values.size()); i++) {
-                var value = values.getCompound(i); if (!value.hasUUID("id")) { continue; }
-                var entity = client.level.getEntity(value.getInt("entity"));
-                if (entity != null && entity.getUUID().equals(value.getUUID("id")) && entity.isCurrentlyGlowing()
-                        && entity.distanceToSqr(client.player) < 48 * 48
-                        && entity.shouldRenderAtSqrDistance(entity.distanceToSqr(client.player))) { continue; }
-                var box = box(value); if (box == null) { continue; }
+            var buffer = Tesselator.getInstance().getBuilder(); buffer.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+            for (var box : boxes) {
                 // Compress camera-relative geometry into the view frustum; direction and angular size stay the same.
                 // Keep the distant locator at least a few pixels wide so it does not disappear into subpixel lines.
                 Vec3 center = box.getCenter().subtract(camera); double distance = center.length();
-                double scale = Math.min(1, 96 / Math.max(1, distance));
+                double scale = Math.min(1, RANGE / Math.max(1, distance));
                 center = center.scale(scale);
-                double half = Math.max(box.getXsize() * scale / 2, .006 * Math.min(distance, 96));
+                double half = Math.max(box.getXsize() * scale / 2, .006 * Math.min(distance, RANGE));
                 double height = Math.max(box.getYsize() * scale / 2, half * 1.5);
-                draw(buffer, matrix, new AABB(center.x - half, center.y - height, center.z - half,
+                draw(buffer, pose, new AABB(center.x - half, center.y - height, center.z - half,
                         center.x + half, center.y + height, center.z + half));
             }
             BufferUploader.drawWithShader(buffer.end());
-        } finally { RenderSystem.depthMask(true); RenderSystem.enableDepthTest(); RenderSystem.disableBlend(); }
+        } finally { RenderSystem.setShaderFogStart(fog); RenderSystem.setShaderFogEnd(fogEnd); RenderSystem.lineWidth(1); RenderSystem.enableCull(); RenderSystem.depthMask(true); RenderSystem.enableDepthTest(); RenderSystem.disableBlend(); }
     }
     private static AABB box(CompoundTag tag) {
         double x = tag.getDouble("x"), y = tag.getDouble("y"), z = tag.getDouble("z");
@@ -61,17 +74,21 @@ public final class EnemyHighlightOverlay {
                 || maxX - x > 64 || maxY - y > 64 || maxZ - z > 64) { return null; }
         return new AABB(x, y, z, maxX, maxY, maxZ);
     }
-    private static void draw(BufferBuilder out, Matrix4f matrix, AABB box) {
-        double[] x = {box.minX, box.maxX}, y = {box.minY, box.maxY}, z = {box.minZ, box.maxZ};
-        for (int a = 0; a < 2; a++) { for (int b = 0; b < 2; b++) {
-            line(out, matrix, x[0], y[a], z[b], x[1], y[a], z[b]);
-            line(out, matrix, x[a], y[0], z[b], x[a], y[1], z[b]);
-            line(out, matrix, x[a], y[b], z[0], x[a], y[b], z[1]);
-        } }
+    /** Corner brackets instead of a full cage: the enemy stays readable and overlapping boxes do not turn into a mesh. */
+    private static void draw(BufferBuilder out, PoseStack.Pose pose, AABB box) {
+        // Distant boxes are only a few pixels wide; let their arms meet so the marker does not break into dots.
+        double apparent = box.getXsize() / Math.max(1.0E-3, box.getCenter().length()), arm = Math.max(.28, Math.min(.5, .58 - apparent * 4));
+        double armX = box.getXsize() * arm, armY = box.getYsize() * arm, armZ = box.getZsize() * arm;
+        for (int corner = 0; corner < 8; corner++) {
+            int sx = (corner & 1) == 0 ? 1 : -1, sy = (corner & 2) == 0 ? 1 : -1, sz = (corner & 4) == 0 ? 1 : -1;
+            double x = sx > 0 ? box.minX : box.maxX, y = sy > 0 ? box.minY : box.maxY, z = sz > 0 ? box.minZ : box.maxZ;
+            line(out, pose, x, y, z, armX * sx, 0, 0); line(out, pose, x, y, z, 0, armY * sy, 0); line(out, pose, x, y, z, 0, 0, armZ * sz);
+        }
     }
-    private static void line(BufferBuilder out, Matrix4f matrix, double x, double y, double z, double a, double b, double c) {
-        out.vertex(matrix, (float) x, (float) y, (float) z).color(255, 205, 64, 230).endVertex();
-        out.vertex(matrix, (float) a, (float) b, (float) c).color(255, 205, 64, 230).endVertex();
+    private static void line(BufferBuilder out, PoseStack.Pose pose, double x, double y, double z, double dx, double dy, double dz) {
+        float nx = (float) Math.signum(dx), ny = (float) Math.signum(dy), nz = (float) Math.signum(dz);
+        out.vertex(pose.pose(), (float) x, (float) y, (float) z).color(255, 205, 64, 240).normal(pose.normal(), nx, ny, nz).endVertex();
+        out.vertex(pose.pose(), (float) (x + dx), (float) (y + dy), (float) (z + dz)).color(255, 205, 64, 90).normal(pose.normal(), nx, ny, nz).endVertex();
     }
     private EnemyHighlightOverlay() {}
 }

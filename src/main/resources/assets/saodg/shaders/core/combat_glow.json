@@ -1,0 +1,21 @@
+{
+    "blend": { "func": "add", "srcrgb": "1", "dstrgb": "0" },
+    "vertex": "saodg:combat_glow",
+    "fragment": "saodg:combat_glow",
+    "attributes": [ "Position" ],
+    "samplers": [ { "name": "Source" }, { "name": "Base" }, { "name": "Scene" }, { "name": "Depth" } ],
+    "uniforms": [
+        { "name": "Pass", "type": "int", "count": 1, "values": [ 0 ] },
+        { "name": "Texel", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
+        { "name": "Aspect", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Bloom", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "WarpCount", "type": "int", "count": 1, "values": [ 0 ] },
+        { "name": "LightCount", "type": "int", "count": 1, "values": [ 0 ] },
+        { "name": "Warps", "type": "matrix4x4", "count": 16, "values": [ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 ] },
+        { "name": "PlacesA", "type": "matrix4x4", "count": 16, "values": [ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 ] },
+        { "name": "PlacesB", "type": "matrix4x4", "count": 16, "values": [ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 ] },
+        { "name": "ColorsA", "type": "matrix4x4", "count": 16, "values": [ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 ] },
+        { "name": "ColorsB", "type": "matrix4x4", "count": 16, "values": [ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 ] },
+        { "name": "Unproject", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] }
+    ]
+}

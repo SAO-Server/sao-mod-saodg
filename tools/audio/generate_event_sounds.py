@@ -139,6 +139,9 @@ def main():
             subprocess.run([encoder, "-hide_banner", "-loglevel", "error", "-y", "-i", str(source),
                             "-c:a", "libvorbis", "-q:a", "5", "-map_metadata", "-1", str(output / f"{name}.ogg")], check=True)
             generated += 1
+    # Combat cues are recordings, not generated here: carry their entries over.
+    current = json.loads((ASSETS / "sounds.json").read_text(encoding="utf-8"))
+    entries.update({name: entry for name, entry in current.items() if name.startswith("combat_")})
     (ASSETS / "sounds.json").write_text(json.dumps(entries, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
     # Keep the canonical language file's existing ordering and formatting.
     language = ASSETS / "lang/zh_cn.json"

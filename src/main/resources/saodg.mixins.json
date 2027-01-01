@@ -4,6 +4,7 @@
     "package": "cn.saodg.platform.forge.mixin",
     "compatibilityLevel": "JAVA_17",
     "refmap": "saodg.refmap.json",
+    "client": ["SwordSweepMixin", "CounterHandMixin"],
     "mixins": [
         "DungeonChatMixin",
         "ServerPlayerDropMixin",

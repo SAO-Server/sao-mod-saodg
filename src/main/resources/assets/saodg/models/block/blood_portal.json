@@ -5,8 +5,8 @@
     "from": [0, 0, 7], "to": [16, 16, 9],
     "faces": {
       "north": { "texture": "#portal" }, "south": { "texture": "#portal" },
-      "east": { "texture": "#portal" }, "west": { "texture": "#portal" },
-      "up": { "texture": "#portal" }, "down": { "texture": "#portal" }
+      "east": { "texture": "#portal", "cullface": "east" }, "west": { "texture": "#portal", "cullface": "west" },
+      "up": { "texture": "#portal", "cullface": "up" }, "down": { "texture": "#portal", "cullface": "down" }
     }
   }]
 }

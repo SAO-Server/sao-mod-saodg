@@ -16,11 +16,13 @@ public final class DungeonKeyRenderer extends EntityRenderer<DungeonKey> {
     public DungeonKeyRenderer(EntityRendererProvider.Context context) { super(context); items = context.getItemRenderer(); }
     @Override public void render(DungeonKey key, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         float age = key.tickCount + partial;
-        pose.pushPose(); pose.translate(0, .35 + Math.min(1, age / 12F) * .45 + Math.sin(age * .12) * .08, 0);
+        pose.pushPose(); pose.translate(0, .35 + rise(age / 12F) * .45 + Math.sin(age * .12) * .08, 0);
         pose.mulPose(Axis.YP.rotationDegrees(age * 3)); pose.scale(1.4F, 1.4F, 1.4F);
         items.renderStatic(key.getItem(), ItemDisplayContext.GROUND, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY, pose, buffers, key.level(), key.getId());
         pose.popPose(); super.render(key, yaw, partial, pose, buffers, light);
     }
+    /** Overshoots slightly before settling, so the key pops out instead of sliding up. */
+    private static double rise(float time) { double left = 1 - Math.min(1, time); return 1 - left * left * (2.7 * left - 1.7); }
     @Override public ResourceLocation getTextureLocation(DungeonKey key) { return TextureAtlas.LOCATION_BLOCKS; }
 }

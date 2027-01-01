@@ -1,20 +1,20 @@
 package cn.saodg.application;
 
+import cn.saodg.domain.encounter.AttackZone;
 import cn.saodg.domain.encounter.BossDefinition;
 import cn.saodg.domain.encounter.SentinelCharge;
 import cn.saodg.domain.encounter.SentinelStages;
 import cn.saodg.domain.run.RunPhase;
 import cn.saodg.integration.sao.SaoStatusHooks;
+import cn.saodg.platform.forge.CombatEffects;
 import cn.saodg.platform.forge.ReturnLocation;
 import cn.saodg.platform.forge.entity.DungeonEnemy;
+import cn.saodg.platform.forge.network.CombatEffect;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
@@ -37,11 +37,15 @@ public final class SentinelCombatService {
         private Attack attack;
         private SentinelCharge charge;
         private Vec3 expected;
+        /** Shown to players and still awaiting an outcome; {@link #finish} fades whatever is left here. */
+        private CombatEffect shown;
         private final Set<UUID> struck = new HashSet<>();
         private boolean recovering;
+        /** Hints already given in this fight, one per player and attack, so chat explains the boss once and then stays quiet. */
+        private final Set<String> explained = new HashSet<>();
         public State(long tick, BossDefinition definition) { readyAt = tick + definition.firstInterval(); }
         public void reset(long tick, int opening) {
-            attack = null; charge = null; struck.clear(); expected = null; attackNumber = 0; recovering = false; readyAt = tick + opening; lastTick = tick;
+            attack = null; charge = null; shown = null; struck.clear(); expected = null; attackNumber = 0; recovering = false; readyAt = tick + opening; lastTick = tick;
         }
         public int presentation(long tick, SentinelStages.Phase phase) {
             if (phase == SentinelStages.Phase.SEALS || phase == SentinelStages.Phase.DEFEATED) { return -1; }
@@ -50,7 +54,7 @@ public final class SentinelCombatService {
         public String diagnostic(long tick) { return charge != null ? "CHARGING" : attack != null ? "WINDUP" : tick < readyAt ? "RECOVERY" : "READY"; }
         public long readyAt() { return readyAt; }
     }
-    private record Attack(long ordinal, int kind, Vec3 from, Vec3 center, Vec3 toward, long impact, double distance, UUID target) {}
+    private record Attack(long ordinal, int kind, Vec3 from, Vec3 center, Vec3 toward, long impact, double distance, long startedAt) {}
     private final MinecraftServer server;
     private final InstanceService instances;
     private final EncounterService encounters;
@@ -62,7 +66,7 @@ public final class SentinelCombatService {
         if (phase == SentinelStages.Phase.SEALS || phase == SentinelStages.Phase.DEFEATED) { state.reset(now, definition.secondInterval()); return; }
         if (state.body != boss) {
             // A replacement body never inherits a previous body's telegraph, damage attempts or movement.
-            if (state.body != null) { state.reset(now, interval(definition, phase)); }
+            if (state.body != null) { conclude(run, boss, state, CombatEffect.Kind.FADE, 0); state.reset(now, interval(definition, phase)); }
             state.body = boss;
         }
         long previous = state.lastTick; state.lastTick = now;
@@ -79,8 +83,12 @@ public final class SentinelCombatService {
             face(boss, attack.toward());
             if (state.charge != null) { moveCharge(run, room, boss, definition, phase, state, now); return; }
             if (now > attack.impact()) { finish(run, room, boss, definition, phase, state, now, true); return; }
-            if (now < attack.impact()) { if (now % 5 == 0) { warning(run, room, boss, attack, definition, false); } return; }
-            for (var viewer : viewers) { viewer.playNotifySound(SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.HOSTILE, .9F, attack.kind() == 1 ? .6F : 1); }
+            if (now < attack.impact()) {
+                var audience = audience(run, boss, attack.center()); CombatEffects.send(audience, state.shown.at((int) (now - attack.startedAt())));
+                if (attack.kind() == 0 && attack.impact() - now == CombatEffects.SWING_LEAD) { CombatEffects.sound(audience, boss.getEyePosition(), "swing_heavy", 1.8F, .9F, null, 0, 0); }
+                return;
+            }
+            conclude(run, boss, state, CombatEffect.Kind.IMPACT, attack.kind() == 2 ? definition.cadence().chargeTicks() : 0);
             if (attack.kind() == 2) {
                 state.charge = new SentinelCharge(now, definition.cadence().chargeTicks(), attack.distance()); state.expected = boss.position();
                 moveCharge(run, room, boss, definition, phase, state, now);
@@ -92,7 +100,7 @@ public final class SentinelCombatService {
                             && segment(run, room, attack.from(), attack.center()) && segment(run, room, attack.center(), target.position())
                             && line(boss, attack.from().add(0, boss.getEyeHeight(), 0), attack.center().add(0, .5, 0))
                             && line(boss, attack.center().add(0, .5, 0), target.getEyePosition())) {
-                        target.hurt(boss.level().damageSources().mobAttack(boss), (float) boss.getAttributeValue(Attributes.ATTACK_DAMAGE));
+                        strike(run, boss, target);
                     }
                 }
                 finish(run, room, boss, definition, phase, state, now, true);
@@ -112,9 +120,11 @@ public final class SentinelCombatService {
         if (!segment(run, room, boss.position(), center) || !line(boss, boss.getEyePosition(), center.add(0, .5, 0))) {
             state.attackNumber++; finish(run, room, boss, definition, phase, state, now, false); return;
         }
-        Attack attack = new Attack(state.attackNumber, kind, boss.position(), center, toward, now + definition.windupTicks(), distance, target.getUUID());
+        Attack attack = new Attack(state.attackNumber, kind, boss.position(), center, toward, now + definition.windupTicks(), distance, now);
         state.attack = attack; state.recovering = false; state.struck.clear(); face(boss, toward);
-        if (!warning(run, room, boss, attack, definition, true)) { finish(run, room, boss, definition, phase, state, now, false); return; }
+        state.shown = new CombatEffect(CombatEffect.Kind.WINDUP, CombatEffect.Style.BOSS, CombatEffects.nextId(), boss.getId(), center,
+                (float) toward.x, (float) toward.z, AttackZone.of(definition, kind, distance), definition.windupTicks(), 0);
+        if (!warning(run, room, boss, attack, state)) { finish(run, room, boss, definition, phase, state, now, false); return; }
         state.attackNumber++;
     }
     private void moveCharge(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, BossDefinition definition, SentinelStages.Phase phase, State state, long now) {
@@ -132,15 +142,16 @@ public final class SentinelCombatService {
                     && cn.saodg.domain.encounter.SentinelCadence.chargeContains(difference.x, difference.z, attack.toward().x, attack.toward().z, step.to() - step.from(), definition.chargeWidth())
                     && segment(run, room, from, target.position()) && line(boss, from.add(0, boss.getEyeHeight(), 0), target.getEyePosition())) {
                 state.struck.add(target.getUUID()); // One attempt per dash, including native cancellation/invulnerability.
-                target.hurt(boss.level().damageSources().mobAttack(boss), (float) boss.getAttributeValue(Attributes.ATTACK_DAMAGE));
+                strike(run, boss, target);
             }
         }
-        if (step.outcome() == SentinelCharge.Outcome.FINISHED) { finish(run, room, boss, definition, phase, state, now, true); }
+        if (step.outcome() == SentinelCharge.Outcome.FINISHED) { state.shown = null; finish(run, room, boss, definition, phase, state, now, true); }
     }
     private void finish(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, BossDefinition definition, SentinelStages.Phase phase, State state, long now, boolean notify) {
         int recovery = state.attack == null ? interval(definition, phase) : definition.cadence().recovery(phase, state.attack.ordinal(), definition);
+        conclude(run, boss, state, CombatEffect.Kind.FADE, 0);
         state.attack = null; state.charge = null; state.expected = null; state.struck.clear(); state.recovering = true; state.readyAt = now + recovery;
-        if (notify) { for (var player : targets(run, room, boss)) { InstanceMessages.chat(player, 20, "saodg.boss.recovery", recovery / 20.0); } }
+        if (notify) { for (var player : targets(run, room, boss)) { explain(state, player, "saodg.boss.recovery", recovery / 20.0); } }
     }
     private boolean valid(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, BossDefinition definition, SentinelStages.Phase phase) {
         var registration = run.record.managed.get(boss.getUUID());
@@ -161,37 +172,41 @@ public final class SentinelCombatService {
         }
         return result;
     }
-    private boolean warning(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, Attack attack, BossDefinition definition, boolean started) {
-        boolean delivered = false; var points = outline(attack, definition);
-        for (var viewer : targets(run, room, boss)) {
-            for (var point : points) { delivered |= ((ServerLevel) boss.level()).sendParticles(viewer, ParticleTypes.END_ROD, true, point.x, point.y + .15, point.z, 1, 0, 0, 0, 0); }
-            if (started) {
-                var locked = server.getPlayerList().getPlayer(attack.target());
-                InstanceMessages.chat(viewer, 20, attack.kind() == 2 ? "saodg.boss.charge_target" : "saodg.boss.telegraph." + attack.kind(), locked == null ? Component.translatable("saodg.boss.target_unknown") : locked.getDisplayName());
-                viewer.playNotifySound(SoundEvents.IRON_GOLEM_ATTACK, SoundSource.HOSTILE, .8F, attack.kind() == 2 ? .65F : 1.1F);
-            }
+    private boolean warning(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, Attack attack, State state) {
+        var targets = targets(run, room, boss); if (targets.isEmpty()) { return false; }
+        var audience = audience(run, boss, attack.center()); CombatEffects.send(audience, state.shown);
+        float pitch = .95F + boss.getRandom().nextFloat() * .1F, slow = CombatEffects.warningPitch((int) (attack.impact() - attack.startedAt())) * pitch; var at = boss.getEyePosition();
+        switch (attack.kind()) {
+            case 0 -> CombatEffects.sound(audience, at, "warn_lunge", 1.8F, slow, SoundEvents.ENDER_DRAGON_FLAP, 1.8F, .72F * pitch);
+            case 1 -> CombatEffects.sound(audience, at, "warn_slam", 1.8F, slow, SoundEvents.IRON_GOLEM_ATTACK, 1.8F, .7F * pitch);
+            default -> CombatEffects.sound(audience, at, "boss_roar", 1.8F, pitch, SoundEvents.RAVAGER_ROAR, 1.6F, .9F * pitch);
         }
-        return delivered;
+        for (var viewer : targets) { explain(state, viewer, "saodg.boss.telegraph." + attack.kind()); }
+        return true;
     }
-    private static List<Vec3> outline(Attack attack, BossDefinition definition) {
-        var points = new ArrayList<Vec3>(); Vec3 side = new Vec3(-attack.toward().z, 0, attack.toward().x);
-        if (attack.kind() == 2) {
-            for (int i = 0; i <= 8; i++) {
-                Vec3 center = attack.from().add(attack.toward().scale(attack.distance() * i / 8));
-                points.add(center.add(side.scale(definition.chargeWidth()))); points.add(center.add(side.scale(-definition.chargeWidth())));
-            }
-            points.add(attack.from()); points.add(attack.from().add(attack.toward().scale(attack.distance())));
-        } else if (attack.kind() == 1) {
-            for (int i = 0; i < 24; i++) { double angle = i * Math.PI / 12; points.add(attack.center().add(Math.cos(angle) * definition.slamRadius(), 0, Math.sin(angle) * definition.slamRadius())); }
-        } else {
-            double halfAngle = Math.acos(.35);
-            for (int i = 0; i <= 12; i++) {
-                double angle = -halfAngle + halfAngle * i / 6; Vec3 facing = attack.toward().scale(Math.cos(angle)).add(side.scale(Math.sin(angle)));
-                points.add(attack.from().add(facing.scale(definition.cleaveRadius())));
-                if (i == 0 || i == 12) { for (int k = 1; k <= 4; k++) { points.add(attack.from().add(facing.scale(definition.cleaveRadius() * k / 5))); } }
-            }
+    private static void explain(State state, ServerPlayer player, String key, Object... args) { if (state.explained.add(key + "|" + player.getUUID())) { InstanceMessages.chat(player, key, args); } }
+    /** Resolves the shown windup once. A dash stays open while it travels so an aborted one is also cleared. */
+    private void conclude(InstanceService.RuntimeRun run, DungeonEnemy boss, State state, CombatEffect.Kind outcome, int ticks) {
+        var shown = state.shown; if (shown == null) { return; }
+        var audience = audience(run, boss, shown.origin()); CombatEffects.send(audience, shown.as(outcome, ticks));
+        boolean dash = outcome == CombatEffect.Kind.IMPACT && ticks > 0; if (!dash) { state.shown = null; }
+        if (outcome != CombatEffect.Kind.IMPACT) { return; }
+        switch (shown.zone().shape()) {
+            case CONE -> CombatEffects.sound(audience, shown.origin(), "blast_rock", .9F, 1.2F, SoundEvents.PLAYER_ATTACK_SWEEP, 1.8F, .55F);
+            case CIRCLE -> CombatEffects.sound(audience, shown.origin(), "blast_rock", 1.8F, .85F, SoundEvents.GENERIC_EXPLODE, 1.4F, .7F);
+            case LANE -> CombatEffects.sound(audience, shown.origin(), "lunge", 1.8F, .75F, SoundEvents.RAVAGER_ATTACK, 1.8F, .7F);
         }
-        return points;
+    }
+    private void strike(InstanceService.RuntimeRun run, DungeonEnemy boss, ServerPlayer target) {
+        switch (GuardedBlow.strike(boss, target, (float) boss.getAttributeValue(Attributes.ATTACK_DAMAGE))) {
+            case HURT -> CombatEffects.sound(audience(run, boss, target.position()), target.getEyePosition(), "hit_heavy", 1.4F, .9F, null, 0, 0);
+            case BLOCKED -> GuardedBlow.show(audience(run, boss, target.position()), boss, target, CombatEffect.Style.BOSS);
+            case NOTHING -> {}
+        }
+    }
+    private List<ServerPlayer> audience(InstanceService.RuntimeRun run, DungeonEnemy boss, Vec3 at) {
+        var registration = run.record.managed.get(boss.getUUID());
+        return registration != null && boss.level() instanceof ServerLevel level ? encounters.inRoom(run, registration.room(), CombatEffects.audience(run, level, at)) : List.of();
     }
     private double chargeDistance(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, Vec3 from, Vec3 toward, double maximum) {
         double distance = 0;
@@ -202,7 +217,7 @@ public final class SentinelCombatService {
         return distance;
     }
     private boolean safeMovement(InstanceService.RuntimeRun run, int room, DungeonEnemy boss, Vec3 from, Vec3 to) {
-        if (from.distanceToSqr(to) > 1 + 1.0E-6) { return false; }
+        if (from.distanceToSqr(to) > SentinelCharge.RUN * SentinelCharge.RUN + 1.0E-6) { return false; }
         int samples = Math.max(1, (int) Math.ceil(from.distanceTo(to) * 4)); if (samples > 8) { return false; }
         for (int i = 0; i <= samples; i++) { if (!safePoint(run, room, boss, from.lerp(to, i / (double) samples))) { return false; } }
         return true;

@@ -37,7 +37,8 @@ public final class DungeonMarkerRenderer extends EntityRenderer<DungeonMarker> {
     @Override
     public void render(DungeonMarker entity, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         int variant = Mth.clamp(entity.variant(), 0, ICONS.length - 1);
-        float age = entity.tickCount + partial;
+        // Offset per marker: several in one room should not bob in lockstep.
+        float age = entity.tickCount + partial + (entity.getId() * 37 & 255);
         pose.pushPose();
         pose.translate(0, .45 + Math.sin(age * .08) * .08, 0);
         pose.mulPose(Axis.YP.rotationDegrees(age * (variant == 0 ? 2 : variant == 6 ? 1.4F : .7F)));

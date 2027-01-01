@@ -19,19 +19,25 @@ class SentinelCombatTest {
         assertTrue(cadence.recovery(SentinelStages.Phase.SECOND, Long.MAX_VALUE, definition) > 0);
     }
     @Test void chargeAdvancesOnlyOnceOnEveryContiguousTickAndCannotCatchUp() {
-        var charge = new SentinelCharge(100, 12, 6);
+        var charge = new SentinelCharge(100, 12, 6); double last = 0, step0 = 0;
         assertEquals(SentinelCharge.Outcome.NONE, charge.advance(99).outcome());
         for (int i = 0; i < 12; i++) {
             var step = charge.advance(100 + i);
             assertEquals(i == 11 ? SentinelCharge.Outcome.FINISHED : SentinelCharge.Outcome.MOVED, step.outcome());
-            assertEquals(i * .5, step.from(), 1.0E-8); assertEquals((i + 1) * .5, step.to(), 1.0E-8);
+            assertEquals(last, step.from(), 1.0E-8, "No gap and no overlap between two ticks"); double far = step.to() - step.from();
+            assertTrue(far > 0 && far >= step0 - 1.0E-8, "It never slows down"); assertTrue(far <= 6 / 12D * SentinelCharge.RUN + 1.0E-8); last = step.to(); step0 = far;
             assertEquals(SentinelCharge.Outcome.NONE, charge.advance(100 + i).outcome());
         }
-        assertEquals(SentinelCharge.Outcome.NONE, charge.advance(200).outcome());
+        assertEquals(6, last, 0, "The whole distance in the same twelve ticks"); assertEquals(SentinelCharge.Outcome.NONE, charge.advance(200).outcome());
         var missed = new SentinelCharge(50, 12, 6); missed.advance(50);
         var cancelled = missed.advance(52); assertEquals(SentinelCharge.Outcome.CANCELLED, cancelled.outcome());
-        assertEquals(.5, cancelled.to(), 1.0E-8); assertEquals(SentinelCharge.Outcome.CANCELLED, missed.advance(51).outcome());
+        assertEquals(6 * SentinelCharge.covered(1 / 12D), cancelled.to(), 1.0E-8); assertEquals(SentinelCharge.Outcome.CANCELLED, missed.advance(51).outcome());
         var stopped = new SentinelCharge(70, 12, 6); stopped.cancel(); assertEquals(SentinelCharge.Outcome.CANCELLED, stopped.advance(70).outcome());
+    }
+    @Test void aChargeGathersSpeedWithoutArrivingEarlierOrLater() {
+        assertEquals(0, SentinelCharge.covered(0)); assertEquals(1, SentinelCharge.covered(1)); assertEquals(.15, SentinelCharge.covered(1 / 3D), .01, "About a seventh of the way in the first third");
+        for (double time = 0; time <= 1; time += .01) { assertTrue(SentinelCharge.covered(time) <= time + 1.0E-9, "Never ahead of an even run"); assertEquals(time, SentinelCharge.reached(SentinelCharge.covered(time)), 1.0E-6); }
+        for (int ticks = 6; ticks <= 24; ticks++) { var charge = new SentinelCharge(0, ticks, ticks); double last = 0; for (int i = 0; i < ticks; i++) { var step = charge.advance(i); assertTrue(step.to() - step.from() <= SentinelCharge.RUN + 1.0E-8); last = step.to(); } assertEquals(ticks, last, 0); }
     }
     @Test void shapesMatchTheirFixedWarningAndDoNotExtendBehindTheSweptSegment() {
         var cadence = new SentinelCadence(12, 2, 35, 90); var definition = definition(cadence);
