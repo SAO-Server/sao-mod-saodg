@@ -1165,7 +1165,7 @@ public final class InstanceService {
         if (!worldJobUsed) { worldJobUsed = tickBackground(); }
         if (authoring != null) { authoring.tick(!worldJobUsed); }
         if (ticks % 200 == 0 && data.healthy()) {
-            try { checkpoint(); } catch (IOException error) { Saodg.LOGGER.error("SAODG checkpoint failed; admissions frozen", error); }
+            try { checkpoint(true); } catch (IOException error) { Saodg.LOGGER.error("SAODG checkpoint failed; admissions frozen", error); }
         }
     }
 
@@ -1684,13 +1684,15 @@ public final class InstanceService {
                         && Math.floorDiv(position.getZ(), r.stride()) == r.cell().z());
     }
 
-    public void checkpoint() throws IOException {
+    public void checkpoint() throws IOException { checkpoint(false); }
+
+    private void checkpoint(boolean periodic) throws IOException {
         assertThread();
         long started = System.nanoTime();
-        try { checkpointState(); }
+        try { checkpointState(periodic); }
         finally { recordTiming(TimingPhase.CHECKPOINT, System.nanoTime() - started); }
     }
-    private void checkpointState() throws IOException {
+    private void checkpointState(boolean periodic) throws IOException {
         ListTag records = new ListTag(); runs.values().forEach(r -> records.add(r.record.save())); data.state().put("runs", records);
         ListTag pending = new ListTag(); returns.values().forEach(r -> pending.add(r.copy())); data.state().put("returns", pending);
         ListTag leases = new ListTag();
@@ -1698,7 +1700,13 @@ public final class InstanceService {
             CompoundTag entry = new CompoundTag(); entry.putInt("slot", lease.slot()); entry.putString("state", lease.state().name());
             if (lease.runId() != null) { entry.putUUID("run", lease.runId()); } leases.add(entry);
         });
-        data.state().put("slots", leases); rewards.writeLedger(); data.checkpoint(); rewards.checkpointConfirmed(); reviews.checkpointConfirmed();
+        data.state().put("slots", leases);
+        rewards.writeLedger();
+        if (periodic) {
+            if (!data.periodicCheckpoint()) { return; }
+        } else { data.checkpoint(); }
+        rewards.checkpointConfirmed();
+        reviews.checkpointConfirmed();
     }
 
     public void stop() {
