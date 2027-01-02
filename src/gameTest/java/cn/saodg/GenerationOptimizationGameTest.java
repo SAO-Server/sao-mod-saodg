@@ -106,16 +106,16 @@ public final class GenerationOptimizationGameTest {
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @GameTest(template = "empty", timeoutTicks = 600)
     public static void latestBatchLoadsWithSafeMarkersAndReachableGraphVariants(GameTestHelper helper) {
         var runtime = InstanceService.require(helper.getLevel().getServer()); var snapshot = runtime.content();
-        var latest = snapshot.rooms().values().stream().filter(room -> room.id().startsWith("saodg:latest/")).toList();
-        helper.assertTrue(latest.size() == 20, "All twenty imported definitions must actually load");
+        var finalized = snapshot.rooms().values().stream().filter(room -> room.id().startsWith("saodg:finalized/")).toList();
+        helper.assertTrue(finalized.size() == 58, "All fifty-eight finalized definitions must actually load");
         var level = helper.getLevel().getServer().getLevel(InstanceServiceDimension.KEY);
-        for (var definition : latest) {
+        for (var definition : finalized) {
             var room = new Layout.PlacedRoom(0, definition.id(), definition.kind(), new Cell(0, 0), 0, definition.shape(), definition.ports());
             var states = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
-            for (var write : StructurePlacer.prepare(level, 0, new Layout(0, "latest-marker-check", List.of(room), List.of()), snapshot)) { states.put(write.position(), write.state()); }
+            for (var write : StructurePlacer.prepare(level, 0, new Layout(0, "finalized-marker-check", List.of(room), List.of()), snapshot)) { states.put(write.position(), write.state()); }
             var markers = new ArrayList<Point>(definition.spawns()); markers.add(definition.arrival());
             for (var marker : markers) {
                 var pos = StructurePlacer.world(0, room, definition, marker);
