@@ -1,10 +1,10 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "wood": "minecraft:block/polished_blackstone",
-    "metal": "minecraft:block/red_nether_bricks",
-    "gem": "minecraft:block/redstone_block",
-    "particle": "minecraft:block/red_nether_bricks"
+    "wood": "saodg:block/reward/crimson_body",
+    "metal": "saodg:block/reward/crimson_frame",
+    "gem": "saodg:block/reward/crimson_core",
+    "particle": "saodg:block/reward/crimson_frame"
   },
   "elements": [
     {

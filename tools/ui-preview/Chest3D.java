@@ -43,10 +43,12 @@ final class Chest3D {
             double ax = d.pts[1][0] - d.pts[0][0], ay = d.pts[1][1] - d.pts[0][1], bx = d.pts[3][0] - d.pts[0][0], by = d.pts[3][1] - d.pts[0][1];
             if (ax * by - ay * bx <= 1e-6) { continue; }
             BufferedImage tex = texture(d.face.texture); if (tex == null) { continue; }
-            double[] uv = d.face.uv; int u0 = (int) Math.floor(Math.min(uv[0], uv[2])), v0 = (int) Math.floor(Math.min(uv[1], uv[3]));
-            int uw = Math.max(1, (int) Math.ceil(Math.abs(uv[2] - uv[0]))), vh = Math.max(1, (int) Math.ceil(Math.abs(uv[3] - uv[1])));
-            u0 = Math.max(0, Math.min(u0, 15)); v0 = Math.max(0, Math.min(v0, 15));
-            BufferedImage sub = tex.getSubimage(u0, v0, Math.min(uw, 16 - u0), Math.min(vh, 16 - v0));
+            double scale = tex.getWidth() / 16.0;
+            double[] uv = d.face.uv; int u0 = (int) Math.floor(Math.min(uv[0], uv[2]) * scale), v0 = (int) Math.floor(Math.min(uv[1], uv[3]) * scale);
+            int uw = Math.max(1, (int) Math.ceil(Math.abs(uv[2] - uv[0]) * scale)), vh = Math.max(1, (int) Math.ceil(Math.abs(uv[3] - uv[1]) * scale));
+            int max = tex.getWidth() - 1;
+            u0 = Math.max(0, Math.min(u0, max)); v0 = Math.max(0, Math.min(v0, max));
+            BufferedImage sub = tex.getSubimage(u0, v0, Math.min(uw, tex.getWidth() - u0), Math.min(vh, tex.getHeight() - v0));
             Path2D clip = new Path2D.Double(); clip.moveTo(d.pts[0][0], d.pts[0][1]); for (int i = 1; i < 4; i++) { clip.lineTo(d.pts[i][0], d.pts[i][1]); } clip.closePath();
             var old = g.getTransform(); var oldClip = g.getClip();
             AffineTransform at = new AffineTransform(ax / sub.getWidth(), ay / sub.getWidth(), bx / sub.getHeight(), by / sub.getHeight(), d.pts[0][0], d.pts[0][1]);
@@ -62,9 +64,16 @@ final class Chest3D {
     static BufferedImage texture(String ref) {
         return TEXTURES.computeIfAbsent(ref, r -> {
             try {
-                String path = r.replace("minecraft:", "");
-                var img = ImageIO.read(textures.resolve("assets/minecraft/textures/" + path + ".png").toFile());
-                return img.getSubimage(0, 0, 16, 16); // animated strips: first frame
+                BufferedImage img;
+                if (r.startsWith("saodg:")) {
+                    String path = r.substring("saodg:".length());
+                    img = ImageIO.read(repo.resolve("src/main/resources/assets/saodg/textures/" + path + ".png").toFile());
+                } else {
+                    String path = r.replace("minecraft:", "");
+                    img = ImageIO.read(textures.resolve("assets/minecraft/textures/" + path + ".png").toFile());
+                }
+                int w = img.getWidth();
+                return img.getSubimage(0, 0, w, Math.min(w, img.getHeight())); // animated strips: first frame
             } catch (Exception e) { return null; }
         });
     }

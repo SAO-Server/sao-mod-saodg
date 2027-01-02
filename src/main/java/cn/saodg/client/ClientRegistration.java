@@ -10,6 +10,7 @@ import cn.saodg.platform.forge.SaodgNetwork;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.renderer.entity.ZombieRenderer;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
@@ -18,6 +19,8 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 /** Forge only discovers this subscriber on the physical client. */
 @Mod.EventBusSubscriber(modid = Saodg.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientRegistration {
+    private static final ResourceLocation END_GOLEM_TEXTURE = new ResourceLocation(Saodg.MOD_ID, "textures/entity/end_golem.png");
+    private static final ResourceLocation SENTINEL_TEXTURE = new ResourceLocation(Saodg.MOD_ID, "textures/entity/sentinel.png");
     public static final KeyMapping MENU = new KeyMapping("key.saodg.menu", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
             org.lwjgl.glfw.GLFW.GLFW_KEY_UNKNOWN, "key.categories.saodg");
     public static void registerConfiguration() {
@@ -39,7 +42,7 @@ public final class ClientRegistration {
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(SaodgRegistries.ARCHER.get(), net.minecraft.client.renderer.entity.SkeletonRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.BRUTE.get(), net.minecraft.client.renderer.entity.RavagerRenderer::new);
-        event.registerEntityRenderer(SaodgRegistries.END_GOLEM.get(), context -> new ScaledZombieRenderer(context, 3.1F, 1.2F));
+        event.registerEntityRenderer(SaodgRegistries.END_GOLEM.get(), context -> new ScaledZombieRenderer(context, 3.1F, 1.2F, END_GOLEM_TEXTURE));
         event.registerEntityRenderer(SaodgRegistries.WARDEN.get(), ZombieRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.ENEMY.get(), ZombieRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.DUELIST.get(), ZombieRenderer::new);
@@ -48,7 +51,7 @@ public final class ClientRegistration {
         event.registerEntityRenderer(SaodgRegistries.DUNGEON_KEY.get(), DungeonKeyRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.REWARD_CHEST_ENTITY.get(), DungeonRewardChestRenderer::new);
         event.registerEntityRenderer(SaodgRegistries.MATH_NPC.get(), net.minecraft.client.renderer.entity.VillagerRenderer::new);
-        event.registerEntityRenderer(SaodgRegistries.SENTINEL.get(), context -> new ScaledZombieRenderer(context, 1.25F, .75F));
+        event.registerEntityRenderer(SaodgRegistries.SENTINEL.get(), context -> new ScaledZombieRenderer(context, 1.25F, .75F, SENTINEL_TEXTURE));
     }
     private ClientRegistration() {}
 }

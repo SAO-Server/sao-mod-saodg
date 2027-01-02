@@ -1,8 +1,10 @@
 {
   "ambientocclusion": false,
-  "textures": { "portal": "minecraft:block/nether_portal", "particle": "minecraft:block/nether_portal" },
+  "render_type": "minecraft:translucent",
+  "textures": { "portal": "saodg:block/blood_portal", "particle": "saodg:block/blood_portal" },
   "elements": [{
     "from": [0, 0, 7], "to": [16, 16, 9],
+    "shade": false,
     "faces": {
       "north": { "texture": "#portal" }, "south": { "texture": "#portal" },
       "east": { "texture": "#portal" }, "west": { "texture": "#portal" },

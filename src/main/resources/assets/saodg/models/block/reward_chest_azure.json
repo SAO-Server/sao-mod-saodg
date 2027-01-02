@@ -1,10 +1,10 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "wood": "minecraft:block/deepslate_tiles",
-    "metal": "minecraft:block/diamond_block",
-    "gem": "minecraft:block/sea_lantern",
-    "particle": "minecraft:block/diamond_block"
+    "wood": "saodg:block/reward/azure_body",
+    "metal": "saodg:block/reward/azure_frame",
+    "gem": "saodg:block/reward/azure_core",
+    "particle": "saodg:block/reward/azure_frame"
   },
   "elements": [
     {

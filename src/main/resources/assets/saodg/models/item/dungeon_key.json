@@ -1,9 +1,9 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "gold": "minecraft:block/gold_block",
-    "particle": "minecraft:block/gold_block",
-    "gem": "minecraft:block/sea_lantern"
+    "gold": "saodg:item/dungeon_key_gold",
+    "particle": "saodg:item/dungeon_key_gold",
+    "gem": "saodg:item/dungeon_key_gem"
   },
   "elements": [
     {
@@ -243,21 +243,27 @@
       ],
       "faces": {
         "north": {
+          "uv": [0, 0, 16, 16],
           "texture": "#gem"
         },
         "south": {
+          "uv": [0, 0, 16, 16],
           "texture": "#gem"
         },
         "east": {
+          "uv": [0, 0, 16, 16],
           "texture": "#gem"
         },
         "west": {
+          "uv": [0, 0, 16, 16],
           "texture": "#gem"
         },
         "up": {
+          "uv": [0, 0, 16, 16],
           "texture": "#gem"
         },
         "down": {
+          "uv": [0, 0, 16, 16],
           "texture": "#gem"
         }
       }

@@ -1,10 +1,10 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "wood": "minecraft:block/obsidian",
-    "metal": "minecraft:block/purpur_block",
-    "gem": "minecraft:block/amethyst_block",
-    "particle": "minecraft:block/purpur_block"
+    "wood": "saodg:block/reward/treasured_body",
+    "metal": "saodg:block/reward/treasured_frame",
+    "gem": "saodg:block/reward/treasured_core",
+    "particle": "saodg:block/reward/treasured_frame"
   },
   "elements": [
     {
