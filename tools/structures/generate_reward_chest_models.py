@@ -1,14 +1,14 @@
-"""Author the five reward cases with vanilla block textures, including hinged open variants."""
+"""Author the five reward cases with custom SAO reward textures, including hinged open variants."""
 import json
 from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parents[2] / "src/main/resources/assets/saodg"
 TIERS = [
-    ("common", 2, 3, 10, "quartz_block_bottom", "iron_block", "white_concrete"),
-    ("fine", 1.5, 2, 11, "dark_oak_planks", "emerald_block", "emerald_block"),
-    ("treasured", 1, 1.5, 12, "obsidian", "purpur_block", "amethyst_block"),
-    ("crimson", .5, 1, 13, "polished_blackstone", "red_nether_bricks", "redstone_block"),
-    ("azure", 0, .5, 14, "deepslate_tiles", "diamond_block", "sea_lantern"),
+    ("common", 2, 3, 10, "saodg:block/reward/common_body", "saodg:block/reward/common_frame", "saodg:block/reward/common_core"),
+    ("fine", 1.5, 2, 11, "saodg:block/reward/fine_body", "saodg:block/reward/fine_frame", "saodg:block/reward/fine_core"),
+    ("treasured", 1, 1.5, 12, "saodg:block/reward/treasured_body", "saodg:block/reward/treasured_frame", "saodg:block/reward/treasured_core"),
+    ("crimson", .5, 1, 13, "saodg:block/reward/crimson_body", "saodg:block/reward/crimson_frame", "saodg:block/reward/crimson_core"),
+    ("azure", 0, .5, 14, "saodg:block/reward/azure_body", "saodg:block/reward/azure_frame", "saodg:block/reward/azure_core"),
 ]
 
 
@@ -57,8 +57,8 @@ def model(rank, config, opened):
         box([1, 2, 4], [2, height - 4, 12], "gem")
         box([14, 2, 4], [15, height - 4, 12], "gem")
     return {"parent": "minecraft:block/block", "textures": {
-        "wood": "minecraft:block/" + wood, "metal": "minecraft:block/" + metal,
-        "gem": "minecraft:block/" + gem, "particle": "minecraft:block/" + metal}, "elements": elements}
+        "wood": wood, "metal": metal,
+        "gem": gem, "particle": metal}, "elements": elements}
 
 
 def main():

@@ -1,10 +1,10 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "wood": "minecraft:block/dark_oak_planks",
-    "metal": "minecraft:block/emerald_block",
-    "gem": "minecraft:block/emerald_block",
-    "particle": "minecraft:block/emerald_block"
+    "wood": "saodg:block/reward/fine_body",
+    "metal": "saodg:block/reward/fine_frame",
+    "gem": "saodg:block/reward/fine_core",
+    "particle": "saodg:block/reward/fine_frame"
   },
   "elements": [
     {
