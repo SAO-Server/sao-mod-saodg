@@ -27,7 +27,10 @@ public final class FtbMixinPlugin implements IMixinConfigPlugin {
                 byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
                 boolean match = bytes.length <= 2 * 1024 * 1024 && FtbServerDtoGuard.HASH.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
                 dtoStatus = match ? "BINARY_MATCH_UNVERIFIED" : "UNSUPPORTED_BINARY"; return match;
-            } catch (Exception error) { dtoStatus = "BINARY_LOOKUP_FAILED"; return false; }
+            } catch (Exception error) {
+                org.slf4j.LoggerFactory.getLogger("SAODG-FTB").warn("SAODG FTB server DTO binary lookup failed for {}", name, error);
+                dtoStatus = "BINARY_LOOKUP_FAILED"; return false;
+            }
         }
         if (!TARGET.equals(name)) { return false; }
         try (var input = getClass().getClassLoader().getResourceAsStream(name.replace('.', '/') + ".class")) {
@@ -35,7 +38,10 @@ public final class FtbMixinPlugin implements IMixinConfigPlugin {
             byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
             boolean match = bytes.length <= 2 * 1024 * 1024 && HASH.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
             status = match ? "BINARY_MATCH_UNVERIFIED" : "UNSUPPORTED_BINARY"; return match;
-        } catch (Exception error) { status = "BINARY_LOOKUP_FAILED"; return false; }
+        } catch (Exception error) {
+            org.slf4j.LoggerFactory.getLogger("SAODG-FTB").warn("SAODG FTB mixin binary lookup failed for {}", name, error);
+            status = "BINARY_LOOKUP_FAILED"; return false;
+        }
     }
     @Override public void acceptTargets(Set<String> mine, Set<String> others) {}
     @Override public List<String> getMixins() { return null; }

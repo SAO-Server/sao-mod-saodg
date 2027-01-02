@@ -15,7 +15,7 @@ import java.util.WeakHashMap;
 
 /** Native ticking/pickup bridge. Unknown projectiles in a dungeon stay intact while authority is unavailable. */
 public final class ProjectileHooks {
-    private static final Set<Projectile> WARNED = java.util.Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<Projectile> WARNED = java.util.Collections.newSetFromMap(java.util.Collections.synchronizedMap(new WeakHashMap<>()));
     public static void ownerAssigned(Projectile projectile, Entity parent) {
         if (!(projectile.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) { return; }
         var service = InstanceService.find(level.getServer()); if (service == null) { return; }

@@ -16,23 +16,27 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Instance-specific effect gates. Native professions remain the owners of costs, cooldowns and social selection. */
 public final class SaoSkillHooks {
     private record Origin(UUID run, String dimension) {}
     private record Queued(UUID caster, Origin origin, String family, Vec3 point, cn.saodg.application.SkillAreaPolicy.Anchor anchor) {}
-    private static final Map<MinecraftServer, Map<String, Map<UUID, Origin>>> ACTIVE = new WeakHashMap<>();
-    private static final Map<MinecraftServer, IdentityHashMap<Object, Queued>> QUEUES = new WeakHashMap<>();
-    private static final Map<MinecraftServer, Set<String>> OBSERVED = new WeakHashMap<>();
-    private static final Map<MinecraftServer, Map<UUID, Integer>> MOVEMENT_NOTICE = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Map<String, Map<UUID, Origin>>> ACTIVE = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<MinecraftServer, Map<Object, Queued>> QUEUES = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<MinecraftServer, Set<String>> OBSERVED = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<MinecraftServer, Map<UUID, Integer>> MOVEMENT_NOTICE = Collections.synchronizedMap(new WeakHashMap<>());
     private record TargetTag(UUID actor, java.lang.ref.WeakReference<LivingEntity> target) {}
     private static final class TagBatch {
         int tick; final IdentityHashMap<CompoundTag, TargetTag> targets = new IdentityHashMap<>();
         TagBatch(int tick) { this.tick = tick; }
     }
-    private static final Map<MinecraftServer, TagBatch> TARGET_TAGS = new WeakHashMap<>();
-    private static void observed(ServerPlayer player, String action) { OBSERVED.computeIfAbsent(player.server, ignored -> new HashSet<>()).add(action); }
-    public static String health(MinecraftServer server) { return OBSERVED.getOrDefault(server, Set.of()).isEmpty() ? "UNOBSERVED" : "OBSERVED_UNVERIFIED:" + new TreeSet<>(OBSERVED.get(server)); }
+    private static final Map<MinecraftServer, TagBatch> TARGET_TAGS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static void observed(ServerPlayer player, String action) { OBSERVED.computeIfAbsent(player.server, ignored -> ConcurrentHashMap.newKeySet()).add(action); }
+    public static String health(MinecraftServer server) {
+        var seen = OBSERVED.get(server);
+        return seen == null || seen.isEmpty() ? "UNOBSERVED" : "OBSERVED_UNVERIFIED:" + new TreeSet<>(seen);
+    }
     private static boolean scoped(Entity entity) { return InstanceServiceDimension.isDungeon(entity.level().dimension()) || SaodgApi.isManaged(entity); }
     private static Origin origin(ServerPlayer player) { return new Origin(SaodgApi.runId(player), player.level().dimension().location().toString()); }
     private static boolean same(Origin origin, ServerPlayer player) {
@@ -44,7 +48,7 @@ public final class SaoSkillHooks {
     public static void started(ServerPlayer player, String family) {
         if (!player.server.isSameThread()) { return; }
         observed(player, family);
-        var value = origin(player); ACTIVE.computeIfAbsent(player.server, ignored -> new HashMap<>()).computeIfAbsent(family, ignored -> new HashMap<>()).put(player.getUUID(), value);
+        var value = origin(player); ACTIVE.computeIfAbsent(player.server, ignored -> new ConcurrentHashMap<>()).computeIfAbsent(family, ignored -> new ConcurrentHashMap<>()).put(player.getUUID(), value);
         var root = player.getPersistentData();
         if (root.contains(Player.PERSISTED_NBT_TAG) && !root.contains(Player.PERSISTED_NBT_TAG, Tag.TAG_COMPOUND)) { return; }
         var persisted = root.getCompound(Player.PERSISTED_NBT_TAG);
@@ -72,19 +76,27 @@ public final class SaoSkillHooks {
     public static boolean queued(ServerPlayer player, Object record, String family) {
         return queuedAt(player, record, family, null);
     }
+    private static Queued queuedEntry(MinecraftServer server, Object record) {
+        var entries = QUEUES.get(server);
+        return entries == null ? null : entries.get(record);
+    }
     public static boolean queuedAt(ServerPlayer player, Object record, String family, Vec3 point) {
         if (!cast(player)) { return false; }
-        var entries = QUEUES.computeIfAbsent(player.server, ignored -> new IdentityHashMap<>());
-        if (entries.size() >= 4096) { return !scoped(player); }
-        entries.put(record, new Queued(player.getUUID(), origin(player), family, point, point == null ? null : cn.saodg.application.SkillAreaPolicy.captureContact(player, point))); return true;
+        var entries = QUEUES.computeIfAbsent(player.server, ignored -> Collections.synchronizedMap(new IdentityHashMap<>()));
+        synchronized (entries) {
+            if (entries.size() >= 4096) { return !scoped(player); }
+            entries.put(record, new Queued(player.getUUID(), origin(player), family, point, point == null ? null : cn.saodg.application.SkillAreaPolicy.captureContact(player, point))); return true;
+        }
     }
     public static void replaced(MinecraftServer server, Object previous, Object next) {
         var entries = QUEUES.get(server); if (entries == null) { return; }
-        var origin = entries.remove(previous); if (origin != null) { entries.put(next, origin); }
+        synchronized (entries) {
+            var origin = entries.remove(previous); if (origin != null) { entries.put(next, origin); }
+        }
     }
     public static void removed(MinecraftServer server, Object record) { var entries = QUEUES.get(server); if (entries != null) { entries.remove(record); } }
     public static boolean queuedAllowed(MinecraftServer server, Object record, ServerPlayer fallback) {
-        var entry = QUEUES.getOrDefault(server, new IdentityHashMap<>()).get(record);
+        var entry = queuedEntry(server, record);
         var player = entry == null ? fallback : server.getPlayerList().getPlayer(entry.caster());
         boolean knownRecord = record instanceof cn.saodg.integration.sao.mixin.SaoFireShotAccess || record instanceof cn.saodg.integration.sao.mixin.SaoTotemAccess;
         return player != null && (entry == null ? !scoped(player) && !knownRecord : player.server.isSameThread()
@@ -93,35 +105,37 @@ public final class SaoSkillHooks {
                 && (entry.origin().run() == null ? !scoped(player) : entry.anchor() != null && cn.saodg.application.SkillAreaPolicy.usableReleased(player, entry.anchor())));
     }
     public static void selectQueued(ServerPlayer player, Object record, Vec3 nativePoint, boolean supportTargets) {
-        var entry = QUEUES.getOrDefault(player.server, new IdentityHashMap<>()).get(record);
+        var entry = queuedEntry(player.server, record);
         var anchor = queuedPointAllowed(player, record, nativePoint) ? entry.anchor() : null;
         cn.saodg.application.SkillAreaPolicy.selectReleased(player, anchor, supportTargets);
     }
     public static boolean queuedPointAllowed(ServerPlayer player, Object record, Vec3 point) {
-        var entry = QUEUES.getOrDefault(player.server, new IdentityHashMap<>()).get(record);
+        var entry = queuedEntry(player.server, record);
         return entry != null && entry.caster().equals(player.getUUID()) && queuedAllowed(player.server, record, player)
                 && entry.point() != null && entry.point().distanceToSqr(point) < .000001;
     }
     public static boolean queuedOwnerAllowed(ServerPlayer player, Object record) {
-        var entry = QUEUES.getOrDefault(player.server, new IdentityHashMap<>()).get(record);
+        var entry = queuedEntry(player.server, record);
         return entry != null && entry.caster().equals(player.getUUID()) && queuedAllowed(player.server, record, player);
     }
     public static boolean followingQueuedAllowed(ServerPlayer player, Object record) {
         return followingQueuedAllowed(player, record, "guardian");
     }
     public static boolean followingQueuedAllowed(ServerPlayer player, Object record, String family) {
-        var entry = QUEUES.getOrDefault(player.server, new IdentityHashMap<>()).get(record);
+        var entry = queuedEntry(player.server, record);
         if (entry == null || !entry.family().equals(family) || !entry.caster().equals(player.getUUID()) || entry.point() != null || !player.server.isSameThread()
                 || player.server.getPlayerList().getPlayer(player.getUUID()) != player || !player.isAlive() || player.isSpectator()) { return false; }
         if (!Objects.equals(entry.origin().run(), SaodgApi.runId(player))) { return false; }
         return entry.origin().run() == null ? !scoped(player) : entry.origin().dimension().equals(player.level().dimension().location().toString())
                 && cn.saodg.application.SkillAreaPolicy.captureReleased(player, player.position()) != null;
     }
-    public static boolean queueCapacity(MinecraftServer server) { return QUEUES.getOrDefault(server, new IdentityHashMap<>()).size() < 4096; }
+    public static boolean queueCapacity(MinecraftServer server) { var entries = QUEUES.get(server); return entries == null || entries.size() < 4096; }
     public static void prune(MinecraftServer server, String family, Collection<?> live) {
         var entries = QUEUES.get(server); if (entries == null) { return; }
         Set<Object> retained = Collections.newSetFromMap(new IdentityHashMap<>()); retained.addAll(live);
-        entries.entrySet().removeIf(entry -> entry.getValue().family().equals(family) && !retained.contains(entry.getKey()));
+        synchronized (entries) {
+            entries.entrySet().removeIf(entry -> entry.getValue().family().equals(family) && !retained.contains(entry.getKey()));
+        }
     }
     private static boolean self(ServerPlayer player) {
         if (!cn.saodg.application.SkillAreaPolicy.permitsNewAction(player)) { return false; }
@@ -158,19 +172,25 @@ public final class SaoSkillHooks {
         var data = target.getPersistentData();
         if (!SaodgApi.canHarm(source, target)) { return data.copy(); }
         var batch = TARGET_TAGS.computeIfAbsent(source.server, ignored -> new TagBatch(source.server.getTickCount()));
-        if (batch.tick != source.server.getTickCount()) { batch.targets.clear(); batch.tick = source.server.getTickCount(); }
-        if (batch.targets.size() >= 4096 && !batch.targets.containsKey(data)) { return data.copy(); }
-        batch.targets.put(data, new TargetTag(source.getUUID(), new java.lang.ref.WeakReference<>(target))); return data;
+        synchronized (batch) {
+            if (batch.tick != source.server.getTickCount()) { batch.targets.clear(); batch.tick = source.server.getTickCount(); }
+            if (batch.targets.size() >= 4096 && !batch.targets.containsKey(data)) { return data.copy(); }
+            batch.targets.put(data, new TargetTag(source.getUUID(), new java.lang.ref.WeakReference<>(target))); return data;
+        }
     }
     public static boolean bindTargetTag(ServerPlayer source, CompoundTag data, String family) {
         var batch = TARGET_TAGS.get(source.server);
-        var proof = batch == null || batch.tick != source.server.getTickCount() ? null : batch.targets.get(data);
+        TargetTag proof;
+        if (batch == null) { proof = null; }
+        else { synchronized (batch) { proof = batch.tick != source.server.getTickCount() ? null : batch.targets.get(data); } }
         var target = proof == null ? null : proof.target().get();
         return target != null && proof.actor().equals(source.getUUID()) && target.getPersistentData() == data && bindEffect(source, target, family);
     }
     public static boolean boundTargetTag(ServerPlayer source, CompoundTag data, String family) {
         var batch = TARGET_TAGS.get(source.server);
-        var proof = batch == null || batch.tick != source.server.getTickCount() ? null : batch.targets.get(data);
+        TargetTag proof;
+        if (batch == null) { proof = null; }
+        else { synchronized (batch) { proof = batch.tick != source.server.getTickCount() ? null : batch.targets.get(data); } }
         var target = proof == null ? null : proof.target().get();
         return target == null ? !scoped(source) : proof.actor().equals(source.getUUID()) && target.getPersistentData() == data && boundEffect(target, family);
     }
@@ -206,7 +226,7 @@ public final class SaoSkillHooks {
         Vec3 destination = new Vec3(x, y, z);
         if (!(cast(source) || released && cn.saodg.application.SkillAreaPolicy.releasedAction(source)) || !SkillMovementPolicy.allows(source, destination, true)) {
             if (scoped(source)) {
-                var notices = MOVEMENT_NOTICE.computeIfAbsent(source.server, ignored -> new HashMap<>()); int now = source.server.getTickCount();
+                var notices = MOVEMENT_NOTICE.computeIfAbsent(source.server, ignored -> new ConcurrentHashMap<>()); int now = source.server.getTickCount();
                 if (now - notices.getOrDefault(source.getUUID(), Integer.MIN_VALUE / 2) >= 40) { notices.put(source.getUUID(), now); source.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.skill.movement_blocked")); }
             }
             return;
@@ -218,7 +238,7 @@ public final class SaoSkillHooks {
         ACTIVE.remove(server); QUEUES.remove(server); OBSERVED.remove(server); MOVEMENT_NOTICE.remove(server); TARGET_TAGS.remove(server);
         if (SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.Professions").startsWith("BINARY_MATCH")) {
             try { Class.forName("cn.blockforge.generated.mod1cab0b39.Professions", false, SaoSkillHooks.class.getClassLoader()).getMethod("clear").invoke(null); }
-            catch (ReflectiveOperationException | LinkageError ignored) { /* Optional native lifecycle; unavailable is never reported as verified. */ }
+            catch (ReflectiveOperationException | LinkageError error) { cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG optional native Professions.clear unavailable on server stop", error); }
         }
     }
     private SaoSkillHooks() {}

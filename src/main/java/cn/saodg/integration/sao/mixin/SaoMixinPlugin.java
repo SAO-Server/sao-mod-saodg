@@ -76,7 +76,10 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
                 SaoHookStatus.binary(targetClassName, "UNSUPPORTED_BINARY"); return false;
             }
             SaoHookStatus.binary(targetClassName, "BINARY_MATCH_HOOKS_UNOBSERVED"); return true;
-        } catch (Exception error) { SaoHookStatus.binary(targetClassName, "BINARY_LOOKUP_FAILED"); return false; }
+        } catch (Exception error) {
+            org.slf4j.LoggerFactory.getLogger("SAODG-SAO").warn("SAODG SAO mixin binary lookup failed for {}", targetClassName, error);
+            SaoHookStatus.binary(targetClassName, "BINARY_LOOKUP_FAILED"); return false;
+        }
     }
     @Override public void acceptTargets(Set<String> mine, Set<String> others) {}
     @Override public List<String> getMixins() { return null; }
@@ -103,6 +106,9 @@ public final class SaoMixinPlugin implements IMixinConfigPlugin {
             if (input == null) { return false; }
             byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
             return bytes.length <= 2 * 1024 * 1024 && hash.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
-        } catch (Exception error) { return false; }
+        } catch (Exception error) {
+            org.slf4j.LoggerFactory.getLogger("SAODG-SAO").debug("SAODG SAO owner binary match failed for {}", owner, error);
+            return false;
+        }
     }
 }

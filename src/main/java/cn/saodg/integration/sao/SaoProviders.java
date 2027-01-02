@@ -134,7 +134,10 @@ public final class SaoProviders implements PlayerProfileProvider, PartyProvider 
                 if (candidate == null) { unresolved++; } else { online.add(candidate.getUUID()); }
             }
             return Query.known(new Party(team.getName(), online, unresolved, false));
-        } catch (ReflectiveOperationException | RuntimeException error) { return Query.unknown(Query.Status.ERROR, "saodg.integration.query_failed"); }
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG SAO party query failed for player {}", id, error);
+            return Query.unknown(Query.Status.ERROR, "saodg.integration.query_failed");
+        }
     }
     public CompoundTag profileTag(UUID id) {
         Profile value = profile(id); CompoundTag tag = new CompoundTag(); tag.putString("level_status", value.level().status().name());

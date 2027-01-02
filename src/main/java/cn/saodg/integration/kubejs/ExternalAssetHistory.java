@@ -28,13 +28,19 @@ final class ExternalAssetHistory {
             if (raw != null && !(raw instanceof CompoundTag)) { return true; }
             if (hasReceipt((CompoundTag) raw)) { return true; }
         } catch (NoSuchMethodException absent) { /* Optional engine removed: inspect its retained player-file data below. */ }
-        catch (ReflectiveOperationException | RuntimeException | LinkageError unreadable) { return true; }
+        catch (ReflectiveOperationException | RuntimeException | LinkageError unreadable) {
+            cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG KubeJS persistent data inspection failed for player {}; requiring external asset fence", player.getUUID(), unreadable);
+            return true;
+        }
         try {
             var file = PlayerSaveBarrier.nativeFiles(player.server).read(player.getUUID());
             if (file != null && (!file.hasUUID("UUID") || !file.getUUID("UUID").equals(player.getUUID()))) { return true; }
             return fromFile(file);
         }
-        catch (Exception | LinkageError unreadable) { return true; }
+        catch (Exception | LinkageError unreadable) {
+            cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG player file external asset history inspection failed for player {}; requiring external asset fence", player.getUUID(), unreadable);
+            return true;
+        }
     }
     private ExternalAssetHistory() {}
 }

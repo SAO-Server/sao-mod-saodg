@@ -21,7 +21,10 @@ public final class FurnitureMixinPlugin implements IMixinConfigPlugin {
             if (input == null) { return false; }
             byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
             return bytes.length <= 2 * 1024 * 1024 && HASH.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
-        } catch (Exception unavailable) { return false; }
+        } catch (Exception unavailable) {
+            org.slf4j.LoggerFactory.getLogger("SAODG-PFM").debug("SAODG PFM binary check failed for {}", SOURCE, unavailable);
+            return false;
+        }
     }
     @Override public void acceptTargets(Set<String> mine, Set<String> others) {}
     @Override public List<String> getMixins() { return null; }

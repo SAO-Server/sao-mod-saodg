@@ -92,8 +92,12 @@ public final class AdminConfigService {
             data = snapshot(player.createCommandSourceStack(), status);
         } catch (RuntimeException error) {
             String status = error.getMessage() != null && error.getMessage().startsWith("saodg.") ? error.getMessage() : "saodg.config.invalid";
+            if ("saodg.config.invalid".equals(status)) { Saodg.LOGGER.debug("SAODG admin config request failed for player {}", player.getUUID(), error); }
             try { data = snapshot(player.createCommandSourceStack(), status); }
-            catch (RuntimeException denied) { data = new CompoundTag(); data.putBoolean("permitted", false); data.putString("status", "saodg.config.denied"); }
+            catch (RuntimeException denied) {
+                Saodg.LOGGER.debug("SAODG admin config snapshot denied for player {}", player.getUUID(), denied);
+                data = new CompoundTag(); data.putBoolean("permitted", false); data.putString("status", "saodg.config.denied");
+            }
         }
         SaodgNetwork.send(player, new AdminConfigView(request.request(), false, data));
     }

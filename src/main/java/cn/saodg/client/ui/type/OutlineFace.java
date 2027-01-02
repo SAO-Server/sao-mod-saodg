@@ -67,7 +67,10 @@ public final class OutlineFace {
             ByteArrayOutputStream out = new ByteArrayOutputStream(64 << 10); byte[] buffer = new byte[32 << 10];
             while (!inflater.finished()) { int n = inflater.inflate(buffer); if (n == 0 && (inflater.needsInput() || inflater.needsDictionary())) { break; } out.write(buffer, 0, n); }
             raw = out.toByteArray();
-        } catch (DataFormatException e) { raw = new byte[0]; }
+        } catch (DataFormatException e) {
+            com.mojang.logging.LogUtils.getLogger().warn("SAODG outline font block {} decompression failed", b, e);
+            raw = new byte[0];
+        }
         finally { inflater.end(); }
         int[] s = new int[block]; int p = 0;
         for (int i = 0; i < block && p < raw.length; i++) { at = p; int length = var(raw); s[i] = at; p = at + length; }

@@ -38,7 +38,10 @@ public final class TaczMixinPlugin implements IMixinConfigPlugin {
             byte[] bytes = input.readNBytes(2 * 1024 * 1024 + 1);
             boolean match = bytes.length <= 2 * 1024 * 1024 && expected.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
             STATUS.put(name, match ? applied(name) ? "HOOKS_APPLIED_UNVERIFIED" : "BINARY_MATCH_UNVERIFIED" : "UNSUPPORTED_BINARY"); BINARY.put(name, match); return match;
-        } catch (Exception error) { STATUS.put(name, "BINARY_LOOKUP_FAILED"); return false; }
+        } catch (Exception error) {
+            org.slf4j.LoggerFactory.getLogger("SAODG-TACZ").warn("SAODG TACZ mixin binary lookup failed for {}", name, error);
+            STATUS.put(name, "BINARY_LOOKUP_FAILED"); return false;
+        }
     }
     @Override public void onLoad(String mixinPackage) { HASHES.keySet().forEach(TaczMixinPlugin::matches); }
     @Override public String getRefMapperConfig() { return null; }

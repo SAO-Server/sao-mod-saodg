@@ -32,7 +32,10 @@ public final class SaoRangedItems {
     private static boolean matches(Class<?> type, String expected) {
         try (var input = type.getResourceAsStream("/" + type.getName().replace('.', '/') + ".class")) {
             return input != null && HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(input.readAllBytes())).equals(expected);
-        } catch (Exception | LinkageError error) { return false; }
+        } catch (Exception | LinkageError error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG native bow binary check failed for {}", type.getName(), error);
+            return false;
+        }
     }
     private SaoRangedItems() {}
 }

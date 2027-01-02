@@ -7,10 +7,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Server-scoped transaction leases; read by packet and pre-drop hooks before mutation. */
 public final class AssetGuard {
-    private static final Map<MinecraftServer, Map<UUID, UUID>> LOCKS = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Map<UUID, UUID>> LOCKS = Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<IdentityHashMap<ServerPlayer, Integer>> WRITERS = ThreadLocal.withInitial(IdentityHashMap::new);
 
     /** A synchronous native writer must finish before a nested request can capture an asset baseline. */
@@ -36,7 +37,7 @@ public final class AssetGuard {
     public static void lock(MinecraftServer server, UUID player, UUID operation) {
         if (!server.isSameThread()) { throw new IllegalStateException("asset guard must run on server thread"); }
         if (writing(server, player)) { throw new IllegalStateException("saodg.reward.busy"); }
-        UUID existing = LOCKS.computeIfAbsent(server, ignored -> new HashMap<>()).putIfAbsent(player, operation);
+        UUID existing = LOCKS.computeIfAbsent(server, ignored -> new ConcurrentHashMap<>()).putIfAbsent(player, operation);
         if (existing != null && !existing.equals(operation)) { throw new IllegalStateException("player has an unconfirmed asset operation"); }
     }
     public static void unlock(MinecraftServer server, UUID player, UUID operation) {
@@ -67,5 +68,6 @@ public final class AssetGuard {
     public static boolean denyContainer(Player player, int slot, ClickType type) {
         return frozen(player) || (denyDrop(player) && (type == ClickType.THROW || slot == -999));
     }
+    public static void stopped(MinecraftServer server) { LOCKS.remove(server); WRITERS.remove(); }
     private AssetGuard() {}
 }

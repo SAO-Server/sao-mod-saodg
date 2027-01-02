@@ -48,7 +48,10 @@ public final class SaoExperiencePort implements NativeExperiencePort {
                     if (maximum > 0) { patched = true; found = "saodg:sao_xp_curve_v2_" + maximum; }
                 }
             }
-        } catch (Exception ignored) { found = ""; maximum = 0; }
+        } catch (Exception error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG native XP owner probe unavailable", error);
+            found = ""; maximum = 0;
+        }
         owner = found; cap = maximum; curveV2 = patched;
     }
     private static boolean combatCurve(IModFileInfo combat, IModFileInfo fixes,
@@ -103,7 +106,12 @@ public final class SaoExperiencePort implements NativeExperiencePort {
     public String readiness(ServerPlayer player) {
         if (cn.saodg.platform.forge.AssetGuard.frozen(player)) { return "saodg.native_xp.unconfirmed"; }
         try { initialize(player); return ""; }
-        catch (RuntimeException error) { return error.getMessage() != null && error.getMessage().startsWith("saodg.") ? error.getMessage() : "saodg.native_xp.owner_unavailable"; }
+        catch (RuntimeException error) {
+            String message = error.getMessage();
+            if (message != null && message.startsWith("saodg.")) { return message; }
+            cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG native XP readiness check failed for player {}", player.getUUID(), error);
+            return "saodg.native_xp.owner_unavailable";
+        }
     }
     private static CompoundTag compound(CompoundTag tag, String key) {
         if (tag.contains(key) && !tag.contains(key, Tag.TAG_COMPOUND)) { throw new IllegalStateException("saodg.native_xp.conflict"); }

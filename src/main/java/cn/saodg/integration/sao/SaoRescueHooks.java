@@ -9,14 +9,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Observes the native success branch; it never calls tryDown, heals, or awards native coins. */
 public final class SaoRescueHooks {
-    private static final Map<MinecraftServer, String> OBSERVED = new WeakHashMap<>();
-    private static final Map<MinecraftServer, Map<UUID, Integer>> SUCCESSES = new WeakHashMap<>();
+    private static final Map<MinecraftServer, String> OBSERVED = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<MinecraftServer, Map<UUID, Integer>> SUCCESSES = Collections.synchronizedMap(new WeakHashMap<>());
     private record FinalDeath(ServerPlayer player, DamageSource source, UUID run) {}
     private static final ThreadLocal<FinalDeath> FINAL_DEATH = new ThreadLocal<>();
     public static String health(MinecraftServer server) { return OBSERVED.getOrDefault(server, SaoHookStatus.binary("cn.blockforge.generated.mod1cab0b39.SocialSystem")); }
@@ -35,7 +37,7 @@ public final class SaoRescueHooks {
             if (helper != null && service != null) {
                 service.encounters().candidateRescue(helper, rescued);
                 if (service.ownerOf(rescued) != null && SaodgApi.canSupport(helper, rescued)) {
-                    var successes = SUCCESSES.computeIfAbsent(rescued.server, ignored -> new java.util.HashMap<>());
+                    var successes = SUCCESSES.computeIfAbsent(rescued.server, ignored -> new ConcurrentHashMap<>());
                     successes.values().removeIf(tick -> tick != rescued.server.getTickCount());
                     successes.put(rescued.getUUID(), rescued.server.getTickCount());
                 }
@@ -71,5 +73,6 @@ public final class SaoRescueHooks {
         var service = InstanceService.find(context.player().server);
         return service != null && context.run().equals(service.ownerOf(entity));
     }
+    public static void stopped(MinecraftServer server) { OBSERVED.remove(server); SUCCESSES.remove(server); FINAL_DEATH.remove(); }
     private SaoRescueHooks() {}
 }

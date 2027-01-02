@@ -561,10 +561,10 @@ public final class InstanceService {
         companions.followTeleport(run, player, room);
     }
 
-    /** Development completion archives scores, never claims that economic rewards were paid. */
+    /** Production boss-completion handler: archives scores, prepares personal offers when enabled, and enters SETTLING. */
     public void completePrototype(RuntimeRun run, cn.saodg.domain.score.Score score) throws IOException {
         assertThread();
-        if (run.record.phase != RunPhase.BOSS_ACTIVE) { return; }
+        if (run == null || runs.get(run.record.id) != run || run.record.phase != RunPhase.BOSS_ACTIVE) { return; }
         ListTag results = data.state().getList("prototype_results", Tag.TAG_COMPOUND);
         if (data.state().contains("prototype_results") && !data.state().contains("prototype_results", Tag.TAG_LIST)) { throw new IOException("corrupt prototype result ledger"); }
         boolean exists = completionHistory.contains(run.record.id);
@@ -1720,6 +1720,7 @@ public final class InstanceService {
         }
         temporaryWorlds.stop();
         SERVICES.remove(server);
+        cn.saodg.platform.forge.AssetGuard.stopped(server);
         cn.saodg.platform.forge.ProjectileDebits.stopped(server);
         cn.saodg.integration.sao.SaoSkillHooks.stopped(server);
         cn.saodg.integration.sao.SaoAbilityItems.stopped(server);
@@ -1727,6 +1728,8 @@ public final class InstanceService {
         cn.saodg.integration.sao.SaoProfessionAreaHooks.stopped(server);
         cn.saodg.integration.sao.SaoEpicHooks.stopped(server);
         cn.saodg.integration.sao.SaoIceBowHooks.stopped(server);
+        cn.saodg.integration.sao.SaoRescueHooks.stopped(server);
+        cn.saodg.integration.sao.SaoPetAssetHooks.stopped(server);
         cn.saodg.integration.tacz.TaczOrigins.stopped(server);
         companions.close();
         cn.saodg.integration.kubejs.BridgeRegistry.remove(server);

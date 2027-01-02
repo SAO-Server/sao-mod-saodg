@@ -132,7 +132,10 @@ public final class FtbQuestReceiver implements ConfirmedFactSink, QuestAudienceP
             Object manager = teamsApiInterface.getMethod("getManager").invoke(api);
             Optional<?> team = (Optional<?>) teamManagerClass.getMethod("getTeamForPlayerID", UUID.class).invoke(manager, player);
             return team.isPresent() ? ((UUID) teamClass.getMethod("getId").invoke(team.get())).toString() : "";
-        } catch (ReflectiveOperationException | RuntimeException error) { return ""; }
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG FTB team lookup failed for player {}", player, error);
+            return "";
+        }
     }
     @Override public String route() { assertThread(); return routeHash; }
     public boolean checkAdmission(AdmissionPolicy.Request request) {
@@ -150,7 +153,10 @@ public final class FtbQuestReceiver implements ConfirmedFactSink, QuestAudienceP
                 }
             }
             return true;
-        } catch (Exception error) { return false; }
+        } catch (Exception error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG FTB quest admission check failed", error);
+            return false;
+        }
     }
     @Override public boolean deliver(ConfirmedFact fact) throws Exception { return acceptFact(fact); }
     public boolean acceptFact(ConfirmedFact fact) throws Exception {

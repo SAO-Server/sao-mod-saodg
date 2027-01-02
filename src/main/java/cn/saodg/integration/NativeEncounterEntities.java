@@ -47,7 +47,10 @@ public final class NativeEncounterEntities {
                 String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
                 return cn.saodg.integration.sao.SaoEventsBinary.CLASS_NAME.equals(key)
                         ? cn.saodg.integration.sao.SaoEventsBinary.supported(digest) : HASHES.get(key).equals(digest);
-            } catch (Exception unavailable) { return false; }
+            } catch (Exception unavailable) {
+                cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG native encounter binary check failed for {}", key, unavailable);
+                return false;
+            }
         });
     }
     public static boolean available() {
