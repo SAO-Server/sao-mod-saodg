@@ -50,7 +50,10 @@ final class LegacyWalletAssetScope {
                 }
             }
             return true;
-        } catch (IOException | RuntimeException error) { return false; }
+        } catch (IOException | RuntimeException error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG legacy wallet asset scope check failed; treating external market as present", error);
+            return false;
+        }
     }
 
     private static BasicFileAttributes attributes(Path path) throws IOException {

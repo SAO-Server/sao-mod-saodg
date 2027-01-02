@@ -183,7 +183,10 @@ public final class ItemReturnService {
                     receiptConflicts.add(player.getUUID()); return;
                 }
             }
-        } catch (RuntimeException error) { receiptConflicts.add(player.getUUID()); }
+        } catch (RuntimeException error) {
+            Saodg.LOGGER.warn("SAODG item return receipt audit failed for player {}; flagging conflict", player.getUUID(), error);
+            receiptConflicts.add(player.getUUID());
+        }
     }
     public void reconcile(ServerPlayer player) {
         assertThread();

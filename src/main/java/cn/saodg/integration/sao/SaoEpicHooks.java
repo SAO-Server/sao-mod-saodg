@@ -12,10 +12,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.ArrayDeque;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Each accepted energy payment creates an action generation; old callbacks cannot finish a newer action. */
 public final class SaoEpicHooks {
@@ -30,10 +31,10 @@ public final class SaoEpicHooks {
         Epoch epoch;
         Call(ServerPlayer source, Epoch epoch) { this.source = source; this.epoch = epoch; }
     }
-    private static final Map<MinecraftServer, Map<UUID, Epoch>> CURRENT = new WeakHashMap<>();
-    private static final Map<MinecraftServer, Integer> PRUNED = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Map<UUID, Epoch>> CURRENT = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<MinecraftServer, Integer> PRUNED = Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<ArrayDeque<Call>> CALLS = ThreadLocal.withInitial(ArrayDeque::new);
-    private static Map<UUID, Epoch> epochs(ServerPlayer source) { return CURRENT.computeIfAbsent(source.server, ignored -> new HashMap<>()); }
+    private static Map<UUID, Epoch> epochs(ServerPlayer source) { return CURRENT.computeIfAbsent(source.server, ignored -> new ConcurrentHashMap<>()); }
     private static CompoundTag data(ServerPlayer source) { return (CompoundTag) SaoAreaHooks.invokeNative("cn.blockforge.generated.mod1cab0b39.PlayerData", "get", new Class<?>[] {Player.class}, source); }
     private static Call call(ServerPlayer source) { var call = CALLS.get().peek(); return call != null && call.source == source ? call : null; }
     private static boolean legacyOutside(ServerPlayer source) {

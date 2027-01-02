@@ -5,12 +5,13 @@ import cn.saodg.domain.reward.RewardOperation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 /** Runtime services resolve the current registration, never a run's old JavaScript closure. */
 public final class BridgeRegistry {
-    private static final Map<MinecraftServer, State> STATES = new WeakHashMap<>();
+    private static final Map<MinecraftServer, State> STATES = Collections.synchronizedMap(new WeakHashMap<>());
     private static final java.util.concurrent.atomic.AtomicLong GENERATIONS = new java.util.concurrent.atomic.AtomicLong();
     static final class State {
         volatile long generation = GENERATIONS.incrementAndGet();
@@ -119,7 +120,10 @@ public final class BridgeRegistry {
                 String team = state.audience.team(player);
                 if (team == null || team.isEmpty()) { return Map.of("ftb_audience", "unknown"); }
                 return Map.of("ftb_team", java.util.UUID.fromString(team).toString(), "ftb_route", state.audience.route(), "ftb_audience", "frozen_at_completion");
-            } catch (RuntimeException error) { return Map.of("ftb_audience", "unknown"); }
+            } catch (RuntimeException error) {
+                cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG quest audience lookup failed for player {}", player, error);
+                return Map.of("ftb_audience", "unknown");
+            }
         }
     }
     public static RewardTransactionPort wallet(MinecraftServer server) {

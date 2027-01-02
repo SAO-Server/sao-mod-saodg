@@ -64,12 +64,18 @@ public final class TaczHooks {
             var type = record.getClass();
             if (!type.getName().equals(BULLET + "$MaybeMultipartEntity")) { return false; }
             return hit(bullet, (Entity) type.getMethod("core").invoke(record)) && hit(bullet, (Entity) type.getMethod("hitPart").invoke(record));
-        } catch (ReflectiveOperationException | ClassCastException error) { return false; }
+        } catch (ReflectiveOperationException | ClassCastException error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG TACZ multipart hit inspection failed", error);
+            return false;
+        }
     }
     public static boolean targetAfterEvent(Projectile bullet, net.minecraftforge.eventbus.api.Event event) {
         if (!scoped(bullet) || !event.getClass().getName().equals("com.tacz.guns.api.event.common.EntityHurtByGunEvent$Pre")) { return true; }
         try { return hit(bullet, (Entity) event.getClass().getMethod("getHurtEntity").invoke(event)); }
-        catch (ReflectiveOperationException | ClassCastException error) { return false; }
+        catch (ReflectiveOperationException | ClassCastException error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG TACZ pre-hurt entity inspection failed", error);
+            return false;
+        }
     }
     public static boolean explosion(Entity exploder, Entity target, Vec3 center) {
         if (!scoped(exploder) && !scoped(target)) { return true; }

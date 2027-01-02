@@ -98,7 +98,10 @@ public final class ProgressionService {
             var persisted = compound(root, Player.PERSISTED_NBT_TAG); var own = compound(persisted, "saodg"); var progress = compound(own, "progress");
             if (progress.contains("dungeon_xp") && !progress.contains("dungeon_xp", Tag.TAG_LONG)) { throw new IllegalArgumentException("invalid dungeon XP type"); }
             return new Profile(true, DungeonLevel.of(progress.getLong("dungeon_xp")), "");
-        } catch (RuntimeException error) { return new Profile(false, null, "saodg.progression.unavailable"); }
+        } catch (RuntimeException error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG progression profile read failed for player {}", player.getUUID(), error);
+            return new Profile(false, null, "saodg.progression.unavailable");
+        }
     }
     private static CompoundTag compound(CompoundTag parent, String key) {
         if (parent.contains(key) && !parent.contains(key, Tag.TAG_COMPOUND)) { throw new IllegalArgumentException("invalid progression compound"); }

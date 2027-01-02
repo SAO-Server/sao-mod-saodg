@@ -37,7 +37,10 @@ public final class SaoPointsExperiencePort implements PointsExperiencePort {
                 }
             }
             return true;
-        } catch (Exception error) { return false; }
+        } catch (Exception error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG points experience owner binary verification failed", error);
+            return false;
+        }
     }
     public boolean available() { return available; }
     public Source source(Entity entity) {

@@ -177,7 +177,9 @@ public final class ShardedNbtStore {
                 if (!Files.isSymbolicLink(directory) && !Files.isSymbolicLink(path)) { Files.deleteIfExists(path); }
                 verified.remove(hash); iterator.remove();
             }
-        } catch (IOException | SecurityException ignored) { /* Best effort: preserve all files on an uncertain cleanup. */ }
+        } catch (IOException | SecurityException error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG state shard reclaim skipped on cleanup error", error);
+        }
     }
 
     long fingerprintCount() { return fingerprints; }

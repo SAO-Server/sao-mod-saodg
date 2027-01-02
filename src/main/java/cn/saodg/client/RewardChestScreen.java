@@ -364,7 +364,10 @@ public final class RewardChestScreen extends Screen {
             if (!net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(id)) { return new ItemStack(Items.BARRIER); }
             var stack = new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id), Math.max(1, item.getInt("count")));
             if (!item.getString("tag").isEmpty()) { stack.setTag(TagParser.parseTag(item.getString("tag"))); } return stack;
-        } catch (Exception invalid) { return new ItemStack(Items.BARRIER); }
+        } catch (Exception invalid) {
+            cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG reward chest icon decode failed for item {}", item.getString("item"), invalid);
+            return new ItemStack(Items.BARRIER);
+        }
     }
     // ---------------- SAO paint (visual layer only) ----------------
     private long wellsAt = -1;

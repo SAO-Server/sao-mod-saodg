@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 /** The actual native record, rather than a coordinate match, selects each queued area's authority. */
 public final class SaoProfessionAreaHooks {
     private static final ThreadLocal<Object> FIRE = new ThreadLocal<>();
-    private static final java.util.Map<MinecraftServer, Integer> PRUNED = new java.util.WeakHashMap<>();
+    private static final java.util.Map<MinecraftServer, Integer> PRUNED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     public static void beginFire(MinecraftServer server, java.util.Collection<?> shots) {
         FIRE.remove();
         if (!java.util.Objects.equals(PRUNED.get(server), server.getTickCount())) {

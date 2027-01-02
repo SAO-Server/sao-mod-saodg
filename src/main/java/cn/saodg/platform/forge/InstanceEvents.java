@@ -305,7 +305,10 @@ public final class InstanceEvents {
                     else if (event.getTarget().getTags().contains("saodg_room_prop")) { secrets.prop(player, event.getTarget()); }
                     else { secrets.guide(player, event.getTarget()); }
                 } }
-                catch (java.io.IOException error) { player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.secret.changed")); }
+                catch (java.io.IOException error) {
+                    cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG secret interaction failed for player {}", player.getUUID(), error);
+                    player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.secret.changed"));
+                }
             }
             event.setCanceled(true); event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS); return;
         }
@@ -332,7 +335,10 @@ public final class InstanceEvents {
                     else if (event.getTarget().getTags().contains("saodg_room_prop")) { secrets.prop(player, event.getTarget()); }
                     else { secrets.guide(player, event.getTarget()); }
                 } }
-                catch (java.io.IOException error) { player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.secret.changed")); }
+                catch (java.io.IOException error) {
+                    cn.saodg.bootstrap.Saodg.LOGGER.warn("SAODG secret interaction failed for player {}", player.getUUID(), error);
+                    player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("saodg.secret.changed"));
+                }
             }
             event.setCanceled(true); event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS); return;
         }

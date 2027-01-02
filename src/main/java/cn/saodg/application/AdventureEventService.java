@@ -154,7 +154,10 @@ public final class AdventureEventService {
                 var at = RoomSpawnPlacement.chooseDistributed(level, enemy, survey, false, new Random(run.record.seed ^ trial.targetRoom ^ i ^ trial.rounds),
                         pos -> { var room = instances.encounters().roomAt(run, pos); return room != null && room.index() == trial.targetRoom; }, prepared, occupied);
                 enemy.moveTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
-            } catch (IOException noSpace) { return false; }
+            } catch (IOException noSpace) {
+                cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG adventure event spawn skipped: no valid position in run {} room {}", run.record.id, trial.targetRoom, noSpace);
+                return false;
+            }
             RoomEnemyTypes.prepareCombatStats(enemy, trial.event == RoomEvent.HUNTER ? 100 : 40, trial.event == RoomEvent.HUNTER ? 7 : 4);
             instances.encounters().applyProfile(run, enemy, trial.event == RoomEvent.HUNTER ? "miniboss" : "ordinary", trial.targetRoom);
             enemy.setHealth(enemy.getMaxHealth()); enemy.setCanPickUpLoot(false); enemy.setBaby(false);

@@ -19,13 +19,18 @@ public final class LayeredRoomGameTest {
     @GameTest(template = "empty", timeoutTicks = 1200)
     public static void refinedLayersLoadAndArePreferredWithoutRemovingFallbacks(GameTestHelper helper) {
         var content = InstanceService.require(helper.getLevel().getServer()).content();
-        var refined = content.rooms().values().stream().filter(room -> room.id().startsWith("saodg:refined/")).toList();
-        helper.assertTrue(refined.size() == 7 && refined.stream().mapToInt(room -> room.parts().size()).sum() == 17, "All seven selected refined rooms and seventeen composed parts must load");
-        for (var room : refined) {
-            helper.assertTrue(room.template().priority() == 100 && room.rotations().equals(java.util.List.of(0)), "Only authored orientation is declared, with explicit selection priority");
+        var finalized = content.rooms().values().stream().filter(room -> room.id().startsWith("saodg:finalized/")).toList();
+        helper.assertTrue(finalized.size() == 58 && finalized.stream().mapToInt(room -> room.parts().size()).sum() == 104,
+                "All fifty-eight finalized layered rooms and 104 composed parts must load");
+        helper.assertTrue(content.rooms().values().stream().anyMatch(room -> room.template().priority() == 0),
+                "Fallback rooms must remain loaded alongside preferred layered rooms");
+        for (var room : finalized) {
+            helper.assertTrue(room.template().priority() == 100 && room.rotations().equals(java.util.List.of(0, 1, 2, 3)),
+                    "Finalized layered rooms declare all four rotations with explicit selection priority");
             for (var part : room.parts()) {
                 var nbt = part.nbt(); var size = nbt.getList("size", Tag.TAG_INT);
-                helper.assertTrue(nbt.getList("blocks", Tag.TAG_COMPOUND).size() == size.getInt(0) * size.getInt(1) * size.getInt(2), "Runtime snapshot contains explicit air and full volume");
+                helper.assertTrue(nbt.getList("blocks", Tag.TAG_COMPOUND).size() == size.getInt(0) * size.getInt(1) * size.getInt(2),
+                        "Runtime snapshot contains explicit air and full volume");
             }
         }
         var dungeon = content.dungeons().get("saodg:ruins_01"); int selected = 0;

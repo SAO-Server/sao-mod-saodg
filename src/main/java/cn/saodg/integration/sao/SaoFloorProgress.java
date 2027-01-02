@@ -57,7 +57,10 @@ public final class SaoFloorProgress {
                 if ((Boolean) teamType.getMethod("isCompleted", object).invoke(team, quest)) { return Query.known(true); }
             }
             return Query.known(false);
-        } catch (Exception | LinkageError error) { return Query.unknown(Query.Status.UNAVAILABLE, "saodg.progression.floor_unavailable"); }
+        } catch (Exception | LinkageError error) {
+            cn.saodg.bootstrap.Saodg.LOGGER.debug("SAODG SAO floor {} progress lookup unavailable for player {}", floor, player.getUUID(), error);
+            return Query.unknown(Query.Status.UNAVAILABLE, "saodg.progression.floor_unavailable");
+        }
     }
     private SaoFloorProgress() {}
 }

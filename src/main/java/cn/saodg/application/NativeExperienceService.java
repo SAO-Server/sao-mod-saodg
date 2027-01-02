@@ -292,7 +292,10 @@ public final class NativeExperienceService {
                 if (entry == null || !entry.player.equals(player.getUUID()) || !durableReady.contains(entry.id) || assets.receipt(player, entry) != NativeExperiencePort.Receipt.MATCH) { receiptConflicts.add(player.getUUID()); return; }
                 if (entry.state == NativeExperienceRecord.State.CONFIRMED) { try { assets.prune(player, entry); } catch (Exception error) { Saodg.LOGGER.debug("SAODG confirmed native XP receipt cleanup deferred: {}", entry.id, error); } }
             }
-        } catch (RuntimeException error) { receiptConflicts.add(player.getUUID()); }
+        } catch (RuntimeException error) {
+            Saodg.LOGGER.warn("SAODG native XP receipt audit failed for player {}; flagging conflict", player.getUUID(), error);
+            receiptConflicts.add(player.getUUID());
+        }
     }
     public void tick() {
         assertThread(); captures.values().forEach(candidates -> candidates.entrySet().removeIf(entry -> server.getTickCount() - entry.getValue().tick() > 40 || entry.getValue().event().isCanceled()));

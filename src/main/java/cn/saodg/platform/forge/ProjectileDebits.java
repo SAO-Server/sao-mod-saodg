@@ -27,7 +27,7 @@ public final class ProjectileDebits {
         Group(ServerPlayer player, UUID run) { this.player = new WeakReference<>(player); this.run = run; this.playerId = player.getUUID(); }
     }
     private record Call(InstanceService service, Group group, long sequence, boolean noop, long tick) {}
-    private static final Map<MinecraftServer, Map<Key, Group>> GROUPS = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Map<Key, Group>> GROUPS = Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<Deque<Call>> CALLS = ThreadLocal.withInitial(ArrayDeque::new);
     private static CompoundTag data(ServerPlayer player) {
         var root = player.getPersistentData();
@@ -54,7 +54,7 @@ public final class ProjectileDebits {
             }
             current.put("projectile_debits", markers); var persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
             persisted.put("saodg", current); player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
-            var key = new Key(service.ownerOf(player), player.getUUID()); var states = GROUPS.computeIfAbsent(player.server, ignored -> new HashMap<>());
+            var key = new Key(service.ownerOf(player), player.getUUID()); var states = GROUPS.computeIfAbsent(player.server, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
             Group group = states.get(key);
             if (group == null || group.player.get() != player) {
                 if (markers.getAllKeys().size() >= 4096) { return false; }

@@ -162,7 +162,10 @@ public final class AuthoringService {
             } catch (Exception error) {
                 preview.phase = Phase.QUARANTINED; preview.error = error.getMessage();
                 if (preview.placer != null) { preview.placer.close(); } if (preview.cleanup != null) { preview.cleanup.close(); }
-                try { checkpoint(); } catch (Exception ignored) { healthy = false; }
+                try { checkpoint(); } catch (Exception checkpointError) {
+                    healthy = false;
+                    Saodg.LOGGER.warn("SAODG authoring quarantine checkpoint failed for preview {}; freezing journal", preview.id, checkpointError);
+                }
                 Saodg.LOGGER.error("SAODG authoring preview quarantined: {}", preview.id, error);
             }
             return true;

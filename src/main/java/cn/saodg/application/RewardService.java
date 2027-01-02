@@ -123,7 +123,7 @@ public final class RewardService {
     public boolean boundMaterialPortReady(String portId) {
         assertThread();
         try { var owner = assetResolver.get(); return owner != null && owner.id().equals(portId) && owner.supportsBoundMaterials(); }
-        catch (RuntimeException error) { return false; }
+        catch (RuntimeException error) { Saodg.LOGGER.debug("SAODG bound material port check failed for {}", portId, error); return false; }
     }
     public List<ConfirmedFact> facts() { return List.copyOf(facts.values()); }
     public void registerFactSink(ConfirmedFactSink sink) { assertThread(); this.sink = sink; }
@@ -207,11 +207,17 @@ public final class RewardService {
         try {
             assets = assetResolver.get();
             if (assets == null || !original.transactionPort().equals(assets.id())) { return new Result(Status.RETRY, "saodg.reward.adapter_unavailable"); }
-        } catch (RuntimeException error) { return new Result(Status.RETRY, "saodg.reward.adapter_unavailable"); }
+        } catch (RuntimeException error) {
+            Saodg.LOGGER.warn("SAODG reward adapter resolution failed for operation {}", operationId, error);
+            return new Result(Status.RETRY, "saodg.reward.adapter_unavailable");
+        }
         if (AssetGuard.writing(player) || !inFlight.add(player.getUUID())) { return rejected("saodg.reward.busy"); }
         RewardOperation selected;
         try { selected = original.select(choice, revision); }
-        catch (RuntimeException error) { inFlight.remove(player.getUUID()); return rejected("saodg.reward.selection_conflict"); }
+        catch (RuntimeException error) {
+            Saodg.LOGGER.debug("SAODG reward selection conflict for operation {} choice {}", operationId, choice, error);
+            inFlight.remove(player.getUUID()); return rejected("saodg.reward.selection_conflict");
+        }
         UUID otherLock = AssetGuard.owner(server, player.getUUID());
         if (otherLock != null && !otherLock.equals(operationId)) { inFlight.remove(player.getUUID()); return rejected("saodg.reward.busy"); }
         boolean applied = false, observedReceipt = false, leaseTaken = false;
@@ -236,7 +242,10 @@ public final class RewardService {
             RewardTransactionPort.Plan plan = null;
             if (receipt == RewardTransactionPort.Receipt.NONE) {
                 try { plan = assets.prepare(player, selected); }
-                catch (Exception error) { return rejected(reason(error, "saodg.reward.rejected")); }
+                catch (Exception error) {
+                    Saodg.LOGGER.debug("SAODG reward preparation rejected for operation {}", operationId, error);
+                    return rejected(reason(error, "saodg.reward.rejected"));
+                }
                 if (plan == null) { return rejected("saodg.reward.adapter_unavailable"); }
                 if (player.isUsingItem()) { return rejected("saodg.reward.finish_item_use"); }
             }
