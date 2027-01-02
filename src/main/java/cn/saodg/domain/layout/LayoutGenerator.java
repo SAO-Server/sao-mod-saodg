@@ -1,11 +1,17 @@
 package cn.saodg.domain.layout;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeMap;
 
 public final class LayoutGenerator {
     public static final Cell ENTRANCE_ORIGIN = new Cell(2, 5);
@@ -28,305 +34,744 @@ public final class LayoutGenerator {
     public Layout generate(long seed, String hash, List<Layout.Kind> sequence, List<Template> pool) {
         return generate(seed, hash, sequence, pool, true);
     }
+
     private Layout generate(long seed, String hash, List<Layout.Kind> sequence, List<Template> pool, boolean prefer) {
         if (sequence.isEmpty() || sequence.get(0) != Layout.Kind.ENTRANCE
                 || sequence.get(sequence.size() - 1) != Layout.Kind.BOSS) {
             throw new IllegalArgumentException("entrance and boss endpoints required");
         }
         // Input order is canonicalized so resource discovery order never affects a seed.
-        List<Template> canonical = pool.stream().sorted(java.util.Comparator.comparing(Template::id)).toList();
-        boolean hasPreferred = canonical.stream().anyMatch(template -> template.priority() > 0);
-        var priorities = new java.util.HashMap<String, Integer>();
-        var maximumByKind = new java.util.EnumMap<Layout.Kind, Integer>(Layout.Kind.class);
-        canonical.forEach(template -> maximumByKind.merge(template.kind(), template.priority(), Math::max));
-        int maximumPriority = sequence.stream().mapToInt(kind -> maximumByKind.getOrDefault(kind, 0)).sum();
-        var portalPorts = new java.util.HashMap<String, String>();
-        canonical.forEach(template -> portalPorts.put(template.id(), template.portalPort()));
-        canonical.forEach(template -> priorities.put(template.id(), template.priority()));
-        Layout best = null; int bestPriority = -1;
-        var exhausted = new java.util.TreeMap<String, Integer>();
+        List<Template> canonical = new ArrayList<>(pool);
+        canonical.sort(Comparator.comparing(Template::id));
+        int templateCount = canonical.size();
+        var compiled = new CompiledTemplate[templateCount];
+        var byKind = new EnumMap<Layout.Kind, List<CompiledTemplate>>(Layout.Kind.class);
+        var maximumByKind = new EnumMap<Layout.Kind, Integer>(Layout.Kind.class);
+        var kindAllSingle = new EnumMap<Layout.Kind, Boolean>(Layout.Kind.class);
         Set<Layout.Kind> largeKinds = new HashSet<>();
-        canonical.stream().filter(t -> t.shape().cells().size() > 1 && t.kind() != Layout.Kind.BOSS && t.kind() != Layout.Kind.ENTRANCE)
-                .forEach(t -> largeKinds.add(t.kind()));
-        int largeTarget = Math.min(Math.min(4, Math.max(2, sequence.size() / 4)), (int) sequence.stream().filter(largeKinds::contains).count());
+        boolean hasPreferred = false;
+        boolean hasMainMergeable = false;
+        for (int i = 0; i < templateCount; i++) {
+            var template = canonical.get(i);
+            if (template.priority() > 0) { hasPreferred = true; }
+            maximumByKind.merge(template.kind(), template.priority(), Math::max);
+            int cellSize = template.shape().cells().size();
+            boolean single = cellSize == 1;
+            kindAllSingle.merge(template.kind(), single, Boolean::logicalAnd);
+            if (cellSize > 1 && template.kind() != Layout.Kind.BOSS && template.kind() != Layout.Kind.ENTRANCE) {
+                largeKinds.add(template.kind());
+            }
+            if (!hasMainMergeable && cellSize > 1 && cellSize <= 4
+                    && (template.kind() == Layout.Kind.COMBAT || template.kind() == Layout.Kind.ELITE || template.kind() == Layout.Kind.SAFE)) {
+                hasMainMergeable = true;
+            }
+            var ct = compileTemplate(i, template);
+            compiled[i] = ct;
+            byKind.computeIfAbsent(template.kind(), ignored -> new ArrayList<>()).add(ct);
+        }
+        int maximumPriority = 0;
+        int largeSeqCount = 0;
+        for (int i = 0, n = sequence.size(); i < n; i++) {
+            var k = sequence.get(i);
+            maximumPriority += maximumByKind.getOrDefault(k, 0);
+            if (largeKinds.contains(k)) { largeSeqCount++; }
+        }
+        Layout best = null; int bestPriority = -1;
+        var exhausted = new TreeMap<String, Integer>();
+        int largeTarget = Math.min(Math.min(4, Math.max(2, sequence.size() / 4)), largeSeqCount);
         // Keep a merged room on the spine and satisfy the remaining large-room
         // quota on branches, without depending on retired multi-exit prototypes.
         int mainLargeTarget = 1;
-        var orientations = orientations(canonical);
-        var mainOptions = mainOptions(canonical, orientations);
+        var mainOptions = mainOptions(compiled);
+        int maxRooms = sequence.size();
+        int[] branchDepth = new int[maxRooms];
+        int[] linkDegree = new int[maxRooms];
+        long[] usedPortMask = new long[maxRooms];
+        long[] roomMask = new long[maxRooms];
+        int[] parentRoom = new int[maxRooms];
+        int[] parentPortIdx = new int[maxRooms];
+        int[] roomTemplateIdx = new int[maxRooms];
+        Orientation[] roomOrientation = new Orientation[maxRooms];
+        int[] selectedCount = new int[templateCount];
+        List<Candidate> candidates = new ArrayList<>(64);
+        List<CompiledTemplate> available = new ArrayList<>(templateCount);
+
         for (int attempt = 0; attempt < 32; attempt++) {
             Random random = new Random(seed ^ (0x9E3779B97F4A7C15L * attempt));
-            var plan = MainRoutePlan.create(sequence, random, (kinds, path) -> compatibleMain(kinds, path, mainOptions)); if (plan == null) { continue; }
-            List<Layout.PlacedRoom> rooms = new ArrayList<>();
-            List<Layout.Link> links = new ArrayList<>();
-            Set<Cell> occupied = new HashSet<>();
-            var branchDepth = new java.util.HashMap<Integer, Integer>();
-            Set<String> usedPorts = new HashSet<>();
-            var tried = new java.util.HashMap<List<Layout.PlacedRoom>, Set<ChoiceGeometry>>();
+            var plan = MainRoutePlan.create(sequence, random, (kinds, path) -> compatibleMain(kinds, path, mainOptions));
+            if (plan == null) { continue; }
+            int planSize = plan.order().size();
+            int mainSize = plan.cells().size();
+            long[] futureAnchorMasks = new long[mainSize];
+            long accumFuture = 0L;
+            for (int i = mainSize - 1; i >= 0; i--) {
+                futureAnchorMasks[i] = accumFuture;
+                var c = plan.cells().get(i);
+                accumFuture |= 1L << (c.x() * 6 + c.z());
+            }
+            List<Layout.PlacedRoom> rooms = new ArrayList<>(planSize);
+            List<Layout.Link> links = new ArrayList<>(planSize);
+            Arrays.fill(branchDepth, 0);
+            Arrays.fill(linkDegree, 0);
+            Arrays.fill(usedPortMask, 0L);
+            Arrays.fill(roomMask, 0L);
+            Arrays.fill(parentRoom, -1);
+            Arrays.fill(parentPortIdx, -1);
+            Arrays.fill(selectedCount, 0);
+            long occupiedMask = 0L;
+            int mainLargeCount = 0;
+            int nonBossLargeCount = 0;
+            int totalLargeCount = 0;
+            int outpostIndex = -1;
+            TrieNode rootTrie = new TrieNode(null);
+            TrieNode currentTrie = rootTrie;
             boolean failed = false;
             int choices = 0;
+
             while (true) {
                 if (++choices > 2048) { exhausted.merge("search budget", 1, Integer::sum); failed = true; break; }
-                if (rooms.size() == plan.order().size()) {
-                    if (rooms.stream().filter(room -> room.kind() != Layout.Kind.BOSS && room.shape().cells().size() > 1).count() >= largeTarget) { break; }
-                    if (!rewind(rooms, links, occupied, usedPorts, branchDepth)) { failed = true; break; }
+                int depth = rooms.size();
+                if (depth == planSize) {
+                    if (nonBossLargeCount >= largeTarget) { break; }
+                    if (depth <= 1) { failed = true; break; }
+                    int removed = depth - 1;
+                    var popped = rooms.remove(removed);
+                    int pRoom = parentRoom[removed];
+                    if (pRoom >= 0) {
+                        links.remove(links.size() - 1);
+                        linkDegree[pRoom]--;
+                        linkDegree[removed]--;
+                        usedPortMask[pRoom] &= ~(1L << parentPortIdx[removed]);
+                        parentRoom[removed] = -1;
+                        parentPortIdx[removed] = -1;
+                    }
+                    usedPortMask[removed] = 0L;
+                    branchDepth[removed] = 0;
+                    occupiedMask &= ~roomMask[removed];
+                    roomMask[removed] = 0L;
+                    selectedCount[roomTemplateIdx[removed]]--;
+                    if (popped.shape().cells().size() > 1) {
+                        totalLargeCount--;
+                        if (popped.kind() != Layout.Kind.BOSS) { nonBossLargeCount--; }
+                        if (removed < mainSize) { mainLargeCount--; }
+                    }
+                    if (popped.kind() == Layout.Kind.OUTPOST) { outpostIndex = -1; }
+                    currentTrie = currentTrie.parent;
                     continue;
                 }
-                Layout.Kind kind = plan.order().get(rooms.size());
-                var prefix = List.copyOf(rooms);
-                boolean mainRoom = rooms.size() < plan.cells().size();
-                boolean mainLargeUsed = rooms.stream().limit(plan.cells().size()).anyMatch(room -> room.shape().cells().size() > 1);
-                long mainLargeCount = rooms.stream().limit(plan.cells().size()).filter(room -> room.shape().cells().size() > 1).count();
-                long largeCount = rooms.stream().filter(room -> room.shape().cells().size() > 1).count();
-                List<Candidate> candidates = new ArrayList<>();
-                List<Template> available = new ArrayList<>(canonical.stream().filter(t -> t.kind() == kind).toList());
-                if (rooms.isEmpty() && !available.isEmpty()) { available = new ArrayList<>(List.of(available.get(0))); }
-                else { Collections.shuffle(available, random); }
-                for (Template template : available) {
-                    if (kind == Layout.Kind.BOSS ? !Layout.supportedArenaShape(template.shape())
-                            : mainRoom && (rooms.isEmpty() || mainLargeCount >= mainLargeTarget) && template.shape().cells().size() != 1) { continue; }
-                    if (mainRoom && template.shape().cells().size() > 4) { continue; }
-                    for (int rotation : template.rotations()) {
-                        if (rooms.isEmpty() && rotation != template.rotations().stream().min(Integer::compare).orElseThrow()) { continue; }
-                        var orientation = orientations.get(template.id()).get(rotation);
-                        RoomShape shape = orientation.shape();
-                        List<Port> ports = orientation.ports();
+                Layout.Kind kind = plan.order().get(depth);
+                boolean mainRoom = depth < mainSize;
+                Set<ChoiceGeometry> previousChoices = currentTrie.tried;
+                boolean hasPrevChoices = previousChoices != null && !previousChoices.isEmpty();
+
+                candidates.clear();
+                available.clear();
+                var kindTemplates = byKind.get(kind);
+                if (kindTemplates != null) {
+                    if (depth == 0) {
+                        if (!kindTemplates.isEmpty()) { available.add(kindTemplates.get(0)); }
+                    } else {
+                        available.addAll(kindTemplates);
+                        Collections.shuffle(available, random);
+                    }
+                }
+
+                Cell currentAnchor = mainRoom ? plan.cells().get(depth) : null;
+                long currentAnchorBit = mainRoom ? (1L << (currentAnchor.x() * 6 + currentAnchor.z())) : 0L;
+                long futureAnchors = mainRoom ? futureAnchorMasks[depth] : 0L;
+                boolean checkNextMainPort = mainRoom && depth + 1 < mainSize;
+                Cell nextAnchor = checkNextMainPort ? plan.cells().get(depth + 1) : null;
+                int nextStepDx = checkNextMainPort ? nextAnchor.x() - currentAnchor.x() : 0;
+                int nextStepDz = checkNextMainPort ? nextAnchor.z() - currentAnchor.z() : 0;
+                boolean nextIsSingle = checkNextMainPort && kindAllSingle.getOrDefault(plan.order().get(depth + 1), true);
+                int prevMainStepDx = (mainRoom && depth > 0) ? currentAnchor.x() - plan.cells().get(depth - 1).x() : 0;
+                int prevMainStepDz = (mainRoom && depth > 0) ? currentAnchor.z() - plan.cells().get(depth - 1).z() : 0;
+
+                for (int ti = 0, tn = available.size(); ti < tn; ti++) {
+                    CompiledTemplate ct = available.get(ti);
+                    Template template = ct.template;
+                    int cellCount = ct.cellCount;
+                    if (kind == Layout.Kind.BOSS ? !ct.supportedArena
+                            : mainRoom && (depth == 0 || mainLargeCount >= mainLargeTarget) && cellCount != 1) { continue; }
+                    if (mainRoom && cellCount > 4) { continue; }
+                    Orientation[] orients = ct.orientations;
+                    for (int ri = 0, rn = orients.length; ri < rn; ri++) {
+                        Orientation orientation = orients[ri];
+                        int rotation = orientation.rotation;
+                        if (depth == 0 && rotation != ct.minRotation) { continue; }
                         if (kind == Layout.Kind.BOSS) {
-                            var blood = rooms.stream().filter(room -> room.kind() == Layout.Kind.OUTPOST).findFirst().orElseThrow();
-                            for (var exit : blood.ports()) {
-                                if (usedPorts.contains(blood.index() + ":" + exit.id())) { continue; }
-                                String reserved = portalPorts.getOrDefault(blood.definitionId(), "");
-                                if (!reserved.isEmpty() && !exit.id().equals(reserved)) { continue; }
-                                var bossPort = ports.get(0);
-                                candidates.add(new Candidate(template, shape, ports, rotation, Layout.BOSS_ARENA_ORIGIN,
-                                        new Layout.Link(blood.index(), exit.id(), rooms.size(), bossPort.id(), true, true), orientation));
+                            long bossMask = fitsBoss(Layout.BOSS_ARENA_ORIGIN.x(), Layout.BOSS_ARENA_ORIGIN.z(), orientation, occupiedMask);
+                            if (bossMask < 0L) { continue; }
+                            var blood = rooms.get(outpostIndex);
+                            Orientation bloodOrient = roomOrientation[outpostIndex];
+                            long bloodUsed = usedPortMask[outpostIndex];
+                            int bloodReservedIdx = compiled[roomTemplateIdx[outpostIndex]].portalPortIndex;
+                            for (int epi = 0; epi < bloodOrient.portCount; epi++) {
+                                if ((bloodUsed & (1L << epi)) != 0L) { continue; }
+                                if (bloodReservedIdx >= 0 && epi != bloodReservedIdx) { continue; }
+                                if (hasPrevChoices && previousChoices.contains(new ChoiceGeometry(
+                                        kind, orientation.shape, orientation.geometry, Layout.BOSS_ARENA_ORIGIN,
+                                        outpostIndex, bloodOrient.portIds[epi], orientation.portGeometries[0]))) { continue; }
+                                var link = new Layout.Link(outpostIndex, bloodOrient.portIds[epi], depth, orientation.portIds[0], true, true);
+                                candidates.add(new Candidate(ct, orientation, Layout.BOSS_ARENA_ORIGIN, bossMask, link, outpostIndex, epi, 0));
                             }
-                        } else if (rooms.isEmpty()) {
-                            candidates.add(new Candidate(template, shape, ports, rotation, ENTRANCE_ORIGIN, null, orientation));
+                        } else if (depth == 0) {
+                            long mask = fitsGrid(ENTRANCE_ORIGIN.x(), ENTRANCE_ORIGIN.z(), orientation, occupiedMask);
+                            if (mask < 0L) { continue; }
+                            if (mainRoom) {
+                                if ((mask & currentAnchorBit) == 0L || (mask & futureAnchors) != 0L) { continue; }
+                                if (checkNextMainPort && !hasValidNextMainPort(orientation, ENTRANCE_ORIGIN.x(), ENTRANCE_ORIGIN.z(),
+                                        -1, nextStepDx, nextStepDz, nextAnchor, nextIsSingle || mainLargeCount + (cellCount > 1 ? 1 : 0) >= mainLargeTarget)) { continue; }
+                            }
+                            if (hasPrevChoices && previousChoices.contains(new ChoiceGeometry(
+                                    kind, orientation.shape, orientation.geometry, ENTRANCE_ORIGIN, -1, "", null))) { continue; }
+                            candidates.add(new Candidate(ct, orientation, ENTRANCE_ORIGIN, mask, null, -1, -1, -1));
                         } else {
-                            for (Layout.PlacedRoom existing : rooms) {
-                                if (existing.kind() == Layout.Kind.BOSS || existing.kind() == Layout.Kind.PUZZLE) { continue; }
-                                if (mainRoom && existing.index() != rooms.size() - 1) { continue; }
-                                if (!mainRoom && kind != Layout.Kind.BOSS && (existing.kind() == Layout.Kind.ENTRANCE || existing.kind() == Layout.Kind.OUTPOST
-                                        || branchDepth.getOrDefault(existing.index(), 0) >= 2
-                                        || links.stream().filter(link -> link.a() == existing.index() || link.b() == existing.index()).count() >= existing.ports().size())) { continue; }
-                                if (kind == Layout.Kind.OUTPOST && existing.kind() != Layout.Kind.COMBAT && existing.kind() != Layout.Kind.ELITE) { continue; }
-                                if (kind == Layout.Kind.BOSS && existing.kind() != Layout.Kind.OUTPOST) { continue; }
-                                for (Port existingPort : existing.ports()) {
-                                    if (mainRoom) {
-                                        var previousAnchor = plan.cells().get(rooms.size() - 1); var nextAnchor = plan.cells().get(rooms.size());
-                                        if (existingPort.facing().dx != nextAnchor.x() - previousAnchor.x() || existingPort.facing().dz != nextAnchor.z() - previousAnchor.z()) { continue; }
-                                    }
-                                    if (usedPorts.contains(existing.index() + ":" + existingPort.id())) { continue; }
-                                    for (Port port : ports) {
-                                        if (port.id().equals(template.portalPort())) { continue; }
-                                        if (existingPort.facing().opposite() != port.facing()) { continue; }
-                                        int dx = existing.origin().x() * 48 + existingPort.min().x()
-                                                + existingPort.facing().dx - port.min().x();
-                                        int dz = existing.origin().z() * 48 + existingPort.min().z()
-                                                + existingPort.facing().dz - port.min().z();
+                            int startExisting = mainRoom ? depth - 1 : 0;
+                            int endExisting = mainRoom ? depth : depth;
+                            for (int ei = startExisting; ei < endExisting; ei++) {
+                                var existing = rooms.get(ei);
+                                var existingKind = existing.kind();
+                                if (existingKind == Layout.Kind.BOSS || existingKind == Layout.Kind.PUZZLE) { continue; }
+                                Orientation existingOrient = roomOrientation[ei];
+                                if (!mainRoom && (existingKind == Layout.Kind.ENTRANCE || existingKind == Layout.Kind.OUTPOST
+                                        || branchDepth[ei] >= 2 || linkDegree[ei] >= existingOrient.portCount)) { continue; }
+                                if (kind == Layout.Kind.OUTPOST && existingKind != Layout.Kind.COMBAT && existingKind != Layout.Kind.ELITE) { continue; }
+                                int exOriginX = existing.origin().x();
+                                int exOriginZ = existing.origin().z();
+                                long exUsed = usedPortMask[ei];
+                                for (int epi = 0; epi < existingOrient.portCount; epi++) {
+                                    Facing exFacing = existingOrient.portFacing[epi];
+                                    if (mainRoom && (exFacing.dx != prevMainStepDx || exFacing.dz != prevMainStepDz)) { continue; }
+                                    if ((exUsed & (1L << epi)) != 0L) { continue; }
+                                    Facing neededFacing = exFacing.opposite();
+                                    int exMinX = exOriginX * 48 + existingOrient.portMinX[epi] + exFacing.dx;
+                                    int exMinY = existingOrient.portMinY[epi];
+                                    int exMinZ = exOriginZ * 48 + existingOrient.portMinZ[epi] + exFacing.dz;
+                                    int exSpanX = existingOrient.portMaxX[epi] - existingOrient.portMinX[epi];
+                                    int exMaxY = existingOrient.portMaxY[epi];
+                                    int exSpanZ = existingOrient.portMaxZ[epi] - existingOrient.portMinZ[epi];
+                                    for (int pi = 0; pi < orientation.portCount; pi++) {
+                                        if (orientation.portIsPortal[pi]) { continue; }
+                                        if (orientation.portFacing[pi] != neededFacing) { continue; }
+                                        if (orientation.portMinY[pi] != exMinY || orientation.portMaxY[pi] != exMaxY) { continue; }
+                                        if ((orientation.portMaxX[pi] - orientation.portMinX[pi]) != exSpanX
+                                                || (orientation.portMaxZ[pi] - orientation.portMinZ[pi]) != exSpanZ) { continue; }
+                                        int dx = exMinX - orientation.portMinX[pi];
+                                        int dz = exMinZ - orientation.portMinZ[pi];
                                         if (Math.floorMod(dx, 48) != 0 || Math.floorMod(dz, 48) != 0) { continue; }
-                                        Cell origin = new Cell(dx / 48, dz / 48);
-                                        if (Layout.matches(existing.origin(), existingPort, origin, port)) {
-                                            var link = new Layout.Link(existing.index(), existingPort.id(), rooms.size(),
-                                                    port.id(), kind == Layout.Kind.BOSS);
-                                            candidates.add(new Candidate(template, shape, ports, rotation, origin, link, orientation));
+                                        int ox = dx / 48, oz = dz / 48;
+                                        long mask = fitsGrid(ox, oz, orientation, occupiedMask);
+                                        if (mask < 0L) { continue; }
+                                        if (mainRoom) {
+                                            if ((mask & currentAnchorBit) == 0L || (mask & futureAnchors) != 0L) { continue; }
+                                            if (checkNextMainPort && !hasValidNextMainPort(orientation, ox, oz,
+                                                    pi, nextStepDx, nextStepDz, nextAnchor, nextIsSingle || mainLargeCount + (cellCount > 1 ? 1 : 0) >= mainLargeTarget)) { continue; }
                                         }
+                                        Cell origin = new Cell(ox, oz);
+                                        if (hasPrevChoices && previousChoices.contains(new ChoiceGeometry(
+                                                kind, orientation.shape, orientation.geometry, origin,
+                                                ei, existingOrient.portIds[epi], orientation.portGeometries[pi]))) { continue; }
+                                        var link = new Layout.Link(ei, existingOrient.portIds[epi], depth, orientation.portIds[pi], false);
+                                        candidates.add(new Candidate(ct, orientation, origin, mask, link, ei, epi, pi));
                                     }
                                 }
                             }
                         }
                     }
                 }
-                // Prefer unused templates, while allowing explicit small prototype pools.
-                Set<String> selected = new HashSet<>();
-                rooms.forEach(r -> selected.add(r.definitionId()));
-                candidates.removeIf(c -> !fits(c, occupied));
-                // Try alternatives before abandoning this route plan. Removing an authored
-                // room never authorizes resurrecting a retired four-door prototype as fallback.
-                var previousChoices = tried.getOrDefault(prefix, Set.of());
-                if (!previousChoices.isEmpty()) { candidates.removeIf(candidate -> previousChoices.contains(geometry(candidate))); }
-                if (mainRoom) {
-                    candidates.removeIf(c -> !c.shape.cells().stream().anyMatch(cell -> cell.add(c.origin).equals(plan.cells().get(rooms.size()))));
-                    candidates.removeIf(c -> plan.cells().stream().skip(rooms.size() + 1).anyMatch(anchor -> c.shape.cells().stream().anyMatch(cell -> cell.add(c.origin).equals(anchor))));
-                    if (rooms.size() + 1 < plan.cells().size()) {
-                        var currentAnchor = plan.cells().get(rooms.size()); var nextAnchor = plan.cells().get(rooms.size() + 1);
-                        var nextKind = plan.order().get(rooms.size() + 1);
-                        boolean nextIsSingle = canonical.stream().filter(template -> template.kind() == nextKind).allMatch(template -> template.shape().cells().size() == 1);
-                        // A fixed single-cell room cannot absorb a displaced doorway from a
-                        // preceding merged room. Keep a real unused exit at its planned cell.
-                        candidates.removeIf(c -> c.ports.stream().noneMatch(port ->
-                                port.facing().dx == nextAnchor.x() - currentAnchor.x() && port.facing().dz == nextAnchor.z() - currentAnchor.z()
-                                        && !port.id().equals(c.template.portalPort()) && (c.link == null || !port.id().equals(c.link.portB()))
-                                        && (!(nextIsSingle || mainLargeCount + (c.shape.cells().size() > 1 ? 1 : 0) >= mainLargeTarget)
-                                        || c.origin.add(port.min().x() / 48 + port.facing().dx, port.min().z() / 48 + port.facing().dz).equals(nextAnchor))));
-                    }
-                    if (mainLargeCount < mainLargeTarget && !rooms.isEmpty() && candidates.stream().anyMatch(c -> c.shape.cells().size() > 1)) {
-                        candidates.removeIf(c -> c.shape.cells().size() == 1);
+
+                if (mainRoom && !candidates.isEmpty()) {
+                    if (mainLargeCount < mainLargeTarget && depth > 0) {
+                        boolean anyLarge = false;
+                        for (int i = 0, n = candidates.size(); i < n; i++) {
+                            if (candidates.get(i).ct.cellCount > 1) { anyLarge = true; break; }
+                        }
+                        if (anyLarge) {
+                            candidates.removeIf(c -> c.ct.cellCount == 1);
+                        }
                     }
                     // The first branch must attach near the entrance. Two-port refined halls can
                     // consume both main-route ports, so reserve an actual spare junction first.
-                    if (hasPreferred && rooms.size() == 2 && plan.order().size() > plan.cells().size() + 1
-                            && rooms.get(1).ports().size() < 3 && candidates.stream().anyMatch(c -> c.ports.size() >= 3)) {
-                        candidates.removeIf(c -> c.ports.size() < 3);
+                    if (hasPreferred && depth == 2 && planSize > mainSize + 1 && roomOrientation[1].portCount < 3) {
+                        boolean anyThree = false;
+                        for (int i = 0, n = candidates.size(); i < n; i++) {
+                            if (candidates.get(i).orientation.portCount >= 3) { anyThree = true; break; }
+                        }
+                        if (anyThree) {
+                            candidates.removeIf(c -> c.orientation.portCount < 3);
+                        }
                     }
-                }
-                else if (kind == Layout.Kind.BOSS) { candidates.removeIf(c -> !c.origin.equals(Layout.BOSS_ARENA_ORIGIN)); }
-                else if (!candidates.isEmpty()) {
-                    if (rooms.size() == plan.cells().size()) {
+                } else if (!mainRoom && kind != Layout.Kind.BOSS && !candidates.isEmpty()) {
+                    if (depth == mainSize) {
                         // Prefer the earliest physically connectable spine room. A curated
                         // two-door room cannot provide a third exit just because its index is 1/2.
-                        int earliest = candidates.stream().mapToInt(c -> c.link.a()).min().orElseThrow();
-                        candidates.removeIf(c -> c.link.a() != earliest);
+                        int earliest = Integer.MAX_VALUE;
+                        for (int i = 0, n = candidates.size(); i < n; i++) {
+                            int a = candidates.get(i).parentRoom;
+                            if (a < earliest) { earliest = a; }
+                        }
+                        final int minParent = earliest;
+                        candidates.removeIf(c -> c.parentRoom != minParent);
                     }
-                    if (largeCount < largeTarget && candidates.stream().anyMatch(c -> c.shape.cells().size() > 1)) {
-                        candidates.removeIf(c -> c.shape.cells().size() == 1);
+                    if (totalLargeCount < largeTarget) {
+                        boolean anyLarge = false;
+                        for (int i = 0, n = candidates.size(); i < n; i++) {
+                            if (candidates.get(i).ct.cellCount > 1) { anyLarge = true; break; }
+                        }
+                        if (anyLarge) {
+                            candidates.removeIf(c -> c.ct.cellCount == 1);
+                        }
                     }
-                    int depth = candidates.stream().mapToInt(c -> branchDepth.getOrDefault(c.link.a(), 0)).min().orElseThrow();
-                    candidates.removeIf(c -> branchDepth.getOrDefault(c.link.a(), 0) != depth);
-                    long load = candidates.stream().mapToLong(c -> links.stream().filter(link -> link.a() == c.link.a() || link.b() == c.link.a()).count()).min().orElseThrow();
-                    candidates.removeIf(c -> links.stream().filter(link -> link.a() == c.link.a() || link.b() == c.link.a()).count() != load);
+                    int minDepth = Integer.MAX_VALUE;
+                    for (int i = 0, n = candidates.size(); i < n; i++) {
+                        int d = branchDepth[candidates.get(i).parentRoom];
+                        if (d < minDepth) { minDepth = d; }
+                    }
+                    final int targetDepth = minDepth;
+                    candidates.removeIf(c -> branchDepth[c.parentRoom] != targetDepth);
+
+                    int minLoad = Integer.MAX_VALUE;
+                    for (int i = 0, n = candidates.size(); i < n; i++) {
+                        int l = linkDegree[candidates.get(i).parentRoom];
+                        if (l < minLoad) { minLoad = l; }
+                    }
+                    final int targetLoad = minLoad;
+                    candidates.removeIf(c -> linkDegree[c.parentRoom] != targetLoad);
                 }
-                if (prefer) {
-                    int priority = candidates.stream().mapToInt(c -> c.template.priority()).max().orElse(0);
-                    candidates.removeIf(c -> c.template.priority() < priority);
+
+                if (prefer && !candidates.isEmpty()) {
+                    int maxPrio = 0;
+                    for (int i = 0, n = candidates.size(); i < n; i++) {
+                        int p = candidates.get(i).ct.template.priority();
+                        if (p > maxPrio) { maxPrio = p; }
+                    }
+                    if (maxPrio > 0) {
+                        final int targetPrio = maxPrio;
+                        candidates.removeIf(c -> c.ct.template.priority() < targetPrio);
+                    }
                 }
-                boolean hasUnused = candidates.stream().anyMatch(c -> !selected.contains(c.template.id()));
-                if (hasUnused) { candidates.removeIf(c -> selected.contains(c.template.id())); }
+                if (!candidates.isEmpty()) {
+                    boolean hasUnused = false;
+                    for (int i = 0, n = candidates.size(); i < n; i++) {
+                        if (selectedCount[candidates.get(i).ct.index] == 0) { hasUnused = true; break; }
+                    }
+                    if (hasUnused) {
+                        candidates.removeIf(c -> selectedCount[c.ct.index] > 0);
+                    }
+                }
+
+                boolean backtrack = false;
                 if (candidates.isEmpty()) {
                     exhausted.merge(kind + (mainRoom ? " spine" : " branch"), 1, Integer::sum);
-                    if (!rewind(rooms, links, occupied, usedPorts, branchDepth)) { failed = true; break; }
+                    backtrack = true;
+                } else if (kind == Layout.Kind.OUTPOST && mainLargeCount == 0 && hasMainMergeable) {
+                    backtrack = true;
+                }
+                if (backtrack) {
+                    if (depth <= 1) { failed = true; break; }
+                    int removed = depth - 1;
+                    var popped = rooms.remove(removed);
+                    int pRoom = parentRoom[removed];
+                    if (pRoom >= 0) {
+                        links.remove(links.size() - 1);
+                        linkDegree[pRoom]--;
+                        linkDegree[removed]--;
+                        usedPortMask[pRoom] &= ~(1L << parentPortIdx[removed]);
+                        parentRoom[removed] = -1;
+                        parentPortIdx[removed] = -1;
+                    }
+                    usedPortMask[removed] = 0L;
+                    branchDepth[removed] = 0;
+                    occupiedMask &= ~roomMask[removed];
+                    roomMask[removed] = 0L;
+                    selectedCount[roomTemplateIdx[removed]]--;
+                    if (popped.shape().cells().size() > 1) {
+                        totalLargeCount--;
+                        if (popped.kind() != Layout.Kind.BOSS) { nonBossLargeCount--; }
+                        if (removed < mainSize) { mainLargeCount--; }
+                    }
+                    if (popped.kind() == Layout.Kind.OUTPOST) { outpostIndex = -1; }
+                    currentTrie = currentTrie.parent;
                     continue;
                 }
-                if (kind == Layout.Kind.OUTPOST && !mainLargeUsed && canonical.stream().anyMatch(template -> Set.of(Layout.Kind.COMBAT, Layout.Kind.ELITE, Layout.Kind.SAFE).contains(template.kind())
-                        && template.shape().cells().size() > 1 && template.shape().cells().size() <= 4)) {
-                    if (!rewind(rooms, links, occupied, usedPorts, branchDepth)) { failed = true; break; }
-                    continue;
-                }
+
                 Candidate c = candidates.get(random.nextInt(candidates.size()));
-                tried.computeIfAbsent(prefix, ignored -> new HashSet<>()).add(geometry(c));
-                var room = new Layout.PlacedRoom(rooms.size(), c.template.id(), kind, c.origin,
-                        c.rotation, c.shape, c.ports);
+                currentTrie.markTried(geometry(c));
+                var room = new Layout.PlacedRoom(depth, c.ct.template.id(), kind, c.origin,
+                        c.orientation.rotation, c.orientation.shape, c.orientation.ports);
                 rooms.add(room);
-                branchDepth.put(room.index(), mainRoom || kind == Layout.Kind.BOSS ? 0 : branchDepth.getOrDefault(c.link.a(), 0) + 1);
-                occupied.addAll(room.occupied());
+                roomTemplateIdx[depth] = c.ct.index;
+                roomOrientation[depth] = c.orientation;
+                roomMask[depth] = c.occupiedMask;
+                occupiedMask |= c.occupiedMask;
+                selectedCount[c.ct.index]++;
+                branchDepth[depth] = mainRoom || kind == Layout.Kind.BOSS ? 0 : branchDepth[c.parentRoom] + 1;
+                if (c.ct.cellCount > 1) {
+                    totalLargeCount++;
+                    if (kind != Layout.Kind.BOSS) { nonBossLargeCount++; }
+                    if (mainRoom) { mainLargeCount++; }
+                }
+                if (kind == Layout.Kind.OUTPOST) { outpostIndex = depth; }
                 if (c.link != null) {
                     links.add(c.link);
-                    usedPorts.add(c.link.a() + ":" + c.link.portA());
-                    usedPorts.add(c.link.b() + ":" + c.link.portB());
+                    parentRoom[depth] = c.parentRoom;
+                    parentPortIdx[depth] = c.parentPortIdx;
+                    linkDegree[c.parentRoom]++;
+                    linkDegree[depth]++;
+                    usedPortMask[c.parentRoom] |= (1L << c.parentPortIdx);
+                    usedPortMask[depth] |= (1L << c.childPortIdx);
+                } else {
+                    parentRoom[depth] = -1;
+                    parentPortIdx[depth] = -1;
                 }
+                long roomKey = encodeRoomKey(c.ct.index, c.orientation.rotation, c.origin.x(), c.origin.z());
+                currentTrie = currentTrie.child(roomKey);
             }
-            if (!failed && rooms.stream().filter(room -> room.kind() != Layout.Kind.BOSS && room.shape().cells().size() > 1).count() >= largeTarget) {
+
+            if (!failed && nonBossLargeCount >= largeTarget) {
                 Layout layout = new Layout(seed, hash, rooms, links);
                 layout.validate(6);
                 if (!hasPreferred) { return layout; }
-                int score = rooms.stream().mapToInt(room -> priorities.getOrDefault(room.definitionId(), 0)).sum();
+                int score = 0;
+                for (int i = 0; i < planSize; i++) {
+                    score += compiled[roomTemplateIdx[i]].template.priority();
+                }
                 if (score == maximumPriority) { return layout; }
                 if (score > bestPriority) { best = layout; bestPriority = score; }
             }
         }
         if (best != null) { return best; }
-        if (pool.stream().anyMatch(template -> template.priority() > 0)) {
+        if (hasPreferred) {
             if (prefer) { return generate(seed, hash, sequence, pool, false); }
-            var fallback = pool.stream().filter(template -> template.priority() == 0).toList();
-            if (sequence.stream().allMatch(kind -> fallback.stream().anyMatch(template -> template.kind() == kind))) {
+            var fallback = new ArrayList<Template>();
+            for (var template : pool) { if (template.priority() == 0) { fallback.add(template); } }
+            boolean allKindsCovered = true;
+            for (var kind : sequence) {
+                boolean found = false;
+                for (var template : fallback) { if (template.kind() == kind) { found = true; break; } }
+                if (!found) { allKindsCovered = false; break; }
+            }
+            if (allKindsCovered) {
                 return generate(seed, hash, sequence, fallback, false);
             }
         }
         throw new IllegalStateException("layout exhausted bounded attempts; seed=" + seed + ", content=" + hash + ", failures=" + exhausted);
     }
 
-    private boolean fits(Candidate c, Set<Cell> occupied) {
-        if (c.template.kind() == Layout.Kind.BOSS) {
-            return c.origin.equals(Layout.BOSS_ARENA_ORIGIN) && Layout.supportedArenaShape(c.shape)
-                    && c.shape.cells().stream().map(cell -> cell.add(c.origin)).allMatch(cell -> Layout.reservedArenaCell(cell) && !occupied.contains(cell));
-        }
-        for (Cell cell : c.shape.cells()) {
-            Cell at = cell.add(c.origin);
-            if (at.x() < 0 || at.z() < 0 || at.x() >= 6 || at.z() >= 6 || occupied.contains(at)) { return false; }
-        }
-        return true;
+    private static long encodeRoomKey(int templateIdx, int rotation, int ox, int oz) {
+        return ((long) templateIdx << 24) | ((rotation & 3L) << 20) | (((ox + 64L) & 0x3FFL) << 10) | ((oz + 64L) & 0x3FFL);
     }
 
-    private static boolean rewind(List<Layout.PlacedRoom> rooms, List<Layout.Link> links, Set<Cell> occupied,
-                                  Set<String> usedPorts, java.util.Map<Integer, Integer> branchDepth) {
-        if (rooms.size() <= 1) { return false; }
-        int removed = rooms.remove(rooms.size() - 1).index();
-        links.removeIf(link -> link.a() == removed || link.b() == removed);
-        branchDepth.remove(removed); occupied.clear(); usedPorts.clear();
-        rooms.forEach(room -> occupied.addAll(room.occupied()));
-        links.forEach(link -> { usedPorts.add(link.a() + ":" + link.portA()); usedPorts.add(link.b() + ":" + link.portB()); });
-        return true;
+    private static long fitsGrid(int ox, int oz, Orientation orientation, long occupiedMask) {
+        long mask = 0L;
+        int[] dxs = orientation.cellDx;
+        int[] dzs = orientation.cellDz;
+        for (int i = 0, n = dxs.length; i < n; i++) {
+            int x = ox + dxs[i];
+            int z = oz + dzs[i];
+            if ((x | z) < 0 || x >= 6 || z >= 6) { return -1L; }
+            long bit = 1L << (x * 6 + z);
+            if ((occupiedMask & bit) != 0L) { return -1L; }
+            mask |= bit;
+        }
+        return mask;
     }
 
-    private record Candidate(Template template, RoomShape shape, List<Port> ports, int rotation,
-                             Cell origin, Layout.Link link, Orientation orientation) {}
+    private static long fitsBoss(int ox, int oz, Orientation orientation, long occupiedMask) {
+        if (ox != Layout.BOSS_ARENA_ORIGIN.x() || oz != Layout.BOSS_ARENA_ORIGIN.z() || !Layout.supportedArenaShape(orientation.shape)) {
+            return -1L;
+        }
+        long mask = 0L;
+        int[] dxs = orientation.cellDx;
+        int[] dzs = orientation.cellDz;
+        for (int i = 0, n = dxs.length; i < n; i++) {
+            int x = ox + dxs[i];
+            int z = oz + dzs[i];
+            if (x < Layout.BOSS_ARENA_ORIGIN.x() || x >= Layout.BOSS_ARENA_ORIGIN.x() + 2
+                    || z < Layout.BOSS_ARENA_ORIGIN.z() || z >= Layout.BOSS_ARENA_ORIGIN.z() + 2) { return -1L; }
+            long bit = 1L << (36 + (x - Layout.BOSS_ARENA_ORIGIN.x()) * 2 + (z - Layout.BOSS_ARENA_ORIGIN.z()));
+            if ((occupiedMask & bit) != 0L) { return -1L; }
+            mask |= bit;
+        }
+        return mask;
+    }
+
+    private static boolean hasValidNextMainPort(Orientation orientation, int ox, int oz, int incomingPortIdx,
+                                                int nextStepDx, int nextStepDz, Cell nextAnchor, boolean requireExactCell) {
+        int nx = nextAnchor.x(), nz = nextAnchor.z();
+        for (int i = 0, n = orientation.portCount; i < n; i++) {
+            if (i == incomingPortIdx || orientation.portIsPortal[i]) { continue; }
+            Facing facing = orientation.portFacing[i];
+            if (facing.dx != nextStepDx || facing.dz != nextStepDz) { continue; }
+            if (!requireExactCell
+                    || (ox + orientation.portCellX[i] + facing.dx == nx && oz + orientation.portCellZ[i] + facing.dz == nz)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final class TrieNode {
+        final TrieNode parent;
+        Set<ChoiceGeometry> tried;
+        Map<Long, TrieNode> children;
+
+        TrieNode(TrieNode parent) { this.parent = parent; }
+
+        void markTried(ChoiceGeometry geometry) {
+            if (tried == null) { tried = new HashSet<>(8); }
+            tried.add(geometry);
+        }
+
+        TrieNode child(long roomKey) {
+            if (children == null) { children = new HashMap<>(4); }
+            TrieNode next = children.get(roomKey);
+            if (next == null) {
+                next = new TrieNode(this);
+                children.put(roomKey, next);
+            }
+            return next;
+        }
+    }
+
+    private static final class CompiledTemplate {
+        final int index;
+        final Template template;
+        final int cellCount;
+        final boolean supportedArena;
+        final int minRotation;
+        final int portalPortIndex;
+        final Orientation[] orientations;
+
+        CompiledTemplate(int index, Template template, int minRotation, int portalPortIndex, Orientation[] orientations) {
+            this.index = index;
+            this.template = template;
+            this.cellCount = template.shape().cells().size();
+            this.supportedArena = Layout.supportedArenaShape(template.shape());
+            this.minRotation = minRotation;
+            this.portalPortIndex = portalPortIndex;
+            this.orientations = orientations;
+        }
+    }
+
+    private static final class Orientation {
+        final int rotation;
+        final RoomShape shape;
+        final List<Port> ports;
+        final int portCount;
+        final String[] portIds;
+        final int[] portMinX, portMinY, portMinZ, portMaxX, portMaxY, portMaxZ;
+        final int[] portCellX, portCellZ;
+        final Facing[] portFacing;
+        final boolean[] portIsPortal;
+        final int[] cellDx, cellDz;
+        final List<PortGeometry> geometry;
+        final PortGeometry[] portGeometries;
+
+        Orientation(int rotation, RoomShape shape, List<Port> ports, String portalPort,
+                    List<PortGeometry> geometry, PortGeometry[] portGeometries) {
+            this.rotation = rotation;
+            this.shape = shape;
+            this.ports = ports;
+            this.portCount = ports.size();
+            this.portIds = new String[portCount];
+            this.portMinX = new int[portCount];
+            this.portMinY = new int[portCount];
+            this.portMinZ = new int[portCount];
+            this.portMaxX = new int[portCount];
+            this.portMaxY = new int[portCount];
+            this.portMaxZ = new int[portCount];
+            this.portCellX = new int[portCount];
+            this.portCellZ = new int[portCount];
+            this.portFacing = new Facing[portCount];
+            this.portIsPortal = new boolean[portCount];
+            for (int i = 0; i < portCount; i++) {
+                Port p = ports.get(i);
+                this.portIds[i] = p.id();
+                this.portMinX[i] = p.min().x();
+                this.portMinY[i] = p.min().y();
+                this.portMinZ[i] = p.min().z();
+                this.portMaxX[i] = p.max().x();
+                this.portMaxY[i] = p.max().y();
+                this.portMaxZ[i] = p.max().z();
+                this.portCellX[i] = p.min().x() / 48;
+                this.portCellZ[i] = p.min().z() / 48;
+                this.portFacing[i] = p.facing();
+                this.portIsPortal[i] = p.id().equals(portalPort);
+            }
+            var cells = shape.cells();
+            this.cellDx = new int[cells.size()];
+            this.cellDz = new int[cells.size()];
+            int ci = 0;
+            for (Cell cell : cells) {
+                this.cellDx[ci] = cell.x();
+                this.cellDz[ci] = cell.z();
+                ci++;
+            }
+            this.geometry = geometry;
+            this.portGeometries = portGeometries;
+        }
+    }
+
+    private record Candidate(CompiledTemplate ct, Orientation orientation, Cell origin, long occupiedMask,
+                             Layout.Link link, int parentRoom, int parentPortIdx, int childPortIdx) {}
     private record PortGeometry(Point min, Point max, Facing facing, boolean portal) {}
-    private record MainOption(Layout.Kind kind, RoomShape shape, List<PortGeometry> ports) {}
-    private record Orientation(RoomShape shape, List<Port> ports, List<PortGeometry> geometry,
-                               java.util.Map<String, PortGeometry> entries) {}
-    /** Immutable geometry is compiled once per template rotation, never per search candidate. */
-    private static java.util.Map<String, java.util.Map<Integer, Orientation>> orientations(List<Template> templates) {
-        var result = new java.util.HashMap<String, java.util.Map<Integer, Orientation>>();
-        for (var template : templates) {
-            var rotations = new java.util.HashMap<Integer, Orientation>();
-            for (int rotation : template.rotations()) {
-                var ports = template.ports().stream().map(port -> port.rotate(template.shape(), rotation, 48)).toList();
-                var entries = new java.util.HashMap<String, PortGeometry>();
-                ports.forEach(port -> entries.put(port.id(), new PortGeometry(port.min(), port.max(), port.facing(), port.id().equals(template.portalPort()))));
-                var geometry = entries.values().stream().sorted(java.util.Comparator.comparing(PortGeometry::toString)).toList();
-                rotations.put(rotation, new Orientation(template.shape().rotate(rotation), ports, geometry, java.util.Map.copyOf(entries)));
+    private record MainOptionKey(Layout.Kind kind, RoomShape shape, List<PortGeometry> ports) {}
+    private static final class CompiledMainOption {
+        final int[] cellDx, cellDz;
+        final int[] cellDirMask;
+        final boolean merged;
+
+        CompiledMainOption(RoomShape shape, List<PortGeometry> ports) {
+            var cells = shape.cells();
+            int n = cells.size();
+            this.cellDx = new int[n];
+            this.cellDz = new int[n];
+            this.cellDirMask = new int[n];
+            this.merged = n > 1;
+            int idx = 0;
+            for (Cell cell : cells) {
+                this.cellDx[idx] = cell.x();
+                this.cellDz[idx] = cell.z();
+                idx++;
             }
-            result.put(template.id(), rotations);
-        }
-        return result;
-    }
-    private static java.util.Map<Layout.Kind, Set<MainOption>> mainOptions(List<Template> templates,
-            java.util.Map<String, java.util.Map<Integer, Orientation>> orientations) {
-        var result = new java.util.EnumMap<Layout.Kind, Set<MainOption>>(Layout.Kind.class);
-        String entrance = templates.stream().filter(template -> template.kind() == Layout.Kind.ENTRANCE).map(Template::id).findFirst().orElse("");
-        for (var template : templates) {
-            if (template.shape().cells().size() > 4 || template.kind() == Layout.Kind.ENTRANCE && !template.id().equals(entrance)) { continue; }
-            for (int rotation : template.rotations()) {
-                if (template.kind() == Layout.Kind.ENTRANCE && (template.shape().cells().size() != 1 || rotation != template.rotations().stream().min(Integer::compare).orElseThrow())) { continue; }
-                var orientation = orientations.get(template.id()).get(rotation);
-                var ports = orientation.geometry().stream().filter(port -> !port.portal()).toList();
-                result.computeIfAbsent(template.kind(), ignored -> new HashSet<>()).add(new MainOption(template.kind(), orientation.shape(), ports));
-            }
-        }
-        return result;
-    }
-    private static boolean compatibleMain(List<Layout.Kind> kinds, List<Cell> path, java.util.Map<Layout.Kind, Set<MainOption>> options) {
-        boolean merged = false;
-        for (int index = 0; index < kinds.size(); index++) {
-            Cell anchor = path.get(index), before = index == 0 ? null : path.get(index - 1), after = index + 1 == path.size() ? null : path.get(index + 1);
-            boolean found = false;
-            for (var option : options.getOrDefault(kinds.get(index), Set.of())) {
-                for (Cell local : option.shape().cells()) {
-                    Cell origin = new Cell(anchor.x() - local.x(), anchor.z() - local.z());
-                    var cells = option.shape().cells().stream().map(cell -> cell.add(origin)).toList();
-                    if (cells.stream().anyMatch(cell -> cell.x() < 0 || cell.z() < 0 || cell.x() >= 6 || cell.z() >= 6
-                            || !cell.equals(anchor) && path.contains(cell))) { continue; }
-                    boolean entry = before == null, exit = after == null;
-                    for (var port : option.ports()) {
-                        if (!origin.add(port.min().x() / 48, port.min().z() / 48).equals(anchor)) { continue; }
-                        if (before != null && anchor.add(port.facing().dx, port.facing().dz).equals(before)) { entry = true; }
-                        if (after != null && anchor.add(port.facing().dx, port.facing().dz).equals(after)) { exit = true; }
+            for (int pi = 0, pn = ports.size(); pi < pn; pi++) {
+                PortGeometry p = ports.get(pi);
+                int px = p.min().x() / 48, pz = p.min().z() / 48;
+                int bit = 1 << p.facing().ordinal();
+                for (int i = 0; i < n; i++) {
+                    if (this.cellDx[i] == px && this.cellDz[i] == pz) {
+                        this.cellDirMask[i] |= bit;
                     }
-                    if (entry && exit) { found = true; merged |= option.shape().cells().size() > 1; break; }
+                }
+            }
+        }
+    }
+
+    /** Immutable geometry is compiled once per template rotation, never per search candidate. */
+    private static CompiledTemplate compileTemplate(int index, Template template) {
+        var rotations = template.rotations();
+        int minRotation = Integer.MAX_VALUE;
+        for (int r : rotations) { if (r < minRotation) { minRotation = r; } }
+        int portalPortIndex = -1;
+        if (!template.portalPort().isEmpty()) {
+            for (int i = 0, n = template.ports().size(); i < n; i++) {
+                if (template.ports().get(i).id().equals(template.portalPort())) { portalPortIndex = i; break; }
+            }
+        }
+        Orientation[] orientations = new Orientation[rotations.size()];
+        for (int ri = 0, rn = rotations.size(); ri < rn; ri++) {
+            int rotation = rotations.get(ri);
+            var rotatedPorts = new ArrayList<Port>(template.ports().size());
+            var portGeoms = new PortGeometry[template.ports().size()];
+            var sortedGeoms = new ArrayList<PortGeometry>(template.ports().size());
+            for (int pi = 0, pn = template.ports().size(); pi < pn; pi++) {
+                Port rotated = template.ports().get(pi).rotate(template.shape(), rotation, 48);
+                rotatedPorts.add(rotated);
+                var pg = new PortGeometry(rotated.min(), rotated.max(), rotated.facing(), rotated.id().equals(template.portalPort()));
+                portGeoms[pi] = pg;
+                sortedGeoms.add(pg);
+            }
+            sortedGeoms.sort(Comparator.comparing(PortGeometry::toString));
+            orientations[ri] = new Orientation(rotation, template.shape().rotate(rotation), List.copyOf(rotatedPorts),
+                    template.portalPort(), List.copyOf(sortedGeoms), portGeoms);
+        }
+        return new CompiledTemplate(index, template, minRotation, portalPortIndex, orientations);
+    }
+
+    private static EnumMap<Layout.Kind, CompiledMainOption[]> mainOptions(CompiledTemplate[] templates) {
+        var dedup = new EnumMap<Layout.Kind, Set<MainOptionKey>>(Layout.Kind.class);
+        String entrance = "";
+        for (var ct : templates) {
+            if (ct.template.kind() == Layout.Kind.ENTRANCE) { entrance = ct.template.id(); break; }
+        }
+        for (var ct : templates) {
+            var template = ct.template;
+            if (ct.cellCount > 4 || template.kind() == Layout.Kind.ENTRANCE && !template.id().equals(entrance)) { continue; }
+            for (var orientation : ct.orientations) {
+                if (template.kind() == Layout.Kind.ENTRANCE && (ct.cellCount != 1 || orientation.rotation != ct.minRotation)) { continue; }
+                var ports = new ArrayList<PortGeometry>(orientation.geometry.size());
+                for (var pg : orientation.geometry) { if (!pg.portal()) { ports.add(pg); } }
+                dedup.computeIfAbsent(template.kind(), ignored -> new HashSet<>())
+                        .add(new MainOptionKey(template.kind(), orientation.shape, List.copyOf(ports)));
+            }
+        }
+        var result = new EnumMap<Layout.Kind, CompiledMainOption[]>(Layout.Kind.class);
+        for (var entry : dedup.entrySet()) {
+            var arr = new CompiledMainOption[entry.getValue().size()];
+            int i = 0;
+            for (var key : entry.getValue()) { arr[i++] = new CompiledMainOption(key.shape(), key.ports()); }
+            result.put(entry.getKey(), arr);
+        }
+        return result;
+    }
+
+    private static boolean compatibleMain(List<Layout.Kind> kinds, List<Cell> path, EnumMap<Layout.Kind, CompiledMainOption[]> options) {
+        int pathLen = path.size();
+        long pathMask = 0L;
+        for (int i = 0; i < pathLen; i++) {
+            Cell c = path.get(i);
+            pathMask |= 1L << (c.x() * 6 + c.z());
+        }
+        boolean merged = false;
+        boolean needsMerged = false;
+        for (int index = 0; index < pathLen; index++) {
+            CompiledMainOption[] opts = options.get(kinds.get(index));
+            if (opts == null || opts.length == 0) { return false; }
+            Cell anchor = path.get(index);
+            int ax = anchor.x(), az = anchor.z();
+            long otherPathMask = pathMask & ~(1L << (ax * 6 + az));
+            int reqDirMask = 0;
+            if (index > 0) {
+                Cell before = path.get(index - 1);
+                reqDirMask |= dirBit(before.x() - ax, before.z() - az);
+            }
+            if (index + 1 < pathLen) {
+                Cell after = path.get(index + 1);
+                reqDirMask |= dirBit(after.x() - ax, after.z() - az);
+            }
+            boolean found = false;
+            for (int oi = 0, on = opts.length; oi < on; oi++) {
+                CompiledMainOption opt = opts[oi];
+                if (opt.merged) { needsMerged = true; }
+                if (found && (merged || !opt.merged)) { continue; }
+                int[] dxs = opt.cellDx, dzs = opt.cellDz, dirMasks = opt.cellDirMask;
+                int cn = dxs.length;
+                for (int li = 0; li < cn; li++) {
+                    if ((dirMasks[li] & reqDirMask) != reqDirMask) { continue; }
+                    int ox = ax - dxs[li], oz = az - dzs[li];
+                    boolean fits = true;
+                    for (int ci = 0; ci < cn; ci++) {
+                        int x = ox + dxs[ci], z = oz + dzs[ci];
+                        if ((x | z) < 0 || x >= 6 || z >= 6 || (otherPathMask & (1L << (x * 6 + z))) != 0L) {
+                            fits = false; break;
+                        }
+                    }
+                    if (fits) {
+                        found = true;
+                        merged |= opt.merged;
+                        break;
+                    }
                 }
             }
             if (!found) { return false; }
         }
-        boolean needsMerged = kinds.stream().flatMap(kind -> options.getOrDefault(kind, Set.of()).stream()).anyMatch(option -> option.shape().cells().size() > 1);
         return !needsMerged || merged;
     }
+
+    private static int dirBit(int dx, int dz) {
+        if (dz == -1) { return 1 << Facing.NORTH.ordinal(); }
+        if (dx == 1) { return 1 << Facing.EAST.ordinal(); }
+        if (dz == 1) { return 1 << Facing.SOUTH.ordinal(); }
+        return 1 << Facing.WEST.ordinal();
+    }
+
     private record ChoiceGeometry(Layout.Kind kind, RoomShape shape, List<PortGeometry> ports, Cell origin,
                                   int parent, String parentPort, PortGeometry entry) {}
     private static ChoiceGeometry geometry(Candidate candidate) {
-        var ports = candidate.orientation.geometry();
-        PortGeometry entry = candidate.link == null ? null : candidate.orientation.entries().get(candidate.link.portB());
-        return new ChoiceGeometry(candidate.template.kind(), candidate.shape, ports, candidate.origin,
-                candidate.link == null ? -1 : candidate.link.a(), candidate.link == null ? "" : candidate.link.portA(), entry);
+        PortGeometry entry = candidate.link == null ? null : candidate.orientation.portGeometries[candidate.childPortIdx];
+        return new ChoiceGeometry(candidate.ct.template.kind(), candidate.orientation.shape, candidate.orientation.geometry,
+                candidate.origin, candidate.parentRoom, candidate.link == null ? "" : candidate.link.portA(), entry);
     }
 }
