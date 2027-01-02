@@ -23,6 +23,7 @@
         "ArrowPickupAccess",
         "PlayerSaveAccess",
         "DungeonWorldAccess",
+        "DungeonChunkStorageMixin",
         "BowDebitMixin",
         "CrossbowDebitMixin",
         "TridentDebitMixin",
