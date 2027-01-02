@@ -4,6 +4,7 @@ import cn.saodg.platform.forge.SaodgCommands;
 import cn.saodg.platform.forge.SaodgConfig;
 import cn.saodg.platform.forge.SaodgNetwork;
 import cn.saodg.application.CompatibilityService;
+import cn.saodg.application.InstanceApiBridge;
 import cn.saodg.application.InstanceService;
 import cn.saodg.infrastructure.content.ContentCatalog;
 import cn.saodg.platform.forge.InstanceEvents;
@@ -27,6 +28,7 @@ public final class Saodg {
     public static final ContentCatalog CONTENT = new ContentCatalog();
 
     public Saodg() {
+        InstanceApiBridge.install();
         net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
                 () -> () -> cn.saodg.client.ClientRegistration.registerConfiguration());
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SaodgConfig.SPEC);

@@ -234,19 +234,19 @@
                 {
                     "file": "kubejs/server_scripts/sao_combat_income.js",
                     "sha256": "5f2af2087baa37ce3fa4653b61bc87ce4b090a1e8e2a8515da2a6ab932a9d65c",
-                    "patch": "saodg-sao-server-0.7-combat-income.patch",
+                    "patch": "saodg-current-combat-income.patch",
                     "patched_sha256": "7f123843d85399ec2ff4bec70cc4b4d154c420b440a9d00e1d6af907062be6ff"
                 },
                 {
                     "file": "kubejs/server_scripts/sao_boss_armor_drops.js",
                     "sha256": "89a3b7059b6f298d8281096aea54db1b0bd918091b396a83fdba4263a29d2e06",
-                    "patch": "saodg-sao-server-0.7-boss-armor-drops.patch",
+                    "patch": "saodg-current-boss-armor-drops.patch",
                     "patched_sha256": "c8ea5095eb34687cd7610898e26a8338cb0ff490276ebd260972444a7a48305b"
                 },
                 {
                     "file": "kubejs/server_scripts/sao_quest_kill_history.js",
                     "sha256": "525a3ec8e97ba3f9c5931a51b165e8064427c4e4633dcae913049ede167a4449",
-                    "patch": "saodg-sao-server-0.7-quest-kill-history.patch",
+                    "patch": "saodg-quest-kill-history.patch",
                     "patched_sha256": "1668c450db848b0d17c9d6dbb15885458abd79858c08b9ce60f96b468a5433ab"
                 }
             ],
@@ -286,7 +286,7 @@
                 {
                     "file": "kubejs/server_scripts/sao_souls_difficulty.js",
                     "sha256": "89387b85cca0df16caaf9ab7dccf06f56210a4164180b269760550124dc41dad",
-                    "patch": "saodg-sao-server-0.7-mob-scaling.patch",
+                    "patch": "saodg-current-mob-scaling.patch",
                     "patched_sha256": "520cb24603c5bff2a2e1e85d6f83fe955753d2c0f1083b1babf89c6f1569f1eb"
                 }
             ],
@@ -396,19 +396,19 @@
                 {
                     "file": "kubejs/server_scripts/sao_combat_income.js",
                     "sha256": "5f2af2087baa37ce3fa4653b61bc87ce4b090a1e8e2a8515da2a6ab932a9d65c",
-                    "patch": "saodg-sao-server-0.7-combat-income.patch",
+                    "patch": "saodg-current-combat-income.patch",
                     "patched_sha256": "7f123843d85399ec2ff4bec70cc4b4d154c420b440a9d00e1d6af907062be6ff"
                 },
                 {
                     "file": "kubejs/server_scripts/sao_boss_armor_drops.js",
                     "sha256": "89a3b7059b6f298d8281096aea54db1b0bd918091b396a83fdba4263a29d2e06",
-                    "patch": "saodg-sao-server-0.7-boss-armor-drops.patch",
+                    "patch": "saodg-current-boss-armor-drops.patch",
                     "patched_sha256": "c8ea5095eb34687cd7610898e26a8338cb0ff490276ebd260972444a7a48305b"
                 },
                 {
                     "file": "kubejs/server_scripts/sao_quest_kill_history.js",
                     "sha256": "525a3ec8e97ba3f9c5931a51b165e8064427c4e4633dcae913049ede167a4449",
-                    "patch": "saodg-sao-server-0.7-quest-kill-history.patch",
+                    "patch": "saodg-quest-kill-history.patch",
                     "patched_sha256": "1668c450db848b0d17c9d6dbb15885458abd79858c08b9ce60f96b468a5433ab"
                 }
             ],
@@ -427,7 +427,7 @@
                 {
                     "file": "kubejs/server_scripts/sao_boss_enrage.js",
                     "sha256": "52d5b0f6abf1ca492411ca5a9710cd6b8a2ef34ca0ef3977d83da3c6bb21083f",
-                    "patch": "saodg-sao-client-0.8-boss-enrage.patch",
+                    "patch": "saodg-current-boss-enrage.patch",
                     "patched_sha256": "c8839df386de1ff17036a73b5feb8a2f366ad8fb4aab7e83605778ff9abba961"
                 },
                 {
