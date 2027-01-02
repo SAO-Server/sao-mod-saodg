@@ -21,11 +21,17 @@ class SimpleCombatRetirementTest {
         for (var value : manifest.getAsJsonArray("retired_template_ids")) {
             assertFalse(Files.exists(data.resolve("structures/" + value.getAsString().substring(6) + ".nbt")), value.getAsString());
         }
-        for (String name : List.of("sword_oath", "seal_tomb", "folded_sword_viaduct", "crescent_drydock", "rootcourt_cloister", "silver_cathedral", "dry_aqueduct")) {
-            assertTrue(Files.exists(data.resolve("rooms/refined/" + name + ".json")), "Preserve the authored resource after its pool replacement");
+        for (String family : List.of("refined", "latest", "selected")) {
+            assertFalse(Files.exists(data.resolve("rooms/" + family)), "Retired room family must be removed: " + family);
+            assertFalse(Files.exists(data.resolve("structures/" + family)), "Retired template family must be removed: " + family);
         }
-        for (String name : List.of("04_clock_keep", "05_seal_observatory", "19_fan_sword_school")) { assertTrue(Files.exists(data.resolve("rooms/latest/" + name + ".json"))); }
-        assertTrue(Files.exists(data.resolve("rooms/fixed/torii_shrine.json")));
+        assertFalse(Files.exists(data.resolve("rooms/fixed/torii_shrine.json")), "Retired safe room definition must be removed");
+        assertFalse(Files.exists(data.resolve("structures/fixed/torii_shrine")), "Retired safe room templates must be removed");
+        for (String legacyFunctional : List.of("boss_01", "outpost_01", "safe_01", "safe_02", "safe_gallery")) {
+            assertFalse(pool.contains("saodg:ruins/" + legacyFunctional));
+            assertFalse(Files.exists(data.resolve("rooms/ruins/" + legacyFunctional + ".json")), legacyFunctional);
+        }
+        assertFalse(Files.exists(data.resolve("structures/ruins")), "Retired ruins prototype templates must be removed");
         assertTrue(pool.containsAll(Set.of("saodg:ruins/entrance_01", "saodg:finalized/r036", "saodg:fixed/rune_blood_hall")));
         Map<String, Integer> kinds = new HashMap<>();
         for (String id : pool) {
@@ -56,7 +62,7 @@ class SimpleCombatRetirementTest {
         }), "Replacing ordinary geometry must retain the guarded/miniboss encounter role");
         for (var value : imported.getAsJsonArray("retired_from_pool")) {
             String id = value.getAsString(); assertFalse(pool.contains(id));
-            assertTrue(Files.exists(data.resolve("rooms/" + id.substring(6) + ".json")), "Replacing selection must preserve old authored resources");
+            assertFalse(Files.exists(data.resolve("rooms/" + id.substring(6) + ".json")), "Retired room definition must be removed: " + id);
         }
         assertTrue(pool.containsAll(Set.of("saodg:ruins/puzzle_01", "saodg:ruins/puzzle_02", "saodg:ruins/puzzle_03",
                 "saodg:special/balance", "saodg:special/flow", "saodg:special/circuit")), "Keep the original puzzles and all three new state puzzles");
