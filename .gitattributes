@@ -1,4 +1,4 @@
-* text=auto
+* text=auto eol=lf
 *.java text eol=lf
 *.gradle text eol=lf
 *.py text eol=lf
@@ -9,6 +9,7 @@
 *.md text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+.editorconfig text eol=lf
 .gitignore text eol=lf
 .gitattributes text eol=lf
 gradlew text eol=lf

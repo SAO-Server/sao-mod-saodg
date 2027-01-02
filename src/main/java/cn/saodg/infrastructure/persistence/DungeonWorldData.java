@@ -8,6 +8,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.UUID;
 
@@ -19,10 +20,14 @@ public final class DungeonWorldData extends SavedData {
     private boolean healthy = true;
 
     public DungeonWorldData(MinecraftServer server) throws IOException {
-        barrier = new ShardedNbtStore(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/state.nbt"), true);
+        this(server.getWorldPath(LevelResource.ROOT).resolve("data"));
+        server.overworld().getDataStorage().set("saodg_runtime", this);
+    }
+
+    DungeonWorldData(Path dataDirectory) throws IOException {
+        barrier = new ShardedNbtStore(dataDirectory.resolve("saodg/state.nbt"), true);
         state = barrier.load();
         if (state == null) {
-            var dataDirectory = server.getWorldPath(LevelResource.ROOT).resolve("data");
             if (java.nio.file.Files.exists(dataDirectory.resolve("saodg_runtime.dat"))
                     || java.nio.file.Files.exists(dataDirectory.resolve("saodg/state.nbt.tmp"))
                     || java.nio.file.Files.exists(dataDirectory.resolve("saodg/state.nbt.previous"))
@@ -39,7 +44,7 @@ public final class DungeonWorldData extends SavedData {
         } else {
             validate(state);
             if (state.getInt("schema_version") == 1) {
-                if (java.nio.file.Files.exists(server.getWorldPath(LevelResource.ROOT).resolve("data/saodg/native_xp"))) {
+                if (java.nio.file.Files.exists(dataDirectory.resolve("saodg/native_xp"))) {
                     throw new IOException("legacy world header with native XP files; restore a consistent backup cohort");
                 }
                 for (String section : new String[] {"runs", "prototype_results"}) {
@@ -56,11 +61,27 @@ public final class DungeonWorldData extends SavedData {
             // Per-region stride defaults to 48 for old instances; only newly generated manifests use 49.
             state.putInt("schema_version", SCHEMA);
         }
-        server.overworld().getDataStorage().set("saodg_runtime", this);
     }
 
     public CompoundTag state() { return state; }
     public boolean healthy() { return healthy; }
+
+    /** Only the timer may skip a write. Explicit barriers always advance the durable revision. */
+    public boolean periodicCheckpoint() throws IOException {
+        if (healthy && idle() && barrier.matchesPublished(state)) { return false; }
+        checkpoint();
+        return true;
+    }
+
+    private boolean idle() {
+        if (!(state.get("runs") instanceof ListTag runs) || !runs.isEmpty()
+                || !(state.get("returns") instanceof ListTag returns) || !returns.isEmpty()
+                || !(state.get("slots") instanceof ListTag slots) || slots.size() != 4) { return false; }
+        for (Tag value : slots) {
+            if (!(value instanceof CompoundTag slot) || !"FREE".equals(slot.getString("state")) || slot.contains("run")) { return false; }
+        }
+        return true;
+    }
 
     public void checkpoint() throws IOException {
         if (!healthy) { throw new IOException("journal is frozen after an unconfirmed write; restart/recover required"); }

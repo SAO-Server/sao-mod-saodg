@@ -28,6 +28,8 @@ public final class AtomicNbtStore {
         this.compressedLimit = compressedLimit;
     }
 
+    boolean isPresent() { return Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS); }
+
     public CompoundTag load() throws IOException {
         if (!Files.exists(path)) { return null; }
         return read(path);

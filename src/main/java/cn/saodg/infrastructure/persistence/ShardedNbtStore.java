@@ -31,8 +31,17 @@ public final class ShardedNbtStore {
     private long fingerprints;
     private CompoundTag published, previous;
     private boolean initialized;
+    private boolean checkpointVerified;
     private final Set<String> reclaim = new LinkedHashSet<>();
-    private record CachedChunk(List<Tag> rows, String hash) {}
+    private record CachedChunk(List<Tag> rows, String hash) {
+        boolean matches(ListTag current, int from, int end) {
+            if (rows.size() != end - from) { return false; }
+            for (int i = from; i < end; i++) {
+                if (rows.get(i - from) != current.get(i)) { return false; }
+            }
+            return true;
+        }
+    }
 
 
     public ShardedNbtStore(Path path) { this(path, false); }
@@ -70,7 +79,30 @@ public final class ShardedNbtStore {
         return state;
     }
 
+    /** Compare against the last verified manifest without retaining a second copy of the history. */
+    boolean matchesPublished(CompoundTag state) {
+        if (!immutableRows || !checkpointVerified || previous == null || !reclaim.isEmpty()) { return false; }
+        var core = published.getCompound("state");
+        var sections = published.getCompound("sections");
+        // Rotate once after changing history so obsolete shards can be reclaimed.
+        if (!sections.equals(previous.getCompound("sections")) || state.size() != core.size() + sections.size()) { return false; }
+        for (String key : core.getAllKeys()) {
+            if (!core.get(key).equals(state.get(key))) { return false; }
+        }
+        // History uses the same replace-only row contract as save(); any replacement forces a write.
+        for (String key : sections.getAllKeys()) {
+            var cached = chunks.get(key);
+            if (cached == null || !(state.get(key) instanceof ListTag rows)
+                    || cached.size() != (rows.size() + CHUNK_SIZE - 1) / CHUNK_SIZE) { return false; }
+            for (int from = 0; from < rows.size(); from += CHUNK_SIZE) {
+                if (!cached.get(from / CHUNK_SIZE).matches(rows, from, Math.min(rows.size(), from + CHUNK_SIZE))) { return false; }
+            }
+        }
+        return manifest.isPresent() && previousManifest.isPresent();
+    }
+
     public void save(CompoundTag state) throws IOException {
+        checkpointVerified = false;
         initialize();
         var core = new CompoundTag(); var sections = new CompoundTag();
         for (String key : state.getAllKeys()) {
@@ -86,9 +118,7 @@ public final class ShardedNbtStore {
             for (int from = 0; from < rows.size(); from += CHUNK_SIZE) {
                 int end = Math.min(rows.size(), from + CHUNK_SIZE); int index = from / CHUNK_SIZE;
                 CachedChunk cached = immutableRows && index < previous.size() ? previous.get(index) : null;
-                boolean same = cached != null && cached.rows().size() == end - from;
-                for (int i = from; same && i < end; i++) { same = cached.rows().get(i - from) == rows.get(i); }
-                if (!same) {
+                if (cached == null || !cached.matches(rows, from, end)) {
                     var entries = new ListTag(); var identities = new ArrayList<Tag>();
                     for (int i = from; i < end; i++) { identities.add(rows.get(i)); entries.add(rows.get(i).copy()); }
                     var shard = new CompoundTag(); shard.put("entries", entries);
@@ -110,6 +140,7 @@ public final class ShardedNbtStore {
         candidates.removeAll(references(published)); candidates.removeAll(references(previous));
         reclaim.addAll(candidates);
         reclaimUnreferenced();
+        checkpointVerified = true;
     }
 
     private void initialize() throws IOException {

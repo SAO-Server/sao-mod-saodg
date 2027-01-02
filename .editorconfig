@@ -4,3 +4,10 @@ root = true
 charset = utf-8
 end_of_line = lf
 insert_final_newline = true
+
+[*.bat]
+end_of_line = crlf
+
+[compat/legacy-ui/sao_ui_core.js]
+end_of_line = crlf
+insert_final_newline = unset
